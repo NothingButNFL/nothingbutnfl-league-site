@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=bf43547b">
+    <link rel="stylesheet" href="styles.css?v=c2e9e779">
     <link rel="stylesheet" href="theme-light.css?v=3110c2f3">
     <link rel="stylesheet" href="theme-gray.css?v=b358244c">
     <link rel="stylesheet" href="theme-espn.css?v=0004d54b">
@@ -49,6 +49,7 @@
     <script src="stat-totals.js?v=2b4c4d39" defer></script>
     <script src="combine-data.js?v=a605b3cf" defer></script>
     <script src="player.js?v=1782a3c1" defer></script>
+    <script src="player-tabs.js?v=b9f6c50a" defer></script>
   </head>
   <body class="admin-page player-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -156,7 +157,16 @@
         <div class="section-wrap">
           <p class="workspace-status" id="player-status" role="status" aria-live="polite"></p>
           <div id="player-body">
-            <div class="management-panel">
+            <nav class="su-tabs player-tabs" id="player-tabs" role="tablist" aria-label="Player profile sections">
+              <button type="button" role="tab" id="ptab-bio" data-tab="bio" aria-selected="false">Bio</button>
+              <button type="button" role="tab" id="ptab-combine" data-tab="combine" aria-selected="false">Combine</button>
+              <button type="button" role="tab" id="ptab-contract" data-tab="contract" aria-selected="false">Contract</button>
+              <button type="button" role="tab" id="ptab-overall" data-tab="overall" aria-selected="false">Overall</button>
+              <button type="button" role="tab" id="ptab-stats" data-tab="stats" aria-selected="false">Stats</button>
+              <button type="button" role="tab" id="ptab-games" data-tab="games" aria-selected="false">Game Log</button>
+              <button type="button" role="tab" id="ptab-history" data-tab="history" aria-selected="false">Transactions</button>
+            </nav>
+            <div class="management-panel" id="ppanel-bio" data-tab="bio" role="tabpanel" aria-labelledby="ptab-bio">
               <div class="panel-heading">
                 <div><span class="panel-index">01 / BIO</span><h3>Player bio</h3></div>
                 <button class="workspace-button" id="player-fill" type="button">Fill blanks from NFL data</button>
@@ -180,7 +190,7 @@
               </form>
             </div>
 
-            <div class="management-panel">
+            <div class="management-panel" id="ppanel-combine" data-tab="combine" role="tabpanel" aria-labelledby="ptab-combine">
               <div class="panel-heading">
                 <div><span class="panel-index">02 / COMBINE</span><h3>Combine results</h3></div>
                 <p id="player-combine-note">From the NFL Scouting Combine.</p>
@@ -188,7 +198,7 @@
               <div id="player-combine"></div>
             </div>
 
-            <div class="management-panel">
+            <div class="management-panel" id="ppanel-contract" data-tab="contract" role="tabpanel" aria-labelledby="ptab-contract">
               <div class="panel-heading">
                 <div><span class="panel-index">03 / CONTRACT</span><h3>Contract</h3></div>
                 <p>Edit contract terms on <a href="contracts.html">Player Contracts</a> and salaries on the team sheet.</p>
@@ -196,7 +206,7 @@
               <div id="player-contract"></div>
             </div>
 
-            <div class="management-panel" id="player-ovr-panel">
+            <div class="management-panel" data-tab="overall" role="tabpanel" aria-labelledby="ptab-overall" id="player-ovr-panel">
               <div class="panel-heading">
                 <div><span class="panel-index">04 / OVERALL</span><h3>Madden overall</h3></div>
                 <p>Week by week this season. Changes are entered and updates picked on the team sheet's <a id="player-ovr-link" href="team.html">Player Ratings</a> tab.</p>
@@ -204,7 +214,7 @@
               <div id="player-ovr"></div>
             </div>
 
-            <div class="management-panel">
+            <div class="management-panel" id="ppanel-stats" data-tab="stats" role="tabpanel" aria-labelledby="ptab-stats">
               <div class="panel-heading">
                 <div><span class="panel-index">05 / STATS</span><h3>Season stats</h3></div>
                 <p>From the <a href="stats.html">Season Stats page</a>.</p>
@@ -212,7 +222,7 @@
               <div id="player-stats"></div>
             </div>
 
-            <div class="management-panel">
+            <div class="management-panel" id="ppanel-games" data-tab="games" role="tabpanel" aria-labelledby="ptab-games">
               <div class="panel-heading">
                 <div><span class="panel-index">06 / GAMES</span><h3>Game log</h3></div>
                 <p>Box scores added on the Season Stats page that include this player.</p>
@@ -220,7 +230,7 @@
               <div id="player-games"></div>
             </div>
 
-            <div class="management-panel">
+            <div class="management-panel" id="ppanel-history" data-tab="history" role="tabpanel" aria-labelledby="ptab-history">
               <div class="panel-heading">
                 <div><span class="panel-index">07 / HISTORY</span><h3>Transactions</h3></div>
                 <p>From the <a href="transactions.html">Transaction Log</a>.</p>

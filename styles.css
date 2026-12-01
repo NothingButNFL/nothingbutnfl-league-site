@@ -3926,3 +3926,9 @@ main .dc-spec-table td.is-up { color: #7fd19b; font-weight: 700; } main .dc-spec
 .salary-table td:has(> .injury-mark.is-ir) .player-name-link { max-width: calc(100% - 94px); overflow: hidden; text-overflow: ellipsis; }
 .injury-ir { color: #ff4d5e; font-size: 10px; font-weight: 900; letter-spacing: .04em; line-height: 1; }
 .injury-ir { padding-right: 1px; }
+.player-tabs { flex-wrap: wrap; position: sticky; top: 0; z-index: 5; background: var(--bg, #071a33); padding-top: 4px; }
+.player-tabs button { display: inline-flex; align-items: center; padding: 10px 16px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; color: var(--muted); font: inherit; font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+.player-tabs button:hover { color: inherit; }
+.player-tabs button.is-active { color: inherit; border-bottom-color: #c8f25a; }
+.player-tabs button:focus-visible { outline: 2px solid #c8f25a; outline-offset: -2px; }
+#player-body > .management-panel.is-tab-off { display: none; }
