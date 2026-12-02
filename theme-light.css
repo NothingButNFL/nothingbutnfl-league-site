@@ -1174,3 +1174,13 @@ html[data-theme="light"] .player-statline-chip span { color: rgba(18, 18, 19, 0.
 html[data-theme="light"] .player-bio-card { border-top-color: rgba(18, 18, 19, 0.168); border-right-color: rgba(18, 18, 19, 0.168); border-bottom-color: rgba(18, 18, 19, 0.168); border-left-color: rgba(18, 18, 19, 0.168); }
 html[data-theme="light"] .player-bio-item { border-right-color: rgba(18, 18, 19, 0.112); border-bottom-color: rgba(18, 18, 19, 0.112); }
 html[data-theme="light"] #player-stats + .player-section-title { border-top-color: rgba(18, 18, 19, 0.140); }
+html[data-theme="light"] .season-picker { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #f1f2f4; }
+html[data-theme="light"] .cap-overview { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
+html[data-theme="light"] .cap-overview .cap-stat { border-right-color: #dcdddf !important; }
+@media (max-width: 1200px) {
+  html[data-theme="light"] .cap-overview .cap-stat { border-bottom-color: #dcdddf !important; }
+}
+@media (max-width: 760px) {
+  html[data-theme="light"] .salary-table tbody tr.is-open > td { border-top-color: #dcdddf; }
+  html[data-theme="light"] .salary-expand { border-top-color: #c8cacd; border-right-color: #c8cacd; border-bottom-color: #c8cacd; border-left-color: #c8cacd; background-color: #f1f2f4; }
+}

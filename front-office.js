@@ -229,7 +229,7 @@ function tradeBadge() {
 
 function openTeamTab(id) {
   activeTab = ["draft-picks", "player-hub", "depth-chart", "multi-year", ...teamActionIds].includes(id) ? id : "salary";
-  if (activeTab === "salary") activeSeason = Number(id);
+  if (activeTab === "salary" && id !== "salary") activeSeason = Number(id);
   renderFrontOffice();
 }
 
@@ -260,13 +260,12 @@ function renderSeasonTabs() {
   const tabs = document.querySelector("#season-tabs");
   tabs.replaceChildren();
   document.querySelector("#team-actions-menu")?.remove();
-  const tabItems = [{ id: "depth-chart", label: "DEPTH CHART" }, { id: "multi-year", label: "MULTI-YEAR" }, ...seasons.map((year) => ({ id: String(year), label: String(year) })), {
+  // One Salaries tab with a season picker beside it, instead of a tab for every season.
+  const tabItems = [{ id: "salary", label: "SALARIES" }, { id: "multi-year", label: "MULTI-YEAR" }, { id: "depth-chart", label: "DEPTH CHART" }, {
     id: "draft-picks",
     label: "DRAFT PICKS"
   }, { id: "player-hub", label: "PLAYER HUB" }, { id: "actions", label: "TEAM ACTIONS" }];
-  const isActive = (id) => seasons.some((year) => String(year) === id)
-    ? activeTab === "salary" && Number(id) === activeSeason
-    : id === "actions" ? teamActionIds.includes(activeTab) : activeTab === id;
+  const isActive = (id) => id === "actions" ? teamActionIds.includes(activeTab) : activeTab === id;
   for (const { id, label } of tabItems) {
     const tab = document.createElement("button");
     tab.type = "button";
@@ -299,8 +298,8 @@ function renderSeasonTabs() {
     } else {
       tab.setAttribute("aria-controls", tabPanelFor(id));
       tab.textContent = label;
-      // Red badge on the current season's tab when another team is trying to sign one of our practice squad players.
-      if (id === String(currentLeagueYear())) {
+      // Red badge on the Salaries tab when another team is trying to sign one of our practice squad players.
+      if (id === "salary") {
         const waiting = pendingPsOffers(officeData).filter((o) => o.fromTeam === activeTeamId).length;
         if (waiting) {
           tab.classList.add("season-tab-with-badge"); // sits beside the year like the Team Actions trade badge
@@ -329,7 +328,21 @@ function renderSeasonTabs() {
       openTeamTab(nextTab.id);
       document.querySelector(`#season-tab-${nextTab.id}`).focus();
     });
-    tabs.append(tab);
+    if (id === "salary") {
+      const wrap = document.createElement("span");
+      wrap.className = "season-tab-group";
+      const pick = document.createElement("select");
+      pick.className = "season-picker";
+      pick.id = "season-picker";
+      pick.setAttribute("aria-label", "Salary season");
+      for (const year of seasons) pick.append(new Option(`${year}${year === currentLeagueYear() ? " · current" : ""}`, String(year)));
+      pick.value = String(activeSeason);
+      pick.addEventListener("change", () => openTeamTab(pick.value));
+      wrap.append(tab, pick);
+      tabs.append(wrap);
+    } else {
+      tabs.append(tab);
+    }
   }
 
   const menu = document.createElement("div");
@@ -469,13 +482,13 @@ function updateCapOverview() {
     roomCard.classList.toggle("is-under", figures.remaining > 0);
   }
   document.querySelector("#salary-season-heading").textContent = String(activeSeason);
+  const picker = document.querySelector("#season-picker");
+  if (picker) picker.value = String(activeSeason);
   document.querySelector("#salary-import-season").textContent = String(activeSeason);
   document.querySelector("#salary-import-button-season").textContent = String(activeSeason);
   document.querySelector("#salary-panel-index").textContent = `${String(activeSeason - firstSeason + 1).padStart(2, "0")} / CONTRACTS`;
   document.querySelectorAll(".season-tab").forEach((tab) => {
     const active = tab.id === "season-tab-actions" ? teamActionIds.includes(activeTab)
-      : activeTab === "salary"
-      ? Number(tab.textContent) === activeSeason
       : tab.id === `season-tab-${activeTab}`;
     tab.classList.toggle("is-active", active);
     tab.setAttribute("aria-selected", String(active));
@@ -811,6 +824,13 @@ function renderSalaryRows() {
     row.dataset.playerId = player.id;
     const nameCell = row.insertCell();
     nameCell.dataset.label = "Player name";
+    const expand = document.createElement("button");
+    expand.type = "button";
+    expand.className = "salary-expand";
+    expand.textContent = "▾";
+    expand.setAttribute("aria-expanded", "false");
+    expand.setAttribute("aria-label", `More for ${player.name}`);
+    nameCell.classList.add("salary-name-cell");
     // The name links to the player's profile (rename the player there).
     const nameLink = document.createElement("a");
     nameLink.className = "player-name-link";
@@ -883,6 +903,7 @@ function renderSalaryRows() {
       }
       nameCell.append(mark);
     }
+    nameCell.append(expand);
     const positionCell = row.insertCell();
     positionCell.dataset.label = "Position";
     positionCell.append(textInput(entry.position, `${player.name} position for ${activeSeason}`, "position", "text", { maxLength: 8 }));
@@ -1715,6 +1736,34 @@ document.title = `${currentTeam.name} Salary Sheet — Nothing But NFL`;
 }
 document.querySelector("#team-heading-name").textContent = currentTeam.name;
 document.querySelector("#selected-team-name").textContent = `${currentTeam.name} (${currentTeam.id})`;
+// Team colors on the salary sheet header.
+{
+  const colors = typeof teamThemePalettes !== "undefined" ? teamThemePalettes[currentTeam.id] : null;
+  const bar = document.querySelector(".workspace-toolbar");
+  if (colors && bar) { bar.classList.add("has-team-colors"); bar.style.setProperty("--team-base", colors[0]); bar.style.setProperty("--team-accent", colors[1]); }
+}
+// "Edit roster" shows the add-player form and the spreadsheet paste.
+{
+  const toggle = document.querySelector("#roster-edit-toggle");
+  const editor = document.querySelector("#roster-editor");
+  toggle?.addEventListener("click", () => {
+    editor.hidden = !editor.hidden;
+    toggle.setAttribute("aria-expanded", String(!editor.hidden));
+    toggle.classList.toggle("is-active", !editor.hidden);
+    toggle.firstChild.textContent = editor.hidden ? "Edit roster " : "Done editing ";
+    toggle.lastElementChild.textContent = editor.hidden ? "+" : "✓";
+    if (!editor.hidden) editor.querySelector("input[name=name]")?.focus();
+  });
+}
+// Phones: each salary row shows name, position and cap hit; tap ▾ for the rest.
+document.querySelector("#salary-rows")?.addEventListener("click", (event) => {
+  const button = event.target.closest(".salary-expand");
+  if (!button) return;
+  const row = button.closest("tr");
+  row.classList.toggle("is-open");
+  button.setAttribute("aria-expanded", String(row.classList.contains("is-open")));
+  button.textContent = row.classList.contains("is-open") ? "▴" : "▾";
+});
 const teamLogo = document.querySelector("#team-page-logo");
 teamLogo.src = `https://a.espncdn.com/i/teamlogos/nfl/500/${currentTeam.logo}.png`;
 teamLogo.alt = `${currentTeam.name} logo`;

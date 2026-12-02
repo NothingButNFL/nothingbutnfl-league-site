@@ -587,3 +587,13 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ov
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ea-card img { background-color: rgb(var(--tm-e9ecef)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .dc-spec-slot[aria-pressed="true"] { color: rgb(var(--tm-0a2140)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .record-nfl { background-color: rgb(var(--tm-013369) / 0.9); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .season-picker { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-071a33)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .cap-overview { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .cap-overview .cap-stat { border-right-color: rgb(var(--tm-31527a)) !important; }
+@media (max-width: 1200px) {
+  html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .cap-overview .cap-stat { border-bottom-color: rgb(var(--tm-31527a)) !important; }
+}
+@media (max-width: 760px) {
+  html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .salary-table tbody tr.is-open > td { border-top-color: rgb(var(--tm-31527a)); }
+  html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .salary-expand { border-top-color: rgb(var(--tm-54749b)); border-right-color: rgb(var(--tm-54749b)); border-bottom-color: rgb(var(--tm-54749b)); border-left-color: rgb(var(--tm-54749b)); background-color: rgb(var(--tm-071a33)); }
+}
