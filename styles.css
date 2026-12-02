@@ -4060,4 +4060,60 @@ main .dc-spec-table td.is-up { color: #7fd19b; font-weight: 700; } main .dc-spec
 .fao-group, .trade-offer, .trade-offer-side, .award-stats-fields, .stats-leader-card, .contracts-total, .stats-table-wrap,
 .contracts-fifth-year, .psm-team-select, .fa-offer, .leaders-section, .conference-card, .leader-card, .recent-card, .key-date-stamp,
 .media-card, .sched-game, .sb-latest, .sb-mvp-fields, .tb-card { border-radius: 6px; }
-.md-gotw, .md-board, .md-slate, .md-slate-pane, .recent-card, .stats-table-wrap, .stats-leader-card, .media-card, .tb-card, .conference-card, .leader-card, .sb-latest { overflow: hidden; }
+.md-gotw, .md-board, .md-slate, .md-slate-pane, .recent-card, .stats-leader-card, .media-card, .tb-card, .conference-card, .leader-card, .sb-latest { overflow: hidden; }
+
+/* ---------- Phone layout pass ---------- */
+@media (max-width: 760px) {
+  /* Nothing may push the page wider than the screen. */
+  .rsa-card, .rsa-body, .fao-group, .fao-groups > *, .msf-layout > *, .management-panel, .management-form > * { min-width: 0; }
+  .fao-groups, .msf-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .fao-contract { display: block; max-width: 100%; overflow-x: auto; }
+  .fa-offer-terms, .fa-offer-notes-text, .fa-offer-meta { overflow-wrap: anywhere; }
+  .table-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .inj-add-form { grid-template-columns: 1fr 1fr !important; }
+  .inj-add-form > * { grid-column: auto !important; }
+  .inj-add-form .inj-notes-field, .inj-add-form .add-button, .inj-add-form label:first-child { grid-column: 1 / -1 !important; }
+  .ir-ready { grid-template-columns: minmax(0, 1fr); }
+
+  /* Page titles: big enough to read, small enough to leave room for the page. */
+  .team-page-intro h1, .front-office-heading h2, .section-heading-row h2 { font-size: clamp(28px, 8.4vw, 38px) !important; line-height: 1.05; letter-spacing: -.03em; }
+  .section-subtitle, .team-page-subtitle { font-size: 13px; }
+  .front-office-section { padding-top: 34px; padding-bottom: 48px; }
+  .data-mode { display: none; }
+
+  /* Comfortable tap targets. */
+  .workspace-button, .button, .season-tab, .su-tabs a, .su-tabs button { min-height: 40px; }
+  select, input[type="text"], input[type="number"], input[type="search"], input[type="date"], input:not([type]) { font-size: 16px; } /* stops iPhone zooming into fields */
+  .management-table td input, .salary-table td input { font-size: 14px; }
+
+  /* Toolbars and filters stack neatly. */
+  .contracts-toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .contracts-toolbar > label, .contracts-toolbar > .contracts-total { min-width: 0; }
+  .contracts-toolbar > button, .contracts-toolbar > .workspace-button { grid-column: 1 / -1; width: 100%; }
+  .workspace-toolbar .data-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .workspace-toolbar .data-actions .reset-button { grid-column: 1 / -1; }
+
+  /* Sideways-scrolling tables show that there's more to the right. */
+  .management-table-wrap, .stats-table-wrap, .table-scroll { background:
+      linear-gradient(to right, transparent 85%, rgba(0,0,0,.28)) right / 30px 100% no-repeat local,
+      linear-gradient(to left, transparent 85%, rgba(0,0,0,.28)) right / 30px 100% no-repeat scroll; }
+}
+.stats-table-wrap { max-width: 100%; overflow-x: auto; }
+@media (max-width: 760px) {
+  .dk-own, .dk-own-fields, .dk-own > * { min-width: 0; max-width: 100%; }
+  .dk-own-fields { grid-template-columns: minmax(0, 1fr) !important; }
+  .dk-own strong { white-space: normal; }
+}
+@media (max-width: 760px) {
+  .contracts-toolbar input:not([type="checkbox"]):not([type="radio"]), .contracts-toolbar select { width: 100%; min-width: 0; }
+  .contracts-toolbar .career-active { grid-column: 1 / -1; white-space: normal; }
+}
+@media (max-width: 760px) {
+  .section-heading-row { flex-direction: column; align-items: stretch; gap: 12px; text-align: left; }
+  .section-heading-row > div { width: 100%; text-align: left; }
+  .section-heading-row h2, .section-heading-row .section-kicker { text-align: left; justify-content: flex-start; margin-left: 0; }
+  .tab-list, .stats-section .tab-list { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tab-list::-webkit-scrollbar { display: none; }
+  .tab-list > * { flex: 0 0 auto; }
+}
+@media (max-width: 760px) { .standings-toolbar { flex-direction: column; align-items: stretch; gap: 8px; } .standings-toolbar .tab-list { min-width: 0; max-width: 100%; } }

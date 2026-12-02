@@ -1186,3 +1186,6 @@ html[data-theme="espn"] .cap-overview .cap-stat { border-right-color: #dcdddf !i
   html[data-theme="espn"] .salary-table tbody tr.is-open > td { border-top-color: #dcdddf; }
   html[data-theme="espn"] .salary-expand { border-top-color: #c8cacd; border-right-color: #c8cacd; border-bottom-color: #c8cacd; border-left-color: #c8cacd; background-color: #edeef0; }
 }
+@media (max-width: 760px) {
+  html[data-theme="espn"] .management-table-wrap, html[data-theme="espn"] .stats-table-wrap, html[data-theme="espn"] .table-scroll { background-image: linear-gradient(to right, transparent 85%, rgba(0, 0, 0, 0.070)), linear-gradient(to left, transparent 85%, rgba(0, 0, 0, 0.070)); }
+}
