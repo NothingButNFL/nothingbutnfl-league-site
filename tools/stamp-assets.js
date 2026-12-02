@@ -12,6 +12,12 @@ const adminPath = path.join(site, "sample-admin.js");
 let admin = fs.readFileSync(adminPath, "utf8");
 admin = admin.replace(/load\("(sample-league|sample-midseason|nfl-experience)\.js(\?v=\w+)?"\)/g, (_, name) => `load("${name}.js?v=${hash(`${name}.js`)}")`);
 fs.writeFileSync(adminPath, admin);
+// nfl-career-fill.js downloads the NFL data files the same way.
+const fillPath = path.join(site, "nfl-career-fill.js");
+if (fs.existsSync(fillPath)) {
+  const fill = fs.readFileSync(fillPath, "utf8").replace(/load\("(nfl-experience|nfl-careers)\.js(\?v=\w+)?"\)/g, (_, name) => `load("${name}.js?v=${hash(`${name}.js`)}")`);
+  fs.writeFileSync(fillPath, fill);
+}
 
 let pages = 0;
 for (const page of fs.readdirSync(site).filter((f) => f.endsWith(".html"))) {

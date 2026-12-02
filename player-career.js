@@ -6,6 +6,27 @@
 // and save().
 const pcLastPastSeason = () => currentLeagueYear() - 1;
 let pcEditing = null; // { year, category } being edited
+let pcFilling = false;
+
+// Fills in his NFL career the first time his profile is opened (nfl-career-fill.js), then redraws.
+function pcAutoFill(entry, { force = false } = {}) {
+  if (pcFilling || !canSave || entry.source === "prospect" || typeof ncfReady !== "function") return;
+  if (!force && entry.player.profile?.careerFilled) return;
+  pcFilling = true;
+  ncfReady().then(() => {
+    const position = seasonEntry(entry.player, currentLeagueYear())?.position || entry.player.position || "";
+    const result = ncfFillPlayer(officeData, entry.player, entry.teamId, position, { force });
+    pcFilling = false;
+    if (!result.found) {
+      if (force) statusEl.textContent = `${entry.player.name} isn't in the NFL stats (1999–${ncfLastSeason()}), so there was nothing to fill in.`;
+      return;
+    }
+    save(result.added
+      ? `Filled in ${result.added} NFL season${result.added === 1 ? "" : "s"} from NFL stats${result.years ? ` (${result.years[0]}–${result.years[1]})` : ""}. Edit any season to correct it.`
+      : force ? "Every NFL season is already filled in. Seasons you edited were left alone." : "");
+    renderPlayerCareer(entry);
+  }).catch((error) => { pcFilling = false; if (force) statusEl.textContent = `${error.message}.`; });
+}
 
 // The player's row in a season's table, by name (and team when two players share the name).
 function pcRowIndex(table, name) {
@@ -66,15 +87,22 @@ function renderPlayerCareer(entry) {
   box.replaceChildren();
 
   const head = pcEl("div", "pc-head");
-  head.append(pcEl("span", "pc-hint", canSave ? `Seasons up to ${last} can be added, edited and removed here. League seasons come from Season Stats.` : ""));
+  head.append(pcEl("span", "pc-hint", canSave ? `Seasons up to ${last} are filled in from NFL stats (regular season, 1999 on). Edit, add or remove any of them here; league seasons come from Season Stats.` : ""));
+  const buttons = pcEl("div", "pc-head-actions");
+  const fillBtn = pcEl("button", "workspace-button", "Fill missing seasons");
+  fillBtn.type = "button";
+  fillBtn.title = "Adds any NFL season he's missing. Seasons already here, including ones you corrected, aren't changed.";
+  fillBtn.hidden = !canSave || entry.source === "prospect";
+  fillBtn.addEventListener("click", () => pcAutoFill(entry, { force: true }));
   const addBtn = pcEl("button", "workspace-button", `Add a season (up to ${last})`);
   addBtn.type = "button";
   addBtn.hidden = !canSave;
-  head.append(addBtn);
+  buttons.append(fillBtn, addBtn);
+  head.append(buttons);
   box.append(head);
 
   const cats = Object.keys(crCats).filter((c) => career[c]);
-  if (!cats.length) box.append(pcEl("p", "empty-state", `No career stats yet. Add the seasons he played up to ${last}, and league seasons are added from Season Stats as they're played.`));
+  if (!cats.length) box.append(pcEl("p", "empty-state", pcFilling ? "Filling in his NFL career…" : `No career stats yet. Add the seasons he played up to ${last}, and league seasons are added from Season Stats as they're played.`));
   for (const category of cats) {
     const { totals, seasons } = career[category];
     const spec = crSpec[category];
@@ -128,6 +156,7 @@ function renderPlayerCareer(entry) {
   box.append(form);
   addBtn.addEventListener("click", () => pcOpenForm(entry, null));
   if (pcEditing) pcOpenForm(entry, pcEditing);
+  pcAutoFill(entry);
 }
 
 function pcOpenForm(entry, preset) {

@@ -1353,7 +1353,8 @@ function validGames(games) {
 }
 
 // ---- Player profiles ----
-// player.profile = { positions, college, draftYear, draftRound, draftPick, height, weight, photoUrl, retired, retiredYear, notes, maddenId }
+// player.profile = { positions, college, draftYear, draftRound, draftPick, height, weight, photoUrl, retired, retiredYear, notes, maddenId,
+//   careerFilled (his NFL career before the league was filled in from nfl-careers.js; nfl-career-fill.js) }
 // maddenId: the player's id on EA's Madden ratings site (filled in by Admin › Player Details › Madden ratings, or by hand).
 const profileTextLimits = { positions: 40, college: 80, height: 10, photoUrl: 500, notes: 1000, maddenId: 20 };
 
@@ -1371,6 +1372,7 @@ function validPlayerProfile(profile) {
     const value = profile[field];
     if (value !== undefined && value !== null && !isIntegerInRange(value, min, max)) return false;
   }
+  if (profile.careerFilled !== undefined && typeof profile.careerFilled !== "boolean") return false;
   return profile.retired === undefined || typeof profile.retired === "boolean";
 }
 

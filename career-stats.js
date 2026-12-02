@@ -217,6 +217,25 @@ crEditBtn.addEventListener("click", () => {
   crEditBtn.setAttribute("aria-pressed", String(!editor.hidden));
   crEditBtn.textContent = editor.hidden ? "Manage seasons" : "Done";
 });
+// Fill NFL careers: every current player's seasons before the league, from NFL stats (nfl-career-fill.js).
+const crFillBtn = document.querySelector("#career-fill");
+crFillBtn.hidden = !crCanSave;
+crFillBtn.textContent = `Fill NFL careers (to ${crLiveSeason(crData) - 1})`;
+crFillBtn.addEventListener("click", async () => {
+  if (!crCanSave) return;
+  crFillBtn.disabled = true;
+  crStatus.textContent = "Filling in NFL careers…";
+  try {
+    await ncfReady();
+    try { crData = readStoredOffice() || crData; } catch { /* keep */ }
+    const { players, seasons } = ncfFillEveryone(crData);
+    crSave(players ? `Filled in ${seasons.toLocaleString("en-US")} NFL seasons for ${players.toLocaleString("en-US")} players. Correct any of them on the player's Career Stats tab.`
+      : "Every current player's NFL career is already filled in.");
+  } catch (error) {
+    crStatus.textContent = `${error.message}.`;
+  }
+  crFillBtn.disabled = false;
+});
 crSearch.addEventListener("input", crRender);
 crActive.addEventListener("change", crRender);
 window.addEventListener("storage", (event) => {
