@@ -8,7 +8,8 @@ const pcLastPastSeason = () => currentLeagueYear() - 1;
 let pcEditing = null; // { year, category } being edited
 let pcFilling = false;
 
-// Fills in his NFL career the first time his profile is opened (nfl-career-fill.js), then redraws.
+// "Fill missing seasons": adds his NFL seasons before the league from NFL stats (nfl-career-fill.js), then redraws.
+// Only when the button is pressed; seasons already there, including corrected ones, aren't changed.
 function pcAutoFill(entry, { force = false } = {}) {
   if (pcFilling || !canSave || entry.source === "prospect" || typeof ncfReady !== "function") return;
   if (!force && entry.player.profile?.careerFilled) return;
@@ -87,7 +88,7 @@ function renderPlayerCareer(entry) {
   box.replaceChildren();
 
   const head = pcEl("div", "pc-head");
-  head.append(pcEl("span", "pc-hint", canSave ? `Seasons up to ${last} are filled in from NFL stats (regular season, 1999 on). Edit, add or remove any of them here; league seasons come from Season Stats.` : ""));
+  head.append(pcEl("span", "pc-hint", canSave ? `Press Fill missing seasons to add his NFL seasons up to ${last} from NFL stats (regular season, 1999 on). Edit, add or remove any season here; league seasons come from Season Stats.` : ""));
   const buttons = pcEl("div", "pc-head-actions");
   const fillBtn = pcEl("button", "workspace-button", "Fill missing seasons");
   fillBtn.type = "button";
@@ -102,7 +103,7 @@ function renderPlayerCareer(entry) {
   box.append(head);
 
   const cats = Object.keys(crCats).filter((c) => career[c]);
-  if (!cats.length) box.append(pcEl("p", "empty-state", pcFilling ? "Filling in his NFL career…" : `No career stats yet. Add the seasons he played up to ${last}, and league seasons are added from Season Stats as they're played.`));
+  if (!cats.length) box.append(pcEl("p", "empty-state", pcFilling ? "Filling in his NFL career…" : `No career stats yet. Press Fill missing seasons to add his NFL seasons up to ${last}, or add them by hand. League seasons are added from Season Stats as they're played.`));
   for (const category of cats) {
     const { totals, seasons } = career[category];
     const spec = crSpec[category];
@@ -156,7 +157,6 @@ function renderPlayerCareer(entry) {
   box.append(form);
   addBtn.addEventListener("click", () => pcOpenForm(entry, null));
   if (pcEditing) pcOpenForm(entry, pcEditing);
-  pcAutoFill(entry);
 }
 
 function pcOpenForm(entry, preset) {
