@@ -444,9 +444,10 @@ function renderStatsPanel(entry) {
   if (!found) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
-    empty.textContent = "No stats for this player yet.";
+    empty.textContent = "No stats for this player this season yet.";
     box.append(empty);
   }
+  if (typeof renderPlayerCareer === "function") renderPlayerCareer(entry);
 }
 
 // ---------- game log ----------

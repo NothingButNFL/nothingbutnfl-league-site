@@ -3932,3 +3932,16 @@ main .dc-spec-table td.is-up { color: #7fd19b; font-weight: 700; } main .dc-spec
 .player-tabs button.is-active { color: inherit; border-bottom-color: #c8f25a; }
 .player-tabs button:focus-visible { outline: 2px solid #c8f25a; outline-offset: -2px; }
 #player-body > .management-panel.is-tab-off { display: none; }
+.pc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 26px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 8px; }
+.pc-cat { margin: 14px 0 6px; color: var(--muted); font: 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.pc-table tfoot td { font-weight: 800; border-top: 2px solid rgba(255,255,255,.25); }
+.pc-actions { white-space: nowrap; text-align: right; }
+.pc-link { border: 0; background: none; color: #c8f25a; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; padding: 2px 6px; }
+.pc-link.is-danger { color: #ff7a7a; }
+.pc-from { color: var(--muted); font-size: 11px; }
+.pc-form { margin-top: 16px; padding: 16px; border: 1px solid rgba(200,242,90,.35); border-radius: 10px; background: rgba(200,242,90,.04); }
+.pc-form-title { margin: 0 0 10px; font-weight: 800; }
+.pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.pc-grid label { display: grid; gap: 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pc-grid input, .pc-grid select { width: 100%; }
+.pc-form-actions { display: flex; gap: 8px; }

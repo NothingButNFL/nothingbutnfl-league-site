@@ -10,10 +10,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=c2e9e779">
-    <link rel="stylesheet" href="theme-light.css?v=3110c2f3">
+    <link rel="stylesheet" href="styles.css?v=be01e7f7">
+    <link rel="stylesheet" href="theme-light.css?v=47996bcd">
     <link rel="stylesheet" href="theme-gray.css?v=b358244c">
-    <link rel="stylesheet" href="theme-espn.css?v=0004d54b">
+    <link rel="stylesheet" href="theme-espn.css?v=03f3eceb">
     <link rel="stylesheet" href="theme-team.css?v=d4f6704c">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
@@ -48,7 +48,9 @@
     <script src="nfl-experience.js?v=fa36c2d5" defer></script>
     <script src="stat-totals.js?v=2b4c4d39" defer></script>
     <script src="combine-data.js?v=a605b3cf" defer></script>
-    <script src="player.js?v=1782a3c1" defer></script>
+    <script src="career-core.js?v=c46fd854" defer></script>
+    <script src="player-career.js?v=501f7d82" defer></script>
+    <script src="player.js?v=2120246e" defer></script>
     <script src="player-tabs.js?v=b9f6c50a" defer></script>
   </head>
   <body class="admin-page player-page">
@@ -216,10 +218,11 @@
 
             <div class="management-panel" id="ppanel-stats" data-tab="stats" role="tabpanel" aria-labelledby="ptab-stats">
               <div class="panel-heading">
-                <div><span class="panel-index">05 / STATS</span><h3>Season stats</h3></div>
-                <p>From the <a href="stats.html">Season Stats page</a>.</p>
+                <div><span class="panel-index">05 / STATS</span><h3>Stats</h3></div>
+                <p>This season from the <a href="stats.html">Season Stats page</a>. Career below: fill in seasons he played before the league, and they count on <a href="career-stats.html">Career Stats</a> too.</p>
               </div>
               <div id="player-stats"></div>
+              <div id="player-career"></div>
             </div>
 
             <div class="management-panel" id="ppanel-games" data-tab="games" role="tabpanel" aria-labelledby="ptab-games">
