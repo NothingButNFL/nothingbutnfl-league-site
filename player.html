@@ -10,10 +10,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=0facd651">
-    <link rel="stylesheet" href="theme-light.css?v=5d1f55af">
+    <link rel="stylesheet" href="styles.css?v=5279a2cf">
+    <link rel="stylesheet" href="theme-light.css?v=d8e1dd3d">
     <link rel="stylesheet" href="theme-gray.css?v=b358244c">
-    <link rel="stylesheet" href="theme-espn.css?v=5b76afe2">
+    <link rel="stylesheet" href="theme-espn.css?v=181fc45c">
     <link rel="stylesheet" href="theme-team.css?v=fc22e46f">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
@@ -51,8 +51,8 @@
     <script src="career-core.js?v=c46fd854" defer></script>
     <script src="nfl-career-fill.js?v=2ed0a775" defer></script>
     <script src="player-career.js?v=5b2095b3" defer></script>
-    <script src="player.js?v=93081712" defer></script>
-    <script src="player-tabs.js?v=b9f6c50a" defer></script>
+    <script src="player.js?v=2c1f3baa" defer></script>
+    <script src="player-tabs.js?v=654cf0ee" defer></script>
   </head>
   <body class="admin-page player-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -167,16 +167,19 @@
               <button type="button" role="tab" id="ptab-earnings" data-tab="earnings" aria-selected="false">Earnings</button>
               <button type="button" role="tab" id="ptab-overall" data-tab="overall" aria-selected="false">Overall</button>
               <button type="button" role="tab" id="ptab-stats" data-tab="stats" aria-selected="false">Stats</button>
-              <button type="button" role="tab" id="ptab-career" data-tab="career" aria-selected="false">Career Stats</button>
               <button type="button" role="tab" id="ptab-games" data-tab="games" aria-selected="false">Game Log</button>
               <button type="button" role="tab" id="ptab-history" data-tab="history" aria-selected="false">Transactions</button>
             </nav>
             <div class="management-panel" id="ppanel-bio" data-tab="bio" role="tabpanel" aria-labelledby="ptab-bio">
               <div class="panel-heading">
                 <div><span class="panel-index">01 / BIO</span><h3>Player bio</h3></div>
-                <button class="workspace-button" id="player-fill" type="button">Fill blanks from NFL data</button>
+                <div class="player-bio-actions">
+                  <button class="workspace-button" id="player-fill" type="button" hidden>Fill blanks from NFL data</button>
+                  <button class="workspace-button" id="player-bio-edit" type="button" aria-expanded="false">Edit bio</button>
+                </div>
               </div>
-              <form class="player-bio" id="player-bio" autocomplete="off">
+              <dl class="player-bio-card" id="player-bio-card"></dl>
+              <form class="player-bio" id="player-bio" autocomplete="off" hidden>
                 <label>Name (Last, First)<input name="name" maxlength="70" required class="is-caps"></label>
                 <label>Positions<input name="positions" maxlength="40" placeholder="e.g. QB or CB / S"></label>
                 <label>Date of Birth<input name="birthDate" type="date"></label>
@@ -229,19 +232,15 @@
 
             <div class="management-panel" id="ppanel-stats" data-tab="stats" role="tabpanel" aria-labelledby="ptab-stats">
               <div class="panel-heading">
-                <div><span class="panel-index">06 / STATS</span><h3>Season stats</h3></div>
-                <p>From the <a href="stats.html">Season Stats page</a>.</p>
+                <div><span class="panel-index">06 / STATS</span><h3>Stats</h3></div>
+                <p>This season from the <a href="stats.html">Season Stats page</a>, then his career season by season from the <a href="career-stats.html">Career Stats</a> record book. Fill in his NFL seasons before the league with <b>Fill missing seasons</b> and correct any of them here.</p>
               </div>
+              <h4 class="player-section-title">This season</h4>
               <div id="player-stats"></div>
-            </div>
-
-            <div class="management-panel" id="ppanel-career" data-tab="career" role="tabpanel" aria-labelledby="ptab-career">
-              <div class="panel-heading">
-                <div><span class="panel-index">07 / CAREER</span><h3>Career stats</h3></div>
-                <p>Every season in the <a href="career-stats.html">Career Stats</a> record book, plus this season as it's played. Fill in his NFL seasons before the league from NFL stats with <b>Fill missing seasons</b>, and correct any of them here. They count on Career Stats too.</p>
-              </div>
+              <h4 class="player-section-title">Career</h4>
               <div id="player-career"></div>
             </div>
+
 
             <div class="management-panel" id="ppanel-games" data-tab="games" role="tabpanel" aria-labelledby="ptab-games">
               <div class="panel-heading">

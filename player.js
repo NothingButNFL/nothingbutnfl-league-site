@@ -165,7 +165,124 @@ function renderHero(entry) {
     avatar.classList.add("is-retired");
   }
   heroEl.append(avatar, text);
+  const strip = heroStatStrip(entry, ovr);
+  if (strip) heroEl.append(strip);
+  // Team colors behind the header.
+  const intro = document.querySelector(".player-intro");
+  const colors = teamId && typeof teamThemePalettes !== "undefined" ? teamThemePalettes[teamId] : null;
+  intro.classList.toggle("has-team-colors", Boolean(colors));
+  if (colors) { intro.style.setProperty("--team-base", colors[0]); intro.style.setProperty("--team-accent", colors[1]); }
+  else { intro.style.removeProperty("--team-base"); intro.style.removeProperty("--team-accent"); }
   document.title = `${player.name} — Nothing But NFL`;
+}
+
+// The header's stat line: this season's main numbers for his position (from Season Stats), plus his overall.
+function heroStatStrip(entry, ovr) {
+  if (entry.source === "prospect" || typeof careerForPlayer !== "function") return null;
+  const year = String(currentLeagueYear());
+  const career = careerForPlayer(officeData, entry.player.name);
+  const season = (cat) => career[cat]?.seasons.filter((l) => String(l.year) === year).reduce((t, l) => {
+    for (const [k, v] of Object.entries(l.t)) if (typeof v === "number") t[k] = (t[k] || 0) + v;
+    return t;
+  }, {}) || null;
+  const pos = String(currentPosition(entry) || "").toUpperCase();
+  const order = /^QB/.test(pos) ? ["passing", "rushing"] : /^(RB|HB|FB)/.test(pos) ? ["rushing", "receiving"] : /^(WR|TE)/.test(pos) ? ["receiving", "rushing"]
+    : /^(K|P)$/.test(pos) ? ["kicking"] : ["defense", "receiving", "rushing", "passing", "kicking"];
+  const fmt = (n, d = 0) => (n === undefined || n === null || !Number.isFinite(n) ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
+  const chips = [];
+  const cat = [...order, "passing", "rushing", "receiving", "defense", "kicking"].find((c) => { const t = season(c); return t && Object.keys(t).length; });
+  if (cat) {
+    const t = season(cat);
+    const sets = {
+      passing: [["Pass Yds", fmt(t.yds)], ["TD", fmt(t.td)], ["INT", fmt(t.int)], ["Cmp%", t.att ? fmt((t.cmp / t.att) * 100, 1) : "—"]],
+      rushing: [["Rush Yds", fmt(t.yds)], ["TD", fmt(t.td)], ["YPC", t.att ? fmt(t.yds / t.att, 1) : "—"], ["Att", fmt(t.att)]],
+      receiving: [["Rec", fmt(t.rec)], ["Rec Yds", fmt(t.yds)], ["TD", fmt(t.td)], ["Avg", t.rec ? fmt(t.yds / t.rec, 1) : "—"]],
+      defense: [["Tkl", fmt(t.tkl)], ["Sacks", fmt(t.sacks, t.sacks % 1 ? 1 : 0)], ["INT", fmt(t.int)], ["TFL", fmt(t.tfl, t.tfl % 1 ? 1 : 0)]],
+      kicking: [["FG", `${fmt(t.fgm)}/${fmt(t.fga)}`], ["FG%", t.fga ? fmt((t.fgm / t.fga) * 100, 1) : "—"], ["XP", `${fmt(t.xpm)}/${fmt(t.xpa)}`], ["Lng", fmt(t.lng)]],
+    };
+    chips.push(...sets[cat]);
+  }
+  if (ovr !== null && ovr !== undefined) chips.push(["OVR", String(ovr)]);
+  if (!chips.length) return null;
+  const box = document.createElement("div");
+  box.className = "player-statline";
+  const label = document.createElement("span");
+  label.className = "player-statline-label";
+  label.textContent = cat ? `${year} ${crCats[cat]}` : `${year}`;
+  box.append(label);
+  for (const [k, v] of chips) {
+    const chip = document.createElement("div");
+    chip.className = "player-statline-chip";
+    const value = document.createElement("strong");
+    value.textContent = v;
+    const name = document.createElement("span");
+    name.textContent = k;
+    chip.append(value, name);
+    box.append(chip);
+  }
+  return box;
+}
+
+// ---------- bio card (read view) ----------
+const bioCard = document.querySelector("#player-bio-card");
+const bioEditBtn = document.querySelector("#player-bio-edit");
+const fillBtn = document.querySelector("#player-fill");
+function setBioEditing(on) {
+  bioForm.hidden = !on;
+  bioCard.hidden = on;
+  fillBtn.hidden = !on;
+  bioEditBtn.textContent = on ? "Done" : "Edit bio";
+  bioEditBtn.setAttribute("aria-expanded", String(on));
+  bioEditBtn.classList.toggle("button-lime", on);
+}
+bioEditBtn.addEventListener("click", () => {
+  const editing = bioForm.hidden;
+  setBioEditing(editing);
+  if (!editing) { const entry = located(); if (entry) { renderBioCard(entry); renderHero(entry); } }
+});
+function renderBioCard(entry) {
+  const { player } = entry;
+  const profile = shownProfile(entry);
+  const birth = shownBirthDate(entry);
+  const age = birth ? ageFromBirthDate(birth) : playerAge(player);
+  const fmtDate = (iso) => { const d = new Date(`${iso}T12:00:00`); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); };
+  const draft = entry.source === "prospect" && entry.pick ? `${entry.pick.year} · Round ${entry.pick.round}, pick ${entry.pick.pick}`
+    : profile.draftYear ? `${profile.draftYear}${profile.draftRound ? ` · Round ${profile.draftRound}` : ""}${profile.draftPick ? `, pick ${profile.draftPick}` : ""}` : "";
+  const rows = [
+    ["Position", profile.positions || currentPosition(entry) || ""],
+    ["Age", age !== null ? `${age}${birth ? ` (born ${fmtDate(birth)})` : ""}` : ""],
+    ["Height", profile.height || ""],
+    ["Weight", profile.weight ? `${profile.weight} lbs` : ""],
+    ["College", profile.college || ""],
+    ["Draft", draft],
+    ["Experience", player.experience != null ? (player.experience === 0 ? "Rookie" : `${player.experience} accrued ${player.experience === 1 ? "season" : "seasons"}`) : ""],
+    ["Team", entry.teamId && entry.teamId !== freeAgentTeamId ? teamName(entry.teamId) : teamLabel(entry.teamId)],
+    ["Status", profile.retired ? `Retired${profile.retiredYear ? ` (${profile.retiredYear})` : ""}` : "Active"],
+    ["Madden ID", profile.maddenId || ""],
+  ];
+  bioCard.replaceChildren();
+  for (const [k, v] of rows) {
+    const item = document.createElement("div");
+    item.className = "player-bio-item";
+    const dt = document.createElement("dt");
+    dt.textContent = k;
+    const dd = document.createElement("dd");
+    dd.textContent = v || "—";
+    if (!v) dd.classList.add("is-empty");
+    item.append(dt, dd);
+    bioCard.append(item);
+  }
+  if (profile.notes) {
+    const item = document.createElement("div");
+    item.className = "player-bio-item is-wide";
+    const dt = document.createElement("dt");
+    dt.textContent = "Notes";
+    const dd = document.createElement("dd");
+    dd.textContent = profile.notes;
+    item.append(dt, dd);
+    bioCard.append(item);
+  }
+  bioEditBtn.hidden = !canSave;
 }
 
 // ---------- bio form ----------
@@ -267,6 +384,7 @@ document.querySelector("#photo-remove").addEventListener("click", () => {
   save(`Uploaded photo removed for ${entry.player.name}.`);
   renderHero(entry);
   fillBioForm(entry);
+  renderBioCard(entry);
 });
 
 document.querySelector("#player-fill").addEventListener("click", () => {
@@ -658,6 +776,7 @@ function render() {
   }
   renderHero(entry);
   fillBioForm(entry);
+  renderBioCard(entry);
   renderCombine(entry);
   renderContract(entry);
   renderEarnings(entry);

@@ -6,13 +6,14 @@
   if (!bar) return;
   const tabs = [...bar.querySelectorAll("[data-tab]")];
   const panels = [...document.querySelectorAll("#player-body > .management-panel[data-tab]")];
-  const panelFor = (name) => panels.find((p) => p.dataset.tab === name);
+  const aliases = { career: "stats" }; // the Career Stats tab is now part of Stats
+  const panelFor = (name) => panels.find((p) => p.dataset.tab === (aliases[name] || name));
   const usable = () => tabs.filter((t) => !panelFor(t.dataset.tab)?.hidden);
   let current = null;
 
   function show(name, { focus = false, remember = true } = {}) {
     const open = usable();
-    const tab = open.find((t) => t.dataset.tab === name) || open[0];
+    const tab = open.find((t) => t.dataset.tab === (aliases[name] || name)) || open[0];
     if (!tab) return;
     current = tab.dataset.tab;
     for (const t of tabs) {

@@ -3950,3 +3950,36 @@ main .dc-spec-table td.is-up { color: #7fd19b; font-weight: 700; } main .dc-spec
 .career-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .record-nfl { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: rgba(1, 51, 105, .9); border: 1px solid rgba(255,255,255,.35); color: #fff; font-size: 9px; font-weight: 900; letter-spacing: .06em; vertical-align: middle; }
 .record-nfl { margin-right: 2px; position: relative; top: -2px; }
+
+/* Player profile: team-colored header, stat line, bio card */
+.player-intro { position: relative; overflow: hidden; }
+.player-intro.has-team-colors { background: linear-gradient(110deg, color-mix(in srgb, var(--team-base) 85%, #000) 0%, color-mix(in srgb, var(--team-base) 55%, #071a33) 55%, #071a33 100%); border-bottom: 4px solid var(--team-accent); }
+.player-intro.has-team-colors .player-avatar { box-shadow: 0 0 0 4px var(--team-accent); }
+.player-intro + .front-office-section { padding-top: 26px; }
+.player-intro + .front-office-section .workspace-status:empty { display: none; }
+.player-statline { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; margin-left: auto; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; background: rgba(0,0,0,.25); overflow: hidden; }
+.player-statline-label { writing-mode: vertical-rl; transform: rotate(180deg); padding: 10px 6px; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.65); border-left: 1px solid rgba(255,255,255,.14); }
+.player-statline-chip { display: grid; place-items: center; gap: 2px; min-width: 78px; padding: 12px 14px; border-left: 1px solid rgba(255,255,255,.12); }
+.player-statline-chip:first-of-type { border-left: 0; }
+.player-statline-chip strong { font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+.player-statline-chip span { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.7); }
+.player-bio-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.player-bio-card { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0; margin: 0; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; overflow: hidden; }
+.player-bio-item { padding: 14px 16px; border-right: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08); }
+.player-bio-item.is-wide { grid-column: 1 / -1; }
+.player-bio-item dt { margin: 0 0 4px; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #9fb4cf); }
+.player-bio-item dd { margin: 0; font-size: 16px; font-weight: 700; }
+.player-bio-item dd.is-empty { color: var(--muted, #9fb4cf); font-weight: 500; }
+.player-section-title { margin: 6px 0 10px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #9fb4cf); }
+#player-career { margin-top: 0; }
+#player-stats + .player-section-title { margin-top: 28px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.1); }
+@media (max-width: 760px) { .player-statline { margin-left: 0; width: 100%; } .player-statline-chip { flex: 1; min-width: 60px; padding: 10px 6px; } .player-statline-chip strong { font-size: 18px; } }
+#player-bio[hidden], #player-fill[hidden], #player-bio-edit[hidden], .player-bio-card[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  .player-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .player-tabs::-webkit-scrollbar { display: none; }
+  .player-tabs button { flex: 0 0 auto; padding: 10px 12px; }
+  .player-bio-card { grid-template-columns: 1fr 1fr; }
+  .player-bio-item { padding: 12px; }
+  .player-bio-item dd { font-size: 15px; }
+}
