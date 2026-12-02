@@ -66,7 +66,7 @@ function renderPlayerCareer(entry) {
   box.replaceChildren();
 
   const head = pcEl("div", "pc-head");
-  head.append(pcEl("h4", "player-subhead", "Career"));
+  head.append(pcEl("span", "pc-hint", canSave ? `Seasons up to ${last} can be added, edited and removed here. League seasons come from Season Stats.` : ""));
   const addBtn = pcEl("button", "workspace-button", `Add a season (up to ${last})`);
   addBtn.type = "button";
   addBtn.hidden = !canSave;
@@ -78,7 +78,7 @@ function renderPlayerCareer(entry) {
   for (const category of cats) {
     const { totals, seasons } = career[category];
     const spec = crSpec[category];
-    box.append(pcEl("p", "pc-cat", crCats[category]));
+    box.append(pcEl("h4", "player-subhead", crCats[category]));
     const t = pcEl("table", "management-table player-stat-table pc-table");
     const hr = t.createTHead().insertRow();
     for (const label of ["Season", "Team", ...spec.map((c) => c.label), ""]) hr.append(pcEl("th", "", label));
@@ -87,7 +87,9 @@ function renderPlayerCareer(entry) {
       const tr = body.insertRow();
       const past = Number(line.year) <= last;
       tr.insertCell().textContent = line.year;
-      tr.insertCell().textContent = line.team || "—";
+      const teamCell = tr.insertCell();
+      if (nflTeams.some(({ id }) => id === line.team)) teamCell.append(Object.assign(document.createElement("a"), { href: `team.html?team=${encodeURIComponent(line.team)}`, textContent: line.team }));
+      else teamCell.textContent = line.team || "—";
       for (const c of spec) tr.insertCell().textContent = crFormat(c, line.t[c.key]);
       const act = tr.insertCell();
       act.className = "pc-actions";
@@ -106,11 +108,12 @@ function renderPlayerCareer(entry) {
         act.append(edit, rm);
       } else if (!past) act.append(pcEl("span", "pc-from", "From Season Stats"));
     }
-    if (seasons.length > 1) {
+    {
       const foot = t.createTFoot().insertRow();
       foot.className = "pc-total";
       foot.insertCell().textContent = "Career";
-      foot.insertCell().textContent = `${new Set(seasons.map((s) => s.year)).size} seasons`;
+      const n = new Set(seasons.map((s) => s.year)).size;
+      foot.insertCell().textContent = `${n} season${n === 1 ? "" : "s"}`;
       for (const c of spec) foot.insertCell().textContent = crFormat(c, totals[c.key]);
       foot.insertCell();
     }

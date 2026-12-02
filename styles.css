@@ -3932,7 +3932,8 @@ main .dc-spec-table td.is-up { color: #7fd19b; font-weight: 700; } main .dc-spec
 .player-tabs button.is-active { color: inherit; border-bottom-color: #c8f25a; }
 .player-tabs button:focus-visible { outline: 2px solid #c8f25a; outline-offset: -2px; }
 #player-body > .management-panel.is-tab-off { display: none; }
-.pc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 26px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 8px; }
+.pc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.pc-hint { color: var(--muted); font-size: 13px; }
 .pc-cat { margin: 14px 0 6px; color: var(--muted); font: 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .pc-table tfoot td { font-weight: 800; border-top: 2px solid rgba(255,255,255,.25); }
 .pc-actions { white-space: nowrap; text-align: right; }

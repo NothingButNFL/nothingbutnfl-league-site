@@ -444,10 +444,119 @@ function renderStatsPanel(entry) {
   if (!found) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
-    empty.textContent = "No stats for this player this season yet.";
+    empty.textContent = "No stats for this player yet.";
     box.append(empty);
   }
-  if (typeof renderPlayerCareer === "function") renderPlayerCareer(entry);
+}
+
+// ---------- earnings ----------
+// Cash paid in this league, from the salary sheet: base salary + signing bonus (as prorated on the sheet) + roster bonus.
+// Seasons up to this league year count as earned; later ones are still owed under his contract.
+function renderEarnings(entry) {
+  const panel = document.querySelector("#ppanel-earnings");
+  const box = document.querySelector("#player-earnings");
+  panel.hidden = entry.source === "prospect";
+  box.replaceChildren();
+  if (panel.hidden) return;
+  const empty = (text) => box.append(Object.assign(document.createElement("p"), { className: "empty-state", textContent: text }));
+  if (entry.source !== "sheet") {
+    const contract = playerContract(entry.player);
+    empty(`Earnings are added up from a salary sheet, and this player isn't on one${contract.totalValue ? ` (his contract on Player Contracts is worth ${formatCurrency(contract.totalValue)})` : ""}.`);
+    return;
+  }
+  const { player } = entry;
+  const now = currentLeagueYear();
+  const rows = seasons.filter((year) => isPlayerOnSeason(player, year)).map((year) => {
+    const e = seasonEntry(player, year);
+    const base = e.baseSalary || 0, bonus = e.proratedBonus || 0, roster = e.rosterBonus || 0;
+    return { year, base, bonus, roster, total: base + bonus + roster, status: year < now ? "Earned" : year === now ? "This season" : "Still owed" };
+  }).filter((r) => r.total > 0);
+  if (!rows.length) { empty("No salary on his sheet yet."); return; }
+  const sum = (list) => list.reduce((t, r) => t + r.total, 0);
+  const earned = sum(rows.filter((r) => r.year <= now));
+  const owed = sum(rows.filter((r) => r.year > now));
+  const summary = document.createElement("dl");
+  summary.className = "player-contract-summary";
+  for (const [label, value] of [
+    ["Career earnings", formatCurrency(earned)],
+    [`${now} season`, formatCurrency(rows.find((r) => r.year === now)?.total || 0)],
+    ["Still owed", formatCurrency(owed)],
+    ["Earned + owed", formatCurrency(earned + owed)],
+  ]) {
+    const item = document.createElement("div");
+    item.append(Object.assign(document.createElement("dt"), { textContent: label }), Object.assign(document.createElement("dd"), { textContent: value }));
+    summary.append(item);
+  }
+  const table = document.createElement("table");
+  table.className = "management-table player-cap-table player-earn-table";
+  const head = table.createTHead().insertRow();
+  for (const label of ["SEASON", "BASE SALARY", "SIGNING BONUS", "ROSTER BONUS", "TOTAL", "STATUS"]) {
+    const th = document.createElement("th");
+    th.textContent = label;
+    head.append(th);
+  }
+  const body = table.createTBody();
+  for (const r of rows) {
+    const tr = body.insertRow();
+    tr.insertCell().textContent = String(r.year);
+    for (const v of [r.base, r.bonus, r.roster]) tr.insertCell().textContent = v ? formatCurrency(v) : "—";
+    tr.insertCell().append(Object.assign(document.createElement("strong"), { textContent: formatCurrency(r.total) }));
+    tr.insertCell().textContent = r.status;
+  }
+  const foot = table.createTFoot().insertRow();
+  foot.insertCell().append(Object.assign(document.createElement("strong"), { textContent: "Career" }));
+  for (const key of ["base", "bonus", "roster"]) foot.insertCell().textContent = formatCurrency(rows.filter((r) => r.year <= now).reduce((t, r) => t + r[key], 0));
+  foot.insertCell().append(Object.assign(document.createElement("strong"), { textContent: formatCurrency(earned) }));
+  foot.insertCell().textContent = `through ${now}`;
+  const wrap = document.createElement("div");
+  wrap.className = "management-table-wrap";
+  wrap.append(table);
+  const note = Object.assign(document.createElement("p"), { className: "empty-state", textContent: "Signing bonus is counted the way the salary sheet spreads it over the contract (prorated), so the totals match his cap figures. Money from a team that released or traded him stays with that team's dead cap and isn't counted here." });
+  box.append(summary, Object.assign(document.createElement("h4"), { className: "player-subhead", textContent: "Season by season" }), wrap, note);
+}
+
+// ---------- career stats ----------
+// His league career from the Career Stats record book (career-core.js): one table per category, a row per season and a Career total.
+function renderCareer(entry) {
+  // player-career.js adds editing (seasons before the league) on top of the same tables.
+  if (typeof renderPlayerCareer === "function") { renderPlayerCareer(entry); return; }
+  const box = document.querySelector("#player-career");
+  box.replaceChildren();
+  const career = typeof careerForPlayer === "function" ? careerForPlayer(officeData, entry.player.name) : {};
+  const cats = Object.keys(typeof crCats === "object" ? crCats : {}).filter((c) => career[c]);
+  if (!cats.length) {
+    box.append(Object.assign(document.createElement("p"), { className: "empty-state", textContent: "No career stats for this player yet. They come from Season Stats as the season is played and from past seasons added on Career Stats." }));
+    return;
+  }
+  for (const c of cats) {
+    const spec = crSpec[c];
+    const table = document.createElement("table");
+    table.className = "management-table player-stat-table player-career-table";
+    const head = table.createTHead().insertRow();
+    for (const label of ["SEASON", "TEAM", ...spec.map((x) => x.label.toUpperCase())]) {
+      const th = document.createElement("th");
+      th.textContent = label;
+      head.append(th);
+    }
+    const body = table.createTBody();
+    for (const s of career[c].seasons) {
+      const tr = body.insertRow();
+      tr.insertCell().textContent = s.year;
+      const team = tr.insertCell();
+      if (nflTeams.some(({ id }) => id === s.team)) team.append(Object.assign(document.createElement("a"), { href: `team.html?team=${encodeURIComponent(s.team)}`, textContent: s.team }));
+      else team.textContent = s.team || "—";
+      for (const col of spec) tr.insertCell().textContent = crFormat(col, s.t[col.key]);
+    }
+    const foot = table.createTFoot().insertRow();
+    foot.insertCell().append(Object.assign(document.createElement("strong"), { textContent: "Career" }));
+    const n = career[c].seasons.length;
+    foot.insertCell().textContent = `${n} season${n === 1 ? "" : "s"}`;
+    for (const col of spec) foot.insertCell().append(Object.assign(document.createElement("strong"), { textContent: crFormat(col, career[c].totals[col.key]) }));
+    const wrap = document.createElement("div");
+    wrap.className = "management-table-wrap";
+    wrap.append(table);
+    box.append(Object.assign(document.createElement("h4"), { className: "player-subhead", textContent: crCats[c] }), wrap);
+  }
 }
 
 // ---------- game log ----------
@@ -551,10 +660,12 @@ function render() {
   fillBioForm(entry);
   renderCombine(entry);
   renderContract(entry);
+  renderEarnings(entry);
   const back = document.querySelector(".team-back-link");
   if (entry.source === "prospect") { back.href = "draft.html"; back.lastChild.textContent = " DRAFT"; }
   renderOverall(entry);
   renderStatsPanel(entry);
+  renderCareer(entry);
   renderGames(entry);
   renderTransactions(entry);
 }

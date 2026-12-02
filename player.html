@@ -10,10 +10,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=be01e7f7">
-    <link rel="stylesheet" href="theme-light.css?v=47996bcd">
+    <link rel="stylesheet" href="styles.css?v=1c3f3fb1">
+    <link rel="stylesheet" href="theme-light.css?v=37e6b7e3">
     <link rel="stylesheet" href="theme-gray.css?v=b358244c">
-    <link rel="stylesheet" href="theme-espn.css?v=03f3eceb">
+    <link rel="stylesheet" href="theme-espn.css?v=c6ab577c">
     <link rel="stylesheet" href="theme-team.css?v=d4f6704c">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
@@ -49,8 +49,8 @@
     <script src="stat-totals.js?v=2b4c4d39" defer></script>
     <script src="combine-data.js?v=a605b3cf" defer></script>
     <script src="career-core.js?v=c46fd854" defer></script>
-    <script src="player-career.js?v=501f7d82" defer></script>
-    <script src="player.js?v=2120246e" defer></script>
+    <script src="player-career.js?v=eb3f3b93" defer></script>
+    <script src="player.js?v=93081712" defer></script>
     <script src="player-tabs.js?v=b9f6c50a" defer></script>
   </head>
   <body class="admin-page player-page">
@@ -163,8 +163,10 @@
               <button type="button" role="tab" id="ptab-bio" data-tab="bio" aria-selected="false">Bio</button>
               <button type="button" role="tab" id="ptab-combine" data-tab="combine" aria-selected="false">Combine</button>
               <button type="button" role="tab" id="ptab-contract" data-tab="contract" aria-selected="false">Contract</button>
+              <button type="button" role="tab" id="ptab-earnings" data-tab="earnings" aria-selected="false">Earnings</button>
               <button type="button" role="tab" id="ptab-overall" data-tab="overall" aria-selected="false">Overall</button>
               <button type="button" role="tab" id="ptab-stats" data-tab="stats" aria-selected="false">Stats</button>
+              <button type="button" role="tab" id="ptab-career" data-tab="career" aria-selected="false">Career Stats</button>
               <button type="button" role="tab" id="ptab-games" data-tab="games" aria-selected="false">Game Log</button>
               <button type="button" role="tab" id="ptab-history" data-tab="history" aria-selected="false">Transactions</button>
             </nav>
@@ -208,9 +210,17 @@
               <div id="player-contract"></div>
             </div>
 
+            <div class="management-panel" id="ppanel-earnings" data-tab="earnings" role="tabpanel" aria-labelledby="ptab-earnings">
+              <div class="panel-heading">
+                <div><span class="panel-index">04 / EARNINGS</span><h3>Earnings</h3></div>
+                <p>Money paid in this league, season by season, from his salary sheet.</p>
+              </div>
+              <div id="player-earnings"></div>
+            </div>
+
             <div class="management-panel" data-tab="overall" role="tabpanel" aria-labelledby="ptab-overall" id="player-ovr-panel">
               <div class="panel-heading">
-                <div><span class="panel-index">04 / OVERALL</span><h3>Madden overall</h3></div>
+                <div><span class="panel-index">05 / OVERALL</span><h3>Madden overall</h3></div>
                 <p>Week by week this season. Changes are entered and updates picked on the team sheet's <a id="player-ovr-link" href="team.html">Player Ratings</a> tab.</p>
               </div>
               <div id="player-ovr"></div>
@@ -218,16 +228,23 @@
 
             <div class="management-panel" id="ppanel-stats" data-tab="stats" role="tabpanel" aria-labelledby="ptab-stats">
               <div class="panel-heading">
-                <div><span class="panel-index">05 / STATS</span><h3>Stats</h3></div>
-                <p>This season from the <a href="stats.html">Season Stats page</a>. Career below: fill in seasons he played before the league, and they count on <a href="career-stats.html">Career Stats</a> too.</p>
+                <div><span class="panel-index">06 / STATS</span><h3>Season stats</h3></div>
+                <p>From the <a href="stats.html">Season Stats page</a>.</p>
               </div>
               <div id="player-stats"></div>
+            </div>
+
+            <div class="management-panel" id="ppanel-career" data-tab="career" role="tabpanel" aria-labelledby="ptab-career">
+              <div class="panel-heading">
+                <div><span class="panel-index">07 / CAREER</span><h3>Career stats</h3></div>
+                <p>Every season in the <a href="career-stats.html">Career Stats</a> record book, plus this season as it's played. Fill in the seasons he played before the league with <b>Add a season</b>; they count on Career Stats too.</p>
+              </div>
               <div id="player-career"></div>
             </div>
 
             <div class="management-panel" id="ppanel-games" data-tab="games" role="tabpanel" aria-labelledby="ptab-games">
               <div class="panel-heading">
-                <div><span class="panel-index">06 / GAMES</span><h3>Game log</h3></div>
+                <div><span class="panel-index">08 / GAMES</span><h3>Game log</h3></div>
                 <p>Box scores added on the Season Stats page that include this player.</p>
               </div>
               <div id="player-games"></div>
@@ -235,7 +252,7 @@
 
             <div class="management-panel" id="ppanel-history" data-tab="history" role="tabpanel" aria-labelledby="ptab-history">
               <div class="panel-heading">
-                <div><span class="panel-index">07 / HISTORY</span><h3>Transactions</h3></div>
+                <div><span class="panel-index">09 / HISTORY</span><h3>Transactions</h3></div>
                 <p>From the <a href="transactions.html">Transaction Log</a>.</p>
               </div>
               <div id="player-transactions"></div>
