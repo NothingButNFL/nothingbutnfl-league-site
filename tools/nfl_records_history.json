@@ -1,0 +1,1227 @@
+{
+ "_note": "NFL records from before the play-by-play era (players whose careers began before 1999, and games/seasons before 1999), merged into nfl-records.js by tools/build_nfl_records.py. Sources: Pro-Football-Reference leader pages and the NFL record book (Wikipedia: List of NFL individual records). Sacks are official since 1982; interceptions tracked since 1940. Entry: n name, t team, y season (y2 last season for careers), o opponent, h home game (true/false), v value.",
+ "career": {
+  "passYds": [
+   {
+    "n": "Peyton Manning",
+    "t": "DEN",
+    "y": 1998,
+    "y2": 2015,
+    "v": 71940,
+    "ns": 17
+   },
+   {
+    "n": "Brett Favre",
+    "t": "MIN",
+    "y": 1991,
+    "y2": 2010,
+    "v": 71838
+   },
+   {
+    "n": "Dan Marino",
+    "t": "MIA",
+    "y": 1983,
+    "y2": 1999,
+    "v": 61361
+   },
+   {
+    "n": "John Elway",
+    "t": "DEN",
+    "y": 1983,
+    "y2": 1998,
+    "v": 51475
+   },
+   {
+    "n": "Warren Moon",
+    "t": "KC",
+    "y": 1984,
+    "y2": 2000,
+    "v": 49325
+   },
+   {
+    "n": "Fran Tarkenton",
+    "t": "MIN",
+    "y": 1961,
+    "y2": 1978,
+    "v": 47003
+   },
+   {
+    "n": "Vinny Testaverde",
+    "t": "CAR",
+    "y": 1987,
+    "y2": 2007,
+    "v": 46233
+   }
+  ],
+  "passTd": [
+   {
+    "n": "Peyton Manning",
+    "t": "DEN",
+    "y": 1998,
+    "y2": 2015,
+    "v": 539,
+    "ns": 17
+   },
+   {
+    "n": "Brett Favre",
+    "t": "MIN",
+    "y": 1991,
+    "y2": 2010,
+    "v": 508
+   },
+   {
+    "n": "Dan Marino",
+    "t": "MIA",
+    "y": 1983,
+    "y2": 1999,
+    "v": 420
+   },
+   {
+    "n": "Fran Tarkenton",
+    "t": "MIN",
+    "y": 1961,
+    "y2": 1978,
+    "v": 342
+   },
+   {
+    "n": "John Elway",
+    "t": "DEN",
+    "y": 1983,
+    "y2": 1998,
+    "v": 300
+   },
+   {
+    "n": "Warren Moon",
+    "t": "KC",
+    "y": 1984,
+    "y2": 2000,
+    "v": 291
+   },
+   {
+    "n": "Johnny Unitas",
+    "t": "SD",
+    "y": 1956,
+    "y2": 1973,
+    "v": 290
+   }
+  ],
+  "rushYds": [
+   {
+    "n": "Emmitt Smith",
+    "t": "ARI",
+    "y": 1990,
+    "y2": 2004,
+    "v": 18355
+   },
+   {
+    "n": "Walter Payton",
+    "t": "CHI",
+    "y": 1975,
+    "y2": 1987,
+    "v": 16726
+   },
+   {
+    "n": "Barry Sanders",
+    "t": "DET",
+    "y": 1989,
+    "y2": 1998,
+    "v": 15269
+   },
+   {
+    "n": "Curtis Martin",
+    "t": "NYJ",
+    "y": 1995,
+    "y2": 2005,
+    "v": 14101
+   },
+   {
+    "n": "Jerome Bettis",
+    "t": "PIT",
+    "y": 1993,
+    "y2": 2005,
+    "v": 13662
+   },
+   {
+    "n": "Eric Dickerson",
+    "t": "ATL",
+    "y": 1983,
+    "y2": 1993,
+    "v": 13259
+   },
+   {
+    "n": "Tony Dorsett",
+    "t": "DEN",
+    "y": 1977,
+    "y2": 1988,
+    "v": 12739
+   },
+   {
+    "n": "Jim Brown",
+    "t": "CLE",
+    "y": 1957,
+    "y2": 1965,
+    "v": 12312
+   },
+   {
+    "n": "Marshall Faulk",
+    "t": "STL",
+    "y": 1994,
+    "y2": 2005,
+    "v": 12279
+   },
+   {
+    "n": "Marcus Allen",
+    "t": "KC",
+    "y": 1982,
+    "y2": 1997,
+    "v": 12243
+   }
+  ],
+  "rushTd": [
+   {
+    "n": "Emmitt Smith",
+    "t": "ARI",
+    "y": 1990,
+    "y2": 2004,
+    "v": 164
+   },
+   {
+    "n": "Marcus Allen",
+    "t": "KC",
+    "y": 1982,
+    "y2": 1997,
+    "v": 123
+   },
+   {
+    "n": "Walter Payton",
+    "t": "CHI",
+    "y": 1975,
+    "y2": 1987,
+    "v": 110
+   },
+   {
+    "n": "Jim Brown",
+    "t": "CLE",
+    "y": 1957,
+    "y2": 1965,
+    "v": 106
+   },
+   {
+    "n": "John Riggins",
+    "t": "WAS",
+    "y": 1971,
+    "y2": 1985,
+    "v": 104
+   },
+   {
+    "n": "Marshall Faulk",
+    "t": "STL",
+    "y": 1994,
+    "y2": 2005,
+    "v": 100
+   },
+   {
+    "n": "Barry Sanders",
+    "t": "DET",
+    "y": 1989,
+    "y2": 1998,
+    "v": 99
+   },
+   {
+    "n": "Jerome Bettis",
+    "t": "PIT",
+    "y": 1993,
+    "y2": 2005,
+    "v": 91
+   },
+   {
+    "n": "Franco Harris",
+    "t": "SEA",
+    "y": 1972,
+    "y2": 1984,
+    "v": 91
+   },
+   {
+    "n": "Eric Dickerson",
+    "t": "ATL",
+    "y": 1983,
+    "y2": 1993,
+    "v": 90
+   },
+   {
+    "n": "Curtis Martin",
+    "t": "NYJ",
+    "y": 1995,
+    "y2": 2005,
+    "v": 90
+   }
+  ],
+  "recYds": [
+   {
+    "n": "Jerry Rice",
+    "t": "SEA",
+    "y": 1985,
+    "y2": 2004,
+    "v": 22895
+   },
+   {
+    "n": "Terrell Owens",
+    "t": "CIN",
+    "y": 1996,
+    "y2": 2010,
+    "v": 15934
+   },
+   {
+    "n": "Randy Moss",
+    "t": "SF",
+    "y": 1998,
+    "y2": 2012,
+    "v": 15292
+   },
+   {
+    "n": "Isaac Bruce",
+    "t": "SF",
+    "y": 1994,
+    "y2": 2009,
+    "v": 15208
+   },
+   {
+    "n": "Tony Gonzalez",
+    "t": "ATL",
+    "y": 1997,
+    "y2": 2013,
+    "v": 15127
+   },
+   {
+    "n": "Tim Brown",
+    "t": "TB",
+    "y": 1988,
+    "y2": 2004,
+    "v": 14934
+   },
+   {
+    "n": "Marvin Harrison",
+    "t": "IND",
+    "y": 1996,
+    "y2": 2008,
+    "v": 14580
+   },
+   {
+    "n": "James Lofton",
+    "t": "PHI",
+    "y": 1978,
+    "y2": 1993,
+    "v": 14004
+   },
+   {
+    "n": "Cris Carter",
+    "t": "MIA",
+    "y": 1987,
+    "y2": 2002,
+    "v": 13899
+   },
+   {
+    "n": "Henry Ellard",
+    "t": "NE",
+    "y": 1983,
+    "y2": 1998,
+    "v": 13777
+   }
+  ],
+  "recTd": [
+   {
+    "n": "Jerry Rice",
+    "t": "SEA",
+    "y": 1985,
+    "y2": 2004,
+    "v": 197
+   },
+   {
+    "n": "Randy Moss",
+    "t": "SF",
+    "y": 1998,
+    "y2": 2012,
+    "v": 156
+   },
+   {
+    "n": "Terrell Owens",
+    "t": "CIN",
+    "y": 1996,
+    "y2": 2010,
+    "v": 153
+   },
+   {
+    "n": "Cris Carter",
+    "t": "MIA",
+    "y": 1987,
+    "y2": 2002,
+    "v": 130
+   },
+   {
+    "n": "Marvin Harrison",
+    "t": "IND",
+    "y": 1996,
+    "y2": 2008,
+    "v": 128
+   },
+   {
+    "n": "Tony Gonzalez",
+    "t": "ATL",
+    "y": 1997,
+    "y2": 2013,
+    "v": 111
+   },
+   {
+    "n": "Tim Brown",
+    "t": "TB",
+    "y": 1988,
+    "y2": 2004,
+    "v": 100
+   },
+   {
+    "n": "Steve Largent",
+    "t": "SEA",
+    "y": 1976,
+    "y2": 1989,
+    "v": 100
+   },
+   {
+    "n": "Don Hutson",
+    "t": "GB",
+    "y": 1935,
+    "y2": 1945,
+    "v": 99
+   }
+  ],
+  "rec": [
+   {
+    "n": "Jerry Rice",
+    "t": "SEA",
+    "y": 1985,
+    "y2": 2004,
+    "v": 1549
+   },
+   {
+    "n": "Tony Gonzalez",
+    "t": "ATL",
+    "y": 1997,
+    "y2": 2013,
+    "v": 1325
+   },
+   {
+    "n": "Marvin Harrison",
+    "t": "IND",
+    "y": 1996,
+    "y2": 2008,
+    "v": 1102
+   },
+   {
+    "n": "Cris Carter",
+    "t": "MIA",
+    "y": 1987,
+    "y2": 2002,
+    "v": 1101
+   },
+   {
+    "n": "Tim Brown",
+    "t": "TB",
+    "y": 1988,
+    "y2": 2004,
+    "v": 1094
+   },
+   {
+    "n": "Terrell Owens",
+    "t": "CIN",
+    "y": 1996,
+    "y2": 2010,
+    "v": 1078
+   },
+   {
+    "n": "Isaac Bruce",
+    "t": "SF",
+    "y": 1994,
+    "y2": 2009,
+    "v": 1024
+   }
+  ],
+  "sacks": [
+   {
+    "n": "Bruce Smith",
+    "t": "WAS",
+    "y": 1985,
+    "y2": 2003,
+    "v": 200
+   },
+   {
+    "n": "Reggie White",
+    "t": "CAR",
+    "y": 1985,
+    "y2": 2000,
+    "v": 198
+   },
+   {
+    "n": "Kevin Greene",
+    "t": "SF",
+    "y": 1985,
+    "y2": 1999,
+    "v": 160
+   },
+   {
+    "n": "Chris Doleman",
+    "t": "SF",
+    "y": 1985,
+    "y2": 1999,
+    "v": 150.5
+   },
+   {
+    "n": "Michael Strahan",
+    "t": "NYG",
+    "y": 1993,
+    "y2": 2007,
+    "v": 141.5
+   },
+   {
+    "n": "Jason Taylor",
+    "t": "MIA",
+    "y": 1997,
+    "y2": 2011,
+    "v": 139.5
+   },
+   {
+    "n": "Richard Dent",
+    "t": "PHI",
+    "y": 1983,
+    "y2": 1997,
+    "v": 137.5
+   },
+   {
+    "n": "John Randle",
+    "t": "SEA",
+    "y": 1990,
+    "y2": 2003,
+    "v": 137.5
+   }
+  ],
+  "int": [
+   {
+    "n": "Paul Krause",
+    "t": "MIN",
+    "y": 1964,
+    "y2": 1979,
+    "v": 81
+   },
+   {
+    "n": "Emlen Tunnell",
+    "t": "GB",
+    "y": 1948,
+    "y2": 1961,
+    "v": 79
+   },
+   {
+    "n": "Rod Woodson",
+    "t": "OAK",
+    "y": 1987,
+    "y2": 2003,
+    "v": 71
+   },
+   {
+    "n": "Night Train Lane",
+    "t": "DET",
+    "y": 1952,
+    "y2": 1965,
+    "v": 68
+   },
+   {
+    "n": "Ken Riley",
+    "t": "CIN",
+    "y": 1969,
+    "y2": 1983,
+    "v": 65
+   },
+   {
+    "n": "Charles Woodson",
+    "t": "OAK",
+    "y": 1998,
+    "y2": 2015,
+    "v": 65
+   },
+   {
+    "n": "Ronnie Lott",
+    "t": "NYJ",
+    "y": 1981,
+    "y2": 1994,
+    "v": 63
+   },
+   {
+    "n": "Darren Sharper",
+    "t": "NO",
+    "y": 1997,
+    "y2": 2010,
+    "v": 63
+   },
+   {
+    "n": "Dave Brown",
+    "t": "GB",
+    "y": 1975,
+    "y2": 1989,
+    "v": 62
+   },
+   {
+    "n": "Dick LeBeau",
+    "t": "DET",
+    "y": 1959,
+    "y2": 1972,
+    "v": 62
+   }
+  ],
+  "fgm": [
+   {
+    "n": "Adam Vinatieri",
+    "t": "IND",
+    "y": 1996,
+    "y2": 2019,
+    "v": 599
+   },
+   {
+    "n": "Morten Andersen",
+    "t": "ATL",
+    "y": 1982,
+    "y2": 2007,
+    "v": 565,
+    "ns": 25
+   },
+   {
+    "n": "Gary Anderson",
+    "t": "TEN",
+    "y": 1982,
+    "y2": 2004,
+    "v": 538
+   },
+   {
+    "n": "Jason Hanson",
+    "t": "DET",
+    "y": 1992,
+    "y2": 2012,
+    "v": 495
+   },
+   {
+    "n": "John Carney",
+    "t": "NO",
+    "y": 1988,
+    "y2": 2010,
+    "v": 478
+   },
+   {
+    "n": "Matt Stover",
+    "t": "IND",
+    "y": 1991,
+    "y2": 2009,
+    "v": 471
+   },
+   {
+    "n": "Phil Dawson",
+    "t": "ARI",
+    "y": 1998,
+    "y2": 2018,
+    "v": 441
+   },
+   {
+    "n": "Jason Elam",
+    "t": "ATL",
+    "y": 1993,
+    "y2": 2009,
+    "v": 436
+   }
+  ]
+ },
+ "season": {
+  "passYds": [
+   {
+    "n": "Dan Marino",
+    "t": "MIA",
+    "y": 1984,
+    "v": 5084
+   }
+  ],
+  "passTd": [
+   {
+    "n": "Dan Marino",
+    "t": "MIA",
+    "y": 1984,
+    "v": 48
+   },
+   {
+    "n": "Dan Marino",
+    "t": "MIA",
+    "y": 1986,
+    "v": 44
+   }
+  ],
+  "rushYds": [
+   {
+    "n": "Eric Dickerson",
+    "t": "LA Rams",
+    "y": 1984,
+    "v": 2105
+   },
+   {
+    "n": "Barry Sanders",
+    "t": "DET",
+    "y": 1997,
+    "v": 2053
+   },
+   {
+    "n": "Terrell Davis",
+    "t": "DEN",
+    "y": 1998,
+    "v": 2008
+   },
+   {
+    "n": "O.J. Simpson",
+    "t": "BUF",
+    "y": 1973,
+    "v": 2003
+   },
+   {
+    "n": "Earl Campbell",
+    "t": "HOU",
+    "y": 1980,
+    "v": 1934
+   }
+  ],
+  "rushTd": [
+   {
+    "n": "Emmitt Smith",
+    "t": "DAL",
+    "y": 1995,
+    "v": 25
+   },
+   {
+    "n": "John Riggins",
+    "t": "WAS",
+    "y": 1983,
+    "v": 24
+   },
+   {
+    "n": "Terry Allen",
+    "t": "WAS",
+    "y": 1996,
+    "v": 21
+   },
+   {
+    "n": "Emmitt Smith",
+    "t": "DAL",
+    "y": 1994,
+    "v": 21
+   },
+   {
+    "n": "Joe Morris",
+    "t": "NYG",
+    "y": 1985,
+    "v": 21
+   }
+  ],
+  "recYds": [
+   {
+    "n": "Jerry Rice",
+    "t": "SF",
+    "y": 1995,
+    "v": 1848
+   },
+   {
+    "n": "Isaac Bruce",
+    "t": "STL",
+    "y": 1995,
+    "v": 1781
+   },
+   {
+    "n": "Charley Hennigan",
+    "t": "HOU",
+    "y": 1961,
+    "v": 1746
+   },
+   {
+    "n": "Herman Moore",
+    "t": "DET",
+    "y": 1995,
+    "v": 1686
+   }
+  ],
+  "recTd": [
+   {
+    "n": "Jerry Rice",
+    "t": "SF",
+    "y": 1987,
+    "v": 22
+   },
+   {
+    "n": "Mark Clayton",
+    "t": "MIA",
+    "y": 1984,
+    "v": 18
+   },
+   {
+    "n": "Sterling Sharpe",
+    "t": "GB",
+    "y": 1994,
+    "v": 18
+   },
+   {
+    "n": "Randy Moss",
+    "t": "MIN",
+    "y": 1998,
+    "v": 17
+   },
+   {
+    "n": "Don Hutson",
+    "t": "GB",
+    "y": 1942,
+    "v": 17
+   },
+   {
+    "n": "Elroy Hirsch",
+    "t": "LA Rams",
+    "y": 1951,
+    "v": 17
+   },
+   {
+    "n": "Bill Groman",
+    "t": "HOU",
+    "y": 1961,
+    "v": 17
+   }
+  ],
+  "rec": [
+   {
+    "n": "Herman Moore",
+    "t": "DET",
+    "y": 1995,
+    "v": 123
+   },
+   {
+    "n": "Cris Carter",
+    "t": "MIN",
+    "y": 1994,
+    "v": 122
+   },
+   {
+    "n": "Cris Carter",
+    "t": "MIN",
+    "y": 1995,
+    "v": 122
+   },
+   {
+    "n": "Jerry Rice",
+    "t": "SF",
+    "y": 1995,
+    "v": 122
+   }
+  ],
+  "sacks": [
+   {
+    "n": "Mark Gastineau",
+    "t": "NYJ",
+    "y": 1984,
+    "v": 22
+   },
+   {
+    "n": "Reggie White",
+    "t": "PHI",
+    "y": 1987,
+    "v": 21
+   },
+   {
+    "n": "Chris Doleman",
+    "t": "MIN",
+    "y": 1989,
+    "v": 21
+   },
+   {
+    "n": "Lawrence Taylor",
+    "t": "NYG",
+    "y": 1986,
+    "v": 20.5
+   },
+   {
+    "n": "Derrick Thomas",
+    "t": "KC",
+    "y": 1990,
+    "v": 20
+   }
+  ],
+  "int": [
+   {
+    "n": "Night Train Lane",
+    "t": "LA Rams",
+    "y": 1952,
+    "v": 14
+   },
+   {
+    "n": "Dan Sandifer",
+    "t": "WAS",
+    "y": 1948,
+    "v": 13
+   },
+   {
+    "n": "Spec Sanders",
+    "t": "NY Yanks",
+    "y": 1950,
+    "v": 13
+   },
+   {
+    "n": "Lester Hayes",
+    "t": "OAK",
+    "y": 1980,
+    "v": 13
+   },
+   {
+    "n": "Don Doll",
+    "t": "DET",
+    "y": 1950,
+    "v": 12
+   },
+   {
+    "n": "Woodley Lewis",
+    "t": "LA Rams",
+    "y": 1950,
+    "v": 12
+   },
+   {
+    "n": "Jack Christiansen",
+    "t": "DET",
+    "y": 1953,
+    "v": 12
+   },
+   {
+    "n": "Fred Glick",
+    "t": "HOU",
+    "y": 1963,
+    "v": 12
+   },
+   {
+    "n": "Paul Krause",
+    "t": "WAS",
+    "y": 1964,
+    "v": 12
+   },
+   {
+    "n": "Emmitt Thomas",
+    "t": "KC",
+    "y": 1974,
+    "v": 12
+   },
+   {
+    "n": "Mike Reinfeldt",
+    "t": "HOU",
+    "y": 1979,
+    "v": 12
+   }
+  ]
+ },
+ "rookie-season": {
+  "passYds": [
+   {
+    "n": "Peyton Manning",
+    "t": "IND",
+    "y": 1998,
+    "v": 3739
+   }
+  ],
+  "passTd": [
+   {
+    "n": "Peyton Manning",
+    "t": "IND",
+    "y": 1998,
+    "v": 26
+   }
+  ],
+  "rushYds": [
+   {
+    "n": "Eric Dickerson",
+    "t": "LA Rams",
+    "y": 1983,
+    "v": 1808
+   }
+  ],
+  "rushTd": [
+   {
+    "n": "Eric Dickerson",
+    "t": "LA Rams",
+    "y": 1983,
+    "v": 18
+   }
+  ],
+  "recYds": [
+   {
+    "n": "Bill Groman",
+    "t": "HOU",
+    "y": 1960,
+    "v": 1473
+   }
+  ],
+  "recTd": [
+   {
+    "n": "Randy Moss",
+    "t": "MIN",
+    "y": 1998,
+    "v": 17
+   }
+  ],
+  "int": [
+   {
+    "n": "Night Train Lane",
+    "t": "LA Rams",
+    "y": 1952,
+    "v": 14
+   }
+  ]
+ },
+ "game": {
+  "passYds": [
+   {
+    "n": "Norm Van Brocklin",
+    "t": "LA Rams",
+    "y": 1951,
+    "o": "NY Yanks",
+    "h": true,
+    "v": 554
+   },
+   {
+    "n": "Warren Moon",
+    "t": "HOU",
+    "y": 1990,
+    "o": "KC",
+    "h": false,
+    "v": 527
+   },
+   {
+    "n": "Boomer Esiason",
+    "t": "ARI",
+    "y": 1996,
+    "o": "WAS",
+    "h": false,
+    "v": 522
+   },
+   {
+    "n": "Dan Marino",
+    "t": "MIA",
+    "y": 1988,
+    "o": "NYJ",
+    "h": true,
+    "v": 521
+   },
+   {
+    "n": "Phil Simms",
+    "t": "NYG",
+    "y": 1985,
+    "o": "CIN",
+    "h": false,
+    "v": 513
+   },
+   {
+    "n": "Vince Ferragamo",
+    "t": "LA Rams",
+    "y": 1982,
+    "o": "CHI",
+    "h": false,
+    "v": 509
+   }
+  ],
+  "passTd": [
+   {
+    "n": "Sid Luckman",
+    "t": "CHI",
+    "y": 1943,
+    "o": "NYG",
+    "h": false,
+    "v": 7
+   },
+   {
+    "n": "Adrian Burk",
+    "t": "PHI",
+    "y": 1954,
+    "o": "WAS",
+    "h": false,
+    "v": 7
+   },
+   {
+    "n": "George Blanda",
+    "t": "HOU",
+    "y": 1961,
+    "o": "NY Titans",
+    "h": true,
+    "v": 7
+   },
+   {
+    "n": "Y.A. Tittle",
+    "t": "NYG",
+    "y": 1962,
+    "o": "WAS",
+    "h": true,
+    "v": 7
+   },
+   {
+    "n": "Joe Kapp",
+    "t": "MIN",
+    "y": 1969,
+    "o": "BAL",
+    "h": true,
+    "v": 7
+   }
+  ],
+  "rushYds": [
+   {
+    "n": "Walter Payton",
+    "t": "CHI",
+    "y": 1977,
+    "o": "MIN",
+    "h": true,
+    "v": 275
+   },
+   {
+    "n": "O.J. Simpson",
+    "t": "BUF",
+    "y": 1976,
+    "o": "DET",
+    "h": false,
+    "v": 273
+   },
+   {
+    "n": "O.J. Simpson",
+    "t": "BUF",
+    "y": 1973,
+    "o": "NE",
+    "h": false,
+    "v": 250
+   }
+  ],
+  "rushTd": [
+   {
+    "n": "Ernie Nevers",
+    "t": "CHI Cardinals",
+    "y": 1929,
+    "o": "CHI Bears",
+    "h": true,
+    "v": 6
+   }
+  ],
+  "recYds": [
+   {
+    "n": "Flipper Anderson",
+    "t": "LA Rams",
+    "y": 1989,
+    "o": "NO",
+    "h": false,
+    "v": 336
+   },
+   {
+    "n": "Stephone Paige",
+    "t": "KC",
+    "y": 1985,
+    "o": "SD",
+    "h": true,
+    "v": 309
+   },
+   {
+    "n": "Jim Benton",
+    "t": "CLE Rams",
+    "y": 1945,
+    "o": "DET",
+    "h": false,
+    "v": 303
+   },
+   {
+    "n": "Cloyce Box",
+    "t": "DET",
+    "y": 1950,
+    "o": "BAL",
+    "h": true,
+    "v": 302
+   }
+  ],
+  "recTd": [
+   {
+    "n": "Bob Shaw",
+    "t": "CHI Cardinals",
+    "y": 1950,
+    "o": "BAL",
+    "h": true,
+    "v": 5
+   },
+   {
+    "n": "Kellen Winslow",
+    "t": "SD",
+    "y": 1981,
+    "o": "OAK",
+    "h": false,
+    "v": 5
+   },
+   {
+    "n": "Jerry Rice",
+    "t": "SF",
+    "y": 1990,
+    "o": "ATL",
+    "h": false,
+    "v": 5
+   }
+  ],
+  "rec": [
+   {
+    "n": "Tom Fears",
+    "t": "LA Rams",
+    "y": 1950,
+    "o": "GB",
+    "h": true,
+    "v": 18
+   }
+  ],
+  "sacks": [
+   {
+    "n": "Derrick Thomas",
+    "t": "KC",
+    "y": 1990,
+    "o": "SEA",
+    "h": true,
+    "v": 7
+   }
+  ],
+  "fgm": [
+   {
+    "n": "Jim Bakken",
+    "t": "STL",
+    "y": 1967,
+    "o": "PIT",
+    "h": false,
+    "v": 7
+   },
+   {
+    "n": "Rich Karlis",
+    "t": "MIN",
+    "y": 1989,
+    "o": "LA Rams",
+    "h": true,
+    "v": 7
+   },
+   {
+    "n": "Chris Boniol",
+    "t": "DAL",
+    "y": 1996,
+    "o": "GB",
+    "h": true,
+    "v": 7
+   }
+  ]
+ },
+ "rookie-game": {
+  "rushYds": [
+   {
+    "n": "Corey Dillon",
+    "t": "CIN",
+    "y": 1997,
+    "o": "TEN",
+    "h": true,
+    "v": 246
+   }
+  ]
+ }
+}

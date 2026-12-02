@@ -120,7 +120,7 @@
     const list = data.importedRecords?.views?.[viewKey]?.[statKey] || [];
     return list.map((e) => {
       let context;
-      if (viewKey === "game" || viewKey === "rookie-game") context = `${e.y} · Wk ${e.w} ${e.h === false ? "@" : "vs"} ${e.o || ""}`.trim();
+      if (viewKey === "game" || viewKey === "rookie-game") context = `${e.y}${e.w ? ` · Wk ${e.w}` : ""}${e.o ? ` ${e.h === false ? "@" : "vs"} ${e.o}` : ""}`;
       else if (viewKey === "career") context = statKey === "fgLong" ? `${e.y}${e.t ? ` · ${e.t}` : ""}` : `${e.y}${e.y2 && e.y2 !== e.y ? `–${e.y2}` : ""} · ${e.ns || 1} season${e.ns === 1 ? "" : "s"}`;
       else context = `${e.y}${e.t ? ` · ${e.t}` : ""}`;
       return { name: e.n, team: e.t, value: e.v, context, nfl: true, year: String(e.y) };
@@ -218,9 +218,11 @@
     const imp = data.importedRecords;
     importBtn.hidden = !canSave;
     importBtn.textContent = imp ? `Remove NFL records (${imp.from}–${imp.through})` : `Import NFL records (to ${currentLeagueYear() - 1})`;
-    importBtn.title = imp ? "Takes the imported NFL records back out of the record book." : "Adds the NFL's top regular-season games, seasons and careers (1999 on) to the record book, marked NFL.";
+    importBtn.title = imp ? "Takes the imported NFL records back out of the record book." : "Adds the NFL's top regular-season games, seasons and careers (since 1920) to the record book, marked NFL.";
     const note = document.querySelector("#records-note");
-    if (imp) note.textContent += ` Includes NFL records ${imp.from}–${imp.through} (regular season, marked NFL; careers count from ${imp.from}).`;
+    if (imp) note.textContent += imp.from < 1999
+      ? ` Includes NFL records ${imp.from}–${imp.through} (regular season, marked NFL). Before 1999 the single-game and rookie lists hold the record performances; tackles and tackles for loss count from 1999, sacks from 1982 (when they became official).`
+      : ` Includes NFL records ${imp.from}–${imp.through} (regular season, marked NFL; careers count from ${imp.from}). Remove and import them again to get the records back to 1920.`;
   }
   function saveData(message) {
     try { writeStoredOffice(data); status.textContent = message; }
@@ -242,7 +244,7 @@
       if (typeof nflRecordBook === "undefined") {
         await new Promise((resolve, reject) => {
           const script = document.createElement("script");
-          script.src = "nfl-records.js?v=5bf55313";
+          script.src = "nfl-records.js?v=71ba2383";
           script.onload = resolve;
           script.onerror = () => reject(new Error("Couldn't load the NFL records file"));
           document.head.append(script);

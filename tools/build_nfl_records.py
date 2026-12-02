@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Builds nfl-records.js: NFL regular-season records from 1999 up to a season (default 2025), for the NBNFL Record
+"""Builds nfl-records.js: NFL regular-season records from 1920 up to a season (default 2025), for the NBNFL Record
 Book's "Import NFL records" button. Top performances for each record-book stat, in each view: single games, single
-seasons, careers, and the same for rookies (a player's first NFL season). Source: nflverse-data (play-by-play era,
-so 1999 on; careers that began before 1999 only count from 1999).
+seasons, careers, and the same for rookies (a player's first NFL season). Sources: nflverse-data for 1999 on, plus
+tools/nfl_records_history.json for the records set before 1999 (careers that began earlier, and older seasons and games).
 
     python3 tools/build_nfl_records.py [last_season]
 """
@@ -101,14 +101,31 @@ for gid, c in career.items():
 for gid, e in fg_long.items():
     keep(views["career"]["fgLong"], {**e, "y2": e["y"]})
 
-out = {"updated": date.today().isoformat(), "from": FIRST, "through": LAST, "source": "nflverse-data (regular season)", "views": {}}
+# Records from before 1999 (tools/nfl_records_history.json): careers that began before 1999 replace the partial
+# 1999-on totals for those players; older seasons and games are added alongside.
+history = json.load(open("tools/nfl_records_history.json", encoding="utf-8"))
+for view, by in history.items():
+    if view.startswith("_"):
+        continue
+    for key, entries in by.items():
+        lst = views[view][key]
+        names = {e["n"] for e in entries}
+        if view == "career":
+            lst[:] = [e for e in lst if e["n"] not in names]
+            for e in entries:
+                lst.append({**e, "ns": e.get("ns", e["y2"] - e["y"] + 1)})
+        else:
+            seen = {(e["n"], e["y"], e["v"]) for e in lst}
+            lst.extend(e for e in entries if (e["n"], e["y"], e["v"]) not in seen)
+
+out = {"updated": date.today().isoformat(), "from": 1920, "through": LAST, "source": "nflverse-data (regular season, 1999 on) and Pro-Football-Reference / NFL record book (earlier)", "views": {}}
 for view, by in views.items():
     out["views"][view] = {}
     for key, lst in by.items():
         lst.sort(key=lambda e: (-e["v"], e["n"]))
         out["views"][view][key] = [{k: (int(v) if isinstance(v, float) and v == int(v) else v) for k, v in e.items() if v is not None} for e in lst[:TOP]]
 with open("nfl-records.js", "w", encoding="utf-8") as f:
-    f.write("// NFL regular-season records 1999 up to the season before the league, for the NBNFL Record Book's Import NFL records.\n")
+    f.write("// NFL regular-season records since 1920 up to the season before the league, for the NBNFL Record Book's Import NFL records.\n")
     f.write("// Built by tools/build_nfl_records.py from nflverse-data. views: { game|rookie-game|season|rookie-season|career: { stat: [entries] } }\n")
     f.write("// Entry: n name, t team, y season (y2 last season, ns seasons for careers), w week, o opponent, h home game, v value.\n")
     f.write("const nflRecordBook = " + json.dumps(out, separators=(",", ":"), ensure_ascii=False) + ";\n")

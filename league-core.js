@@ -3628,8 +3628,8 @@ function validImportedRecords(rec) {
   if (views.length > 10) return false;
   return views.every(([, byStat]) => byStat && typeof byStat === "object" && Object.keys(byStat).length <= 30 &&
     Object.values(byStat).every((list) => Array.isArray(list) && list.length <= 50 && list.every((e) => e && typeof e.n === "string" && e.n.length <= 80 &&
-      (e.t === undefined || (typeof e.t === "string" && e.t.length <= 10)) && isIntegerInRange(e.y, 1920, 2100) &&
-      typeof e.v === "number" && Number.isFinite(e.v) && (e.o === undefined || (typeof e.o === "string" && e.o.length <= 10)))));
+      (e.t === undefined || (typeof e.t === "string" && e.t.length <= 30)) && isIntegerInRange(e.y, 1920, 2100) &&
+      typeof e.v === "number" && Number.isFinite(e.v) && (e.o === undefined || (typeof e.o === "string" && e.o.length <= 30)))));
 }
 
 // data.draftQueues = { [year]: { [teamId]: [poolId, …] } } (draft-room.js).
