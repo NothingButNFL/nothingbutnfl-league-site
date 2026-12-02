@@ -3948,3 +3948,5 @@ main .dc-spec-table td.is-up { color: #7fd19b; font-weight: 700; } main .dc-spec
 .pc-form-actions { display: flex; gap: 8px; }
 .pc-head-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .career-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.record-nfl { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: rgba(1, 51, 105, .9); border: 1px solid rgba(255,255,255,.35); color: #fff; font-size: 9px; font-weight: 900; letter-spacing: .06em; vertical-align: middle; }
+.record-nfl { margin-right: 2px; position: relative; top: -2px; }

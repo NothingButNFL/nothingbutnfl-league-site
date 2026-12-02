@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=b2f5c65c">
-    <link rel="stylesheet" href="theme-light.css?v=37e6b7e3">
+    <link rel="stylesheet" href="styles.css?v=0facd651">
+    <link rel="stylesheet" href="theme-light.css?v=5d1f55af">
     <link rel="stylesheet" href="theme-gray.css?v=b358244c">
-    <link rel="stylesheet" href="theme-espn.css?v=c6ab577c">
-    <link rel="stylesheet" href="theme-team.css?v=d4f6704c">
+    <link rel="stylesheet" href="theme-espn.css?v=5b76afe2">
+    <link rel="stylesheet" href="theme-team.css?v=fc22e46f">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,15 +40,15 @@
         });
       })();
     </script>
-    <script src="teams.js?v=adce48ca" defer></script>
+    <script src="teams.js?v=7437f523" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=d3625dd2" defer></script>
+    <script src="league-core.js?v=21659243" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
     <script src="stat-totals.js?v=2b4c4d39" defer></script>
     <script src="career-core.js?v=c46fd854" defer></script>
     <script src="nfl-experience.js?v=fa36c2d5" defer></script>
-    <script src="record-book.js?v=ddafa689" defer></script>
+    <script src="record-book.js?v=691db64e" defer></script>
   </head>
   <body class="stats-page career-page record-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -153,8 +153,12 @@
               <h2 id="records-title">NBNFL Record Book</h2>
               <p class="section-subtitle" id="records-subtitle">The best single games, seasons and careers in league history.</p>
             </div>
-            <a class="workspace-button leaders-link" href="career-stats.html">Career Stats <span aria-hidden="true">→</span></a>
+            <div class="career-head-actions">
+              <button class="workspace-button" id="records-import" type="button">Import NFL records</button>
+              <a class="workspace-button leaders-link" href="career-stats.html">Career Stats <span aria-hidden="true">→</span></a>
+            </div>
           </div>
+          <p class="workspace-status" id="records-status" role="status" aria-live="polite"></p>
           <div class="standings-toolbar">
             <div class="tab-list" role="tablist" aria-label="Record type" id="records-tabs"></div>
           </div>

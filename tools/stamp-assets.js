@@ -12,6 +12,9 @@ const adminPath = path.join(site, "sample-admin.js");
 let admin = fs.readFileSync(adminPath, "utf8");
 admin = admin.replace(/load\("(sample-league|sample-midseason|nfl-experience)\.js(\?v=\w+)?"\)/g, (_, name) => `load("${name}.js?v=${hash(`${name}.js`)}")`);
 fs.writeFileSync(adminPath, admin);
+// record-book.js loads nfl-records.js when NFL records are imported.
+const bookPath = path.join(site, "record-book.js");
+fs.writeFileSync(bookPath, fs.readFileSync(bookPath, "utf8").replace(/"nfl-records\.js(\?v=\w+)?"/g, () => `"nfl-records.js?v=${hash("nfl-records.js")}"`));
 // nfl-career-fill.js downloads the NFL data files the same way.
 const fillPath = path.join(site, "nfl-career-fill.js");
 if (fs.existsSync(fillPath)) {

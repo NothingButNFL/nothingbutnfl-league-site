@@ -1166,3 +1166,4 @@ html[data-theme="light"] .exa-comment-box textarea { background-color: rgba(0, 0
 html[data-theme="light"] .ir-type-updated { background-color: rgba(18, 18, 19, 0.112); }
 html[data-theme="light"] .injury-ir { color: #d0021b; }
 html[data-theme="light"] .pc-table tfoot td { border-top-color: rgba(18, 18, 19, 0.350); }
+html[data-theme="light"] .record-nfl { border-top-color: rgba(18, 18, 19, 0.490); border-right-color: rgba(18, 18, 19, 0.490); border-bottom-color: rgba(18, 18, 19, 0.490); border-left-color: rgba(18, 18, 19, 0.490); color: #121213; }

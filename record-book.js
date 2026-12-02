@@ -8,7 +8,8 @@
 // Uses league-core.js, stat-totals.js and career-core.js.
 (function recordBook() {
   let data = emptyOfficeData();
-  try { data = readStoredOffice() || emptyOfficeData(); } catch { /* empty book */ }
+  let canSave = true;
+  try { data = readStoredOffice() || emptyOfficeData(); } catch { canSave = false; /* empty book */ }
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const TOP = 5;
 
@@ -111,6 +112,35 @@
     });
   }
 
+  // ---------- Imported NFL records (data.importedRecords, from nfl-records.js) ----------
+  // Shown alongside the league's own, marked NFL. A season or career the league already has for the same player
+  // (e.g. his NFL career filled in on Career Stats) isn't shown twice: the bigger number stays.
+  const nflKey = { fgLong: "fgLong" };
+  function importedEntries(viewKey, statKey) {
+    const list = data.importedRecords?.views?.[viewKey]?.[statKey] || [];
+    return list.map((e) => {
+      let context;
+      if (viewKey === "game" || viewKey === "rookie-game") context = `${e.y} · Wk ${e.w} ${e.h === false ? "@" : "vs"} ${e.o || ""}`.trim();
+      else if (viewKey === "career") context = statKey === "fgLong" ? `${e.y}${e.t ? ` · ${e.t}` : ""}` : `${e.y}${e.y2 && e.y2 !== e.y ? `–${e.y2}` : ""} · ${e.ns || 1} season${e.ns === 1 ? "" : "s"}`;
+      else context = `${e.y}${e.t ? ` · ${e.t}` : ""}`;
+      return { name: e.n, team: e.t, value: e.v, context, nfl: true, year: String(e.y) };
+    });
+  }
+  function withImported(entries, viewKey, statKey) {
+    const extra = importedEntries(viewKey, statKey);
+    if (!extra.length) return entries;
+    const out = [...entries];
+    for (const e of extra) {
+      const key = normalizePlayerName(e.name);
+      const same = viewKey === "season" || viewKey === "rookie-season"
+        ? out.find((x) => !x.nfl && normalizePlayerName(x.name) === key && x.context.startsWith(e.year))
+        : viewKey === "career" ? out.find((x) => !x.nfl && normalizePlayerName(x.name) === key) : null;
+      if (same) { if (e.value > same.value) out.splice(out.indexOf(same), 1, e); continue; }
+      out.push(e);
+    }
+    return out;
+  }
+
   // ---------- Drawing ----------
   function card(label, entries, half, suffix = "") {
     const box = el("article", "record-card");
@@ -122,6 +152,7 @@
     const who = el("div", "record-who");
     const name = el("strong");
     name.append(playerName(best.name, best.team));
+    if (best.nfl) name.append(el("span", "record-nfl", "NFL"));
     who.append(name, el("small", "", best.context));
     const value = el(best.link ? "a" : "span", "record-value", `${fmt(best.value, half)}${suffix}`);
     if (best.link) { value.href = best.link; value.title = "Open the box score"; }
@@ -133,7 +164,9 @@
       for (const e of rest) {
         const li = el("li");
         const n = el("span", "record-name");
-        n.append(playerName(e.name, e.team), el("small", "", ` ${e.context}`));
+        n.append(playerName(e.name, e.team));
+        if (e.nfl) n.append(el("span", "record-nfl", "NFL"));
+        n.append(el("small", "", ` ${e.context}`));
         const v = el(e.link ? "a" : "b", "record-num", `${fmt(e.value, half)}${suffix}`);
         if (e.link) { v.href = e.link; v.title = "Open the box score"; }
         li.append(n, v);
@@ -170,12 +203,64 @@
         : view === "season" ? seasonEntries(stat, false)
         : view === "rookie-season" ? seasonEntries(stat, true)
         : careerEntries(cat, key);
-      return card(label, entries, half);
+      return card(label, withImported(entries, view, stat[0]), half);
     });
     // Career: longest field goal made (best single-season long across a career).
-    if (view === "career") cards.push(card("Longest Field Goal Made", careerEntries("kicking", "lng"), false, " yds"));
+    if (view === "career") cards.push(card("Longest Field Goal Made", withImported(careerEntries("kicking", "lng"), "career", "fgLong"), false, " yds"));
+    renderImport();
     grid.replaceChildren(...cards);
   }
+
+  // ---------- Import NFL records button ----------
+  const importBtn = document.querySelector("#records-import");
+  const status = document.querySelector("#records-status");
+  function renderImport() {
+    const imp = data.importedRecords;
+    importBtn.hidden = !canSave;
+    importBtn.textContent = imp ? `Remove NFL records (${imp.from}–${imp.through})` : `Import NFL records (to ${currentLeagueYear() - 1})`;
+    importBtn.title = imp ? "Takes the imported NFL records back out of the record book." : "Adds the NFL's top regular-season games, seasons and careers (1999 on) to the record book, marked NFL.";
+    const note = document.querySelector("#records-note");
+    if (imp) note.textContent += ` Includes NFL records ${imp.from}–${imp.through} (regular season, marked NFL; careers count from ${imp.from}).`;
+  }
+  function saveData(message) {
+    try { writeStoredOffice(data); status.textContent = message; }
+    catch (error) { status.textContent = /quota/i.test(`${error.name} ${error.message}`) ? "Browser storage is full, so that wasn't saved." : `Couldn't save: ${error.message}.`; try { data = readStoredOffice() || data; } catch { /* keep */ } }
+    render();
+  }
+  importBtn.addEventListener("click", async () => {
+    if (!canSave) return;
+    try { data = readStoredOffice() || data; } catch { /* keep */ }
+    if (data.importedRecords) {
+      if (!(await confirmAction("Remove the imported NFL records from the record book? The league's own records stay.", { confirmLabel: "Remove NFL records", danger: true }))) return;
+      delete data.importedRecords;
+      saveData("NFL records removed. The league's own records are unchanged.");
+      return;
+    }
+    importBtn.disabled = true;
+    status.textContent = "Loading NFL records…";
+    try {
+      if (typeof nflRecordBook === "undefined") {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "nfl-records.js?v=5bf55313";
+          script.onload = resolve;
+          script.onerror = () => reject(new Error("Couldn't load the NFL records file"));
+          document.head.append(script);
+        });
+      }
+      const last = Math.min(currentLeagueYear() - 1, nflRecordBook.through);
+      const views = {};
+      for (const [v, byStat] of Object.entries(nflRecordBook.views)) {
+        views[v] = {};
+        for (const [k, list] of Object.entries(byStat)) views[v][k] = list.filter((e) => e.y <= last && (!e.y2 || e.y2 <= last));
+      }
+      data.importedRecords = { from: nflRecordBook.from, through: last, source: nflRecordBook.source, importedAt: new Date().toISOString(), views };
+      saveData(`Imported NFL records ${nflRecordBook.from}–${last}. They're marked NFL; the league's own records still count.`);
+    } catch (error) {
+      status.textContent = `${error.message}.`;
+    }
+    importBtn.disabled = false;
+  });
 
   window.addEventListener("storage", (event) => {
     if (event.key !== officeStorageKey) return;
