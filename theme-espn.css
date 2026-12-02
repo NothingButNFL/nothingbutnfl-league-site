@@ -1189,3 +1189,5 @@ html[data-theme="espn"] .cap-overview .cap-stat { border-right-color: #dcdddf !i
 @media (max-width: 760px) {
   html[data-theme="espn"] .management-table-wrap, html[data-theme="espn"] .stats-table-wrap, html[data-theme="espn"] .table-scroll { background-image: linear-gradient(to right, transparent 85%, rgba(0, 0, 0, 0.070)), linear-gradient(to left, transparent 85%, rgba(0, 0, 0, 0.070)); }
 }
+html[data-theme="espn"] .sidebar-local-note { color: rgba(18, 18, 19, 0.840); }
+html[data-theme="espn"] .sidebar-local-note:hover, html[data-theme="espn"] .sidebar-local-note:focus-visible { color: #121213; background-color: rgba(18, 18, 19, 0.084); }

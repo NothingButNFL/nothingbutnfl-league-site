@@ -201,7 +201,14 @@ if (siteHeader) {
   const label = document.createElement("span");
   label.className = "sidebar-collapse-label";
   button.append(icon, label);
-  siteHeader.append(button);
+  // One quiet "saved in this browser" note in the sidebar instead of a notice on every page.
+  const local = document.createElement("span");
+  local.className = "sidebar-local-note";
+  local.tabIndex = 0;
+  local.title = "Edits are saved in this browser only. This workspace has no league sync or live NFL data. Use Export backup on a team sheet to keep a copy.";
+  local.setAttribute("aria-label", local.title);
+  local.innerHTML = '<i aria-hidden="true"></i><span class="sidebar-local-label">Saved in this browser</span>';
+  siteHeader.append(local, button);
   button.addEventListener("click", () => setSidebarCollapsed(!document.documentElement.classList.contains("nav-collapsed")));
   // Hover names for icons while collapsed.
   siteHeader.querySelectorAll(".primary-nav > a, .teams-trigger, .admin-trigger").forEach((item) => {
@@ -512,6 +519,18 @@ if (mobileMenuToggle && siteNavigation) {
 
 // Red counters for trades awaiting commissioner approval. They sit on the Admin
 // trigger (visible even when the menu is closed) and on the Pending Trades link.
+// The default "saved in this browser" notices step aside (the sidebar says it once); a notice that carries a real
+// message, such as storage being unavailable, still shows.
+(function quietStorageNotices() {
+  const isDefault = (el) => /^Edits are saved in this browser only/i.test(el.textContent.trim());
+  const apply = (el) => el.classList.toggle("is-default-notice", isDefault(el));
+  const run = () => document.querySelectorAll(".storage-notice").forEach((el) => {
+    apply(el);
+    if (!el.dataset.quietWatch) { el.dataset.quietWatch = "1"; new MutationObserver(() => apply(el)).observe(el, { childList: true, characterData: true, subtree: true }); }
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
+})();
+
 function refreshNavNotifications() {
   let trades = 0;
   let stream = 0;

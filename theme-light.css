@@ -1187,3 +1187,5 @@ html[data-theme="light"] .cap-overview .cap-stat { border-right-color: #dcdddf !
 @media (max-width: 760px) {
   html[data-theme="light"] .management-table-wrap, html[data-theme="light"] .stats-table-wrap, html[data-theme="light"] .table-scroll { background-image: linear-gradient(to right, transparent 85%, rgba(0, 0, 0, 0.070)), linear-gradient(to left, transparent 85%, rgba(0, 0, 0, 0.070)); }
 }
+html[data-theme="light"] .sidebar-local-note { color: rgba(18, 18, 19, 0.840); }
+html[data-theme="light"] .sidebar-local-note:hover, html[data-theme="light"] .sidebar-local-note:focus-visible { color: #121213; background-color: rgba(18, 18, 19, 0.084); }

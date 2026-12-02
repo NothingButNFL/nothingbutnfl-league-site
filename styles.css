@@ -4060,7 +4060,7 @@ main .dc-spec-table td.is-up { color: #7fd19b; font-weight: 700; } main .dc-spec
 .fao-group, .trade-offer, .trade-offer-side, .award-stats-fields, .stats-leader-card, .contracts-total, .stats-table-wrap,
 .contracts-fifth-year, .psm-team-select, .fa-offer, .leaders-section, .conference-card, .leader-card, .recent-card, .key-date-stamp,
 .media-card, .sched-game, .sb-latest, .sb-mvp-fields, .tb-card { border-radius: 6px; }
-.md-gotw, .md-board, .md-slate, .md-slate-pane, .recent-card, .stats-leader-card, .media-card, .tb-card, .conference-card, .leader-card, .sb-latest { overflow: hidden; }
+.md-gotw, .md-board, .md-slate, .md-slate-pane { overflow: hidden; }
 
 /* ---------- Phone layout pass ---------- */
 @media (max-width: 760px) {
@@ -4117,3 +4117,38 @@ main .dc-spec-table td.is-up { color: #7fd19b; font-weight: 700; } main .dc-spec
   .tab-list > * { flex: 0 0 auto; }
 }
 @media (max-width: 760px) { .standings-toolbar { flex-direction: column; align-items: stretch; gap: 8px; } .standings-toolbar .tab-list { min-width: 0; max-width: 100%; } }
+/* ---------- Home page on phones ---------- */
+@media (max-width: 760px) {
+  .leaders-section { padding-top: 34px; padding-bottom: 34px; }
+  /* Conference standings: team, W-L-T and PCT fit the screen; the division and DIFF/STRK columns step aside. */
+  .conference-table td small { display: none; }
+  .conference-table th:nth-child(n+7), .conference-table td:nth-child(n+7) { display: none; }
+  .conference-table td, .conference-table th { padding: 8px 4px; }
+  .conference-table td:nth-child(2) { white-space: normal; }
+  /* League leaders: swipe sideways through the five categories instead of five tall cards. */
+  #leaders-grid { display: flex !important; flex-direction: row !important; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding-bottom: 8px; scrollbar-width: thin; }
+  #leaders-grid > * { flex: 0 0 86% !important; min-width: 0; scroll-snap-align: start; }
+  /* Key dates: two compact columns. */
+  .key-dates-list { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .key-date { grid-template-columns: 1fr; gap: 6px; padding: 10px; }
+  .key-date-stamp { display: flex; align-items: baseline; gap: 6px; width: auto; padding: 4px 8px; }
+  .key-date-stamp > * { margin: 0; font-size: 13px; line-height: 1.2; }
+  .key-date-body { font-size: 13px; }
+}
+
+/* ---------- Across the site ---------- */
+/* Storage notices: said once, in the sidebar. */
+.storage-notice.is-default-notice, .data-mode { display: none !important; }
+.sidebar-local-note { display: flex; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 6px 10px; border-radius: 6px; color: rgba(255,255,255,.6); font-size: 11px; letter-spacing: .03em; cursor: help; }
+.sidebar-local-note i { width: 7px; height: 7px; border-radius: 50%; background: #c8f25a; box-shadow: 0 0 0 3px rgba(200,242,90,.15); flex: none; }
+.sidebar-local-note:hover, .sidebar-local-note:focus-visible { color: #fff; background: rgba(255,255,255,.06); outline: none; }
+html.nav-collapsed .sidebar-local-label { display: none; }
+html.nav-collapsed .sidebar-local-note { justify-content: center; margin: 0 6px 8px; }
+@media (max-width: 1180px) { .sidebar-local-note { display: none; } }
+/* Page titles: a third smaller so the page starts higher. */
+main .team-page-intro h1:not(.hero-brand h1) { font-size: clamp(32px, 3.6vw, 52px); }
+main .section-heading-row h2 { font-size: clamp(30px, 3.4vw, 50px); }
+/* A page that already has a title up top: its section starts right below, with a smaller second heading. */
+.team-page-intro + .front-office-section, .team-page-intro + .admin-section, .team-page-intro + section { padding-top: 34px; }
+.team-page-intro + section .section-heading-row h2 { font-size: clamp(24px, 2.2vw, 30px); letter-spacing: -.03em; }
+.team-page-intro + section .section-heading-row { margin-bottom: 4px; }
