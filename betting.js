@@ -31,13 +31,13 @@ function betSave(message) {
 // Scheduled games for a week of the season (from the schedule, else the box scores for that week).
 function betGames(week) {
   const season = betSeason();
-  const sched = (officeData.schedule || []).filter((g) => g.season === season && g.week === week);
+  const sched = regularSchedule(officeData).filter((g) => g.season === season && g.week === week);
   if (sched.length) return sched.map((g) => ({ away: g.away, home: g.home, date: g.date, time: g.time }));
   return archivedGames(officeData).filter((g) => g.season === season && g.week === week).map((g) => ({ away: g.away, home: g.home, date: g.date }));
 }
 function betWeeks() {
   const season = betSeason();
-  const set = new Set((officeData.schedule || []).filter((g) => g.season === season).map((g) => g.week));
+  const set = new Set(regularSchedule(officeData).filter((g) => g.season === season).map((g) => g.week));
   for (const g of archivedGames(officeData)) if (g.season === season && g.week) set.add(g.week);
   return [...set].sort((a, b) => a - b);
 }

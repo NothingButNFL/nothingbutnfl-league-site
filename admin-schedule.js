@@ -9,6 +9,10 @@ const siPreview = document.querySelector("#si-preview");
 const siRows = document.querySelector("#si-rows");
 const siReplace = document.querySelector("#si-replace");
 const siImport = document.querySelector("#si-import");
+const siKind = document.querySelector("#si-kind");
+const siPreMode = () => siKind.value === "preseason";
+const siKindName = (pre = siPreMode()) => (pre ? "preseason schedule" : "regular-season schedule");
+const sameKind = (g, pre) => isPreseasonScheduled(g) === pre;
 
 let officeData = emptyOfficeData();
 let canSave = true;
@@ -115,7 +119,8 @@ function siGridHeader(cells) {
 function siParseGrid(table, headerIndex) {
   const header = table[headerIndex];
   const weekCols = [];
-  header.forEach((cell, i) => { const w = Number(String(cell).trim()); if (i > 0 && Number.isInteger(w) && w >= 1 && w <= 22 && /^\s*\d+\s*$/.test(cell)) weekCols.push([i, w]); });
+  const pre = siPreMode();
+  header.forEach((cell, i) => { const w = Number(String(cell).trim()); if (i > 0 && Number.isInteger(w) && (pre ? preseasonWeeks.includes(w) : w >= 1 && w <= 22) && /^\s*\d+\s*$/.test(cell)) weekCols.push([i, w]); });
   const games = new Map();
   const rows = [];
   for (let i = headerIndex + 1; i < table.length; i += 1) {
@@ -137,7 +142,7 @@ function siParseGrid(table, headerIndex) {
       const away = atOpp ? team : opp, home = atOpp ? opp : team;
       const key = `${week}|${away}|${home}`;
       if (!games.has(key)) {
-        const game = { row: i + 1, week, away, home, date: "", time: "", note: "", problem: "" };
+        const game = { row: i + 1, week, pre, away, home, date: "", time: "", note: "", problem: "" };
         games.set(key, game);
         rows.push(game);
       }
@@ -171,7 +176,9 @@ function siParse(text) {
     if (cells.every((c) => !String(c).trim())) continue;
     const cell = (f) => (columns.has(f) ? String(cells[columns.get(f)] ?? "").trim() : "");
     const out = { row: i + 1, week: null, away: "", home: "", date: "", time: cell("time").slice(0, 20), note: cell("note").slice(0, 80), problem: "" };
-    out.week = siWeek(cell("week"));
+    const wk = scheduleWeekFromText(cell("week"), siPreMode());
+    out.week = wk ? wk.week : null;
+    out.pre = wk ? wk.preseason : siPreMode();
     let awayText = cell("away"), homeText = cell("home");
     if (columns.has("matchup") && (!awayText || !homeText)) {
       const mu = siMatchup(cell("matchup"));
@@ -181,7 +188,7 @@ function siParse(text) {
     out.home = lookupTeamId(homeText.replace(/^@\s*/, "")) || "";
     const date = siDate(cell("date"), season);
     out.date = date || "";
-    if (!out.week) out.problem = `Week "${cell("week")}" isn't 1–18 or a playoff round`;
+    if (out.week === null) out.problem = siPreMode() ? `Week "${cell("week")}" isn't a preseason week (0–4 or HOF)` : `Week "${cell("week")}" isn't 1–18, a playoff round or a preseason week`;
     else if (!out.away) out.problem = `Away team "${awayText}" not recognized`;
     else if (!out.home) out.problem = `Home team "${homeText}" not recognized`;
     else if (out.away === out.home) out.problem = "Away and home are the same team";
@@ -198,37 +205,39 @@ function siFlagClashes(rows) {
   for (const out of rows) {
     if (out.problem) continue;
     for (const team of [out.away, out.home]) {
-      const key = `${out.week}|${team}`;
-      if (seen.has(key)) { const other = seen.get(key); out.problem = `${team} already plays in ${scheduleWeekName(out.week)} (${other.away} @ ${other.home})`; break; }
+      const key = `${out.pre ? "P" : ""}${out.week}|${team}`;
+      if (seen.has(key)) { const other = seen.get(key); out.problem = `${team} already plays in ${siWeekName(out)} (${other.away} @ ${other.home})`; break; }
     }
-    if (!out.problem) for (const team of [out.away, out.home]) seen.set(`${out.week}|${team}`, out);
+    if (!out.problem) for (const team of [out.away, out.home]) seen.set(`${out.pre ? "P" : ""}${out.week}|${team}`, out);
   }
 }
 
-const siExisting = (season, r) => officeData.schedule.find((g) => g.season === season && g.week === r.week &&
+const siWeekName = (r) => (r.pre ? preseasonWeekName(r.week) : scheduleWeekName(r.week));
+const siExisting = (season, r) => officeData.schedule.find((g) => g.season === season && g.week === r.week && sameKind(g, Boolean(r.pre)) &&
   ((g.away === r.away && g.home === r.home) || (g.away === r.home && g.home === r.away)));
 
 // ---------- preview ----------
 function renderPreview() {
   const season = Number(siSeason.value) || leagueSeason();
   document.querySelector("#si-replace-season").textContent = season;
+  document.querySelector("#si-replace-kind").textContent = siKindName();
   if (!parsed.length) { siPreview.hidden = true; return; }
   siPreview.hidden = false;
   const good = parsed.filter((r) => !r.problem);
   const replace = siReplace.checked;
   const updates = replace ? 0 : good.filter((r) => siExisting(season, r)).length;
   const bad = parsed.length - good.length;
-  const weeks = new Set(good.map((r) => r.week)).size;
+  const weeks = new Set(good.map((r) => `${r.pre ? "P" : ""}${r.week}`)).size;
   document.querySelector("#si-preview-title").textContent =
     `Preview · ${good.length} game${good.length === 1 ? "" : "s"} across ${weeks} week${weeks === 1 ? "" : "s"}` +
     (updates ? ` · ${updates} already on the schedule (will be updated)` : "") + (bad ? ` · ${bad} row${bad === 1 ? "" : "s"} skipped` : "");
   siImport.disabled = !good.length || !canSave;
-  siImport.textContent = replace ? `Replace ${season} schedule` : "Import schedule";
+  siImport.textContent = replace ? `Replace ${season} ${siPreMode() ? "preseason" : "schedule"}` : (siPreMode() ? "Import preseason" : "Import schedule");
   siRows.replaceChildren(...parsed.map((r) => {
     const tr = document.createElement("tr");
     if (r.problem) tr.className = "is-problem";
     const status = r.problem ? r.problem : (!replace && siExisting(season, r) ? "Update" : "New");
-    for (const value of [r.row, r.week ? scheduleWeekName(r.week) : "—", r.away || "—", r.home || "—", r.date || "", r.time, r.note, status]) {
+    for (const value of [r.row, r.week !== null && r.week !== undefined ? siWeekName(r) : "—", r.away || "—", r.home || "—", r.date || "", r.time, r.note, status]) {
       const td = document.createElement("td");
       td.textContent = value;
       tr.append(td);
@@ -260,14 +269,17 @@ siFile.addEventListener("change", async () => {
   loadText(siPaste.value, file.name);
 });
 siSeason.addEventListener("change", () => { if (siPaste.value.trim()) loadText(siPaste.value, "Rows"); renderCurrent(); });
+siKind.addEventListener("change", () => { if (siPaste.value.trim()) loadText(siPaste.value, "Rows"); else renderPreview(); renderCurrent(); });
 siReplace.addEventListener("change", renderPreview);
 document.querySelector("#si-clear").addEventListener("click", () => { siPaste.value = ""; parsed = []; siStatus.textContent = ""; renderPreview(); });
 
 document.querySelector("#si-template").addEventListener("click", () => {
-  const csv = "Week,Away,Home,Date,Time,Note\n1,DAL,PHI,2026-09-10,8:20 PM,Kickoff Game\n1,PIT,NYJ,2026-09-13,1:00 PM,\n1,Ravens,Bills,9/13,8:20 PM,Sunday Night Football\n";
+  const csv = siPreMode()
+    ? "Week,Away,Home,Date,Time,Note\nHOF,LAC,DET,2026-08-06,8:00 PM,Hall of Fame Game\n1,PIT,NYJ,2026-08-15,7:00 PM,\n1,Ravens,Bills,8/16,1:00 PM,\n"
+    : "Week,Away,Home,Date,Time,Note\n1,DAL,PHI,2026-09-10,8:20 PM,Kickoff Game\n1,PIT,NYJ,2026-09-13,1:00 PM,\n1,Ravens,Bills,9/13,8:20 PM,Sunday Night Football\n";
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  link.download = "nbnfl-schedule-template.csv";
+  link.download = siPreMode() ? "nbnfl-preseason-template.csv" : "nbnfl-schedule-template.csv";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 });
@@ -293,24 +305,25 @@ siImport.addEventListener("click", async () => {
   const good = parsed.filter((r) => !r.problem);
   if (!good.length) return;
   const replace = siReplace.checked;
-  const onFile = officeData.schedule.filter((g) => g.season === season).length;
+  const pre = siPreMode();
+  const onFile = officeData.schedule.filter((g) => g.season === season && sameKind(g, pre)).length;
   if (replace && onFile) {
-    const ok = await confirmAction(`Replace the ${season} schedule? The ${onFile} game${onFile === 1 ? "" : "s"} on it now are removed and the ${good.length} game${good.length === 1 ? "" : "s"} in the preview take their place. Logged box scores and results aren't touched.`, { confirmLabel: `Replace ${season} schedule`, danger: true });
+    const ok = await confirmAction(`Replace the ${season} ${siKindName(pre)}? The ${onFile} game${onFile === 1 ? "" : "s"} on it now are removed and the ${good.length} game${good.length === 1 ? "" : "s"} in the preview take their place. Logged box scores and results aren't touched.`, { confirmLabel: `Replace ${season} ${pre ? "preseason" : "schedule"}`, danger: true });
     if (!ok) return;
   }
-  if (replace) officeData.schedule = officeData.schedule.filter((g) => g.season !== season);
+  if (replace) officeData.schedule = officeData.schedule.filter((g) => g.season !== season || !sameKind(g, pre));
   let added = 0, updated = 0, full = 0;
   for (const r of good) {
     const existing = siExisting(season, r);
     if (!existing && officeData.schedule.length >= SCHEDULE_LIMIT) { full += 1; continue; }
-    const game = existing || { id: newRecordId("sched"), season, week: r.week };
+    const game = existing || { id: newRecordId("sched"), season, week: r.week, ...(r.pre ? { preseason: true } : {}) };
     game.away = r.away;
     game.home = r.home;
     for (const field of ["date", "time", "note"]) { if (r[field]) game[field] = r[field]; else if (!existing) delete game[field]; }
     if (existing) updated += 1; else { officeData.schedule.push(game); added += 1; }
   }
   const skipped = parsed.length - good.length;
-  const parts = [replace ? `Replaced the ${season} schedule with ${added} game${added === 1 ? "" : "s"}.` : `Added ${added} and updated ${updated} game${added + updated === 1 ? "" : "s"} on the ${season} schedule.`];
+  const parts = [replace ? `Replaced the ${season} ${siKindName(pre)} with ${added} game${added === 1 ? "" : "s"}.` : `Added ${added} and updated ${updated} game${added + updated === 1 ? "" : "s"} on the ${season} ${good.every((r) => r.pre) ? "preseason " : ""}schedule.`];
   if (skipped) parts.push(`${skipped} row${skipped === 1 ? " was" : "s were"} skipped (see the preview).`);
   if (full) parts.push(`${full} didn't fit: the schedule holds at most ${SCHEDULE_LIMIT.toLocaleString()} games.`);
   if (siSave(parts.join(" "))) {
@@ -327,19 +340,24 @@ function renderCurrent() {
   document.querySelector("#si-current-season").textContent = season;
   const games = officeData.schedule.filter((g) => g.season === season);
   const byWeek = new Map();
-  for (const g of games) byWeek.set(g.week, [...(byWeek.get(g.week) || []), g]);
-  const weeks = [...byWeek.keys()].sort((a, b) => a - b);
+  for (const g of games) byWeek.set(scheduleWeekKey(g), [...(byWeek.get(scheduleWeekKey(g)) || []), g]);
+  const order = (k) => (k.startsWith("P") ? -10 + Number(k.slice(1)) : Number(k));
+  const weeks = [...byWeek.keys()].sort((a, b) => order(a) - order(b));
+  const preCount = games.filter(isPreseasonScheduled).length;
   document.querySelector("#si-current-summary").textContent = games.length
-    ? `${games.length} game${games.length === 1 ? "" : "s"} across ${weeks.length} week${weeks.length === 1 ? "" : "s"}. Weeks with fewer than 16 games are flagged (byes are normal from Week 5 to 14).`
+    ? `${games.length} game${games.length === 1 ? "" : "s"} across ${weeks.length} week${weeks.length === 1 ? "" : "s"}${preCount ? ` (${preCount} preseason)` : ""}. Weeks with fewer than 16 games are flagged (byes are normal from Week 5 to 14).`
     : `Nothing is scheduled for ${season} yet.`;
-  document.querySelector("#si-wipe").hidden = !games.length || !canSave;
-  document.querySelector("#si-weeks").replaceChildren(...weeks.map((w) => {
-    const list = byWeek.get(w);
+  document.querySelector("#si-wipe").hidden = !games.some((g) => sameKind(g, siPreMode())) || !canSave;
+  document.querySelector("#si-wipe").textContent = siPreMode() ? "Clear this preseason" : "Clear this season";
+  document.querySelector("#si-weeks").replaceChildren(...weeks.map((key) => {
+    const list = byWeek.get(key);
+    const pre = key.startsWith("P");
+    const w = pre ? 99 : Number(key);
     const teams = new Set(list.flatMap((g) => [g.away, g.home]));
     const card = document.createElement("div");
-    card.className = `si-week${w <= 18 && list.length < 16 ? " is-short" : ""}`;
+    card.className = `si-week${pre ? " is-preseason" : ""}${w <= 18 && list.length < 16 ? " is-short" : ""}`;
     const b = document.createElement("b");
-    b.textContent = scheduleWeekName(w);
+    b.textContent = scheduleWeekKeyName(key);
     const span = document.createElement("span");
     span.textContent = `${list.length} game${list.length === 1 ? "" : "s"}${w <= 18 && teams.size < 32 ? ` · ${32 - teams.size} on bye` : ""}`;
     card.append(b, span);
@@ -350,11 +368,12 @@ function renderCurrent() {
 
 document.querySelector("#si-wipe").addEventListener("click", async () => {
   const season = Number(siSeason.value) || leagueSeason();
-  const count = officeData.schedule.filter((g) => g.season === season).length;
-  if (!count) return;
-  if (!await confirmAction(`Remove all ${count} games from the ${season} schedule? Logged box scores and results aren't touched.`, { confirmLabel: "Clear schedule", danger: true })) return;
-  officeData.schedule = officeData.schedule.filter((g) => g.season !== season);
-  siSave(`Cleared the ${season} schedule (${count} game${count === 1 ? "" : "s"}).`);
+  const pre = siPreMode();
+  const count = officeData.schedule.filter((g) => g.season === season && sameKind(g, pre)).length;
+  if (!count) { siStatus.textContent = `There's no ${season} ${siKindName(pre)} to clear. Switch Schedule above to clear the other one.`; return; }
+  if (!await confirmAction(`Remove all ${count} games from the ${season} ${siKindName(pre)}? Logged box scores and results aren't touched.`, { confirmLabel: pre ? "Clear preseason" : "Clear schedule", danger: true })) return;
+  officeData.schedule = officeData.schedule.filter((g) => g.season !== season || !sameKind(g, pre));
+  siSave(`Cleared the ${season} ${siKindName(pre)} (${count} game${count === 1 ? "" : "s"}).`);
   renderPreview();
   renderCurrent();
 });

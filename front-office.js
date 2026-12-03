@@ -482,6 +482,15 @@ function updateCapOverview() {
     roomCard.classList.toggle("is-under", figures.remaining > 0);
   }
   document.querySelector("#salary-season-heading").textContent = String(activeSeason);
+  const phaseChip = document.querySelector("#salary-phase");
+  if (phaseChip) {
+    // The league's phase only applies to the current league year's sheet.
+    const phase = leaguePhase(officeData);
+    phaseChip.hidden = activeSeason !== currentLeagueYear();
+    phaseChip.textContent = phase.label;
+    phaseChip.dataset.phase = phase.id;
+    phaseChip.title = `League phase: ${phase.label}${phase.source === "auto" ? ` (automatic: ${phase.why})` : " (set by the commissioner)"}`;
+  }
   const picker = document.querySelector("#season-picker");
   if (picker) picker.value = String(activeSeason);
   document.querySelector("#salary-import-season").textContent = String(activeSeason);

@@ -175,12 +175,12 @@ function mdFillTicker(box, label, items) {
 // The season the Overview follows: the standings' season, else the latest season on the schedule.
 function mdSeason(data) {
   if (data.standings?.season) return data.standings.season;
-  const seasons = (data.schedule || []).map((s) => s.season).filter(Number.isInteger);
+  const seasons = regularSchedule(data).map((s) => s.season).filter(Number.isInteger);
   return seasons.length ? Math.max(...seasons) : null;
 }
 function mdPickUpcoming(data, records, nextWeek) {
   const season = mdSeason(data);
-  const slate = (data.schedule || []).filter((s) => s.week === nextWeek && (!season || !s.season || s.season === season));
+  const slate = regularSchedule(data).filter((s) => s.week === nextWeek && (!season || !s.season || s.season === season));
   const played = new Set(countedGames(data).filter((g) => g.week === nextWeek).flatMap((g) => g.teams.map((t) => t.team)));
   const open = slate.filter((s) => !played.has(s.away) && !played.has(s.home));
   if (!open.length) return null;
@@ -292,7 +292,7 @@ function mdWeekSlate(data, pick, games) {
   const season = mdSeason(data);
   const results = games.filter((g) => g.week === pick.week);
   const resultFor = (away, home) => results.find((g) => g.teams.some((t) => t.team === away) && g.teams.some((t) => t.team === home));
-  const sched = (data.schedule || []).filter((s) => s.week === pick.week && (!season || !s.season || s.season === season));
+  const sched = regularSchedule(data).filter((s) => s.week === pick.week && (!season || !s.season || s.season === season));
   const slate = sched.length
     ? sched.map((s) => ({ away: s.away, home: s.home, game: resultFor(s.away, s.home) || null }))
     : results.map((g) => ({ away: g.teams[0].team, home: g.teams[1].team, game: g }));
@@ -650,13 +650,13 @@ function renderMatchday() {
   const records = mdRecords(data);
   // No box scores yet (start of a season): preview the first scheduled week. Scores and Top Players need box scores.
   const season = mdSeason(data);
-  const scheduledWeeks = (data.schedule || []).filter((s) => !season || !s.season || s.season === season).map((s) => s.week);
+  const scheduledWeeks = regularSchedule(data).filter((s) => !season || !s.season || s.season === season).map((s) => s.week);
   // The last week whose games are ALL logged. A week that's only partly scored stays the current week, so its
   // previews keep showing (with recaps for the games already played) until every scheduled game has a score.
   let week = games.length ? Math.max(...games.map((g) => g.week)) : (scheduledWeeks.length ? Math.min(...scheduledWeeks) - 1 : 0);
   const unplayedIn = (w) => {
     const played = new Set(games.filter((g) => g.week === w).flatMap((g) => g.teams.map((t) => t.team)));
-    return (data.schedule || []).some((s) => s.week === w && (!season || !s.season || s.season === season) && !played.has(s.away) && !played.has(s.home));
+    return regularSchedule(data).some((s) => s.week === w && (!season || !s.season || s.season === season) && !played.has(s.away) && !played.has(s.home));
   };
   while (games.length && week >= 1 && unplayedIn(week)) week -= 1;
   const lastWeek = games.filter((g) => g.week === week).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)));
@@ -894,7 +894,7 @@ function openGamePreview(item, week) {
   const h = mdEl("h2");
   const score = (id) => g ? ` ${g.teams.find((t) => t.team === id)?.score}` : "";
   h.append(overviewLogo(away), mdEl("b", "", `${away}${score(away)}`), mdEl("span", "mdp-at", "@"), overviewLogo(home), mdEl("b", "", `${home}${score(home)}`));
-  const sched = (mdData.schedule || []).find((s) => s.week === week && s.away === away && s.home === home);
+  const sched = regularSchedule(mdData).find((s) => s.week === week && s.away === away && s.home === home);
   title.append(h, mdEl("p", "mdp-sub", [week ? (week > 18 ? mdWeekName(week) : `Week ${week}`) : "", g ? "Final" : "Preview", sched?.note || ""].filter(Boolean).join(" · ")));
   // Team cards with the last 5 games
   const teams = mdEl("div", "mdp-grid");

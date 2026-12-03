@@ -41,13 +41,15 @@ function offerYearDetail({ baseSalary, rosterBonus, guaranteedSalary, rosterBonu
 const badOfferYear = (y) => !y || ["baseSalary", "rosterBonus", "guaranteedSalary"].some((k) => !isIntegerInRange(y[k], 0, 999999999)) ||
   (y.rosterBonusDue !== undefined && !validRosterBonusDue(y.rosterBonusDue));
 // Has a roster bonus deadline passed for that season? Start of league year = March 1, June 1st = June 1, Week 1 = the
-// regular season has started (September onward, with a current week set by the commissioner or a logged box score).
+// league is in the regular season (see leaguePhase).
 function rosterBonusDeadlinePassed(data, year, due, now = new Date()) {
   const current = currentLeagueYear(now);
   if (year < current) return true;
   if (year > current) return false;
   if (due === "june-1") return now >= new Date(year, 5, 1);
-  if (due === "week-1") return now >= new Date(year, 8, 1) && leagueCurrentWeek(data).source !== "default";
+  // Week 1: once the league is in the regular season (League phase in Admin, or worked out from box scores), or once the
+  // calendar has reached January–February of that league year.
+  if (due === "week-1") return inRegularSeasonOrLater(data, now) || now.getFullYear() > year;
   return true; // start of league year
 }
 // Once a roster bonus's deadline passes it's added to that season's guaranteed salary (it can go past the base salary).
@@ -182,7 +184,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
 
 function migrateLegacyData(data) {
@@ -1969,6 +1971,33 @@ function moveSuperBowlAwards(data) {
 // data.schedule = [{ id, season, week (1–18 regular season, 19 Wild Card, 20 Divisional, 21 Conference, 22 Super Bowl), away, home, date?, time?, note? }]
 const scheduleWeekLabels = { 19: "Wild Card", 20: "Divisional", 21: "Conference Championships", 22: "Super Bowl" };
 const scheduleWeekName = (week) => scheduleWeekLabels[week] || `Week ${week}`;
+// Preseason games are on the schedule too (preseason: true, week 0 = Hall of Fame Game, 1–4 = preseason weeks). They
+// show on the Schedule page but stay out of the regular-season slate, betting, Game of the Week and so on.
+const preseasonWeeks = [0, 1, 2, 3, 4];
+const isPreseasonScheduled = (game) => game?.preseason === true;
+const regularSchedule = (data) => (data?.schedule || []).filter((game) => !isPreseasonScheduled(game));
+const preseasonWeekName = (week) => (week === 0 ? "Hall of Fame Game" : `Preseason Week ${week}`);
+const scheduledWeekName = (game) => (isPreseasonScheduled(game) ? preseasonWeekName(game.week) : scheduleWeekName(game.week));
+// Week keys for menus and tabs: "P0"–"P4" for preseason, "1"–"22" otherwise.
+const scheduleWeekKey = (game) => (isPreseasonScheduled(game) ? `P${game.week}` : String(game.week));
+const parseScheduleWeekKey = (key) => (String(key).startsWith("P") ? { preseason: true, week: Number(String(key).slice(1)) } : { preseason: false, week: Number(key) });
+const scheduleWeekKeyName = (key) => scheduledWeekName(parseScheduleWeekKey(key));
+// Reads a week cell: "Pre 2", "Preseason Week 2", "P2", "HOF" / "Hall of Fame" (preseason), or a regular week / playoff
+// round. With preseasonMode, plain numbers 0–4 are preseason weeks. Returns { week, preseason } or null.
+function scheduleWeekFromText(text, preseasonMode = false) {
+  const t = String(text).trim().toLowerCase();
+  if (/hall\s*of\s*fame|^hof$/.test(t)) return { week: 0, preseason: true };
+  const pre = t.match(/^(?:p|pre|preseason|pre-season|ps)\s*(?:week|wk)?\s*(\d)$/);
+  if (pre) return preseasonWeeks.includes(Number(pre[1])) ? { week: Number(pre[1]), preseason: true } : null;
+  const n = Number(t.replace(/^(week|wk)\s*/, ""));
+  if (preseasonMode) return Number.isInteger(n) && preseasonWeeks.includes(n) && t !== "" ? { week: n, preseason: true } : null;
+  if (Number.isInteger(n) && n >= 1 && n <= 22) return { week: n, preseason: false };
+  if (/wild/.test(t)) return { week: 19, preseason: false };
+  if (/divisional/.test(t)) return { week: 20, preseason: false };
+  if (/conf|championship/.test(t)) return { week: 21, preseason: false };
+  if (/super/.test(t)) return { week: 22, preseason: false };
+  return null;
+}
 
 function validSchedule(schedule) {
   if (schedule === undefined) return true;
@@ -1977,7 +2006,8 @@ function validSchedule(schedule) {
   const ids = new Set();
   for (const game of schedule) {
     if (!game || typeof game.id !== "string" || !game.id || ids.has(game.id) || !isIntegerInRange(game.season, 2000, 2100) ||
-        !isIntegerInRange(game.week, 1, 22) || !teamIds.has(game.away) || !teamIds.has(game.home) || game.away === game.home ||
+        (game.preseason !== undefined && game.preseason !== true) ||
+        !(isPreseasonScheduled(game) ? preseasonWeeks.includes(game.week) : isIntegerInRange(game.week, 1, 22)) || !teamIds.has(game.away) || !teamIds.has(game.home) || game.away === game.home ||
         (game.date !== undefined && (typeof game.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(game.date))) ||
         (game.time !== undefined && (typeof game.time !== "string" || game.time.length > 20)) ||
         (game.note !== undefined && (typeof game.note !== "string" || game.note.length > 80))) return false;
@@ -1988,7 +2018,8 @@ function validSchedule(schedule) {
 
 // The box score (from the Season Stats page) for a scheduled game, if one was added.
 function resultForScheduled(data, game) {
-  return countedGames(data).find((played) => {
+  const pool = isPreseasonScheduled(game) ? (data.games || []).filter(isPreseasonGame) : countedGames(data);
+  return pool.find((played) => {
     const teams = played.teams.map(({ team }) => team);
     return teams.includes(game.away) && teams.includes(game.home) &&
       (played.week == null || played.week === game.week);
@@ -3182,9 +3213,35 @@ function psWeeklySalaryFor(data, year, experience) {
   const value = data.psWeeklySalaries?.[year]?.[psTierFor(experience)];
   return value === undefined ? null : value;
 }
+// ---- League phase ----
+// data.leaguePhase (optional): "offseason" | "preseason" | "regular" | "postseason", set by the commissioner in Admin.
+// Unset means automatic, worked out from this league year's box scores, the current week setting and the preseason
+// schedule. Contract and cap rules that depend on the time of year (e.g. Week 1 roster bonuses) read it from here.
+const leaguePhases = [["offseason", "Offseason"], ["preseason", "Preseason"], ["regular", "Regular season"], ["postseason", "Postseason"]];
+const leaguePhaseLabel = (id) => leaguePhases.find(([p]) => p === id)?.[1] || "";
+function leaguePhase(data, now = new Date()) {
+  const result = (id, source, why = "") => ({ id, label: leaguePhaseLabel(id), source, why });
+  if (leaguePhases.some(([id]) => id === data?.leaguePhase)) return result(data.leaguePhase, "set", "set by the commissioner");
+  const year = currentLeagueYear(now);
+  const inYear = (g) => !/^\d{4}-\d{2}-\d{2}/.test(g.date || "") || currentLeagueYear(new Date(`${g.date.slice(0, 10)}T12:00:00`)) === year;
+  const games = (data?.games || []).filter(inYear);
+  const regular = games.filter((g) => !isPreseasonGame(g) && Number.isInteger(g.week));
+  if (regular.some((g) => g.week > regularSeasonWeeks)) return result("postseason", "auto", "a playoff box score has been logged");
+  if (isIntegerInRange(data?.currentWeek, 1, regularSeasonWeeks + 1)) return data.currentWeek > regularSeasonWeeks
+    ? result("postseason", "auto", "the current week is set to after the regular season") : result("regular", "auto", `the current week is set to Week ${data.currentWeek}`);
+  if (regular.some((g) => g.week >= 1)) return result("regular", "auto", "regular-season box scores have been logged");
+  const today = localDateString(now);
+  if (games.some(isPreseasonGame) || (data?.schedule || []).some((s) => isPreseasonScheduled(s) && s.season === year && s.date && s.date <= today))
+    return result("preseason", "auto", "preseason games have started");
+  return result("offseason", "auto", "no preseason or regular-season games yet this league year");
+}
+const inRegularSeasonOrLater = (data, now = new Date()) => ["regular", "postseason"].includes(leaguePhase(data, now).id);
+
 // { week, source }: the commissioner's setting, else the week after the last one with a logged regular-season box score.
+// Before the regular season (phase set to offseason or preseason) it's Week 1.
 function leagueCurrentWeek(data) {
   if (isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1)) return { week: data.currentWeek, source: "set" };
+  if (data.leaguePhase === "offseason" || data.leaguePhase === "preseason") return { week: 1, source: "phase" };
   const played = countedGames(data).map((g) => g.week).filter((w) => Number.isInteger(w) && w >= 1 && w <= regularSeasonWeeks);
   return { week: played.length ? Math.min(regularSeasonWeeks + 1, Math.max(...played) + 1) : 1, source: played.length ? "games" : "default" };
 }

@@ -325,6 +325,7 @@ window.addEventListener("storage", (event) => {
 const adminPsHead = document.querySelector("#admin-ps-head");
 const adminPsRows = document.querySelector("#admin-ps-rows");
 const adminPsWeek = document.querySelector("#admin-ps-week");
+const adminPhase = document.querySelector("#admin-phase");
 function renderPsSalaries(data) {
   const head = document.createElement("tr");
   for (const label of ["EXPERIENCE", `${minimumYear()} WEEKLY SALARY`]) {
@@ -359,6 +360,14 @@ function renderPsSalaries(data) {
     }
     return row;
   }));
+  // League phase
+  const phase = leaguePhase(data);
+  const auto = leaguePhase({ ...data, leaguePhase: undefined });
+  adminPhase.replaceChildren(new Option(`Automatic (now ${auto.label})`, ""), ...leaguePhases.map(([id, label]) => new Option(label, id)));
+  adminPhase.value = phase.source === "set" ? phase.id : "";
+  adminPhase.disabled = !safeToSave;
+  document.querySelector("#admin-phase-note").textContent = `The league is in the ${phase.label.toLowerCase()}${phase.source === "auto" ? ` (${phase.why})` : ""}. ` +
+    "Contract and cap rules that depend on the time of year use this. Week 1 roster bonuses become guaranteed once it's the regular season, and before the regular season the current week is Week 1.";
   // Current week
   const { week, source } = leagueCurrentWeek(data);
   adminPsWeek.replaceChildren(new Option("Automatic (from box scores)", ""),
@@ -368,7 +377,7 @@ function renderPsSalaries(data) {
   adminPsWeek.disabled = !safeToSave;
   const left = psWeeksRemaining(data);
   document.querySelector("#admin-ps-week-note").textContent =
-    `${week > regularSeasonWeeks ? "The regular season is over" : `It's week ${week}`}${source === "games" ? " (the week after the last logged box score)" : source === "default" ? " (no box scores logged yet)" : ""}: ` +
+    `${week > regularSeasonWeeks ? "The regular season is over" : `It's week ${week}`}${source === "games" ? " (the week after the last logged box score)" : source === "default" ? " (no box scores logged yet)" : source === "phase" ? ` (the regular season hasn't started)` : ""}: ` +
     `a player joining a practice squad now is paid for ${left} week${left === 1 ? "" : "s"}.`;
 }
 adminPsRows.addEventListener("change", (event) => {
@@ -399,6 +408,13 @@ adminPsRows.addEventListener("focusout", (event) => {
   const input = event.target.closest("[data-ps-tier]");
   const value = input && parseMoneyText(input.value);
   if (input && value) input.value = formatCurrency(value);
+});
+adminPhase.addEventListener("change", () => {
+  if (!safeToSave) return;
+  const updated = { ...officeData };
+  if (adminPhase.value) updated.leaguePhase = adminPhase.value; else delete updated.leaguePhase;
+  guaranteeDueRosterBonuses(updated); // e.g. moving to the regular season guarantees Week 1 roster bonuses now
+  if (saveMinimums(updated, adminPhase.value ? `League phase set to ${leaguePhaseLabel(adminPhase.value)}.` : `League phase is automatic (now ${leaguePhase(updated).label}).`)) renderPsSalaries(officeData);
 });
 adminPsWeek.addEventListener("change", () => {
   if (!safeToSave) return;

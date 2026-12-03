@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=41c74aa1">
-    <link rel="stylesheet" href="theme-light.css?v=68da8d06">
+    <link rel="stylesheet" href="styles.css?v=1972071a">
+    <link rel="stylesheet" href="theme-light.css?v=6d7292de">
     <link rel="stylesheet" href="theme-gray.css?v=60390ec5">
-    <link rel="stylesheet" href="theme-espn.css?v=ba05e704">
-    <link rel="stylesheet" href="theme-team.css?v=85e6d863">
+    <link rel="stylesheet" href="theme-espn.css?v=79e1c852">
+    <link rel="stylesheet" href="theme-team.css?v=2551244c">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -42,10 +42,10 @@
     </script>
     <script src="teams.js?v=496d0da8" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=ee82679e" defer></script>
+    <script src="league-core.js?v=373af519" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
-    <script src="admin-schedule.js?v=059a0feb" defer></script>
+    <script src="admin-schedule.js?v=6776e4ba" defer></script>
   </head>
   <body class="admin-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -171,6 +171,7 @@
           <div class="management-panel si-panel">
             <div class="si-controls">
               <label>Season<input id="si-season" type="number" min="2000" max="2100" step="1"></label>
+              <label>Schedule<select id="si-kind"><option value="regular">Regular season &amp; playoffs</option><option value="preseason">Preseason</option></select></label>
               <label class="button button-lime si-file-button" for="si-file">Upload CSV file <span aria-hidden="true">↑</span></label>
               <input id="si-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
               <button class="workspace-button" id="si-template" type="button">Download template</button>
@@ -179,7 +180,8 @@
             <textarea id="si-paste" rows="8" spellcheck="false" placeholder="TEAM&#9;1&#9;2&#9;3 …&#10;ARI&#9;@LAC&#9;SEA&#9;@SF …"></textarea>
             <p class="si-help"><b>ESPN schedule grid:</b> open <a href="https://www.espn.com/nfl/schedulegrid" target="_blank" rel="noopener">espn.com/nfl/schedulegrid</a>, select the whole table from TEAM down to the last team's row, copy, and paste it here. Each cell is that team's opponent ("SEA" = at home, "@LAC" = away) or BYE; both teams' rows are merged into one game.</p>
             <p class="si-help"><b>Or a game list.</b> Columns it understands (any order, extra columns are ignored): <b>Week</b> (1–18, or Wild Card, Divisional, Conference, Super Bowl), <b>Away</b>, <b>Home</b>, <b>Date</b>, <b>Time</b> / Kickoff, <b>Note</b> / TV. Instead of Away and Home you can use one <b>Matchup</b> column like "BUF @ NYJ" or "Bills at Jets". Teams can be abbreviations, nicknames or full names.</p>
-            <label class="si-replace"><input type="checkbox" id="si-replace"> Replace the whole <span id="si-replace-season">2026</span> schedule (removes games already on it for that season first)</label>
+            <p class="si-help"><b>Preseason:</b> set Schedule to <b>Preseason</b>, then weeks 1–4 are preseason weeks and 0 (or "HOF") is the Hall of Fame Game. A grid with columns 1–4 works too. In a regular-season file, rows whose week says "Pre 2", "Preseason Week 2" or "HOF" are read as preseason. Preseason games show on the Schedule page but don't count toward standings, stats or records.</p>
+            <label class="si-replace"><input type="checkbox" id="si-replace"> Replace the whole <span id="si-replace-season">2026</span> <span id="si-replace-kind">schedule</span> (removes games already on it for that season first)</label>
           </div>
 
           <p class="workspace-status" id="si-status" role="status" aria-live="polite"></p>

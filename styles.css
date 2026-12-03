@@ -4176,3 +4176,12 @@ td.has-rb-due:hover::after, td.has-rb-due:focus-within::after { opacity: 1; visi
 .preseason-toggle { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; align-self: end; padding-bottom: 8px; }
 .preseason-toggle input { width: 16px; height: 16px; margin: 0; }
 .player-game-table tr.is-preseason td { opacity: .6; }
+
+/* League phase chip (salary sheet) and preseason schedule weeks */
+.league-phase-chip { display: inline-block; vertical-align: middle; margin-left: 10px; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; border: 1px solid currentColor; color: #9fb4cf; line-height: 1.2; }
+.league-phase-chip[hidden] { display: none; }
+.league-phase-chip[data-phase="preseason"] { color: #ffb84d; }
+.league-phase-chip[data-phase="regular"] { color: #7ee08a; }
+.league-phase-chip[data-phase="postseason"] { color: #8fd0ff; }
+.schedule-weeks .tab-button.is-preseason { font-style: italic; }
+.si-week.is-preseason { border-style: dashed; }

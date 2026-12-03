@@ -22,8 +22,9 @@ if (!Array.isArray(officeData.schedule)) officeData.schedule = [];
 
 const leagueSeason = () => officeData.standings?.season || currentLeagueYear();
 let viewSeason = leagueSeason();
-let viewWeek = null;
+let viewWeek = null; // a week key: "P0"–"P4" preseason, "1"–"22"
 const allWeeks = Array.from({ length: 22 }, (_, i) => i + 1);
+const weekOrder = (key) => (String(key).startsWith("P") ? -10 + Number(String(key).slice(1)) : Number(key));
 
 function save(message) {
   try {
@@ -47,13 +48,16 @@ function seasonGames() {
     .filter((played) => !used.has(played.id) && Number.isInteger(played.week) && played.week >= 1 && played.week <= 22 &&
       (!officeData.standings?.season || viewSeason === leagueSeason()))
     .map((played) => ({ id: `played-${played.id}`, fromBoxScore: true, season: viewSeason, week: played.week, away: played.teams[0].team, home: played.teams[1].team, date: played.date, result: played }));
-  return [...scheduled, ...extra];
+  const extraPre = (officeData.games || []).filter(isPreseasonGame)
+    .filter((played) => !used.has(played.id) && preseasonWeeks.includes(played.week) && (!officeData.standings?.season || viewSeason === leagueSeason()))
+    .map((played) => ({ id: `played-${played.id}`, fromBoxScore: true, preseason: true, season: viewSeason, week: played.week, away: played.teams[0].team, home: played.teams[1].team, date: played.date, result: played }));
+  return [...scheduled, ...extra, ...extraPre];
 }
 
 function defaultWeek(games) {
   // The first week that still has unplayed games, else the last week with games.
-  const weeks = [...new Set(games.map((g) => g.week))].sort((a, b) => a - b);
-  return weeks.find((w) => games.some((g) => g.week === w && !g.result)) ?? weeks[weeks.length - 1] ?? 1;
+  const weeks = [...new Set(games.map(scheduleWeekKey))].sort((a, b) => weekOrder(a) - weekOrder(b));
+  return weeks.find((w) => games.some((g) => scheduleWeekKey(g) === w && !g.result)) ?? weeks[weeks.length - 1] ?? "1";
 }
 
 function fillSelectors() {
@@ -101,7 +105,7 @@ function gameRow(game, focusTeam) {
   when.className = "sched-when";
   if (focusTeam) {
     const wk = document.createElement("strong");
-    wk.textContent = scheduleWeekName(game.week);
+    wk.textContent = scheduledWeekName(game);
     when.append(wk);
   }
   const day = document.createElement("span");
@@ -156,44 +160,48 @@ function renderSchedule() {
   const record = document.querySelector("#schedule-record");
   scheduleWeeks.hidden = Boolean(team);
   if (team) {
-    const mine = games.filter((g) => g.away === team || g.home === team).sort((a, b) => a.week - b.week || String(a.date || "").localeCompare(String(b.date || "")));
+    const mine = games.filter((g) => g.away === team || g.home === team).sort((a, b) => weekOrder(scheduleWeekKey(a)) - weekOrder(scheduleWeekKey(b)) || String(a.date || "").localeCompare(String(b.date || "")));
     let w = 0, l = 0, t = 0;
     for (const g of mine) {
-      if (!g.result) continue;
+      if (!g.result || isPreseasonScheduled(g)) continue; // preseason results aren't part of the record
       const s = scoreLine(g);
       const a = team === g.away ? s.away : s.home, b = team === g.away ? s.home : s.away;
       if (a > b) w += 1; else if (a < b) l += 1; else t += 1;
     }
     record.hidden = false;
-    record.textContent = `${teamName(team)} · ${w}-${l}${t ? `-${t}` : ""} in ${w + l + t} played · ${mine.length - (w + l + t)} to go`;
+    const regular = mine.filter((g) => !isPreseasonScheduled(g)).length;
+    record.textContent = `${teamName(team)} · ${w}-${l}${t ? `-${t}` : ""} in ${w + l + t} played · ${regular - (w + l + t)} to go${regular < mine.length ? ` · plus ${mine.length - regular} preseason` : ""}`;
     scheduleList.replaceChildren(...mine.map((g) => gameRow(g, team)));
     scheduleEmpty.hidden = mine.length > 0;
     scheduleEmpty.textContent = `No ${viewSeason} games for the ${teamName(team)} yet. Add them below.`;
     return;
   }
   record.hidden = true;
-  const weeksWithGames = new Set(games.map((g) => g.week));
-  if (viewWeek === null || (!weeksWithGames.has(viewWeek) && weeksWithGames.size && viewWeek > 18)) viewWeek = defaultWeek(games);
-  const shownWeeks = allWeeks.filter((w) => w <= 18 || weeksWithGames.has(w));
-  scheduleWeeks.replaceChildren(...shownWeeks.map((w) => {
+  const weeksWithGames = new Set(games.map(scheduleWeekKey));
+  if (viewWeek === null || (!weeksWithGames.has(viewWeek) && weeksWithGames.size && (viewWeek.startsWith("P") || Number(viewWeek) > 18))) viewWeek = defaultWeek(games);
+  // Preseason tabs (only weeks with games) come first, then Weeks 1–18, then playoff rounds with games.
+  const preTabs = preseasonWeeks.map((w) => `P${w}`).filter((k) => weeksWithGames.has(k));
+  const shownWeeks = [...preTabs, ...allWeeks.map(String).filter((k) => Number(k) <= 18 || weeksWithGames.has(k))];
+  scheduleWeeks.replaceChildren(...shownWeeks.map((key) => {
     const tab = document.createElement("button");
     tab.type = "button";
-    tab.className = `tab-button${w === viewWeek ? " is-active" : ""}${weeksWithGames.has(w) ? "" : " is-empty"}`;
+    const pre = key.startsWith("P");
+    tab.className = `tab-button${key === viewWeek ? " is-active" : ""}${weeksWithGames.has(key) ? "" : " is-empty"}${pre ? " is-preseason" : ""}`;
     tab.setAttribute("role", "tab");
-    tab.setAttribute("aria-selected", String(w === viewWeek));
-    tab.dataset.week = String(w);
-    tab.textContent = w <= 18 ? String(w) : scheduleWeekName(w);
-    tab.title = scheduleWeekName(w);
+    tab.setAttribute("aria-selected", String(key === viewWeek));
+    tab.dataset.week = key;
+    tab.textContent = pre ? (key === "P0" ? "HOF" : `Pre ${key.slice(1)}`) : Number(key) <= 18 ? key : scheduleWeekName(Number(key));
+    tab.title = scheduleWeekKeyName(key);
     return tab;
   }));
-  const week = games.filter((g) => g.week === viewWeek).sort((a, b) => String(a.date || "9").localeCompare(String(b.date || "9")) || String(a.time || "").localeCompare(String(b.time || "")) || a.home.localeCompare(b.home));
+  const week = games.filter((g) => scheduleWeekKey(g) === viewWeek).sort((a, b) => String(a.date || "9").localeCompare(String(b.date || "9")) || String(a.time || "").localeCompare(String(b.time || "")) || a.home.localeCompare(b.home));
   const heading = document.createElement("h3");
   heading.className = "sched-week-title";
   const played = week.filter((g) => g.result).length;
-  heading.textContent = `${scheduleWeekName(viewWeek)}${week.length ? ` · ${played} of ${week.length} final` : ""}`;
+  heading.textContent = `${scheduleWeekKeyName(viewWeek)}${week.length ? ` · ${played} of ${week.length} final` : ""}${viewWeek.startsWith("P") ? " · doesn't count toward standings" : ""}`;
   scheduleList.replaceChildren(heading, ...week.map((g) => gameRow(g, "")));
   scheduleEmpty.hidden = week.length > 0;
-  scheduleEmpty.textContent = `No games scheduled for ${scheduleWeekName(viewWeek)} yet. Add them below, or paste the week from a spreadsheet.`;
+  scheduleEmpty.textContent = `No games scheduled for ${scheduleWeekKeyName(viewWeek)} yet. Add them below, or paste the week from a spreadsheet.`;
 }
 
 scheduleSeasonSelect.addEventListener("change", () => { viewSeason = Number(scheduleSeasonSelect.value); viewWeek = null; renderSchedule(); });
@@ -201,8 +209,8 @@ scheduleTeamSelect.addEventListener("change", renderSchedule);
 scheduleWeeks.addEventListener("click", (event) => {
   const tab = event.target.closest("[data-week]");
   if (!tab) return;
-  viewWeek = Number(tab.dataset.week);
-  scheduleForm.elements.week.value = String(viewWeek);
+  viewWeek = tab.dataset.week;
+  scheduleForm.elements.week.value = viewWeek;
   renderSchedule();
 });
 
@@ -211,10 +219,10 @@ scheduleList.addEventListener("click", async (event) => {
   const row = button?.closest("[data-game-id]");
   const game = row && officeData.schedule.find(({ id }) => id === row.dataset.gameId);
   if (!game || !canSave) return;
-  const ok = await confirmAction(`Remove ${teamName(game.away)} at ${teamName(game.home)} (${scheduleWeekName(game.week)}) from the schedule? Box scores and standings aren't changed.`, { confirmLabel: "Remove game", danger: true });
+  const ok = await confirmAction(`Remove ${teamName(game.away)} at ${teamName(game.home)} (${scheduledWeekName(game)}) from the schedule? Box scores and standings aren't changed.`, { confirmLabel: "Remove game", danger: true });
   if (!ok) return;
   officeData.schedule = officeData.schedule.filter(({ id }) => id !== game.id);
-  save(`${game.away} at ${game.home} removed from ${scheduleWeekName(game.week)}.`);
+  save(`${game.away} at ${game.home} removed from ${scheduledWeekName(game)}.`);
   renderSchedule();
 });
 
@@ -222,14 +230,15 @@ scheduleList.addEventListener("click", async (event) => {
 const teamOptions = () => [new Option("Choose a team", ""), ...nflTeams.map(({ id, name }) => new Option(`${name} (${id})`, id))];
 scheduleForm.elements.away.append(...teamOptions());
 scheduleForm.elements.home.append(...teamOptions());
-scheduleForm.elements.week.append(...allWeeks.map((w) => new Option(scheduleWeekName(w), String(w))));
+scheduleForm.elements.week.append(...preseasonWeeks.map((w) => new Option(preseasonWeekName(w), `P${w}`)), ...allWeeks.map((w) => new Option(scheduleWeekName(w), String(w))));
 
 function upsertGame(fields) {
-  const existing = officeData.schedule.find((g) => g.season === fields.season && g.week === fields.week &&
+  const pre = fields.preseason === true;
+  const existing = officeData.schedule.find((g) => g.season === fields.season && g.week === fields.week && isPreseasonScheduled(g) === pre &&
     ((g.away === fields.away && g.home === fields.home) || (g.away === fields.home && g.home === fields.away)));
-  const busy = officeData.schedule.find((g) => g !== existing && g.season === fields.season && g.week === fields.week &&
+  const busy = officeData.schedule.find((g) => g !== existing && g.season === fields.season && g.week === fields.week && isPreseasonScheduled(g) === pre &&
     [g.away, g.home].some((t) => t === fields.away || t === fields.home));
-  const game = existing || { id: newRecordId("sched"), season: fields.season, week: fields.week };
+  const game = existing || { id: newRecordId("sched"), season: fields.season, week: fields.week, ...(pre ? { preseason: true } : {}) };
   game.away = fields.away;
   game.home = fields.home;
   for (const field of ["date", "time", "note"]) {
@@ -245,12 +254,12 @@ scheduleForm.addEventListener("submit", (event) => {
   const f = scheduleForm.elements;
   if (f.away.value === f.home.value) { scheduleStatus.textContent = "Pick two different teams."; return; }
   if (officeData.schedule.length >= 3000) { scheduleStatus.textContent = "The schedule has reached its 3,000-game limit."; return; }
-  const { game, updated, busy } = upsertGame({ season: Number(f.season.value), week: Number(f.week.value), away: f.away.value, home: f.home.value,
+  const { game, updated, busy } = upsertGame({ season: Number(f.season.value), ...parseScheduleWeekKey(f.week.value), away: f.away.value, home: f.home.value,
     date: f.date.value, time: f.time.value.trim().slice(0, 20), note: f.note.value.trim().slice(0, 80) });
   viewSeason = game.season;
-  viewWeek = game.week;
+  viewWeek = scheduleWeekKey(game);
   scheduleTeamSelect.value = "";
-  save(`${updated ? "Updated" : "Added"} ${game.away} at ${game.home}, ${scheduleWeekName(game.week)}.${busy ? ` ${busy.away} at ${busy.home} is also scheduled that week.` : ""}`);
+  save(`${updated ? "Updated" : "Added"} ${game.away} at ${game.home}, ${scheduledWeekName(game)}.${busy ? ` ${busy.away} at ${busy.home} is also scheduled that week.` : ""}`);
   for (const name of ["away", "home", "time", "note"]) f[name].value = "";
   renderSchedule();
   f.away.focus();
@@ -308,14 +317,15 @@ document.querySelector("#schedule-paste-import").addEventListener("click", () =>
     const cell = (f) => (columns.has(f) ? (cells[columns.get(f)] ?? "").trim() : "");
     if (cells.every((c) => !c.trim())) continue;
     const row = `row ${i + 1}`;
-    const week = columns.has("week") ? weekFromText(cell("week")) : viewWeek;
-    if (!week) { problems.push(`${row}: week "${cell("week")}"`); continue; }
+    const wk = columns.has("week") ? scheduleWeekFromText(cell("week")) : parseScheduleWeekKey(viewWeek || "1");
+    const week = wk?.week;
+    if (!wk) { problems.push(`${row}: week "${cell("week")}"`); continue; }
     const away = lookupTeamId(cell("away").replace(/^@\s*/, "")), home = lookupTeamId(cell("home").replace(/^@\s*/, ""));
     if (!away || !home || away === home) { problems.push(`${row}: teams "${cell("away")}" / "${cell("home")}"`); continue; }
     const date = dateFromText(cell("date"));
     if (date === null) { problems.push(`${row}: date "${cell("date")}"`); continue; }
     if (officeData.schedule.length >= 3000) { problems.push(`${row}: the schedule is full`); continue; }
-    const result = upsertGame({ season, week, away, home, date, time: cell("time").slice(0, 20), note: cell("note").slice(0, 80) });
+    const result = upsertGame({ season, week, preseason: wk.preseason, away, home, date, time: cell("time").slice(0, 20), note: cell("note").slice(0, 80) });
     if (result.updated) updated += 1; else added += 1;
   }
   const parts = [`Added ${added} and updated ${updated} ${added + updated === 1 ? "game" : "games"} for ${season}.`];
@@ -344,4 +354,4 @@ window.addEventListener("storage", (event) => {
 if (!canSave) document.querySelector("#schedule-editor").hidden = true;
 scheduleForm.elements.season.value = String(viewSeason);
 renderSchedule();
-scheduleForm.elements.week.value = String(viewWeek || 1);
+scheduleForm.elements.week.value = viewWeek || "1";
