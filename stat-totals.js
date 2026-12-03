@@ -23,7 +23,7 @@ function passerRating(cmp, att, yds, td, ints) {
 }
 
 function gameTables(data = officeData) {
-  const games = data.games || [];
+  const games = countedGames(data);
   if (!games.length) return {};
   const tables = {};
 

@@ -50,7 +50,7 @@
       return box;
     };
     const mid = el("div", "bx-strip-mid");
-    mid.append(el("strong", "", "FINAL"), el("small", "", [game.week ? (game.week > 18 ? "Playoffs" : `Week ${game.week}`) : "", game.date ? new Date(`${game.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""].filter(Boolean).join(" · ")));
+    mid.append(el("strong", "", "FINAL"), el("small", "", [gameWeekLabel(game), game.date ? new Date(`${game.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""].filter(Boolean).join(" · ")));
     strip.append(side(away, 0), mid, side(home, 1));
     hero.replaceChildren(strip, el("p", "bx-title", `${teamName(away.team)} @ ${teamName(home.team)}`));
 
@@ -259,7 +259,9 @@
     const scoreBox = (t, label) => { const l = el("label"); l.append(`${label} · ${teamName(t.team)}`, numberInput(t.score, `${t.team} score`)); l.querySelector("input").name = `score-${t.team}`; l.querySelector("input").min = "0"; l.querySelector("input").max = "200"; return l; };
     const weekL = el("label"); weekL.append("Week", numberInput(game.week, "Week")); weekL.querySelector("input").name = "week"; weekL.querySelector("input").min = "0"; weekL.querySelector("input").max = "30";
     const dateL = el("label"); const date = el("input"); date.type = "date"; date.name = "date"; date.value = String(game.date || "").slice(0, 10); dateL.append("Date", date);
-    row.append(scoreBox(away, "Away"), scoreBox(home, "Home"), weekL, dateL);
+    const preL = el("label", "preseason-toggle"); const pre = el("input"); pre.type = "checkbox"; pre.name = "preseason"; pre.checked = isPreseasonGame(game);
+    preL.title = "Preseason games don't count toward standings, season or career stats, or records."; preL.append(pre, "Preseason");
+    row.append(scoreBox(away, "Away"), scoreBox(home, "Home"), weekL, preL, dateL);
     top.append(row, el("p", "hs-help", "Changes to player lines update Season Stats, Career Stats, leaders and team pages as soon as you save. Changing the score also updates both teams' records in the standings."));
     form.append(top);
     // Player lines, per category, per team
@@ -401,10 +403,27 @@
     for (const team of Object.keys(teamStats)) if (!Object.keys(teamStats[team]).length) delete teamStats[team];
     const updated = { ...game, teams: game.teams.map((t, i) => ({ ...t, score: scores[i] })), players, teamStats };
     if (week === undefined) delete updated.week; else updated.week = week;
+    const wasPre = isPreseasonGame(game), nowPre = form.querySelector('[name="preseason"]').checked;
+    if (nowPre) updated.preseason = true; else delete updated.preseason;
     if (date) updated.date = date;
     if (!validGames([updated])) { status.textContent = "Some of those numbers are out of range (each stat must be under 100,000), so nothing was saved."; return; }
     // Standings: take the old result back out and put the new one in.
-    const changed = before.some((t, i) => t.score !== scores[i]);
+    const changed = !wasPre && !nowPre && before.some((t, i) => t.score !== scores[i]);
+    // Marking a game preseason takes its result out of the standings; unmarking it puts the (new) result in.
+    if (wasPre !== nowPre) {
+      if (!fresh.standings) fresh.standings = { season: currentLeagueYear(), teams: {} };
+      const res = (me, them) => (me > them ? "w" : me < them ? "l" : "t");
+      const sides = nowPre ? before.map((t) => t.score) : scores, sign = nowPre ? -1 : 1;
+      for (let i = 0; i < 2; i += 1) {
+        const team = before[i].team;
+        const rec = { ...teamRecord(fresh, team) };
+        const r = res(sides[i], sides[1 - i]);
+        rec[r] = Math.max(0, Math.min(30, rec[r] + sign));
+        rec.pf = Math.max(0, Math.min(2000, rec.pf + sign * sides[i]));
+        rec.pa = Math.max(0, Math.min(2000, rec.pa + sign * sides[1 - i]));
+        fresh.standings.teams[team] = rec;
+      }
+    }
     if (changed && fresh.standings?.teams) {
       const res = (me, them) => (me > them ? "w" : me < them ? "l" : "t");
       for (let i = 0; i < 2; i += 1) {
@@ -432,7 +451,7 @@
     closeEditor();
     render();
     const n = Object.values(players).reduce((t, l) => t + l.length, 0);
-    status.textContent = `Box score saved: ${n} player line${n === 1 ? "" : "s"}${changed ? "; the score change is in the standings" : ""}. Season Stats now include these numbers.`;
+    status.textContent = `Box score saved: ${n} player line${n === 1 ? "" : "s"}${changed ? "; the score change is in the standings" : ""}${wasPre !== nowPre ? (nowPre ? "; marked preseason, so it's out of the standings and stats" : "; now a regular game, so it's in the standings") : ""}.${nowPre ? "" : " Season Stats now include these numbers."}`;
   }
   editBtn.addEventListener("click", openEditor);
   editBtn.hidden = !(data.games || []).some((g) => g.id === gameId);

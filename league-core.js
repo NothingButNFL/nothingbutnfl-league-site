@@ -1395,6 +1395,7 @@ function validGames(games) {
   for (const game of games) {
     if (!game || typeof game.id !== "string" || ids.has(game.id) || typeof game.date !== "string" ||
         (game.week !== undefined && game.week !== null && !isIntegerInRange(game.week, 0, 30)) ||
+        (game.preseason !== undefined && typeof game.preseason !== "boolean") ||
         !Array.isArray(game.teams) || game.teams.length !== 2 ||
         game.teams.some((side) => !side || !teamIds.has(side.team) || !isIntegerInRange(side.score, 0, 200)) ||
         game.teams[0].team === game.teams[1].team ||
@@ -1882,10 +1883,18 @@ function boxScoreStats(game, playerName) {
   return Object.keys(values).length ? { values, team, position: p ? "QB" : k ? "K" : "" } : null;
 }
 
+// Preseason box scores (game.preseason === true) are kept and shown, but never count toward standings, season or career
+// stats, the record book, leaders or the current week.
+const isPreseasonGame = (game) => game?.preseason === true;
+// "Week 3", "Preseason Week 2", "Playoffs"… for showing a box score's week.
+const gameWeekLabel = (game) => isPreseasonGame(game) ? (game.week ? `Preseason Week ${game.week}` : "Preseason")
+  : game?.week ? (game.week > 18 ? "Playoffs" : `Week ${game.week}`) : "";
+const countedGames = (data) => (data?.games || []).filter((game) => !isPreseasonGame(game));
+
 // A player's regular-season totals from every logged box score (weeks 1–18).
 function seasonBoxScoreStats(data, playerName) {
   let total = null;
-  for (const game of data.games || []) {
+  for (const game of countedGames(data)) {
     if (game.week != null && (game.week < 1 || game.week > 18)) continue;
     const found = boxScoreStats(game, playerName);
     if (!found) continue;
@@ -1979,7 +1988,7 @@ function validSchedule(schedule) {
 
 // The box score (from the Season Stats page) for a scheduled game, if one was added.
 function resultForScheduled(data, game) {
-  return (data.games || []).find((played) => {
+  return countedGames(data).find((played) => {
     const teams = played.teams.map(({ team }) => team);
     return teams.includes(game.away) && teams.includes(game.home) &&
       (played.week == null || played.week === game.week);
@@ -2537,6 +2546,11 @@ function syncGameArchive(data) {
   const key = (g) => `${g.season}|${g.week}|${[g.away, g.home].sort().join("-")}`;
   const byKey = new Map(data.gameArchive.filter((g) => !g.boxId).map((g) => [key(g), g]));
   for (const played of data.games) {
+    if (isPreseasonGame(played)) { // not part of the season's results; drop a copy made before it was marked preseason
+      const i = data.gameArchive.findIndex((g) => g.boxId === played.id);
+      if (i !== -1) data.gameArchive.splice(i, 1);
+      continue;
+    }
     const [away, home] = played.teams || [];
     if (!away || !home || !ids.has(away.team) || !ids.has(home.team) || away.team === home.team) continue;
     if (!Number.isInteger(played.week) || played.week < 1 || played.week > 22) continue;
@@ -2560,7 +2574,7 @@ function archivedGames(data) {
   const linked = new Set(games.map((g) => g.boxId).filter(Boolean));
   const key = (g) => `${g.season}|${g.week}|${[g.away, g.home].sort().join("-")}`;
   const seen = new Set(games.map(key));
-  for (const played of data.games || []) {
+  for (const played of countedGames(data)) {
     if (linked.has(played.id)) continue;
     const [away, home] = played.teams;
     const { date, season } = boxSeason(data, played);
@@ -3061,7 +3075,7 @@ function waiverRecords(data) {
   if (saved && Object.values(saved).some((r) => (Number(r.w) || 0) + (Number(r.l) || 0) + (Number(r.t) || 0) > 0)) {
     for (const [id, r] of Object.entries(saved)) if (rec[id]) rec[id] = { w: Number(r.w) || 0, l: Number(r.l) || 0, t: Number(r.t) || 0 };
   } else {
-    for (const g of data.games || []) {
+    for (const g of countedGames(data)) {
       if (!Array.isArray(g.teams) || g.teams.length !== 2 || (g.week != null && g.week > 18)) continue;
       const [a, b] = g.teams;
       if (!rec[a.team] || !rec[b.team]) continue;
@@ -3171,7 +3185,7 @@ function psWeeklySalaryFor(data, year, experience) {
 // { week, source }: the commissioner's setting, else the week after the last one with a logged regular-season box score.
 function leagueCurrentWeek(data) {
   if (isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1)) return { week: data.currentWeek, source: "set" };
-  const played = (data.games || []).map((g) => g.week).filter((w) => Number.isInteger(w) && w >= 1 && w <= regularSeasonWeeks);
+  const played = countedGames(data).map((g) => g.week).filter((w) => Number.isInteger(w) && w >= 1 && w <= regularSeasonWeeks);
   return { week: played.length ? Math.min(regularSeasonWeeks + 1, Math.max(...played) + 1) : 1, source: played.length ? "games" : "default" };
 }
 const psWeeksRemaining = (data) => Math.max(0, regularSeasonWeeks - leagueCurrentWeek(data).week + 1);
@@ -3555,7 +3569,7 @@ function validLineups(list) {
 }
 // The box-score game a team played in a week of a season (data.games), or null.
 function pickemGame(data, season, week, teamId) {
-  return (data.games || []).find((g) => g.week === week && g.teams?.some((t) => t.team === teamId) &&
+  return countedGames(data).find((g) => g.week === week && g.teams?.some((t) => t.team === teamId) &&
     (/^\d{4}-\d{2}-\d{2}/.test(g.date || "") ? currentLeagueYear(new Date(`${g.date.slice(0, 10)}T12:00:00`)) : (data.standings?.season || currentLeagueYear())) === season) || null;
 }
 const pickemRound = (n) => Math.round(n * 100) / 100;

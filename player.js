@@ -685,7 +685,7 @@ function renderGames(entry) {
   const key = normalizePlayerName(entry.player.name);
   const games = (officeData.games || []).filter((game) =>
     Object.values(game.players || {}).some((lines) => lines.some((line) => normalizePlayerName(line.player) === key)))
-    .sort((a, b) => (b.week ?? -1) - (a.week ?? -1) || b.date.localeCompare(a.date));
+    .sort((a, b) => (isPreseasonGame(b) ? -10 : b.week ?? -1) - (isPreseasonGame(a) ? -10 : a.week ?? -1) || b.date.localeCompare(a.date));
   if (!games.length) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
@@ -717,7 +717,8 @@ function renderGames(entry) {
     const mine = game.teams.find((side) => side.team === team) || game.teams[0];
     const theirs = game.teams.find((side) => side !== mine);
     const row = body.insertRow();
-    row.insertCell().textContent = game.week ?? "—";
+    row.insertCell().textContent = isPreseasonGame(game) ? `Pre${game.week ? ` ${game.week}` : ""}` : (game.week ?? "—");
+    if (isPreseasonGame(game)) { row.classList.add("is-preseason"); row.title = "Preseason: not counted in his stats"; }
     row.insertCell().textContent = game.date;
     row.insertCell().textContent = theirs.team;
     row.insertCell().textContent = `${mine.score > theirs.score ? "W" : mine.score < theirs.score ? "L" : "T"} ${mine.score}-${theirs.score}`;

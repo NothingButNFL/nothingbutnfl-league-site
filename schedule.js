@@ -43,7 +43,7 @@ const formatDay = (date) => {
 function seasonGames() {
   const scheduled = officeData.schedule.filter((g) => g.season === viewSeason).map((g) => ({ ...g, result: resultForScheduled(officeData, g) }));
   const used = new Set(scheduled.map((g) => g.result?.id).filter(Boolean));
-  const extra = (officeData.games || [])
+  const extra = countedGames(officeData)
     .filter((played) => !used.has(played.id) && Number.isInteger(played.week) && played.week >= 1 && played.week <= 22 &&
       (!officeData.standings?.season || viewSeason === leagueSeason()))
     .map((played) => ({ id: `played-${played.id}`, fromBoxScore: true, season: viewSeason, week: played.week, away: played.teams[0].team, home: played.teams[1].team, date: played.date, result: played }));

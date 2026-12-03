@@ -296,7 +296,7 @@ function upsertInjury(fields) {
   if (!record.position && known?.position) record.position = known.position;
   const weeksText = fields.weeks === undefined || fields.weeks === null ? "" : String(fields.weeks).trim();
   if (weeksText !== "" && /^\d{1,2}$/.test(weeksText)) setInjuryClock(officeData, record, Number(weeksText));
-  else if (!existing && !Number.isInteger(record.weeks)) startLegacyInjuryClocks({ injuries: [record], games: officeData.games, currentWeek: officeData.currentWeek });
+  else if (!existing && !Number.isInteger(record.weeks)) startLegacyInjuryClocks({ injuries: [record], games: countedGames(officeData), currentWeek: officeData.currentWeek });
   record.updatedAt = new Date().toISOString();
   if (!existing) officeData.injuries.push(record);
   logInjury(officeData, existing ? "updated" : "injured", record, existing ? "Injury report entry updated" : "");

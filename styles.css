@@ -4171,3 +4171,8 @@ td.has-rb-due::after {
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s;
 }
 td.has-rb-due:hover::after, td.has-rb-due:focus-within::after { opacity: 1; visibility: visible; }
+
+/* Preseason box scores */
+.preseason-toggle { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; align-self: end; padding-bottom: 8px; }
+.preseason-toggle input { width: 16px; height: 16px; margin: 0; }
+.player-game-table tr.is-preseason td { opacity: .6; }

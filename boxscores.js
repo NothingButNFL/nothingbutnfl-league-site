@@ -200,6 +200,7 @@ const cellInput = (value, path, { name = false, text = false } = {}) => {
 function duplicateOf(game) {
   return (officeData.games || []).find((other) =>
     other.teams.map(({ team, score }) => `${team}${score}`).sort().join() === game.teams.map(({ team, score }) => `${team}${score}`).sort().join() &&
+    isPreseasonGame(other) === isPreseasonGame(game) &&
     (game.week == null || other.week == null || other.week === game.week));
 }
 
@@ -233,8 +234,17 @@ function renderGameReview() {
   week.max = "30";
   const date = cellInput(pendingGame.date, "meta|date", { text: true });
   date.type = "date";
+  const pre = document.createElement("input");
+  pre.type = "checkbox";
+  pre.id = "game-preseason";
+  pre.checked = pendingGame.preseason === true;
+  pre.addEventListener("change", () => { pendingGame.preseason = pre.checked; });
+  const preLabel = document.createElement("label");
+  preLabel.className = "preseason-toggle";
+  preLabel.title = "Preseason games are kept as box scores but don't count toward standings, season or career stats, or records.";
+  preLabel.append(pre, "Preseason");
   meta.append(
-    labelled("Week", week), labelled("Date", date),
+    labelled("Week", week), preLabel, labelled("Date", date),
     labelled("Team", teamPicker(0)), labelled("Score", cellInput(a.score, "side|0|score")),
     labelled("Team", teamPicker(1)), labelled("Score", cellInput(b.score, "side|1|score"))
   );
@@ -365,6 +375,7 @@ gameReview.addEventListener("click", (event) => {
 
 // ---------- applying ----------
 function applyGameToStandings(game) {
+  if (isPreseasonGame(game)) return; // preseason games never touch the standings
   if (!officeData.standings) officeData.standings = { season: currentLeagueYear(), teams: {} };
   game.standingsBefore = {};
   game.streakAfter = {};
@@ -385,6 +396,7 @@ function applyGameToStandings(game) {
 }
 
 function removeGameFromStandings(game) {
+  if (isPreseasonGame(game)) return;
   const [a, b] = game.teams;
   for (const [side, other] of [[a, b], [b, a]]) {
     const record = { ...teamRecord(officeData, side.team) };
@@ -411,6 +423,7 @@ function addGame() {
     id: newRecordId("game"),
     date: game.date || localDateString(),
     week: Number.isInteger(game.week) ? game.week : null,
+    ...(game.preseason ? { preseason: true } : {}),
     teams: game.teams.map(({ team, score }) => ({ team, score: Math.max(0, Math.round(score)) })),
     teamStats: Object.fromEntries(Object.entries(teamStats).filter(([id]) => ids.includes(id))),
     players: Object.fromEntries(Object.entries(game.players).map(([key, lines]) => [key,
@@ -423,7 +436,9 @@ function addGame() {
   pendingGame = null;
   gameShotNote.textContent = gameShotDefault;
   const [a, b] = record.teams;
-  saveStats(`Added ${a.team} ${a.score} – ${b.team} ${b.score}${record.week != null ? ` (week ${record.week})` : ""}. Season stats and standings were updated.`);
+  saveStats(isPreseasonGame(record)
+    ? `Added preseason game ${a.team} ${a.score} – ${b.team} ${b.score}. It doesn't count toward standings, stats or records.`
+    : `Added ${a.team} ${a.score} – ${b.team} ${b.score}${record.week != null ? ` (week ${record.week})` : ""}. Season stats and standings were updated.`);
   renderGameReview();
   renderGameLog();
   renderStats();
@@ -446,7 +461,7 @@ function renderGameLog() {
     const [a, b] = game.teams;
     text.textContent = `${a.team} ${a.score} – ${b.team} ${b.score}`;
     const meta = document.createElement("small");
-    meta.textContent = `${game.week != null ? `Week ${game.week} · ` : ""}${game.date}`;
+    meta.textContent = `${gameWeekLabel(game) ? `${gameWeekLabel(game)} · ` : ""}${game.date}`;
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "row-delete";
@@ -560,7 +575,14 @@ function renderScoresView() {
     submit.type = "submit";
     submit.className = "button button-lime add-button";
     submit.textContent = "Add score +";
-    form.append(field("Week", number("week", 0, 30)), field("Team", teamSelect("teamA")), field("Score", scoreA),
+    const pre = document.createElement("input");
+    pre.type = "checkbox";
+    pre.name = "preseason";
+    const preLabel = document.createElement("label");
+    preLabel.className = "preseason-toggle";
+    preLabel.title = "Preseason games don't count toward standings, stats or records.";
+    preLabel.append(pre, "Preseason");
+    form.append(field("Week", number("week", 0, 30)), preLabel, field("Team", teamSelect("teamA")), field("Score", scoreA),
       field("Team", teamSelect("teamB")), field("Score", scoreB), field("Date", date), submit);
     const hint = document.createElement("p");
     hint.className = "scores-hint";
@@ -596,15 +618,16 @@ function renderScoresView() {
   }
   // Group by week, newest first.
   const weeks = new Map();
-  for (const game of [...shown].sort((x, y) => (y.week ?? -1) - (x.week ?? -1) || y.date.localeCompare(x.date) || String(y.addedAt).localeCompare(String(x.addedAt)))) {
-    const key = game.week ?? "none";
+  const rank = (g) => (isPreseasonGame(g) ? -10 + (g.week ?? 0) / 10 : (g.week ?? -1));
+  for (const game of [...shown].sort((x, y) => rank(y) - rank(x) || y.date.localeCompare(x.date) || String(y.addedAt).localeCompare(String(x.addedAt)))) {
+    const key = isPreseasonGame(game) ? `pre-${game.week ?? ""}` : (game.week ?? "none");
     if (!weeks.has(key)) weeks.set(key, []);
     weeks.get(key).push(game);
   }
   for (const [week, list] of weeks) {
     const heading = document.createElement("h3");
     heading.className = "scores-week";
-    heading.textContent = week === "none" ? "No week set" : `Week ${week}`;
+    heading.textContent = week === "none" ? "No week set" : String(week).startsWith("pre-") ? (week === "pre-" ? "Preseason" : `Preseason Week ${week.slice(4)}`) : `Week ${week}`;
     const grid = document.createElement("div");
     grid.className = "scores-grid";
     for (const game of list) {
@@ -677,6 +700,7 @@ document.querySelector("#scores-view").addEventListener("submit", (event) => {
     id: newRecordId("game"),
     date: form.elements.date.value || localDateString(),
     week: weekText === "" ? null : Math.round(Number(weekText)),
+    ...(form.elements.preseason?.checked ? { preseason: true } : {}),
     teams: [{ team: teamA, score: Math.round(Number(form.elements.scoreA.value)) }, { team: teamB, score: Math.round(Number(form.elements.scoreB.value)) }],
     teamStats: {},
     players: {},
@@ -690,7 +714,9 @@ document.querySelector("#scores-view").addEventListener("submit", (event) => {
   applyGameToStandings(game);
   officeData.games.push(game);
   const [a, b] = game.teams;
-  saveStats(`Added ${teamName(a.team)} ${a.score} – ${teamName(b.team)} ${b.score}${game.week != null ? ` (week ${game.week})` : ""}. Standings were updated.`);
+  saveStats(isPreseasonGame(game)
+    ? `Added preseason game ${teamName(a.team)} ${a.score} – ${teamName(b.team)} ${b.score}. It doesn't count toward the standings.`
+    : `Added ${teamName(a.team)} ${a.score} – ${teamName(b.team)} ${b.score}${game.week != null ? ` (week ${game.week})` : ""}. Standings were updated.`);
   renderGameLog();
   renderStats();
 });

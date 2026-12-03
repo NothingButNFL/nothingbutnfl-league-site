@@ -62,7 +62,7 @@ function mdRecords(data) {
     for (const [id, r] of Object.entries(saved)) if (out[id]) out[id] = { w: mdNum(r.w), l: mdNum(r.l), t: mdNum(r.t), streak: r.streak };
     return out;
   }
-  for (const g of data.games || []) {
+  for (const g of countedGames(data)) {
     if (g.week > 18 || g.teams.length !== 2) continue;
     const [a, b] = g.teams;
     if (!out[a.team] || !out[b.team]) continue;
@@ -77,7 +77,7 @@ const mdPct = (r) => { const n = r.w + r.l + r.t; return n ? (r.w + r.t / 2) / n
 // A team's best player this season (by total impact), with per-game numbers.
 function mdTeamStar(data, teamId) {
   const totals = new Map();
-  for (const game of data.games || []) {
+  for (const game of countedGames(data)) {
     if (game.week > 18 || !game.teams.some((t) => t.team === teamId)) continue;
     for (const p of mdGamePerformers(game)) {
       if (p.team !== teamId) continue;
@@ -181,7 +181,7 @@ function mdSeason(data) {
 function mdPickUpcoming(data, records, nextWeek) {
   const season = mdSeason(data);
   const slate = (data.schedule || []).filter((s) => s.week === nextWeek && (!season || !s.season || s.season === season));
-  const played = new Set((data.games || []).filter((g) => g.week === nextWeek).flatMap((g) => g.teams.map((t) => t.team)));
+  const played = new Set(countedGames(data).filter((g) => g.week === nextWeek).flatMap((g) => g.teams.map((t) => t.team)));
   const open = slate.filter((s) => !played.has(s.away) && !played.has(s.home));
   if (!open.length) return null;
   const score = (s) => mdPct(records[s.away]) + mdPct(records[s.home]) - Math.abs(mdPct(records[s.away]) - mdPct(records[s.home])) * 0.5;
@@ -646,7 +646,7 @@ function renderMatchday() {
   let data;
   try { data = readStoredOffice() || emptyOfficeData(); } catch { data = emptyOfficeData(); }
   mdData = data;
-  const games = (data.games || []).filter((g) => g.teams?.length === 2 && g.week != null);
+  const games = countedGames(data).filter((g) => g.teams?.length === 2 && g.week != null);
   const records = mdRecords(data);
   // No box scores yet (start of a season): preview the first scheduled week. Scores and Top Players need box scores.
   const season = mdSeason(data);
@@ -778,7 +778,7 @@ function mdStarters(teamId, side) {
 
 // A team's most recent games (box scores) before a week: [{ game, me, them, home }]
 function mdRecentGames(teamId, beforeWeek, limit = 5) {
-  return (mdData.games || []).filter((g) => g.teams?.length === 2 && g.teams.some((t) => t.team === teamId) && (beforeWeek == null || (g.week ?? 0) < beforeWeek))
+  return countedGames(mdData).filter((g) => g.teams?.length === 2 && g.teams.some((t) => t.team === teamId) && (beforeWeek == null || (g.week ?? 0) < beforeWeek))
     .sort((a, b) => (b.week ?? 0) - (a.week ?? 0) || String(b.date).localeCompare(String(a.date))).slice(0, limit)
     .map((g) => ({ game: g, me: g.teams.find((t) => t.team === teamId), them: g.teams.find((t) => t.team !== teamId), home: g.teams[1].team === teamId }));
 }
