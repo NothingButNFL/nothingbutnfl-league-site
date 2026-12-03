@@ -46,6 +46,7 @@ function contractTable(offer) {
     const tr = body.insertRow();
     tr.insertCell().textContent = String(r.year);
     for (const v of [r.baseSalary, r.proratedBonus, r.rosterBonus || 0, r.guaranteedSalary, breakdownCapHit(r)]) tr.insertCell().textContent = formatCurrency(v);
+    if (r.rosterBonus > 0 && r.rosterBonusDue) tr.cells[4].append(el("small", "rb-due-note", `Guaranteed at ${rosterBonusDueLabel(r.rosterBonusDue)}`));
     if (offer.vmbCapBase !== undefined) tr.cells[1].textContent = `${formatCurrency(r.baseSalary)} paid · ${formatCurrency(r.capBase)} on the cap`;
   }
   if (offer.voidYears && Array.isArray(offer.yearsDetail)) {

@@ -14,7 +14,8 @@ function createContractEditor(container, { getData = () => null, startYear: star
   const extra = extension ? 1 : 0;
   const rowCount = () => years + extra;
   const maxYears = () => seasons.length - seasons.indexOf(startYear()) - extra;
-  let current = { baseSalary: 0, rosterBonus: 0, guaranteedSalary: 0, proratedBonus: 0 };
+  let current = { baseSalary: 0, rosterBonus: 0, guaranteedSalary: 0, proratedBonus: 0, rosterBonusDue: undefined };
+  const defaultDue = rosterBonusDeadlines[0].id;
   let player = null;
   let locked = false;
   let vmb = null; // { salary, capBase, limit } when building a Veteran Minimum Benefit deal
@@ -67,8 +68,9 @@ function createContractEditor(container, { getData = () => null, startYear: star
   }
 
   function buildRows() {
-    if (extension && !rows.length) rows.push({ baseSalary: current.baseSalary, rosterBonus: current.rosterBonus, guaranteedSalary: current.guaranteedSalary });
-    while (rows.length < rowCount()) rows.push({ baseSalary: 0, rosterBonus: 0, guaranteedSalary: 0 });
+    if (extension && !rows.length) rows.push({ baseSalary: current.baseSalary, rosterBonus: current.rosterBonus, guaranteedSalary: current.guaranteedSalary, rosterBonusDue: current.rosterBonusDue || defaultDue });
+    while (rows.length < rowCount()) rows.push({ baseSalary: 0, rosterBonus: 0, guaranteedSalary: 0, rosterBonusDue: defaultDue });
+    rows.forEach((r) => { if (!validRosterBonusDue(r.rosterBonusDue)) r.rosterBonusDue = defaultDue; });
     rows = rows.slice(0, rowCount());
     const age = player ? playerAge(player) : null;
     const start = startYear();
@@ -95,6 +97,22 @@ function createContractEditor(container, { getData = () => null, startYear: star
         input.setAttribute("aria-label", `${start + i} ${field === "baseSalary" ? "base salary" : field === "rosterBonus" ? "roster bonus" : "guaranteed salary"}`);
         cell.className = "ce-input-cell";
         cell.append(input);
+        if (field === "rosterBonus") {
+          // Each year's roster bonus is guaranteed on its own date within that league year.
+          const due = document.createElement("select");
+          due.className = "ce-rb-due";
+          due.dataset.dueRow = String(i);
+          due.setAttribute("aria-label", `${start + i} roster bonus guaranteed at`);
+          due.append(...rosterBonusDeadlines.map(({ id, label }) => new Option(id === "week-1" ? "Week 1 (makes main roster)" : label, id)));
+          due.title = `When the ${start + i} roster bonus becomes guaranteed. Week 1: only if he makes the main roster at the end of the preseason.`;
+          due.value = rows[i].rosterBonusDue;
+          due.disabled = locked;
+          const wrap = document.createElement("label");
+          wrap.className = "ce-rb-due-wrap";
+          wrap.dataset.dueWrap = String(i);
+          wrap.append(Object.assign(document.createElement("small"), { textContent: "Guaranteed at" }), due);
+          cell.append(wrap);
+        }
         if (field === "baseSalary") {
           const hint = document.createElement("small");
           hint.className = "ce-min-hint";
@@ -161,6 +179,10 @@ function createContractEditor(container, { getData = () => null, startYear: star
         tBonusReal += share;
       } else capCell.textContent = "—";
     }
+    for (let i = 0; i < rowCount(); i++) {
+      const wrap = container.querySelector(`[data-due-wrap="${i}"]`);
+      if (wrap) wrap.hidden = !(rows[i].rosterBonus > 0);
+    }
     const data = getData();
     for (let i = 0; i < rowCount(); i++) {
       const hint = container.querySelector(`[data-min-hint="${i}"]`);
@@ -203,6 +225,12 @@ function createContractEditor(container, { getData = () => null, startYear: star
   voidSelect.addEventListener("change", () => { voidYears = Number(voidSelect.value); render(); container.dispatchEvent(new Event("contractchange", { bubbles: true })); });
   bonusInput.addEventListener("input", () => { signingBonus = parse(bonusInput.value); update(); });
   bonusInput.addEventListener("change", () => { const v = parseMoneyText(bonusInput.value); bonusInput.value = v ? formatCurrency(v) : ""; });
+  tbody.addEventListener("change", (event) => {
+    const due = event.target.closest("[data-due-row]");
+    if (!due) return;
+    rows[Number(due.dataset.dueRow)].rosterBonusDue = due.value;
+    container.dispatchEvent(new Event("contractchange", { bubbles: true }));
+  });
   tbody.addEventListener("input", (event) => {
     const input = event.target.closest("[data-field]");
     if (!input) return;
@@ -223,7 +251,7 @@ function createContractEditor(container, { getData = () => null, startYear: star
       locked = false; vmb = null; years = 1; voidYears = 0; signingBonus = 0; rows = [];
       if (extension && player?.seasons && isPlayerOnSeason(player, refYear())) {
         const e = seasonEntry(player, refYear());
-        current = { baseSalary: e.baseSalary, rosterBonus: e.rosterBonus, guaranteedSalary: e.guaranteedSalary, proratedBonus: e.proratedBonus };
+        current = { baseSalary: e.baseSalary, rosterBonus: e.rosterBonus, guaranteedSalary: e.guaranteedSalary, proratedBonus: e.proratedBonus, rosterBonusDue: e.rosterBonusDue };
       }
       bonusInput.value = "";
       render();
@@ -234,7 +262,7 @@ function createContractEditor(container, { getData = () => null, startYear: star
       years = offer.years; voidYears = offer.voidYears || 0; signingBonus = offer.signingBonus || 0;
       if (years > maxYears()) years = maxYears();
       rows = Array.isArray(offer.yearsDetail) ? [...current, ...offer.yearsDetail.map((r) => ({ ...r }))]
-        : contractSeasonBreakdown(offer, startYear()).map(({ baseSalary, rosterBonus, guaranteedSalary }) => ({ baseSalary, rosterBonus, guaranteedSalary }));
+        : contractSeasonBreakdown(offer, startYear()).map(({ baseSalary, rosterBonus, guaranteedSalary, rosterBonusDue }) => ({ baseSalary, rosterBonus, guaranteedSalary, rosterBonusDue }));
       bonusInput.value = signingBonus ? formatCurrency(signingBonus) : "";
       render();
     },
@@ -274,7 +302,7 @@ function createContractEditor(container, { getData = () => null, startYear: star
         }
       }
       const terms = { years, voidYears, signingBonus, startYear: startYear(), totalValue: total, guaranteed: gtd,
-        yearsDetail: rows.map((r) => ({ ...r })) };
+        yearsDetail: rows.map(offerYearDetail) };
       if (extension) { terms.includesCurrent = true; terms.currentProrated = current.proratedBonus; }
       return terms;
     },

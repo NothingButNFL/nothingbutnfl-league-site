@@ -43,6 +43,7 @@ function contractTable(o) {
     tr.insertCell().textContent = age === null ? "—" : String(age + r.year - nowYear);
     tr.insertCell().textContent = String(r.year);
     for (const v of [r.baseSalary, r.proratedBonus, r.rosterBonus || 0, r.guaranteedSalary, breakdownCapHit(r)]) tr.insertCell().textContent = formatCurrency(v);
+    if (r.rosterBonus > 0 && r.rosterBonusDue) tr.cells[4].append(el("small", "rb-due-note", `Guaranteed at ${rosterBonusDueLabel(r.rosterBonusDue)}`));
   }
   const voided = voidBonusFor(o, o.startYear);
   if (voided) {

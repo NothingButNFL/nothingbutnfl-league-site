@@ -23,6 +23,29 @@ function emptySeasonData(position = "", rosterType = "") {
   };
 }
 
+// When a roster bonus becomes guaranteed. Each year's bonus picks its own date within that league year.
+const rosterBonusDeadlines = [
+  { id: "league-year", label: "Start of league year", short: "League year" },
+  { id: "june-1", label: "June 1st", short: "June 1" },
+  // Week 1: only guaranteed if he makes the main roster when the preseason ends (cut before then, it's never owed).
+  { id: "week-1", label: "Week 1 of regular season (if he makes the main roster after the preseason)", short: "Week 1 roster" }
+];
+const validRosterBonusDue = (v) => rosterBonusDeadlines.some(({ id }) => id === v);
+const rosterBonusDueLabel = (v, short = false) => { const d = rosterBonusDeadlines.find(({ id }) => id === v); return d ? (short ? d.short : d.label) : ""; };
+// The fields an offer keeps for each contract year (the deadline only when that year has a roster bonus).
+function offerYearDetail({ baseSalary, rosterBonus, guaranteedSalary, rosterBonusDue }) {
+  const y = { baseSalary, rosterBonus, guaranteedSalary };
+  if (rosterBonus > 0) y.rosterBonusDue = validRosterBonusDue(rosterBonusDue) ? rosterBonusDue : rosterBonusDeadlines[0].id;
+  return y;
+}
+const badOfferYear = (y) => !y || ["baseSalary", "rosterBonus", "guaranteedSalary"].some((k) => !isIntegerInRange(y[k], 0, 999999999)) ||
+  (y.rosterBonusDue !== undefined && !validRosterBonusDue(y.rosterBonusDue));
+// Copies a contract year's roster bonus (and its guarantee deadline) onto a salary-sheet season.
+function setSeasonRosterBonus(season, rosterBonus, due) {
+  season.rosterBonus = rosterBonus || 0;
+  if (season.rosterBonus > 0 && validRosterBonusDue(due)) season.rosterBonusDue = due; else delete season.rosterBonusDue;
+}
+
 function seasonHasPlayerData(entry) {
   return Boolean(entry.position.trim() || entry.rosterType.trim() ||
     entry.baseSalary || entry.proratedBonus || entry.rosterBonus || entry.guaranteedSalary ||
@@ -103,6 +126,7 @@ function validateOfficeData(data) {
             Math.abs(entry.tradeNetSavings) > 999999999 || !isIntegerInRange(entry.releasePenalty) ||
             !Number.isSafeInteger(entry.releaseNetSavings) || Math.abs(entry.releaseNetSavings) > 999999999 ||
             (entry.vmbCapBase !== undefined && !isIntegerInRange(entry.vmbCapBase, 0, 999999999)) ||
+            (entry.rosterBonusDue !== undefined && !validRosterBonusDue(entry.rosterBonusDue)) ||
             (entry.fifthYearOption !== undefined && typeof entry.fifthYearOption !== "boolean") ||
             (entry.psElevated !== undefined && typeof entry.psElevated !== "boolean") ||
             (entry.cel !== undefined && typeof entry.cel !== "boolean") ||
@@ -2271,7 +2295,7 @@ function validFaOffers(list) {
         (o.startYear !== undefined && !seasons.includes(o.startYear)) ||
         (o.vmbCapBase !== undefined && !isIntegerInRange(o.vmbCapBase, 0, 999999999)) ||
         (o.yearsDetail !== undefined && (!Array.isArray(o.yearsDetail) || o.yearsDetail.length !== o.years ||
-          o.yearsDetail.some((y) => !y || ["baseSalary", "rosterBonus", "guaranteedSalary"].some((k) => !isIntegerInRange(y[k], 0, 999999999)))))) return false;
+          o.yearsDetail.some(badOfferYear)))) return false;
     ids.add(o.id);
   }
   return true;
@@ -2315,7 +2339,7 @@ function submitFaOffer(data, player, teamId, terms) {
   if (terms.minimum) offer.minimum = terms.minimum;
   if (terms.vmbCapBase !== undefined) offer.vmbCapBase = terms.vmbCapBase;
   if (Array.isArray(terms.yearsDetail)) {
-    offer.yearsDetail = terms.yearsDetail.map(({ baseSalary, rosterBonus, guaranteedSalary }) => ({ baseSalary, rosterBonus, guaranteedSalary }));
+    offer.yearsDetail = terms.yearsDetail.map(offerYearDetail);
     offer.voidYears = terms.voidYears || 0;
     offer.startYear = terms.startYear;
   }
@@ -2359,7 +2383,7 @@ function contractSeasonBreakdown(contract, startYear = contract.startYear ?? cur
     // Veteran Minimum Benefit: the salary sheet charges the 2-year minimum as base salary; the player is paid his own minimum.
     const vmb = contract.vmbCapBase !== undefined;
     return contract.yearsDetail.map((y, i) => ({ year: startYear + i, baseSalary: y.baseSalary, capBase: vmb ? contract.vmbCapBase : y.baseSalary,
-      proratedBonus: (shares[i] || 0) + existing(i), rosterBonus: y.rosterBonus, guaranteedSalary: y.guaranteedSalary }))
+      proratedBonus: (shares[i] || 0) + existing(i), rosterBonus: y.rosterBonus, rosterBonusDue: y.rosterBonus > 0 ? y.rosterBonusDue : undefined, guaranteedSalary: y.guaranteedSalary }))
       .filter(({ year }) => seasons.includes(year));
   }
   const baseTotal = contract.totalValue - bonus;
@@ -2425,7 +2449,7 @@ function signFreeAgent(data, playerId, teamId, contract, date = localDateString(
     seasons: Object.fromEntries(seasons.map((year) => {
       const row = breakdown.find((b) => b.year === year);
       const season = row || year === start ? emptySeasonData(position, "Active") : emptySeasonData();
-      if (row) Object.assign(season, { baseSalary: row.baseSalary, proratedBonus: row.proratedBonus, rosterBonus: row.rosterBonus || 0, guaranteedSalary: row.guaranteedSalary });
+      if (row) { Object.assign(season, { baseSalary: row.baseSalary, proratedBonus: row.proratedBonus, guaranteedSalary: row.guaranteedSalary }); setSeasonRosterBonus(season, row.rosterBonus, row.rosterBonusDue); }
       if (row && contract.vmbCapBase !== undefined) season.vmbCapBase = contract.vmbCapBase;
       return [year, season];
     }))
@@ -2719,9 +2743,11 @@ function restructurePlan(data, teamId, player, terms) {
 
 function applyRestructure(data, teamId, player, plan) {
   const team = data.teams[teamId];
-  for (const row of plan.rows) Object.assign(seasonEntry(player, row.season), {
-    baseSalary: row.after.baseSalary, proratedBonus: row.after.proratedBonus, rosterBonus: row.after.rosterBonus, guaranteedSalary: row.after.guaranteedSalary
-  });
+  for (const row of plan.rows) {
+    const e = seasonEntry(player, row.season);
+    Object.assign(e, { baseSalary: row.after.baseSalary, proratedBonus: row.after.proratedBonus, rosterBonus: row.after.rosterBonus, guaranteedSalary: row.after.guaranteedSalary });
+    if (!e.rosterBonus) delete e.rosterBonusDue;
+  }
   if (plan.voidAdded > 0 && plan.voidTracked) {
     const existing = voidRecordFor(team, player.id);
     if (existing) { existing.record.amount += plan.voidAdded; existing.record.voidYears = plan.voidHave + plan.addVoid; }
@@ -2801,7 +2827,7 @@ function validExtensionOffers(list) {
         ["signingBonus", "totalValue", "guaranteed"].some((k) => !isIntegerInRange(o[k] || 0, 0, 999999999)) ||
         !Array.isArray(o.yearsDetail) || o.yearsDetail.length !== o.years + (o.includesCurrent ? 1 : 0) ||
         (o.currentProrated !== undefined && !isIntegerInRange(o.currentProrated, 0, 999999999)) ||
-        o.yearsDetail.some((y) => !y || ["baseSalary", "rosterBonus", "guaranteedSalary"].some((k) => !isIntegerInRange(y[k], 0, 999999999))) ||
+        o.yearsDetail.some(badOfferYear) ||
         !restructureStatuses.includes(o.status) || typeof o.createdAt !== "string" ||
         ["decisionNote", "notes", "position"].some((k) => o[k] !== undefined && (typeof o[k] !== "string" || o[k].length > 300)) ||
         (o.adminComment !== undefined && (typeof o.adminComment !== "string" || o.adminComment.length > 1000)) ||
@@ -2833,7 +2859,7 @@ function submitExtension(data, teamId, player, terms) {
   const year = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
   const offer = { id: newRecordId("extension"), teamId, playerId: player.id, playerName: player.name.slice(0, 70),
     years: terms.years, voidYears: terms.voidYears || 0, signingBonus: terms.signingBonus || 0, totalValue: terms.totalValue, guaranteed: terms.guaranteed || 0,
-    yearsDetail: terms.yearsDetail.map(({ baseSalary, rosterBonus, guaranteedSalary }) => ({ baseSalary, rosterBonus, guaranteedSalary })),
+    yearsDetail: terms.yearsDetail.map(offerYearDetail),
     startYear: terms.startYear, status: "pending", createdAt: now };
   if (terms.includesCurrent) { offer.includesCurrent = true; offer.currentProrated = terms.currentProrated || 0; }
   const position = seasonEntry(player, year).position;
@@ -2863,11 +2889,13 @@ function applyExtension(data, offer) {
   for (const row of rows) {
     if (row.year === thisYear && offer.includesCurrent) {
       // The current season is reworked in place (keeping position, roster type and tags).
-      Object.assign(current, { baseSalary: row.baseSalary, proratedBonus: row.proratedBonus, rosterBonus: row.rosterBonus || 0, guaranteedSalary: row.guaranteedSalary });
+      Object.assign(current, { baseSalary: row.baseSalary, proratedBonus: row.proratedBonus, guaranteedSalary: row.guaranteedSalary });
+      setSeasonRosterBonus(current, row.rosterBonus, row.rosterBonusDue);
       continue;
     }
     player.seasons[row.year] = { ...emptySeasonData(current.position, current.rosterType || "Active"),
-      baseSalary: row.baseSalary, proratedBonus: row.proratedBonus, rosterBonus: row.rosterBonus || 0, guaranteedSalary: row.guaranteedSalary };
+      baseSalary: row.baseSalary, proratedBonus: row.proratedBonus, guaranteedSalary: row.guaranteedSalary };
+    setSeasonRosterBonus(player.seasons[row.year], row.rosterBonus, row.rosterBonusDue);
     if (!player.activeSeasons.includes(row.year)) player.activeSeasons.push(row.year);
   }
   const voided = voidBonusFor(offer, offer.startYear);

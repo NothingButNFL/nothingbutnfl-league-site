@@ -4152,3 +4152,11 @@ main .section-heading-row h2 { font-size: clamp(30px, 3.4vw, 50px); }
 .team-page-intro + .front-office-section, .team-page-intro + .admin-section, .team-page-intro + section { padding-top: 34px; }
 .team-page-intro + section .section-heading-row h2 { font-size: clamp(24px, 2.2vw, 30px); letter-spacing: -.03em; }
 .team-page-intro + section .section-heading-row { margin-bottom: 4px; }
+
+/* Roster bonus guarantee deadline (contract offers, extensions, salary sheets) */
+.ce-rb-due-wrap { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; text-align: left; }
+.ce-rb-due-wrap[hidden] { display: none; }
+.ce-rb-due-wrap small { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+.ce-rb-due-wrap select { width: 100%; min-width: 150px; font-size: 12px; padding: 5px 6px; }
+.rb-due-note { display: block; margin-top: 3px; font-size: 10px; letter-spacing: .04em; opacity: .75; white-space: nowrap; }
+@media (max-width: 700px) { .ce-rb-due-wrap select { font-size: 16px; } }
