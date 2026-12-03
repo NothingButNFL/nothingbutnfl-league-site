@@ -587,7 +587,7 @@ function renderEarnings(entry) {
   const rows = seasons.filter((year) => isPlayerOnSeason(player, year)).map((year) => {
     const e = seasonEntry(player, year);
     const base = e.baseSalary || 0, bonus = e.proratedBonus || 0, roster = e.rosterBonus || 0;
-    return { year, base, bonus, roster, due: roster > 0 ? e.rosterBonusDue : undefined, total: base + bonus + roster, status: year < now ? "Earned" : year === now ? "This season" : "Still owed" };
+    return { year, base, bonus, roster, due: roster > 0 ? e.rosterBonusDue : undefined, dueMet: Boolean(e.rosterBonusGuaranteed), total: base + bonus + roster, status: year < now ? "Earned" : year === now ? "This season" : "Still owed" };
   }).filter((r) => r.total > 0);
   if (!rows.length) { empty("No salary on his sheet yet."); return; }
   const sum = (list) => list.reduce((t, r) => t + r.total, 0);
@@ -618,7 +618,7 @@ function renderEarnings(entry) {
     const tr = body.insertRow();
     tr.insertCell().textContent = String(r.year);
     for (const v of [r.base, r.bonus, r.roster]) tr.insertCell().textContent = v ? formatCurrency(v) : "—";
-    if (r.due) { const note = document.createElement("small"); note.className = "rb-due-note"; note.textContent = `Guaranteed at ${rosterBonusDueLabel(r.due)}`; tr.cells[3].append(note); }
+    if (r.due) { const note = document.createElement("small"); note.className = "rb-due-note"; note.textContent = r.dueMet ? `Guaranteed (${rosterBonusDueLabel(r.due, true)} passed)` : `Guaranteed at ${rosterBonusDueLabel(r.due)}`; tr.cells[3].append(note); }
     tr.insertCell().append(Object.assign(document.createElement("strong"), { textContent: formatCurrency(r.total) }));
     tr.insertCell().textContent = r.status;
   }

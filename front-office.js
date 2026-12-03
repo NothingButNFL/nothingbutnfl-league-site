@@ -942,7 +942,9 @@ function renderSalaryRows() {
         if (field === "rosterBonus" && entry.rosterBonus > 0 && entry.rosterBonusDue) {
           // Guarantee date pops up on hover (or focus) over the amount instead of sitting under it.
           cell.classList.add("has-rb-due");
-          cell.dataset.rbDue = `Guaranteed at ${rosterBonusDueLabel(entry.rosterBonusDue)}`;
+          cell.dataset.rbDue = entry.rosterBonusGuaranteed
+            ? `Guaranteed (${entry.rosterBonusDue === "week-1" ? "made the main roster for Week 1" : `${rosterBonusDueLabel(entry.rosterBonusDue)} passed`}). Now included in his guaranteed salary.`
+            : `Guaranteed at ${rosterBonusDueLabel(entry.rosterBonusDue)}`;
         }
       }
     }

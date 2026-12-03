@@ -251,7 +251,7 @@ function createContractEditor(container, { getData = () => null, startYear: star
       locked = false; vmb = null; years = 1; voidYears = 0; signingBonus = 0; rows = [];
       if (extension && player?.seasons && isPlayerOnSeason(player, refYear())) {
         const e = seasonEntry(player, refYear());
-        current = { baseSalary: e.baseSalary, rosterBonus: e.rosterBonus, guaranteedSalary: e.guaranteedSalary, proratedBonus: e.proratedBonus, rosterBonusDue: e.rosterBonusDue };
+        current = { baseSalary: e.baseSalary, rosterBonus: e.rosterBonus, guaranteedSalary: e.guaranteedSalary, proratedBonus: e.proratedBonus, rosterBonusDue: e.rosterBonusDue, rosterBonusGuaranteed: Boolean(e.rosterBonusGuaranteed) };
       }
       bonusInput.value = "";
       render();
@@ -285,7 +285,9 @@ function createContractEditor(container, { getData = () => null, startYear: star
       const raw = [bonusInput, ...tbody.querySelectorAll("input")];
       const bad = raw.find((input) => parseMoneyText(input.value) === undefined);
       if (bad) { bad.focus(); return { error: "Enter amounts as dollars, like 12,500,000 or 12.5M." }; }
-      const over = rows.findIndex((r) => r.guaranteedSalary > r.baseSalary);
+      // This season's roster bonus already guaranteed (extensions) is part of his guaranteed salary, so it may go past base.
+      const gtdRoom = (r, i) => r.baseSalary + (extension && i === 0 && current.rosterBonusGuaranteed ? r.rosterBonus : 0);
+      const over = rows.findIndex((r, i) => r.guaranteedSalary > gtdRoom(r, i));
       if (over !== -1) return { error: `${startYear() + over}: guaranteed salary can't be more than that year's base salary.` };
       const { total, gtd } = totals();
       // Extensions need money in the new years (their "new money" total can be small next to the old season).

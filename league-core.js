@@ -40,10 +40,42 @@ function offerYearDetail({ baseSalary, rosterBonus, guaranteedSalary, rosterBonu
 }
 const badOfferYear = (y) => !y || ["baseSalary", "rosterBonus", "guaranteedSalary"].some((k) => !isIntegerInRange(y[k], 0, 999999999)) ||
   (y.rosterBonusDue !== undefined && !validRosterBonusDue(y.rosterBonusDue));
+// Has a roster bonus deadline passed for that season? Start of league year = March 1, June 1st = June 1, Week 1 = the
+// regular season has started (September onward, with a current week set by the commissioner or a logged box score).
+function rosterBonusDeadlinePassed(data, year, due, now = new Date()) {
+  const current = currentLeagueYear(now);
+  if (year < current) return true;
+  if (year > current) return false;
+  if (due === "june-1") return now >= new Date(year, 5, 1);
+  if (due === "week-1") return now >= new Date(year, 8, 1) && leagueCurrentWeek(data).source !== "default";
+  return true; // start of league year
+}
+// Once a roster bonus's deadline passes it's added to that season's guaranteed salary (it can go past the base salary).
+// The bonus stays in the roster bonus column too, since it still counts toward the cap hit. rosterBonusGuaranteed marks it
+// done so it's only added once. Week 1 bonuses only guarantee for players on the main roster (not the practice squad).
+// Returns the number of bonuses newly guaranteed.
+function guaranteeDueRosterBonuses(data, now = new Date()) {
+  let count = 0;
+  for (const team of Object.values(data.teams || {})) {
+    for (const player of team.roster || []) {
+      for (const year of player.activeSeasons || []) {
+        const e = player.seasons?.[year];
+        if (!e || !(e.rosterBonus > 0) || !validRosterBonusDue(e.rosterBonusDue) || e.rosterBonusGuaranteed) continue;
+        if (!rosterBonusDeadlinePassed(data, year, e.rosterBonusDue, now)) continue;
+        if (e.rosterBonusDue === "week-1" && isPracticeSquad(e)) continue;
+        e.guaranteedSalary = Math.min(999999999, (e.guaranteedSalary || 0) + e.rosterBonus);
+        e.rosterBonusGuaranteed = true;
+        count += 1;
+      }
+    }
+  }
+  return count;
+}
 // Copies a contract year's roster bonus (and its guarantee deadline) onto a salary-sheet season.
 function setSeasonRosterBonus(season, rosterBonus, due) {
   season.rosterBonus = rosterBonus || 0;
   if (season.rosterBonus > 0 && validRosterBonusDue(due)) season.rosterBonusDue = due; else delete season.rosterBonusDue;
+  if (season.rosterBonusGuaranteed && !season.rosterBonusDue) delete season.rosterBonusGuaranteed;
 }
 
 function seasonHasPlayerData(entry) {
@@ -127,6 +159,7 @@ function validateOfficeData(data) {
             !Number.isSafeInteger(entry.releaseNetSavings) || Math.abs(entry.releaseNetSavings) > 999999999 ||
             (entry.vmbCapBase !== undefined && !isIntegerInRange(entry.vmbCapBase, 0, 999999999)) ||
             (entry.rosterBonusDue !== undefined && !validRosterBonusDue(entry.rosterBonusDue)) ||
+            (entry.rosterBonusGuaranteed !== undefined && typeof entry.rosterBonusGuaranteed !== "boolean") ||
             (entry.fifthYearOption !== undefined && typeof entry.fifthYearOption !== "boolean") ||
             (entry.psElevated !== undefined && typeof entry.psElevated !== "boolean") ||
             (entry.cel !== undefined && typeof entry.cel !== "boolean") ||
@@ -533,6 +566,7 @@ function loadStoredOfficeData(raw) {
   if (!Array.isArray(data.transactions)) data.transactions = transactionsFromTradeHistory(data);
   upgradeTradeLogEntries(data);
   upgradeInjuries(data);
+  guaranteeDueRosterBonuses(data);
   upgradeAwards(data);
   moveSuperBowlAwards(data);
   mergeDirectoryIntoRosters(data);
@@ -2728,7 +2762,10 @@ function restructurePlan(data, teamId, player, terms) {
     const e = seasonEntry(player, season);
     const before = { baseSalary: e.baseSalary, proratedBonus: e.proratedBonus, rosterBonus: e.rosterBonus, guaranteedSalary: e.guaranteedSalary, capHit: capHitFor(e) };
     const after = { ...before };
-    if (season === year) { after.baseSalary = newBase; after.rosterBonus = newRoster; after.guaranteedSalary = Math.min(e.guaranteedSalary, newBase); }
+    if (season === year) { after.baseSalary = newBase; after.rosterBonus = newRoster; 
+      // A roster bonus already guaranteed sits inside guaranteed salary: cap the salary part at the new base, then re-add the bonus.
+      const rbGtd = e.rosterBonusGuaranteed ? e.rosterBonus : 0;
+      after.guaranteedSalary = Math.min(Math.max(0, e.guaranteedSalary - rbGtd), newBase) + (rbGtd ? newRoster : 0); }
     after.proratedBonus += i < spread ? shares[i] : 0;
     after.capHit = (isVmbSeason(e) ? e.vmbCapBase : after.baseSalary) + after.proratedBonus + after.rosterBonus;
     return { season, before, after };
@@ -2746,7 +2783,7 @@ function applyRestructure(data, teamId, player, plan) {
   for (const row of plan.rows) {
     const e = seasonEntry(player, row.season);
     Object.assign(e, { baseSalary: row.after.baseSalary, proratedBonus: row.after.proratedBonus, rosterBonus: row.after.rosterBonus, guaranteedSalary: row.after.guaranteedSalary });
-    if (!e.rosterBonus) delete e.rosterBonusDue;
+    if (!e.rosterBonus) { delete e.rosterBonusDue; delete e.rosterBonusGuaranteed; }
   }
   if (plan.voidAdded > 0 && plan.voidTracked) {
     const existing = voidRecordFor(team, player.id);
