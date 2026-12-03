@@ -4160,3 +4160,14 @@ main .section-heading-row h2 { font-size: clamp(30px, 3.4vw, 50px); }
 .ce-rb-due-wrap select { width: 100%; min-width: 150px; font-size: 12px; padding: 5px 6px; }
 .rb-due-note { display: block; margin-top: 3px; font-size: 10px; letter-spacing: .04em; opacity: .75; white-space: nowrap; }
 @media (max-width: 700px) { .ce-rb-due-wrap select { font-size: 16px; } }
+/* Salary sheet: roster bonus guarantee date as a hover popup */
+td.has-rb-due { position: relative; }
+td.has-rb-due input { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+td.has-rb-due::after {
+  content: attr(data-rb-due); position: absolute; left: 50%; bottom: calc(100% - 4px); transform: translateX(-50%);
+  z-index: 30; width: max-content; max-width: 240px; padding: 7px 10px; border-radius: 6px;
+  background: #06111f; color: #fff; border: 1px solid rgba(255,255,255,.18); box-shadow: 0 6px 18px rgba(0,0,0,.35);
+  font-size: 12px; font-weight: 600; line-height: 1.35; letter-spacing: 0; text-transform: none; white-space: normal; text-align: center;
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s;
+}
+td.has-rb-due:hover::after, td.has-rb-due:focus-within::after { opacity: 1; visibility: visible; }

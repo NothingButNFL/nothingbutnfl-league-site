@@ -1189,3 +1189,4 @@ html[data-theme="light"] .cap-overview .cap-stat { border-right-color: #dcdddf !
 }
 html[data-theme="light"] .sidebar-local-note { color: rgba(18, 18, 19, 0.840); }
 html[data-theme="light"] .sidebar-local-note:hover, html[data-theme="light"] .sidebar-local-note:focus-visible { color: #121213; background-color: rgba(18, 18, 19, 0.084); }
+html[data-theme="light"] td.has-rb-due::after { color: #121213; border-top-color: rgba(18, 18, 19, 0.252); border-right-color: rgba(18, 18, 19, 0.252); border-bottom-color: rgba(18, 18, 19, 0.252); border-left-color: rgba(18, 18, 19, 0.252); box-shadow: rgba(0, 0, 0, 0.087) 0px 6px 18px; }

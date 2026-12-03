@@ -940,11 +940,9 @@ function renderSalaryRows() {
       } else {
         cell.append(currencyInput(entry[field], ariaLabel, field, signed === true, false));
         if (field === "rosterBonus" && entry.rosterBonus > 0 && entry.rosterBonusDue) {
-          const due = document.createElement("small");
-          due.className = "rb-due-note";
-          due.textContent = `Gtd ${rosterBonusDueLabel(entry.rosterBonusDue, true)}`;
-          due.title = `The ${activeSeason} roster bonus becomes guaranteed at ${rosterBonusDueLabel(entry.rosterBonusDue)}.`;
-          cell.append(due);
+          // Guarantee date pops up on hover (or focus) over the amount instead of sitting under it.
+          cell.classList.add("has-rb-due");
+          cell.dataset.rbDue = `Guaranteed at ${rosterBonusDueLabel(entry.rosterBonusDue)}`;
         }
       }
     }
