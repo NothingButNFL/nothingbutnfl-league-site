@@ -431,6 +431,7 @@ function addGame() {
     addedAt: new Date().toISOString()
   };
   officeData.games = officeData.games || [];
+  lockPlayoffSeedsBeforeGame(officeData, record);
   applyGameToStandings(record);
   officeData.games.push(record);
   pendingGame = null;
@@ -711,6 +712,7 @@ document.querySelector("#scores-view").addEventListener("submit", (event) => {
     return;
   }
   officeData.games = officeData.games || [];
+  lockPlayoffSeedsBeforeGame(officeData, game);
   applyGameToStandings(game);
   officeData.games.push(game);
   const [a, b] = game.teams;

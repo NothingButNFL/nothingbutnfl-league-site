@@ -15,7 +15,7 @@ try {
   standingsCanSave = false;
   editToggle.hidden = true;
 }
-let standingsView = "league";
+let standingsView = location.hash === "#playoffs" ? "playoffs" : "league";
 let editing = false;
 
 function ensureStandings() {
@@ -196,6 +196,9 @@ function renderStandingsView() {
     boardHeading.textContent = "Division Standings";
     standingsPanel.append(boardHeading, divisionBoard());
     standingsFootnote.innerHTML = "<span>All 32 teams ranked by record, then every division.</span><span>Click a team for its salary sheet</span>";
+  } else if (standingsView === "playoffs") {
+    renderPlayoffBracket(standingsPanel, officeData, standingsCanSave);
+    standingsFootnote.innerHTML = "<span>NFL format: 7 teams per conference · the 1 seed gets a bye · the top seed left always plays the lowest seed left</span><span>Winners move on when playoff box scores (Wild Card to Super Bowl) are logged</span>";
   } else if (standingsView === "conference") {
     const grid = document.createElement("div");
     grid.className = "standings-grid standings-grid-2";
@@ -241,13 +244,14 @@ function renderStandingsView() {
 document.querySelectorAll(".standings-section .tab-button").forEach((tab) => {
   tab.addEventListener("click", () => {
     standingsView = tab.dataset.view;
+    history.replaceState(null, "", standingsView === "playoffs" ? "#playoffs" : location.pathname + location.search);
     renderStandingsView();
   });
   tab.addEventListener("keydown", (event) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    const views = ["league", "conference", "division"];
-    standingsView = views[(views.indexOf(standingsView) + (event.key === "ArrowRight" ? 1 : 2)) % 3];
+    const views = ["league", "conference", "division", "playoffs"];
+    standingsView = views[(views.indexOf(standingsView) + (event.key === "ArrowRight" ? 1 : views.length - 1)) % views.length];
     renderStandingsView();
     document.querySelector(`#tab-${standingsView}`).focus();
   });
@@ -261,6 +265,12 @@ editToggle.addEventListener("click", () => {
   standingsEditor.hidden = !editing;
   renderStandingsView();
 });
+
+standingsPanel.addEventListener("click", (event) => {
+  if (standingsView !== "playoffs" || !standingsCanSave) return;
+  handlePlayoffClick(event, officeData, (message) => { saveStandings(message); pbStatus = standingsStatus.textContent; }, renderStandingsView);
+});
+window.addEventListener("hashchange", () => { if (location.hash === "#playoffs") { standingsView = "playoffs"; renderStandingsView(); } });
 
 standingsPanel.addEventListener("change", (event) => {
   const input = event.target.closest("input[data-team]");

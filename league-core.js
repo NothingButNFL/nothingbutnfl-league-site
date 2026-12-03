@@ -184,7 +184,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
 
 function migrateLegacyData(data) {
@@ -2568,6 +2568,102 @@ const boxSeason = (data, played) => {
   const date = /^\d{4}-\d{2}-\d{2}/.test(played.date || "") ? played.date.slice(0, 10) : undefined;
   return { date, season: date ? currentLeagueYear(new Date(`${date}T12:00:00`)) : (data.standings?.season || currentLeagueYear()) };
 };
+// ---- Playoff bracket (NFL format) ----
+// 7 teams per conference: the 4 division winners are seeds 1–4 (by record), the 3 best other records are 5–7.
+// Wild Card: 2 v 7, 3 v 6, 4 v 5 (1 has a bye). Divisional: 1 hosts the lowest seed left, the other two play.
+// Conference Championship: the higher seed hosts. Super Bowl: AFC v NFC. Results come from playoff box scores
+// (weeks 19–22) of that season. data.playoffSeeds = { season, AFC: [7 team ids], NFC: [7 team ids] } overrides the seeds.
+const playoffRoundNames = { 19: "Wild Card", 20: "Divisional", 21: "Conference Championship", 22: "Super Bowl" };
+function validPlayoffSeeds(seeds) {
+  if (seeds === undefined) return true;
+  if (!seeds || typeof seeds !== "object" || !isIntegerInRange(seeds.season, 2000, 2100) || (seeds.auto !== undefined && seeds.auto !== true)) return false;
+  return ["AFC", "NFC"].every((conf) => Array.isArray(seeds[conf]) && seeds[conf].length === 7 && new Set(seeds[conf]).size === 7 &&
+    seeds[conf].every((id) => nflDivisions.some((d) => d.conference === conf && d.teams.includes(id))));
+}
+const playoffSeason = (data) => data.standings?.season || currentLeagueYear();
+const playoffGamesFor = (data, season = playoffSeason(data)) => countedGames(data)
+  .filter((g) => Number.isInteger(g.week) && g.week >= 19 && g.week <= 22 && g.teams?.length === 2 && boxSeason(data, g).season === season);
+// A team's regular-season record: the standings minus any playoff box scores already counted into them.
+function regularSeasonRecord(data, teamId, playoffGames = playoffGamesFor(data)) {
+  const r = { ...teamRecord(data, teamId) };
+  for (const g of playoffGames) {
+    const me = g.teams.find((t) => t.team === teamId), them = g.teams.find((t) => t.team !== teamId);
+    if (!me || !them) continue;
+    const k = me.score > them.score ? "w" : me.score < them.score ? "l" : "t";
+    r[k] = Math.max(0, r[k] - 1);
+    r.pf = Math.max(0, r.pf - me.score);
+    r.pa = Math.max(0, r.pa - them.score);
+  }
+  return r;
+}
+// { AFC: [...7], NFC: [...7], source: "set" | "standings" }
+function playoffSeeds(data) {
+  const season = playoffSeason(data);
+  if (validPlayoffSeeds(data.playoffSeeds) && data.playoffSeeds?.season === season)
+    return { AFC: [...data.playoffSeeds.AFC], NFC: [...data.playoffSeeds.NFC], source: data.playoffSeeds.auto ? "locked" : "set" };
+  const games = playoffGamesFor(data, season);
+  const ranked = (ids) => ids.map((teamId) => ({ teamId, record: regularSeasonRecord(data, teamId, games) })).sort(compareRecords);
+  const out = { source: "standings" };
+  for (const conf of ["AFC", "NFC"]) {
+    const divisions = nflDivisions.filter((d) => d.conference === conf);
+    const winners = ranked(divisions.map((d) => ranked(d.teams)[0].teamId));
+    const winnerIds = new Set(winners.map(({ teamId }) => teamId));
+    const others = ranked(divisions.flatMap((d) => d.teams)).filter(({ teamId }) => !winnerIds.has(teamId));
+    out[conf] = [...winners, ...others.slice(0, 3)].map(({ teamId }) => teamId);
+  }
+  return out;
+}
+// Freezes the seeds (from the regular-season standings) when the season's first playoff box score is logged, so
+// later standings edits can't reshuffle a bracket that's already being played. Call before the game is added.
+function lockPlayoffSeedsBeforeGame(data, game) {
+  if (isPreseasonGame(game) || !Number.isInteger(game.week) || game.week < 19 || game.week > 22) return;
+  const season = playoffSeason(data);
+  if (boxSeason(data, game).season !== season || data.playoffSeeds?.season === season) return;
+  const seeds = playoffSeeds(data);
+  data.playoffSeeds = { season, AFC: seeds.AFC, NFC: seeds.NFC, auto: true };
+}
+// The whole bracket: { season, seeds, AFC: { wildCard: [3], divisional: [2], championship }, NFC: {...}, superBowl, champion }.
+// Each matchup: { week, top, bottom, game, winner } where top/bottom are { team, seed, conf } or null (not decided yet).
+function playoffBracket(data) {
+  const season = playoffSeason(data);
+  const seeds = playoffSeeds(data);
+  const games = playoffGamesFor(data, season);
+  const scheduled = (data.schedule || []).filter((g) => !isPreseasonScheduled(g) && g.season === season && g.week >= 19);
+  const findGame = (week, a, b) => {
+    const both = (g) => g.teams.some((t) => t.team === a) && g.teams.some((t) => t.team === b);
+    return games.find((g) => g.week === week && both(g)) || games.find(both) || null;
+  };
+  const match = (week, top, bottom) => {
+    const m = { week, top, bottom, game: null, winner: null, scheduled: null };
+    if (!top || !bottom) return m;
+    m.game = findGame(week, top.team, bottom.team);
+    m.scheduled = scheduled.find((g) => g.week === week && [g.away, g.home].includes(top.team) && [g.away, g.home].includes(bottom.team)) || null;
+    if (m.game) {
+      const score = (team) => m.game.teams.find((t) => t.team === team).score;
+      if (score(top.team) !== score(bottom.team)) m.winner = score(top.team) > score(bottom.team) ? top : bottom;
+    }
+    return m;
+  };
+  const higherFirst = (a, b) => (a.seed <= b.seed ? [a, b] : [b, a]);
+  const bracket = { season, seeds, games: games.length };
+  for (const conf of ["AFC", "NFC"]) {
+    const s = (n) => ({ team: seeds[conf][n - 1], seed: n, conf });
+    const wildCard = [[2, 7], [3, 6], [4, 5]].map(([h, a]) => match(19, s(h), s(a)));
+    const left = wildCard.map((m) => m.winner);
+    let divisional;
+    if (left.every(Boolean)) {
+      const [hi, mid, low] = [...left].sort((a, b) => a.seed - b.seed);
+      divisional = [match(20, s(1), low), match(20, hi, mid)];
+    } else divisional = [match(20, s(1), null), match(20, null, null)];
+    const divWinners = divisional.map((m) => m.winner);
+    const championship = divWinners.every(Boolean) ? match(21, ...higherFirst(divWinners[0], divWinners[1])) : match(21, null, null);
+    bracket[conf] = { bye: s(1), wildCard, divisional, championship };
+  }
+  bracket.superBowl = match(22, bracket.AFC.championship.winner, bracket.NFC.championship.winner);
+  bracket.champion = bracket.superBowl.winner;
+  return bracket;
+}
+
 // Copies every logged box score's final score into data.gameArchive (one entry per box score, kept up to date).
 function syncGameArchive(data) {
   if (!Array.isArray(data.games) || !data.games.length) return;
