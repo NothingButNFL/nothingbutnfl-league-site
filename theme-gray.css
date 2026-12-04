@@ -450,3 +450,4 @@ html[data-theme="gray"] .cap-overview .cap-stat { border-right-color: #47494f !i
   html[data-theme="gray"] .salary-table tbody tr.is-open > td { border-top-color: #47494f; }
   html[data-theme="gray"] .salary-expand { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; background-color: #18191b; }
 }
+html[data-theme="gray"] .trade-condition input { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; background-color: #18191b; }

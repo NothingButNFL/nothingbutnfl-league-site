@@ -91,7 +91,9 @@ function renderPicks() {
     note.placeholder = "—";
     note.dataset.field = "note";
     note.setAttribute("aria-label", `${pickLabel(pick)} notes`);
-    tr.insertCell().append(note);
+    const noteCell = tr.insertCell();
+    noteCell.append(note);
+    if (pick.condition) noteCell.append(pickConditionBlock(officeData, pick, { admin: canSave }));
     const actions = tr.insertCell();
     const remove = document.createElement("button");
     remove.type = "button";
@@ -157,6 +159,11 @@ picksRows.addEventListener("change", (event) => {
   } else if (input.dataset.field === "note") {
     pick.note = input.value.trim();
     save(`Notes updated for ${pickLabel(pick)}.`);
+  } else if (input.dataset.field === "conditionStatus" && pick.condition) {
+    if (input.value) setPickConditionStatus(officeData, pick, input.value, "admin");
+    else { setPickConditionStatus(officeData, pick, "pending"); evaluateConditionalPicks(officeData); }
+    save(`${pickLabel(pick)}: ${pick.condition.status === "pending" ? "condition is automatic again and not decided yet" : `condition ${pick.condition.status === "met" ? "met" : "not met"}`}.`);
+    renderPicks();
   }
 });
 
@@ -177,6 +184,17 @@ function armOrRun(button, armedText, run) {
 }
 
 picksRows.addEventListener("click", (event) => {
+  const removeCond = event.target.closest('[data-action="remove-condition"]');
+  if (removeCond && canSave) {
+    const pick = officeData.picks.find(({ id }) => id === removeCond.closest("tr").dataset.pickId);
+    if (!pick) return;
+    armOrRun(removeCond, "Remove?", () => {
+      removePickCondition(officeData, pick);
+      save(`Condition removed from ${pickLabel(pick)}; anything it changed was undone.`);
+      renderPicks();
+    });
+    return;
+  }
   const button = event.target.closest('[data-action="delete"]');
   const tr = button?.closest("tr");
   const pick = tr && officeData.picks.find(({ id }) => id === tr.dataset.pickId);

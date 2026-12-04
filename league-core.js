@@ -180,7 +180,8 @@ function validateOfficeData(data) {
         !nflTeams.some(({ id }) => id === pick.originalTeam) ||
         !nflTeams.some(({ id }) => id === pick.currentOwner) ||
         (pick.note !== undefined && (typeof pick.note !== "string" || pick.note.length > pickNoteMaxLength)) ||
-        (pick.compensatory !== undefined && typeof pick.compensatory !== "boolean")) return false;
+        (pick.compensatory !== undefined && typeof pick.compensatory !== "boolean") ||
+        !validPickCondition(pick.condition, true)) return false;
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
@@ -548,7 +549,8 @@ function validPendingTrades(trades) {
     for (const line of trade.lines) {
       if (!line || !trade.participants.includes(line.fromTeamId) || !trade.participants.includes(line.destinationId) ||
           line.fromTeamId === line.destinationId || typeof line.assetKey !== "string" ||
-          !/^(player|pick):.+/.test(line.assetKey)) return false;
+          !/^(player|pick):.+/.test(line.assetKey) ||
+          (line.condition !== undefined && (!line.assetKey.startsWith("pick:") || !validPickCondition(line.condition)))) return false;
     }
     tradeIds.add(trade.id);
   }
@@ -569,6 +571,7 @@ function loadStoredOfficeData(raw) {
   upgradeTradeLogEntries(data);
   upgradeInjuries(data);
   guaranteeDueRosterBonuses(data);
+  try { evaluateConditionalPicks(data); } catch { /* never block loading the league */ }
   upgradeAwards(data);
   moveSuperBowlAwards(data);
   mergeDirectoryIntoRosters(data);
@@ -595,7 +598,7 @@ function tradeAssetLabel(data, assetKey, teamId, year) {
     const pick = data.picks.find((item) => item.id === id);
     if (!pick || pick.currentOwner !== teamId || pickUsedInDraft(data, pick)) return null;
     const slot = draftSlotForPick(data, pick);
-    return `Pick · ${pick.year} Round ${pickRoundLabel(pick)}${slot ? ` (No. ${slot.pick})` : ""} · ${pick.originalTeam}${pick.note ? ` (${pick.note})` : ""}`;
+    return `Pick · ${pick.year} Round ${pickRoundLabel(pick)}${slot ? ` (No. ${slot.pick})` : ""} · ${pick.originalTeam}${pick.condition?.status === "pending" ? " · conditional" : ""}${pick.note ? ` (${pick.note})` : ""}`;
   }
   return null;
 }
@@ -664,6 +667,8 @@ function validateTradeAssets(data, lines, participants, year = currentLeagueYear
       const pick = data.picks.find((item) => item.id === id && item.currentOwner === line.fromTeamId);
       if (!pick) return { error: `A draft pick sent by ${teamName(line.fromTeamId)} is no longer owned by that team.` };
       if (pickUsedInDraft(data, pick)) return { error: `${teamName(line.fromTeamId)} already used that ${pick.year} pick in the draft.` };
+      if (line.condition !== undefined && !validPickCondition(line.condition)) return { error: `The condition on ${teamName(line.fromTeamId)}'s ${pick.year} pick is incomplete.` };
+      if (line.condition && pick.condition?.status === "pending") return { error: `${teamName(line.fromTeamId)}'s ${pick.year} pick already has a condition that hasn't been decided, so it can't get another one.` };
       assets.push({ ...line, kind, id, pick });
     } else {
       return { error: "A selected trade asset is invalid." };
@@ -710,6 +715,7 @@ function applyTradeAssets(data, assets, year = currentLeagueYear()) {
       if (slot && slot.teamId !== asset.destinationId) tradeDraftOrderPick(data, slot.year, slot.pick, asset.destinationId, gets);
       asset.pick.currentOwner = asset.destinationId;
       asset.pick.note = withTradeNote(asset.pick.note, asset.fromTeamId);
+      if (asset.condition) asset.pick.condition = { ...asset.condition, fromTeam: asset.fromTeamId, status: "pending" };
       continue;
     }
     sourceTeam.roster = sourceTeam.roster.filter(({ id }) => id !== asset.id);
@@ -816,6 +822,12 @@ function buildTradeCard(data, trade, { showImpact = false, year = currentLeagueY
       const label = isOpen ? tradeAssetLabel(data, line.assetKey, teamId, year) : null;
       item.textContent = `${label || (isOpen ? "No longer available" : "Asset")} → ${line.destinationId}`;
       if (isOpen && !label) item.className = "is-unavailable";
+      if (line.condition) {
+        const cond = document.createElement("small");
+        cond.className = "trade-condition-note";
+        cond.textContent = `Condition: ${describePickCondition({ ...line.condition, fromTeam: line.fromTeamId })}`;
+        item.append(cond);
+      }
       list.append(item);
     }
     side.append(sideTitle, list);
@@ -1138,6 +1150,225 @@ function withTradeNote(note, fromTeamId, date = new Date()) {
   return kept ? `${kept.slice(0, Math.max(0, room))} · ${tradeLine}` : tradeLine;
 }
 
+// ---- Conditional picks ----
+// A pick in a trade can carry a condition based on a player's or a team's season. When the condition is decided the
+// outcome is applied to the pick: it moves up/down to another round, goes back to the team that traded it, or only
+// conveys if the condition is met. The condition travels on the trade line (line.condition) and, once the trade is
+// approved, on the pick (pick.condition) with status "pending" | "met" | "not-met". It's checked every time the league
+// loads (box scores, standings, the playoff bracket); the commissioner can also mark it by hand on the Draft Pick Manager.
+// condition = { kind, season, playerId?, playerName?, stat?, team?, op?, value?, reach?, text?, outcome, newRound?,
+//   fromTeam?, status?, resolved?: "auto" | "admin", resolvedAt?, applied?, before?: { round, currentOwner }, note? }
+const pickConditionKinds = {
+  "player-stat": "Player stat",
+  "team-wins": "Team wins",
+  "team-playoffs": "Team playoff run",
+  custom: "Other (described in words)"
+};
+// (A function: playerStatGroups is defined further down this file.)
+const pickConditionStats = () => [["games", "Games played"], ...playerStatGroups.flatMap((g) => g.stats.map(([key, label]) => [key, `${g.name}: ${label.toLowerCase()}`]))];
+const pickConditionReach = { playoffs: "make the playoffs", divisional: "reach the Divisional round", conference: "reach the Conference Championship", superbowl: "reach the Super Bowl", champion: "win the Super Bowl" };
+const pickConditionReachLevel = { playoffs: 1, divisional: 2, conference: 3, superbowl: 4, champion: 5 };
+const pickConditionOutcomes = { round: "Moves to another round if met", return: "Goes back to the team that traded it if met", convey: "Only conveys if met (otherwise goes back)" };
+const pickConditionStatuses = ["pending", "met", "not-met"];
+
+function validPickCondition(c, onPick = false) {
+  if (c === undefined) return true;
+  const teamIds = nflTeams.map(({ id }) => id);
+  if (!c || typeof c !== "object" || !Object.hasOwn(pickConditionKinds, c.kind) || !isIntegerInRange(c.season, 2000, 2100) ||
+      !Object.hasOwn(pickConditionOutcomes, c.outcome)) return false;
+  if (c.outcome === "round" && !isIntegerInRange(c.newRound, 1, 20)) return false;
+  if (c.text !== undefined && (typeof c.text !== "string" || c.text.length > 200)) return false;
+  if (c.kind === "player-stat" && (typeof c.playerName !== "string" || !c.playerName || c.playerName.length > 70 ||
+      !pickConditionStats().some(([k]) => k === c.stat) || !isIntegerInRange(c.value, 1, 20000) ||
+      (c.playerId !== undefined && typeof c.playerId !== "string"))) return false;
+  if (c.kind === "team-wins" && (!teamIds.includes(c.team) || !["gte", "lte"].includes(c.op) || !isIntegerInRange(c.value, 0, 17))) return false;
+  if (c.kind === "team-playoffs" && (!teamIds.includes(c.team) || !Object.hasOwn(pickConditionReach, c.reach))) return false;
+  if (c.kind === "custom" && !c.text?.trim()) return false;
+  if (c.fromTeam !== undefined && !teamIds.includes(c.fromTeam)) return false;
+  if (!onPick) return true;
+  return pickConditionStatuses.includes(c.status) && (c.resolved === undefined || ["auto", "admin"].includes(c.resolved)) &&
+    (c.resolvedAt === undefined || typeof c.resolvedAt === "string") && (c.applied === undefined || typeof c.applied === "boolean") &&
+    (c.note === undefined || (typeof c.note === "string" && c.note.length <= 200)) &&
+    (c.before === undefined || (c.before && isIntegerInRange(c.before.round, 1, 20) && teamIds.includes(c.before.currentOwner)));
+}
+
+const formatConditionNumber = (n) => Number(n).toLocaleString("en-US");
+const conditionStatLabel = (key) => (key === "games" ? "games played" : (pickConditionStats().find(([k]) => k === key)?.[1] || key).split(": ").pop());
+// "Patrick Mahomes has 4,000+ pass yds in 2027" / "the Chiefs win 10+ games in 2027" / custom text.
+function pickConditionTest(c) {
+  if (c.kind === "player-stat") return `${c.playerName} has ${formatConditionNumber(c.value)}+ ${conditionStatLabel(c.stat)} in ${c.season}`;
+  if (c.kind === "team-wins") return `the ${teamName(c.team)} win ${c.op === "lte" ? `${c.value} or fewer` : `${c.value}+`} regular-season games in ${c.season}`;
+  if (c.kind === "team-playoffs") return `the ${teamName(c.team)} ${pickConditionReach[c.reach]} in the ${c.season} season`;
+  return c.text || "the condition is met";
+}
+// The whole rule in a sentence, e.g. "Becomes a 2nd-round pick if …".
+function describePickCondition(c) {
+  if (!c) return "";
+  const test = pickConditionTest(c);
+  const back = c.fromTeam ? teamName(c.fromTeam) : "the team that traded it";
+  const extra = c.kind !== "custom" && c.text ? ` (${c.text})` : "";
+  if (c.outcome === "round") return `Becomes a ${ordinalRound(c.newRound)}-round pick if ${test}${extra}`;
+  if (c.outcome === "return") return `Goes back to ${back} if ${test}${extra}`;
+  return `Only conveys if ${test}; otherwise it goes back to ${back}${extra}`;
+}
+
+// A player's totals for one season from that season's regular-season box scores.
+function playerSeasonTotals(data, playerName, season) {
+  const total = { games: 0 };
+  for (const game of countedGames(data)) {
+    if (game.week != null && (game.week < 1 || game.week > 18)) continue;
+    if (boxSeason(data, game).season !== season) continue;
+    const found = boxScoreStats(game, playerName);
+    if (!found) continue;
+    total.games += 1;
+    for (const [key, value] of Object.entries(found.values)) total[key] = key === "fgLong" ? Math.max(total[key] || 0, value) : (total[key] || 0) + value;
+  }
+  return total;
+}
+// Is that season's regular season finished? (A past season, or the postseason of the current one.)
+function regularSeasonOver(data, season) {
+  const current = playoffSeason(data);
+  return season < current || season < currentLeagueYear() || (season === current && leaguePhase(data).id === "postseason");
+}
+// How far a team got: { level, out } — level 1 = made the playoffs … 5 = won the Super Bowl; out = eliminated.
+function teamPlayoffRun(data, teamId) {
+  const b = playoffBracket(data);
+  const conf = nflDivisions.find((d) => d.teams.includes(teamId))?.conference;
+  const seeded = conf && b.seeds[conf].includes(teamId);
+  const seedsFinal = b.seeds.source !== "standings" || leaguePhase(data).id === "postseason";
+  if (!seedsFinal) return { level: 0, out: false, decided: false }; // still the regular season: only a projection
+  if (!seeded) return { level: 0, out: true, decided: true };
+  const c = b[conf];
+  const all = [...c.wildCard, ...c.divisional, c.championship, b.superBowl];
+  const lost = all.some((m) => m.winner && [m.top?.team, m.bottom?.team].includes(teamId) && m.winner.team !== teamId);
+  let level = 1;
+  if (c.bye.team === teamId || c.wildCard.some((m) => m.winner?.team === teamId)) level = 2;
+  if (c.divisional.some((m) => m.winner?.team === teamId)) level = 3;
+  if (c.championship.winner?.team === teamId) level = 4;
+  if (b.superBowl.winner?.team === teamId) level = 5;
+  return { level, out: lost, decided: seedsFinal };
+}
+// { status: "met" | "not-met" | null (not decided yet), progress: "3,214 of 4,000 pass yds" }
+function pickConditionCheck(data, c) {
+  if (c.kind === "custom") return { status: null, progress: "Decided by the commissioner" };
+  const over = regularSeasonOver(data, c.season);
+  if (c.kind === "player-stat") {
+    if (c.season > playoffSeason(data) && c.season > currentLeagueYear()) return { status: null, progress: `The ${c.season} season hasn't started` };
+    const have = Math.round((playerSeasonTotals(data, c.playerName, c.season)[c.stat] || 0) * 10) / 10;
+    const progress = `${formatConditionNumber(have)} of ${formatConditionNumber(c.value)} ${conditionStatLabel(c.stat)}`;
+    return { status: have >= c.value ? "met" : over ? "not-met" : null, progress };
+  }
+  if (c.season !== playoffSeason(data)) return { status: null, progress: c.season > playoffSeason(data) ? `The ${c.season} season hasn't started` : "Needs the commissioner (that season's standings aren't loaded)" };
+  if (c.kind === "team-wins") {
+    const wins = regularSeasonRecord(data, c.team).w;
+    const progress = `${wins} win${wins === 1 ? "" : "s"} so far`;
+    if (c.op === "gte") return { status: wins >= c.value ? "met" : over ? "not-met" : null, progress };
+    return { status: wins > c.value ? "not-met" : over ? "met" : null, progress };
+  }
+  const run = teamPlayoffRun(data, c.team);
+  const target = pickConditionReachLevel[c.reach];
+  const names = ["Not in the playoffs", "In the playoffs", "In the Divisional round", "In the Conference Championship", "In the Super Bowl", "Won the Super Bowl"];
+  const progress = run.level === 0 && !run.decided ? "Season in progress" : names[run.level];
+  return { status: run.level >= target ? "met" : (run.out || (run.decided && run.level === 0)) ? "not-met" : null, progress };
+}
+
+// Puts a pick back the way it was before its condition was applied.
+function undoPickCondition(data, pick) {
+  const c = pick.condition;
+  if (!c?.applied || !c.before) return;
+  if (c.before.currentOwner !== pick.currentOwner) moveConditionalPick(data, pick, c.before.currentOwner);
+  pick.round = c.before.round;
+  delete c.before;
+  c.applied = false;
+}
+function moveConditionalPick(data, pick, toTeam) {
+  const slot = (data.draftOrder || []).find((d) => d.pickId === pick.id);
+  if (slot && slot.teamId !== toTeam) tradeDraftOrderPick(data, slot.year, slot.pick, toTeam);
+  pick.currentOwner = toTeam;
+}
+// Marks a condition met / not met (or back to "pending") and applies the outcome to the pick.
+function setPickConditionStatus(data, pick, status, by = "auto") {
+  const c = pick.condition;
+  if (!c) return false;
+  undoPickCondition(data, pick);
+  c.status = status;
+  delete c.note;
+  if (status === "pending") { delete c.resolved; delete c.resolvedAt; return true; }
+  c.resolved = by;
+  c.resolvedAt = new Date().toISOString();
+  const back = c.fromTeam;
+  const change = c.outcome === "round" ? (status === "met" ? { round: c.newRound } : null)
+    : c.outcome === "return" ? (status === "met" && back ? { owner: back } : null)
+    : (status === "not-met" && back ? { owner: back } : null);
+  if (change && pickUsedInDraft(data, pick)) { c.note = "Already used in the draft, so the pick wasn't changed."; return true; }
+  if (change) {
+    c.before = { round: pick.round, currentOwner: pick.currentOwner };
+    if (change.round) pick.round = change.round;
+    if (change.owner && change.owner !== pick.currentOwner) moveConditionalPick(data, pick, change.owner);
+    c.applied = true;
+  }
+  const what = !change ? "the pick stays as it is" : change.round ? `it's now a ${ordinalRound(change.round)}-round pick` : `it goes back to ${teamName(change.owner)}`;
+  logTransaction(data, {
+    type: "other", auto: true, teams: [...new Set([pick.currentOwner, c.before?.currentOwner, back].filter(Boolean))].slice(0, 3),
+    player: `${pick.year} ${ordinalRound(c.before?.round || pick.round)}-round pick (${pick.originalTeam})`,
+    details: `Conditional pick ${status === "met" ? "condition met" : "condition not met"}${by === "admin" ? " (set by the commissioner)" : ""}: ${describePickCondition(c)}. So ${what}.`
+  });
+  return true;
+}
+// A small block for pick tables: the rule, where it stands, and (for the commissioner) controls to settle it.
+function pickConditionBlock(data, pick, { admin = false } = {}) {
+  const c = pick.condition;
+  const box = document.createElement("div");
+  box.className = `pick-condition is-${c.status}`;
+  const tag = document.createElement("span");
+  tag.className = "pick-condition-tag";
+  tag.textContent = c.status === "met" ? "Condition met" : c.status === "not-met" ? "Condition not met" : "Conditional";
+  const rule = document.createElement("span");
+  rule.className = "pick-condition-rule";
+  rule.textContent = describePickCondition(c);
+  box.append(tag, rule);
+  const info = document.createElement("small");
+  info.className = "pick-condition-progress";
+  if (c.status === "pending") { try { info.textContent = pickConditionCheck(data, c).progress; } catch { info.textContent = ""; } }
+  else info.textContent = `${c.resolved === "admin" ? "Set by the commissioner" : "Decided automatically"}${c.resolvedAt ? ` · ${new Date(c.resolvedAt).toLocaleDateString()}` : ""}${c.note ? ` · ${c.note}` : ""}`;
+  if (info.textContent) box.append(info);
+  if (admin) {
+    const controls = document.createElement("span");
+    controls.className = "pick-condition-controls";
+    const status = document.createElement("select");
+    status.dataset.field = "conditionStatus";
+    status.setAttribute("aria-label", "Condition status");
+    status.append(new Option(c.status === "pending" ? "Automatic (not decided yet)" : "Back to automatic", ""), new Option("Mark met", "met"), new Option("Mark not met", "not-met"));
+    status.value = c.resolved === "admin" ? c.status : "";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "workspace-button";
+    remove.dataset.action = "remove-condition";
+    remove.textContent = "Remove condition";
+    controls.append(status, remove);
+    box.append(controls);
+  }
+  return box;
+}
+// Removes a pick's condition, undoing anything it changed.
+function removePickCondition(data, pick) {
+  undoPickCondition(data, pick);
+  delete pick.condition;
+}
+
+// Checks every pending conditional pick and settles the ones that are decided. Returns how many changed.
+function evaluateConditionalPicks(data) {
+  let count = 0;
+  for (const pick of data.picks || []) {
+    const c = pick.condition;
+    if (!c || c.status !== "pending") continue;
+    let result;
+    try { result = pickConditionCheck(data, c); } catch { continue; }
+    if (result.status && setPickConditionStatus(data, pick, result.status, "auto")) count += 1;
+  }
+  return count;
+}
+
 // ---- Transaction log ----
 const transactionTypes = {
   trade: "Trade",
@@ -1258,7 +1489,8 @@ function tradeSides(assets, participants) {
   return participants.map((teamId) => ({
     teamId,
     items: assets.filter((asset) => asset.fromTeamId === teamId)
-      .map((asset) => (asset.kind === "player" ? tradePlayerText(asset.player) : tradePickText(asset.pick)))
+      .map((asset) => (asset.kind === "player" ? tradePlayerText(asset.player)
+        : `${tradePickText(asset.pick)}${asset.condition ? ` (conditional: ${describePickCondition({ ...asset.condition, fromTeam: asset.fromTeamId })})` : ""}`.slice(0, 200)))
   }));
 }
 

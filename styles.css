@@ -4247,3 +4247,26 @@ td.has-rb-due:hover::after, td.has-rb-due:focus-within::after { opacity: 1; visi
   .pb-seed-grid { grid-template-columns: minmax(0, 1fr); }
   .pb-seed-col select { font-size: 16px; }
 }
+
+/* ---- Conditional picks ---- */
+.trade-condition-toggle { grid-column: 1 / -1; justify-self: start; white-space: nowrap; min-height: 30px; padding: 5px 10px; font-size: 11px; }
+.trade-condition { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 12px; padding: 12px; margin-top: 4px; border: 1px dashed rgba(255, 200, 60, .5); border-radius: 6px; background: rgba(255, 200, 60, .05); }
+.trade-condition label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.trade-condition label[hidden] { display: none; }
+.trade-condition label > span { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.trade-condition [data-cond-field="text"] { grid-column: span 2; }
+.trade-condition-preview { grid-column: 1 / -1; margin: 0; font-weight: 600; color: #ffd45a; }
+.trade-condition-preview.is-incomplete { color: inherit; opacity: .65; font-weight: 400; font-style: italic; }
+.trade-condition-note { display: block; margin-top: 3px; font-size: 12px; color: #ffd45a; }
+.pick-condition { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; font-size: 12px; line-height: 1.35; }
+.pick-condition-tag { padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border: 1px solid #ffb84d; color: #ffb84d; white-space: nowrap; }
+.pick-condition.is-met .pick-condition-tag { border-color: #7ee08a; color: #7ee08a; }
+.pick-condition.is-not-met .pick-condition-tag { border-color: #ff7a7a; color: #ff7a7a; }
+.pick-condition-rule { flex: 1 1 220px; }
+.pick-condition-progress { flex-basis: 100%; opacity: .7; }
+.pick-condition-controls { flex-basis: 100%; display: flex; gap: 8px; flex-wrap: wrap; }
+.pick-condition-controls select { font-size: 12px; padding: 4px 6px; }
+tr.is-conditional-return td { opacity: .85; font-style: italic; }
+@media (max-width: 760px) { .trade-condition [data-cond-field="text"] { grid-column: auto; } .trade-condition select, .trade-condition input { font-size: 16px; } }
+.trade-condition input { width: 100%; min-height: 38px; padding: 8px 9px; border: 1px solid #54749b; border-radius: 6px; background: #071a33; color: #fff; font: 12px var(--body); box-sizing: border-box; }
+.trade-condition input::placeholder { color: rgba(255, 255, 255, .45); }

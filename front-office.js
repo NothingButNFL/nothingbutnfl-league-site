@@ -1247,7 +1247,22 @@ function renderPickRows() {
     const originalCell = row.insertCell();
     originalCell.textContent = `${teamName(pick.originalTeam)} (${pick.originalTeam})`;
     if (pick.originalTeam === activeTeamId) originalCell.className = "pick-own";
-    row.insertCell().textContent = pick.note || "—";
+    const noteCell = row.insertCell();
+    noteCell.textContent = pick.note || (pick.condition ? "" : "—");
+    if (pick.condition) noteCell.append(pickConditionBlock(officeData, pick));
+  }
+  // Picks this team traded away that can still come back to it.
+  const owed = officeData.picks.filter((pick) => pick.condition?.status === "pending" && pick.condition.fromTeam === activeTeamId &&
+    pick.currentOwner !== activeTeamId && pick.condition.outcome !== "round").sort(comparePicks);
+  for (const pick of owed) {
+    const row = picksRows.insertRow();
+    row.className = "is-conditional-return";
+    row.insertCell().textContent = String(pick.year);
+    row.insertCell().textContent = `${teamName(pick.currentOwner)} (${pick.currentOwner})`;
+    row.insertCell().textContent = `Round ${pickRoundLabel(pick)}`;
+    row.insertCell().textContent = `${teamName(pick.originalTeam)} (${pick.originalTeam})`;
+    const noteCell = row.insertCell();
+    noteCell.append(Object.assign(document.createElement("strong"), { textContent: "Could come back to you · " }), pickConditionBlock(officeData, pick));
   }
 }
 
@@ -1259,11 +1274,13 @@ function tradeParticipants() {
 
 function readTradeLines() {
     for (const section of document.querySelectorAll(".trade-team-section")) {
-      tradeLines[section.dataset.teamId] = [...section.querySelectorAll(".trade-asset-row")].map((row) => ({
-        id: row.dataset.lineId,
-        assetKey: row.querySelector("[data-trade-asset]").value,
-        destinationId: row.querySelector("[data-trade-destination]").value
-      }));
+      tradeLines[section.dataset.teamId] = [...section.querySelectorAll(".trade-asset-row")].map((row) => {
+        const assetKey = row.querySelector("[data-trade-asset]").value;
+        const editor = row.querySelector(".trade-condition");
+        const line = { id: row.dataset.lineId, assetKey, destinationId: row.querySelector("[data-trade-destination]").value };
+        if (editor && assetKey.startsWith("pick:")) line.condition = readConditionEditor(editor);
+        return line;
+      });
     }
   }
 
@@ -1338,6 +1355,19 @@ function renderTradePanel() {
         }
         const remove = deleteButton(`Remove trade asset from ${team.name}`);
         row.append(assetSelect, destinationSelect, remove);
+        // Picks can carry a condition (player or team performance).
+        if (assetSelect.value.startsWith("pick:")) {
+          const pick = officeData.picks.find(({ id }) => `pick:${id}` === assetSelect.value);
+          const toggle = document.createElement("button");
+          toggle.type = "button";
+          toggle.className = `workspace-button trade-condition-toggle${line.condition ? " is-active" : ""}`;
+          toggle.dataset.conditionToggle = "true";
+          toggle.textContent = line.condition ? "Remove condition" : "＋ Condition";
+          toggle.disabled = pick?.condition?.status === "pending";
+          if (toggle.disabled) toggle.title = "This pick already has a condition that hasn't been decided.";
+          row.append(toggle);
+          if (line.condition) row.append(conditionEditor(line.condition, teamId, participants, pick));
+        }
         section.append(row);
       }
       const addButton = document.createElement("button");
@@ -1352,6 +1382,91 @@ function renderTradePanel() {
     updateTradeSummary();
   }
 
+// ---- Conditional pick editor (inside a pick's trade row) ----
+function conditionEditor(condition, fromTeamId, participants, pick) {
+  const year = currentLeagueYear();
+  const box = document.createElement("div");
+  box.className = "trade-condition";
+  const field = (label, control, key) => {
+    const wrap = document.createElement("label");
+    wrap.dataset.condField = key;
+    wrap.append(Object.assign(document.createElement("span"), { textContent: label }), control);
+    return wrap;
+  };
+  const select = (name, options, value) => {
+    const s = document.createElement("select");
+    s.dataset.cond = name;
+    s.append(...options.map(([v, t]) => new Option(t, v)));
+    if (value !== undefined && value !== null) s.value = String(value);
+    return s;
+  };
+  const number = (name, value, min, max) => Object.assign(document.createElement("input"), { type: "number", min: String(min), max: String(max), step: "1", value: value ?? "", inputMode: "numeric" });
+  const allTeams = nflTeams.map(({ id, name }) => [id, `${name} (${id})`]);
+  // Players: everyone on the trading teams this season, plus anyone else by typing a name.
+  const players = participants.flatMap((teamId) => officeData.teams[teamId].roster.filter((p) => isPlayerOnSeason(p, year))
+    .map((p) => [p.id, `${p.name} (${seasonEntry(p, year).position || "—"}, ${teamId})`])).sort((a, b) => a[1].localeCompare(b[1]));
+  const kind = select("kind", Object.entries(pickConditionKinds), condition.kind);
+  const season = number("season", condition.season ?? year, 2000, 2100); season.dataset.cond = "season";
+  const player = select("playerId", [["", "Choose a player"], ...players], condition.playerId || "");
+  const stat = select("stat", pickConditionStats(), condition.stat || "games");
+  const value = number("value", condition.value, 0, 20000); value.dataset.cond = "value";
+  const team = select("team", allTeams, condition.team || participants.find((id) => id !== fromTeamId) || fromTeamId);
+  const op = select("op", [["gte", "at least"], ["lte", "at most"]], condition.op || "gte");
+  const reach = select("reach", Object.entries(pickConditionReach).map(([k, v]) => [k, v.replace(/^./, (c) => c.toUpperCase())]), condition.reach || "playoffs");
+  const outcome = select("outcome", [["round", "Becomes a different round if met"], ["return", `Goes back to ${fromTeamId} if met`], ["convey", `Only conveys if met (else back to ${fromTeamId})`]], condition.outcome || "round");
+  const newRound = select("newRound", Array.from({ length: 7 }, (_, i) => [String(i + 1), `Round ${i + 1}`]), condition.newRound || Math.max(1, (pick?.round || 2) - 1));
+  const text = Object.assign(document.createElement("input"), { type: "text", maxLength: 200, value: condition.text || "", placeholder: "e.g. plays 50% of offensive snaps" });
+  text.dataset.cond = "text";
+  const preview = document.createElement("p");
+  preview.className = "trade-condition-preview";
+  box.append(
+    field("Based on", kind, "kind"), field("Season", season, "season"),
+    field("Player", player, "player"), field("Stat", stat, "stat"), field("At least", value, "value"),
+    field("Team", team, "team"), field("Wins", op, "op"), field("Must", reach, "reach"),
+    field("Description", text, "text"), field("Outcome", outcome, "outcome"), field("New round", newRound, "newRound"), preview
+  );
+  updateConditionEditor(box, fromTeamId);
+  return box;
+}
+
+function readConditionEditor(box) {
+  const v = (name) => box.querySelector(`[data-cond="${name}"]`)?.value ?? "";
+  const kind = v("kind");
+  const c = { kind, season: Number(v("season")), outcome: v("outcome") };
+  if (c.outcome === "round") c.newRound = Number(v("newRound"));
+  const text = v("text").trim();
+  if (text) c.text = text;
+  if (kind === "player-stat") {
+    const id = v("playerId");
+    const option = box.querySelector('[data-cond="playerId"]').selectedOptions[0];
+    if (id) { c.playerId = id; c.playerName = option.textContent.replace(/ \(.*$/, ""); }
+    c.stat = v("stat");
+    c.value = Number(v("value"));
+  } else if (kind === "team-wins") {
+    c.team = v("team"); c.op = v("op"); c.value = Number(v("value"));
+  } else if (kind === "team-playoffs") {
+    c.team = v("team"); c.reach = v("reach");
+  }
+  return c;
+}
+
+// Shows only the fields the chosen condition needs, and the rule in plain words.
+function updateConditionEditor(box, fromTeamId) {
+  const kind = box.querySelector('[data-cond="kind"]').value;
+  const show = { player: kind === "player-stat", stat: kind === "player-stat", value: kind === "player-stat" || kind === "team-wins",
+    team: kind === "team-wins" || kind === "team-playoffs", op: kind === "team-wins", reach: kind === "team-playoffs",
+    newRound: box.querySelector('[data-cond="outcome"]').value === "round" };
+  for (const [key, on] of Object.entries(show)) box.querySelector(`[data-cond-field="${key}"]`).hidden = !on;
+  box.querySelector('[data-cond-field="value"] span').textContent = kind === "team-wins" ? "Wins" : "At least";
+  box.querySelector('[data-cond-field="op"] span').textContent = "Wins needed";
+  box.querySelector('[data-cond-field="text"] span').textContent = kind === "custom" ? "Condition" : "Notes (optional)";
+  const c = { ...readConditionEditor(box), fromTeam: fromTeamId };
+  const ok = validPickCondition(c);
+  const preview = box.querySelector(".trade-condition-preview");
+  preview.textContent = ok ? describePickCondition(c) + "." : kind === "player-stat" ? "Choose a player and a number to reach." : kind === "custom" ? "Describe the condition." : "Fill in the condition.";
+  preview.classList.toggle("is-incomplete", !ok);
+}
+
 function tradeAssetEntries() {
     return Object.entries(tradeLines).flatMap(([fromTeamId, lines]) =>
       lines.map((line) => ({ ...line, fromTeamId }))
@@ -1364,6 +1479,7 @@ function updateTradeSummary() {
     const participants = tradeParticipants();
     const lines = tradeAssetEntries();
     const validLines = lines.filter((line) => line.assetKey && line.destinationId);
+  const badCondition = lines.some((line) => line.condition && !validPickCondition(line.condition));
     const impacts = calculateTradeImpacts(officeData, validLines, participants);
     const year = currentLeagueYear();
     const heading = document.createElement("h4");
@@ -1412,7 +1528,7 @@ function updateTradeSummary() {
     const execute = document.querySelector("#propose-trade");
     const validation = document.querySelector("#trade-validation");
     const invalid = validLines.length !== lines.length;
-    execute.disabled = participants.length < 2 || !validLines.length || invalid || hasDuplicate || lines.length > 100;
+    execute.disabled = participants.length < 2 || !validLines.length || invalid || hasDuplicate || badCondition || lines.length > 100;
     validation.textContent = participants.length < 2
       ? "Choose at least one partner team to start a trade."
       : lines.length > 100
@@ -1421,7 +1537,9 @@ function updateTradeSummary() {
           ? "Each player or draft pick can only appear once in a trade."
           : invalid
             ? "Choose an asset and destination for every trade row."
-            : "";
+            : badCondition
+              ? "Finish each pick condition (or remove it)."
+              : "";
 }
 
 function renderDeadCapRows() {
@@ -1566,7 +1684,8 @@ function addTradeAssetRow(teamId) {
 function proposeTrade() {
   readTradeLines();
   const participants = tradeParticipants();
-  const lines = tradeAssetEntries().map(({ fromTeamId, destinationId, assetKey }) => ({ fromTeamId, destinationId, assetKey }));
+  const lines = tradeAssetEntries().map(({ fromTeamId, destinationId, assetKey, condition }) =>
+    ({ fromTeamId, destinationId, assetKey, ...(condition && assetKey.startsWith("pick:") ? { condition } : {}) }));
   const check = validateTradeAssets(officeData, lines, participants);
   if (check.error) {
     workspaceStatus.textContent = `${check.error} The trade was not proposed.`;
@@ -1679,7 +1798,22 @@ document.querySelector("#trade-partner-two").addEventListener("change", (event) 
 });
 
 document.querySelector("#trade-team-sections").addEventListener("change", (event) => {
-  if (!event.target.matches("[data-trade-asset], [data-trade-destination]")) return;
+  if (event.target.matches("[data-trade-asset]")) { readTradeLines(); renderTradePanel(); return; } // picks get a condition button
+  const condBox = event.target.closest(".trade-condition");
+  if (condBox) {
+    updateConditionEditor(condBox, condBox.closest(".trade-team-section").dataset.teamId);
+    readTradeLines();
+    updateTradeSummary();
+    return;
+  }
+  if (!event.target.matches("[data-trade-destination]")) return;
+  readTradeLines();
+  updateTradeSummary();
+});
+document.querySelector("#trade-team-sections").addEventListener("input", (event) => {
+  const condBox = event.target.closest(".trade-condition");
+  if (!condBox) return;
+  updateConditionEditor(condBox, condBox.closest(".trade-team-section").dataset.teamId);
   readTradeLines();
   updateTradeSummary();
 });
@@ -1688,6 +1822,19 @@ document.querySelector("#trade-team-sections").addEventListener("click", (event)
   const addButton = event.target.closest(".trade-add-asset");
   if (addButton) {
     addTradeAssetRow(addButton.dataset.teamId);
+    return;
+  }
+  const condToggle = event.target.closest("[data-condition-toggle]");
+  if (condToggle) {
+    readTradeLines();
+    const row = condToggle.closest(".trade-asset-row");
+    const line = tradeLines[row.closest(".trade-team-section").dataset.teamId].find((l) => l.id === row.dataset.lineId);
+    if (line.condition) delete line.condition;
+    else {
+      const pick = officeData.picks.find(({ id }) => `pick:${id}` === line.assetKey);
+      line.condition = { kind: "player-stat", season: currentLeagueYear(), outcome: "round", newRound: Math.max(1, (pick?.round || 2) - 1), stat: "games" };
+    }
+    renderTradePanel();
     return;
   }
   const removeButton = event.target.closest(".row-delete");

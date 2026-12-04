@@ -601,3 +601,4 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) td.
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .league-phase-chip { color: rgb(var(--tm-9fb4cf)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .league-phase-chip[data-phase="postseason"] { color: rgb(var(--tm-8fd0ff)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .pb-conf-label.pb-conf-nfc { border-top-color: rgb(var(--tm-013369)); border-right-color: rgb(var(--tm-013369)); border-bottom-color: rgb(var(--tm-013369)); border-left-color: rgb(var(--tm-013369)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .trade-condition input { border-top-color: rgb(var(--tm-54749b)); border-right-color: rgb(var(--tm-54749b)); border-bottom-color: rgb(var(--tm-54749b)); border-left-color: rgb(var(--tm-54749b)); background-color: rgb(var(--tm-071a33)); }
