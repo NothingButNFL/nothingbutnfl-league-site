@@ -1215,6 +1215,15 @@ function updateComputedCells() {
       const savings = field.endsWith("NetSavings");
       cell.textContent = savings ? formatSignedCurrency(sheet[field]) : formatCurrency(sheet[field]);
       cell.title = penaltyCellTitle(field, sheet.rule);
+      if (field === "releasePenalty") {
+        // Base salary already paid this season counts if he's released (cashPaidFor in league-core.js).
+        const paid = cashPaidFor(officeData, entry, activeSeason);
+        cell.classList.toggle("has-cash-paid", Boolean(paid));
+        const rbGtd = entry.rosterBonusGuaranteed ? entry.rosterBonus || 0 : 0;
+        const covered = paid && (entry.guaranteedSalary || 0) - rbGtd >= paid.cash;
+        if (paid) cell.title += ` ${isPracticeSquad(entry) ? "Practice squad pay" : "Base salary"} already paid: ${formatCurrency(paid.cash)} (${paid.weeks} of ${paid.of} week${paid.of === 1 ? "" : "s"})` +
+          (covered ? ". That's already inside his guaranteed salary, so it doesn't add to the penalty." : ". It's included in this penalty and follows him if he's traded.");
+      }
       if (savings) updateSavingsAppearance(cell, sheet[field]);
     }
   }

@@ -4270,3 +4270,5 @@ tr.is-conditional-return td { opacity: .85; font-style: italic; }
 @media (max-width: 760px) { .trade-condition [data-cond-field="text"] { grid-column: auto; } .trade-condition select, .trade-condition input { font-size: 16px; } }
 .trade-condition input { width: 100%; min-height: 38px; padding: 8px 9px; border: 1px solid #54749b; border-radius: 6px; background: #071a33; color: #fff; font: 12px var(--body); box-sizing: border-box; }
 .trade-condition input::placeholder { color: rgba(255, 255, 255, .45); }
+/* Release penalty that includes base salary already paid (hover for the breakdown) */
+.has-cash-paid { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }

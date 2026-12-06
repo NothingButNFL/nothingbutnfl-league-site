@@ -167,7 +167,8 @@ function validateOfficeData(data) {
             (entry.cel !== undefined && typeof entry.cel !== "boolean") ||
             (entry.psWeekly !== undefined && !isIntegerInRange(entry.psWeekly, 0, 9999999)) ||
             (entry.psWeeks !== undefined && !isIntegerInRange(entry.psWeeks, 0, regularSeasonWeeks)) ||
-            (entry.psEarned !== undefined && !isIntegerInRange(entry.psEarned, 0, 99999999))) return false;
+            (entry.psEarned !== undefined && !isIntegerInRange(entry.psEarned, 0, 99999999)) ||
+            (entry.joinedWeek !== undefined && !isIntegerInRange(entry.joinedWeek, 1, regularSeasonWeeks))) return false;
       }
     }
   }
@@ -358,7 +359,49 @@ function yearsRemainingFor(player, year) {
   ).length;
 }
 
-function calculatedPenaltiesFor(player, year, date = new Date()) {
+// ---- Cash paid (base salary already paid this season) ----
+// Base salary is paid weekly over the 18 regular-season weeks. Weeks paid = regular-season weeks finished (the current
+// week minus 1; none in the offseason/preseason, all 18 once the regular season is over), counted from the week he
+// joined if he signed mid-season (entry.joinedWeek). Practice squad pay counts the weeks served (psWeekly × weeks).
+// Cash paid stays with the player's contract, so a traded player brings it to his new team.
+// Returns { cash, weeks, of } or null when nothing has been paid.
+const fallbackOfficeData = () => { try { return typeof officeData !== "undefined" ? officeData : null; } catch { return null; } };
+function regularSeasonWeeksPaid(data) {
+  if (!data || !inRegularSeasonOrLater(data)) return 0;
+  return Math.max(0, Math.min(regularSeasonWeeks, leagueCurrentWeek(data).week - 1));
+}
+function cashPaidFor(data, entry, year) {
+  if (!data || !entry || year !== currentLeagueYear()) return null;
+  const done = regularSeasonWeeksPaid(data);
+  if (!done) return null;
+  if (isPracticeSquad(entry) && entry.psWeeks !== undefined) {
+    const served = Math.max(0, Math.min(entry.psWeeks, entry.psWeeks - psWeeksRemainingAfter(done)));
+    return served ? { cash: (entry.psWeekly || 0) * served, weeks: served, of: entry.psWeeks } : null;
+  }
+  const joined = isIntegerInRange(entry.joinedWeek, 1, regularSeasonWeeks) ? entry.joinedWeek : 1;
+  const of = regularSeasonWeeks - joined + 1;
+  const weeks = Math.max(0, Math.min(of, done - joined + 1));
+  if (!weeks || !(entry.baseSalary > 0)) return null;
+  const upfront = Math.min(entry.psEarned || 0, entry.baseSalary); // practice squad pay earned before a promotion
+  return { cash: upfront + Math.round(((entry.baseSalary - upfront) * weeks) / of), weeks, of };
+}
+const psWeeksRemainingAfter = (done) => Math.max(0, regularSeasonWeeks - done);
+// Marks a season as starting mid-season (signed during the regular season), so cash paid counts from that week.
+function stampJoinedWeek(data, entry) {
+  if (!entry) return;
+  const done = regularSeasonWeeksPaid(data);
+  if (done >= 1 && done < regularSeasonWeeks) entry.joinedWeek = done + 1; else delete entry.joinedWeek;
+}
+// The base salary that counts if he's released now: guaranteed base salary or the cash already paid, whichever is more,
+// plus a roster bonus that's already guaranteed.
+function releaseBaseFor(data, entry, year) {
+  const rb = entry.rosterBonusGuaranteed ? entry.rosterBonus || 0 : 0;
+  const baseGtd = Math.max(0, (entry.guaranteedSalary || 0) - rb);
+  const paid = cashPaidFor(data, entry, year)?.cash || 0;
+  return Math.max(baseGtd, paid) + rb;
+}
+
+function calculatedPenaltiesFor(player, year, date = new Date(), data = fallbackOfficeData()) {
   if (year !== currentLeagueYear(date)) return null;
   const currentEntry = seasonEntry(player, year);
   const futureSeasons = seasons.filter((season) =>
@@ -369,7 +412,7 @@ function calculatedPenaltiesFor(player, year, date = new Date()) {
     tradePenalty: currentEntry.proratedBonus + (includeFutureInCurrent
       ? futureSeasons.reduce((total, season) => total + seasonEntry(player, season).proratedBonus, 0)
       : 0),
-    releasePenalty: currentEntry.proratedBonus + currentEntry.guaranteedSalary + (includeFutureInCurrent
+    releasePenalty: currentEntry.proratedBonus + releaseBaseFor(data, currentEntry, year) + (includeFutureInCurrent
       ? futureSeasons.reduce((total, season) => {
         const entry = seasonEntry(player, season);
         return total + entry.proratedBonus + entry.guaranteedSalary;
@@ -390,11 +433,11 @@ function calculatedPenaltiesFor(player, year, date = new Date()) {
 // - Any other season: as a March 1 – May 31 move in that league year (that season's and every later season's
 //   prorated bonus, plus guaranteed salary for a release).
 // Net savings = that season's cap hit minus the dead cap it would leave in that season.
-function sheetPenaltiesFor(player, year, date = new Date()) {
+function sheetPenaltiesFor(player, year, date = new Date(), data = fallbackOfficeData()) {
   const entry = seasonEntry(player, year);
   let tradePenalty, releasePenalty, rule;
   if (year === currentLeagueYear(date)) {
-    ({ tradePenalty, releasePenalty } = calculatedPenaltiesFor(player, year, date));
+    ({ tradePenalty, releasePenalty } = calculatedPenaltiesFor(player, year, date, data));
     rule = isEarlyLeagueWindow(date) ? "current-early" : "current-late";
   } else {
     const remaining = seasons.filter((season) => season === year || (season > year && isPlayerOnSeason(player, season)));
@@ -2760,6 +2803,7 @@ function signFreeAgent(data, playerId, teamId, contract, date = localDateString(
       return [year, season];
     }))
   };
+  if (player.seasons[start]) stampJoinedWeek(data, player.seasons[start]);
   data.teams[teamId].roster.push(player);
   data.contractPlayers = data.contractPlayers.filter((p) => p !== entry);
   const lastYear = breakdown.length ? breakdown[breakdown.length - 1].year : start;
@@ -3512,6 +3556,7 @@ function processWaiver(data, waiver) {
   if (waiver.experience !== null && waiver.experience !== undefined) player.experience = waiver.experience;
   if (waiver.profile) player.profile = waiver.profile;
   if (waiver.birthDate) player.birthDate = waiver.birthDate;
+  if (years.includes(currentLeagueYear())) stampJoinedWeek(data, player.seasons[currentLeagueYear()]);
   data.teams[to].roster.push(player);
   waiver.status = "claimed";
   waiver.awardedTo = to;
@@ -3645,9 +3690,10 @@ function psActiveContract(data, player, entry, year, { includeEarned = true } = 
   return { amount, tier, noExperience, weeks, prorated, served, earned, math };
 }
 // Puts the contract on his sheet as an active-roster season.
-function applyActiveMinimum(player, entry, year, contract) {
+function applyActiveMinimum(player, entry, year, contract, data = fallbackOfficeData()) {
   player.seasons[year] = { ...emptySeasonData(entry.position, "Active"), experience: entry.experience ?? null, baseSalary: contract.prorated + contract.earned };
   if (contract.earned) player.seasons[year].psEarned = contract.earned;
+  stampJoinedWeek(data, player.seasons[year]);
   if (!player.activeSeasons.includes(year)) player.activeSeasons = [...player.activeSeasons, year].sort((a, b) => a - b);
 }
 
@@ -3683,7 +3729,7 @@ function matchPsOffer(data, offer) {
   if (!found) { offer.status = "withdrawn"; return `${offer.playerName} isn't on the ${offer.fromTeam} practice squad anymore, so the offer was closed.`; }
   const { player, entry, year } = found;
   const contract = psActiveContract(data, player, entry, year);
-  applyActiveMinimum(player, entry, year, contract);
+  applyActiveMinimum(player, entry, year, contract, data);
   offer.status = "matched";
   const pos = entry.position ? ` (${entry.position})` : "";
   logTransaction(data, { type: "signing", teams: [offer.fromTeam], player: player.name, auto: true,
@@ -3712,7 +3758,7 @@ function completePsOffer(data, offer) {
   if (player.profile) signed.profile = player.profile;
   if (player.birthDate) signed.birthDate = player.birthDate;
   const contract = psActiveContract(data, signed, entry, year, { includeEarned: false });
-  applyActiveMinimum(signed, entry, year, contract);
+  applyActiveMinimum(signed, entry, year, contract, data);
   data.teams[offer.toTeam].roster.push(signed);
   offer.status = "signed";
   const pos = entry.position ? ` (${entry.position})` : "";
