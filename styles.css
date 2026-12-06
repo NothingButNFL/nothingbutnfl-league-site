@@ -4272,3 +4272,5 @@ tr.is-conditional-return td { opacity: .85; font-style: italic; }
 .trade-condition input::placeholder { color: rgba(255, 255, 255, .45); }
 /* Release penalty that includes base salary already paid (hover for the breakdown) */
 .has-cash-paid { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+/* Offer sheets: guaranteed salary lowered to the year's base salary */
+input.is-capped { outline: 2px solid #ffb84d; outline-offset: -2px; }

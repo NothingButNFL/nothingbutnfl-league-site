@@ -234,14 +234,25 @@ function createContractEditor(container, { getData = () => null, startYear: star
   tbody.addEventListener("input", (event) => {
     const input = event.target.closest("[data-field]");
     if (!input) return;
-    rows[Number(input.dataset.row)][input.dataset.field] = parse(input.value);
+    const i = Number(input.dataset.row);
+    rows[i][input.dataset.field] = parse(input.value);
+    // Guaranteed salary can't be more than that year's base salary: cap it as it's typed (or when base drops below it).
+    if (rows[i].guaranteedSalary > rows[i].baseSalary) {
+      rows[i].guaranteedSalary = rows[i].baseSalary;
+      const gtdInput = tbody.querySelector(`[data-row="${i}"][data-field="guaranteedSalary"]`);
+      if (gtdInput && gtdInput !== input) gtdInput.value = rows[i].baseSalary ? formatCurrency(rows[i].baseSalary) : "";
+      gtdInput?.classList.add("is-capped");
+      gtdInput?.setAttribute("title", "Guaranteed salary can't be more than that year's base salary, so it was lowered to match.");
+    } else tbody.querySelector(`[data-row="${i}"][data-field="guaranteedSalary"]`)?.classList.remove("is-capped");
     update();
   });
   tbody.addEventListener("change", (event) => {
     const input = event.target.closest("[data-field]");
     if (!input) return;
     const v = parseMoneyText(input.value);
-    input.value = v ? formatCurrency(v) : "";
+    // A guaranteed salary typed above base shows the capped amount once the box is left.
+    const shown = input.dataset.field === "guaranteedSalary" ? Math.min(v || 0, rows[Number(input.dataset.row)].baseSalary) : v;
+    input.value = shown ? formatCurrency(shown) : "";
   });
   container.addEventListener("input", () => container.dispatchEvent(new Event("contractchange", { bubbles: true })));
 
@@ -251,17 +262,23 @@ function createContractEditor(container, { getData = () => null, startYear: star
       locked = false; vmb = null; years = 1; voidYears = 0; signingBonus = 0; rows = [];
       if (extension && player?.seasons && isPlayerOnSeason(player, refYear())) {
         const e = seasonEntry(player, refYear());
-        current = { baseSalary: e.baseSalary, rosterBonus: e.rosterBonus, guaranteedSalary: e.guaranteedSalary, proratedBonus: e.proratedBonus, rosterBonusDue: e.rosterBonusDue, rosterBonusGuaranteed: Boolean(e.rosterBonusGuaranteed) };
+        // The offer sheet only deals in guaranteed *base* salary; a roster bonus that's already guaranteed is kept aside
+        // (rbGtd) and added back to this season's guarantee when the offer is read.
+        const rbGtd = e.rosterBonusGuaranteed ? e.rosterBonus || 0 : 0;
+        current = { baseSalary: e.baseSalary, rosterBonus: e.rosterBonus, guaranteedSalary: Math.min(e.baseSalary, Math.max(0, e.guaranteedSalary - rbGtd)), proratedBonus: e.proratedBonus,
+          rosterBonusDue: e.rosterBonusDue, rosterBonusGuaranteed: Boolean(e.rosterBonusGuaranteed), rbGtd };
       }
       bonusInput.value = "";
       render();
     },
     load(offer) {
       // An older extension offer lists only the new years: keep this season's row from his sheet in front of them.
-      const current = extension && !offer.includesCurrent && rows[0] ? [{ ...rows[0] }] : [];
+      const kept = extension && !offer.includesCurrent && rows[0] ? [{ ...rows[0] }] : [];
       years = offer.years; voidYears = offer.voidYears || 0; signingBonus = offer.signingBonus || 0;
       if (years > maxYears()) years = maxYears();
-      rows = Array.isArray(offer.yearsDetail) ? [...current, ...offer.yearsDetail.map((r) => ({ ...r }))]
+      rows = Array.isArray(offer.yearsDetail) ? [...kept, ...offer.yearsDetail.map((r, i) => ({ ...r,
+        // this season's already-guaranteed roster bonus was added on when the offer was read: take it back off here
+        guaranteedSalary: Math.min(r.baseSalary, Math.max(0, r.guaranteedSalary - (extension && i === 0 && !kept.length ? current.rbGtd || 0 : 0))) }))]
         : contractSeasonBreakdown(offer, startYear()).map(({ baseSalary, rosterBonus, guaranteedSalary, rosterBonusDue }) => ({ baseSalary, rosterBonus, guaranteedSalary, rosterBonusDue }));
       bonusInput.value = signingBonus ? formatCurrency(signingBonus) : "";
       render();
@@ -285,9 +302,7 @@ function createContractEditor(container, { getData = () => null, startYear: star
       const raw = [bonusInput, ...tbody.querySelectorAll("input")];
       const bad = raw.find((input) => parseMoneyText(input.value) === undefined);
       if (bad) { bad.focus(); return { error: "Enter amounts as dollars, like 12,500,000 or 12.5M." }; }
-      // This season's roster bonus already guaranteed (extensions) is part of his guaranteed salary, so it may go past base.
-      const gtdRoom = (r, i) => r.baseSalary + (extension && i === 0 && current.rosterBonusGuaranteed ? r.rosterBonus : 0);
-      const over = rows.findIndex((r, i) => r.guaranteedSalary > gtdRoom(r, i));
+      const over = rows.findIndex((r) => r.guaranteedSalary > r.baseSalary);
       if (over !== -1) return { error: `${startYear() + over}: guaranteed salary can't be more than that year's base salary.` };
       const { total, gtd } = totals();
       // Extensions need money in the new years (their "new money" total can be small next to the old season).
@@ -304,7 +319,7 @@ function createContractEditor(container, { getData = () => null, startYear: star
         }
       }
       const terms = { years, voidYears, signingBonus, startYear: startYear(), totalValue: total, guaranteed: gtd,
-        yearsDetail: rows.map(offerYearDetail) };
+        yearsDetail: rows.map((r, i) => offerYearDetail({ ...r, guaranteedSalary: r.guaranteedSalary + (extension && i === 0 ? current.rbGtd || 0 : 0) })) };
       if (extension) { terms.includesCurrent = true; terms.currentProrated = current.proratedBonus; }
       return terms;
     },
