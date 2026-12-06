@@ -48,7 +48,7 @@
     <script src="nfl-experience.js?v=fa36c2d5" defer></script>
     <script src="stat-totals.js?v=c7a627be" defer></script>
     <script src="stats.js?v=df736012" defer></script>
-    <script src="boxscores.js?v=502e9506" defer></script>
+    <script src="boxscores.js?v=96a335d9" defer></script>
   </head>
   <body class="stats-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -175,7 +175,12 @@
                 <span id="game-shot-note">Upload every screenshot from one game's box score: the team stats pages and each player stats page (passing, rushing, receiving, blocking, defense, kicking). You can also drop or paste them here. Claude reads them, then you check the numbers before the game is added.</span>
                 <button class="workspace-button" id="game-shot-stop" type="button" hidden>Stop</button>
               </div>
-              <p class="game-unavailable" id="game-unavailable">Reading box score screenshots works when this page is opened in Claude.</p>
+              <p class="game-unavailable" id="game-unavailable">Reading box score screenshots here works when this page is opened in Claude. Anywhere else, give Claude the screenshots in a chat and upload the box score JSON file it makes below.</p>
+              <div class="stats-shot game-json" id="game-json">
+                <label class="workspace-button stats-shot-button" for="game-json-input">Upload box score JSON <span aria-hidden="true">↑</span></label>
+                <input id="game-json-input" type="file" accept=".json,application/json" multiple hidden>
+                <span id="game-json-note">Box score files (.json) Claude made from your screenshots. One file can hold one game or several; each game opens here for you to check before it's added. You can also drop them here.</span>
+              </div>
               <div class="game-review" id="game-review" hidden></div>
               <div class="game-log" id="game-log"></div>
             </details>

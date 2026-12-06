@@ -12,6 +12,7 @@ let gameSample = null;
 let gameImageLimits = null;
 let gameController = null;
 let pendingGame = null;
+let gameQueue = []; // more games from an uploaded JSON file, opened one at a time after the current one
 
 const teamStatFields = [
   ["firstDowns", "First downs"], ["totalOffense", "Total offense"], ["totalPlays", "Total plays"],
@@ -362,11 +363,65 @@ function collectReview() {
   }
 }
 
+// ---------- box score JSON files (made by Claude from screenshots, for when the site isn't open in Claude) ----------
+const gameJsonPanel = document.querySelector("#game-json");
+const gameJsonInput = document.querySelector("#game-json-input");
+const gameJsonNote = document.querySelector("#game-json-note");
+const gameJsonDefault = gameJsonNote?.textContent || "";
+// A file holds one game ({ teams, teamStats, players, week?, date?, preseason? }), a list of games, or { games: [...] }.
+function gamesFromJson(parsed) {
+  const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.games) ? parsed.games : [parsed];
+  return list.filter((g) => g && typeof g === "object").map((raw) => {
+    const game = normalizeGame(raw);
+    const week = toNumber(raw.week);
+    game.week = Number.isInteger(week) && week >= 0 && week <= 30 ? week : null;
+    game.date = typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : localDateString();
+    if (raw.preseason === true) game.preseason = true;
+    return game;
+  });
+}
+async function readGameJsonFiles(files) {
+  if (!statsCanSave) return;
+  const jsonFiles = [...files].filter((file) => /\.json$/i.test(file.name) || file.type === "application/json");
+  if (!jsonFiles.length) return;
+  const games = [], problems = [];
+  for (const file of jsonFiles.slice(0, 50)) {
+    try {
+      const found = gamesFromJson(JSON.parse(await file.text()));
+      const good = found.filter((g) => g.teams.length === 2 && g.teams.every(({ team }) => team) && g.teams[0].team !== g.teams[1].team);
+      if (good.length < found.length) problems.push(`${file.name}: ${found.length - good.length} game${found.length - good.length === 1 ? "" : "s"} without two known teams`);
+      games.push(...good);
+    } catch {
+      problems.push(`${file.name} isn't a readable JSON file`);
+    }
+  }
+  gameJsonInput.value = "";
+  if (!games.length) { gameJsonNote.textContent = `Nothing to add. ${problems.join("; ")}.`; return; }
+  gameQueue = games.slice(1);
+  pendingGame = games[0];
+  gameJsonNote.textContent = `${games.length} game${games.length === 1 ? "" : "s"} loaded${problems.length ? ` (skipped: ${problems.join("; ")})` : ""}. ` +
+    (games.length > 1 ? "Check each one, then click Add game; the next one opens after it." : "Check the numbers below, then click Add game.");
+  renderGameReview();
+  gameReview.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+// After a game is added or discarded, open the next one from the uploaded file.
+function nextQueuedGame() {
+  if (!gameQueue.length) { if (gameJsonNote) gameJsonNote.textContent = gameJsonDefault; return; }
+  pendingGame = gameQueue.shift();
+  gameJsonNote.textContent = `Next game from the file (${gameQueue.length} more after this one). Check it, then click Add game.`;
+  renderGameReview();
+}
+if (gameJsonPanel) {
+  gameJsonPanel.hidden = !statsCanSave;
+  gameJsonInput.addEventListener("change", () => readGameJsonFiles(gameJsonInput.files));
+}
+
 gameReview.addEventListener("click", (event) => {
   if (event.target.id === "game-discard") {
     pendingGame = null;
     gameShotNote.textContent = gameShotDefault;
     renderGameReview();
+    nextQueuedGame();
   } else if (event.target.id === "game-add") {
     collectReview();
     addGame();
@@ -441,6 +496,7 @@ function addGame() {
     ? `Added preseason game ${a.team} ${a.score} – ${b.team} ${b.score}. It doesn't count toward standings, stats or records.`
     : `Added ${a.team} ${a.score} – ${b.team} ${b.score}${record.week != null ? ` (week ${record.week})` : ""}. Season stats and standings were updated.`);
   renderGameReview();
+  nextQueuedGame();
   renderGameLog();
   renderStats();
 }
@@ -727,13 +783,15 @@ gameShotInput.addEventListener("change", () => readGameShots(gameShotInput.files
 gameShotStop.addEventListener("click", () => gameController?.abort());
 const gamePanel = document.querySelector("#game-import-panel");
 gamePanel.addEventListener("dragover", (event) => {
-  if (!gameImageLimits) return;
+  if (!gameImageLimits && !statsCanSave) return;
   event.preventDefault();
   gamePanel.classList.add("is-dropping");
 });
 gamePanel.addEventListener("dragleave", () => gamePanel.classList.remove("is-dropping"));
 gamePanel.addEventListener("drop", (event) => {
   gamePanel.classList.remove("is-dropping");
+  const jsonFiles = [...(event.dataTransfer?.files || [])].filter((file) => /\.json$/i.test(file.name) || file.type === "application/json");
+  if (jsonFiles.length) { event.preventDefault(); readGameJsonFiles(jsonFiles); return; }
   const files = [...(event.dataTransfer?.files || [])].filter((file) => file.type.startsWith("image/"));
   if (!files.length || !gameImageLimits) return;
   event.preventDefault();
