@@ -43,10 +43,12 @@ async function recordRosterTransaction(player, transaction, { toPracticeSquad = 
     workspaceStatus.textContent = "The dead-cap table has reached its 5,000-entry limit. No changes were made.";
     return;
   }
+  const claimBack = transaction === "release" && !isVestedVeteran(player) ? (penalties.claimRelief || 0) + (futureIsTrackable ? penalties.futureClaimRelief || 0 : 0) : 0;
   const summary = `${player.name} will be recorded as ${transaction === "trade" ? "traded" : "released"} with ${formatCurrency(currentAmount)} on the ${year} dead-cap table` +
     (futureIsTrackable ? ` and ${formatCurrency(futureAmount)} on the ${nextYear} dead-cap table` :
       futureAmount > 0 ? `; future dead cap is not tracked because the ledger covers only ${deadCapSeasons.join(" and ")}` : "") +
-    `. Their ${year} and later salary sheets will be removed.`;
+    `. Their ${year} and later salary sheets will be removed.` +
+    (claimBack ? ` If another team claims him off waivers, ${formatCurrency(claimBack)} of that (guaranteed salary and base salary already paid) comes back off your dead cap; only his prorated bonus would stay.` : "");
   const verb = transaction === "trade" ? "Trade" : releaseVerb(player);
   const question = transaction === "release" ? `Are you sure you want to ${verb.toLowerCase()} ${player.name}${toPracticeSquad ? " to the practice squad" : ""}? ` : "";
   let psNote = "";
@@ -76,11 +78,20 @@ async function recordRosterTransaction(player, transaction, { toPracticeSquad = 
     amount,
     date
   });
-  team.deadCap[year].push(makeRecord(currentAmount));
-  if (futureIsTrackable) team.deadCap[nextYear].push(makeRecord(futureAmount));
+  const currentRecord = makeRecord(currentAmount);
+  team.deadCap[year].push(currentRecord);
+  const futureRecord = futureIsTrackable ? makeRecord(futureAmount) : null;
+  if (futureRecord) team.deadCap[nextYear].push(futureRecord);
   accelerateVoidDeadCap(team, player, year);
   // A released player goes on the Waiver Wire (or straight to free agency if he's a vested veteran).
   const waiverOutcome = transaction === "release" ? releaseToWaiversOrFreeAgency(officeData, player, activeTeamId, year, { practiceSquad: toPracticeSquad }) : null;
+  // If he's claimed, his guaranteed salary and base salary already paid come back off these dead-cap entries.
+  if (waiverOutcome?.waived) {
+    const relief = [];
+    if (penalties.claimRelief > 0) relief.push({ year, recordId: currentRecord.id, amount: Math.min(currentAmount, penalties.claimRelief) });
+    if (futureRecord && penalties.futureClaimRelief > 0) relief.push({ year: nextYear, recordId: futureRecord.id, amount: Math.min(futureAmount, penalties.futureClaimRelief) });
+    if (relief.length) waiverOutcome.entry.claimRelief = relief;
+  }
   const position = seasonEntry(player, year).position;
   player.activeSeasons = player.activeSeasons.filter((season) => season < year);
   if (!player.activeSeasons.length) {
@@ -1218,11 +1229,13 @@ function updateComputedCells() {
       if (field === "releasePenalty") {
         // Base salary already paid this season counts if he's released (cashPaidFor in league-core.js).
         const paid = cashPaidFor(officeData, entry, activeSeason);
+        const counted = paid ? releaseCashFor(officeData, entry, activeSeason) : 0;
         cell.classList.toggle("has-cash-paid", Boolean(paid));
-        const rbGtd = entry.rosterBonusGuaranteed ? entry.rosterBonus || 0 : 0;
-        const covered = paid && (entry.guaranteedSalary || 0) - rbGtd >= paid.cash;
-        if (paid) cell.title += ` ${isPracticeSquad(entry) ? "Practice squad pay" : "Base salary"} already paid: ${formatCurrency(paid.cash)} (${paid.weeks} of ${paid.of} week${paid.of === 1 ? "" : "s"})` +
-          (covered ? ". That's already inside his guaranteed salary, so it doesn't add to the penalty." : ". It's included in this penalty and follows him if he's traded.");
+        if (paid) cell.title += ` ${isPracticeSquad(entry) ? "Practice squad pay" : "Base salary"} already paid: ${formatCurrency(paid.cash)} (${paid.weeks} of ${paid.of} week${paid.of === 1 ? "" : "s"}). ` +
+          (counted === paid.cash ? `It's included in this penalty and follows him if he's traded.`
+            : counted ? `Only ${formatCurrency(counted)} of it counts on top of his guaranteed salary: the part of his base salary that isn't guaranteed.`
+            : `His base salary is fully guaranteed, so it doesn't add anything on top of the guarantee.`) +
+          (isVestedVeteran(player) ? "" : " If he's waived and claimed, his guaranteed salary and cash paid come off your dead cap.");
       }
       if (savings) updateSavingsAppearance(cell, sheet[field]);
     }
