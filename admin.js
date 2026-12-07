@@ -480,3 +480,26 @@ document.querySelector("#admin-cel-rows")?.addEventListener("click", async (even
 });
 window.addEventListener("storage", (event) => { if (event.key === officeStorageKey) renderCelAdmin(); });
 renderCelAdmin();
+
+// ---- League switches: trades and extensions on/off ----
+const adminTradesOpen = document.querySelector("#admin-trades-open");
+const adminExtensionsOpen = document.querySelector("#admin-extensions-open");
+function renderSwitches(data) {
+  const waitingTrades = (data.pendingTrades || []).filter((t) => t.status === "awaiting-teams" || t.status === "awaiting-admin").length;
+  const waitingExt = (data.extensionOffers || []).filter((o) => o.status === "pending").length;
+  adminTradesOpen.checked = tradesOpen(data);
+  adminExtensionsOpen.checked = extensionsOpen(data);
+  adminTradesOpen.disabled = adminExtensionsOpen.disabled = !safeToSave;
+  document.querySelector("#admin-trades-state").textContent = tradesOpen(data) ? "Open: teams can propose and accept trades" : `Closed${waitingTrades ? ` · ${waitingTrades} still waiting` : ""}`;
+  document.querySelector("#admin-extensions-state").textContent = extensionsOpen(data) ? "Open: teams can send extension offers" : `Closed${waitingExt ? ` · ${waitingExt} still waiting` : ""}`;
+}
+function flipSwitch(key, open, label) {
+  if (!safeToSave) return;
+  const updated = { ...officeData };
+  if (open) delete updated[key]; else updated[key] = true;
+  saveMinimums(updated, `${label} ${open ? "opened" : "closed"} for every team.`);
+  renderSwitches(officeData);
+}
+adminTradesOpen.addEventListener("change", () => flipSwitch("tradesClosed", adminTradesOpen.checked, "Trades"));
+adminExtensionsOpen.addEventListener("change", () => flipSwitch("extensionsClosed", adminExtensionsOpen.checked, "Extensions"));
+renderSwitches(officeData);

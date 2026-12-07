@@ -143,6 +143,8 @@ html[data-theme="gray"] .sample-banner { background-color: #2e2a20; }
 html[data-theme="gray"] .sample-copy { color: #e2e3e6; }
 html[data-theme="gray"] .mem-add-form input[type="date"], html[data-theme="gray"] .mem-table input[type="date"] { color-scheme: dark; }
 html[data-theme="gray"] .mem-open-team { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #242528; }
+html[data-theme="gray"] .mem-token { background-color: #242528; }
+html[data-theme="gray"] .mem-token-row code { background-color: #18191b; border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
 html[data-theme="gray"] .media-form input:not([type="checkbox"]):not([type="file"]), html[data-theme="gray"] .media-form select, html[data-theme="gray"] .media-form textarea { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; color-scheme: dark; }
 html[data-theme="gray"] .media-form .media-team-pick { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #1e1f22; color: #e2e3e6; }
 html[data-theme="gray"] .media-team-pick:has(input:checked) { background-color: #3a3c41; }

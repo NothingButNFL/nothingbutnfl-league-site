@@ -1558,7 +1558,7 @@ function updateTradeSummary() {
     const execute = document.querySelector("#propose-trade");
     const validation = document.querySelector("#trade-validation");
     const invalid = validLines.length !== lines.length;
-    execute.disabled = participants.length < 2 || !validLines.length || invalid || hasDuplicate || badCondition || lines.length > 100;
+    execute.disabled = !tradesOpen(officeData) || participants.length < 2 || !validLines.length || invalid || hasDuplicate || badCondition || lines.length > 100;
     validation.textContent = participants.length < 2
       ? "Choose at least one partner team to start a trade."
       : lines.length > 100
@@ -1687,8 +1687,27 @@ function importDeadCapPaste() {
   saveOfficeData(`Imported ${rows.length} dead-cap ${rows.length === 1 ? "row" : "rows"} for ${activeSeason}.`);
 }
 
+// "Closed" notes on the Trade Center and Extensions when the commissioner has switched them off (Admin).
+function renderWindowNotes() {
+  for (const [panelId, open, text] of [["trade-panel", tradesOpen(officeData), tradesClosedText], ["extend-panel", extensionsOpen(officeData), extensionsClosedText]]) {
+    const panel = document.getElementById(panelId);
+    if (!panel) continue;
+    let note = panel.querySelector(".window-closed-note");
+    if (!note) {
+      note = document.createElement("p");
+      note.className = "window-closed-note";
+      note.setAttribute("role", "note");
+      panel.querySelector(".panel-heading")?.after(note);
+    }
+    note.textContent = text;
+    note.hidden = open;
+    panel.classList.toggle("is-window-closed", !open);
+  }
+}
+
 function renderFrontOffice() {
   document.body.classList.toggle("site-view-only", !siteMayEditPage());
+  renderWindowNotes();
   renderSeasonTabs();
   renderSalaryRows();
   renderDeadCapRows();
@@ -1713,6 +1732,7 @@ function addTradeAssetRow(teamId) {
 }
 
 function proposeTrade() {
+  if (!tradesOpen(officeData)) { workspaceStatus.textContent = `${tradesClosedText} The trade was not proposed.`; return; }
   readTradeLines();
   const participants = tradeParticipants();
   const lines = tradeAssetEntries().map(({ fromTeamId, destinationId, assetKey, condition }) =>
@@ -1748,6 +1768,7 @@ function respondToTrade(tradeId, action) {
   const now = new Date().toISOString();
   if (action === "accept") {
     if (trade.status !== "awaiting-teams" || trade.acceptedBy.includes(activeTeamId)) return;
+    if (!tradesOpen(officeData)) { workspaceStatus.textContent = `${tradesClosedText} You can still decline.`; return; }
     const check = validateTradeAssets(officeData, trade.lines, trade.participants);
     if (check.error) {
       workspaceStatus.textContent = `${check.error} This trade can no longer be accepted; decline it instead.`;

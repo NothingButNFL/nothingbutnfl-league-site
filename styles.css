@@ -4301,3 +4301,19 @@ body.site-view-only [data-site-locked="true"] { cursor: not-allowed; }
 .site-view-only-banner { margin: 0 0 16px; padding: 10px 14px; border-radius: 6px; border: 1px solid rgba(255,184,77,.55); background: rgba(255,184,77,.08); font-size: 14px; }
 html.site-cannot-edit .standings-edit-toggle, html.site-cannot-edit .standings-editor { display: none !important; }
 html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-site-locked="true"].button-lime { display: none !important; }
+
+/* League switches (Admin) and "closed" notes */
+.admin-switches { display: flex; flex-wrap: wrap; gap: 14px 28px; margin-top: 6px; }
+.admin-switch { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.admin-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.admin-switch-track { position: relative; flex: 0 0 auto; width: 52px; height: 28px; border-radius: 999px; background: #3a4658; border: 1px solid rgba(255,255,255,.18); transition: background .15s; }
+.admin-switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.admin-switch input:checked + .admin-switch-track { background: #2f9e55; }
+.admin-switch input:checked + .admin-switch-track::after { transform: translateX(24px); }
+.admin-switch input:focus-visible + .admin-switch-track { outline: 2px solid #8fd0ff; outline-offset: 2px; }
+.admin-switch input:disabled + .admin-switch-track { opacity: .5; }
+.admin-switch-text { display: flex; flex-direction: column; gap: 2px; }
+.admin-switch-text b { font-size: 16px; }
+.admin-switch-text small { font-size: 12px; opacity: .75; }
+.window-closed-note { margin: 0 0 14px; padding: 10px 14px; border-radius: 6px; border: 1px solid rgba(255,122,122,.6); background: rgba(255,122,122,.08); font-weight: 600; }
+.window-closed-note[hidden] { display: none; }

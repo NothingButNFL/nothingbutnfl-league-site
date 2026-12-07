@@ -382,6 +382,16 @@ html[data-theme="espn"] .mem-open.is-full { color: #1e7f3a; }
 html[data-theme="espn"] .mem-open-team { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #ffffff; color: #121213; }
 html[data-theme="espn"] .mem-open-team strong { color: #121213; }
 html[data-theme="espn"] .mem-open-team:hover, html[data-theme="espn"] .mem-open-team:focus-visible { border-top-color: #d00; border-right-color: #d00; border-bottom-color: #d00; border-left-color: #d00; color: #121213; }
+html[data-theme="espn"] .mem-add-form .mem-signin-check.is-match { color: #1e7f3a; }
+html[data-theme="espn"] .mem-add-form .mem-signin-make-field { color: #121213; }
+html[data-theme="espn"] .mem-add-form .mem-signin-make-field input { accent-color: #2f9e52; }
+html[data-theme="espn"] .mem-signin-ok { color: #1e7f3a; }
+html[data-theme="espn"] .mem-signin-reset { color: #0068d1; }
+html[data-theme="espn"] .mem-signin-make:hover, html[data-theme="espn"] .mem-signin-make:focus-visible { color: #121213; }
+html[data-theme="espn"] .mem-token { border-top-color: #2f9e52; border-right-color: #2f9e52; border-bottom-color: #2f9e52; border-left-color: #2f9e52; background-color: #ffffff; }
+html[data-theme="espn"] .mem-token p { color: #121213; }
+html[data-theme="espn"] .mem-token a { color: #0068d1; }
+html[data-theme="espn"] .mem-token-row code { background-color: #edeef0; border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; color: #121213; }
 html[data-theme="espn"] .team-gm-link { color: #0068d1; }
 html[data-theme="espn"] .media-compose > summary { color: #121213; }
 html[data-theme="espn"] .media-form label, html[data-theme="espn"] .media-field-label, html[data-theme="espn"] .media-teams-field legend { color: #121213; }
@@ -1202,3 +1212,6 @@ html[data-theme="espn"] .pb-team.is-winner .pb-name b, html[data-theme="espn"] .
 html[data-theme="espn"] .trade-condition input { border-top-color: #c8cacd; border-right-color: #c8cacd; border-bottom-color: #c8cacd; border-left-color: #c8cacd; background-color: #edeef0; color: #121213; }
 html[data-theme="espn"] .trade-condition input::placeholder { color: rgba(18, 18, 19, 0.630); }
 html[data-theme="espn"] .site-blocked-note { color: #121213; box-shadow: rgba(0, 0, 0, 0.113) 0px 10px 30px; }
+html[data-theme="espn"] .admin-switch-track { border-top-color: rgba(18, 18, 19, 0.252); border-right-color: rgba(18, 18, 19, 0.252); border-bottom-color: rgba(18, 18, 19, 0.252); border-left-color: rgba(18, 18, 19, 0.252); }
+html[data-theme="espn"] .admin-switch-track::after { background-color: #121213; }
+html[data-theme="espn"] .admin-switch input:focus-visible + .admin-switch-track { outline-color: #d00; }

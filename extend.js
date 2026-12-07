@@ -184,6 +184,7 @@ extForm.addEventListener("submit", (event) => {
   if (!storageIsAvailable) return;
   const player = extEligible().find((p) => p.id === extPlayerId);
   if (!player) { workspaceStatus.textContent = "That player can't be extended any more."; extFormPanel.hidden = true; renderExtensions(); return; }
+  if (!extensionsOpen(officeData)) { workspaceStatus.textContent = extensionsClosedText; return; }
   const terms = extEditor.read();
   if (terms.error) { workspaceStatus.textContent = terms.error; return; }
   terms.notes = extForm.elements.notes.value;

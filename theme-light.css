@@ -381,6 +381,16 @@ html[data-theme="light"] .mem-open.is-full { color: #1e7f3a; }
 html[data-theme="light"] .mem-open-team { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #ffffff; color: #121213; }
 html[data-theme="light"] .mem-open-team strong { color: #121213; }
 html[data-theme="light"] .mem-open-team:hover, html[data-theme="light"] .mem-open-team:focus-visible { border-top-color: #1a5fc1; border-right-color: #1a5fc1; border-bottom-color: #1a5fc1; border-left-color: #1a5fc1; color: #121213; }
+html[data-theme="light"] .mem-add-form .mem-signin-check.is-match { color: #1e7f3a; }
+html[data-theme="light"] .mem-add-form .mem-signin-make-field { color: #121213; }
+html[data-theme="light"] .mem-add-form .mem-signin-make-field input { accent-color: #2f9e52; }
+html[data-theme="light"] .mem-signin-ok { color: #1e7f3a; }
+html[data-theme="light"] .mem-signin-reset { color: #1a5fc1; }
+html[data-theme="light"] .mem-signin-make:hover, html[data-theme="light"] .mem-signin-make:focus-visible { color: #121213; }
+html[data-theme="light"] .mem-token { border-top-color: #2f9e52; border-right-color: #2f9e52; border-bottom-color: #2f9e52; border-left-color: #2f9e52; background-color: #ffffff; }
+html[data-theme="light"] .mem-token p { color: #121213; }
+html[data-theme="light"] .mem-token a { color: #1a5fc1; }
+html[data-theme="light"] .mem-token-row code { background-color: #f1f2f4; border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; color: #121213; }
 html[data-theme="light"] .team-gm-link { color: #1a5fc1; }
 html[data-theme="light"] .media-compose > summary { color: #121213; }
 html[data-theme="light"] .media-form label, html[data-theme="light"] .media-field-label, html[data-theme="light"] .media-teams-field legend { color: #121213; }
@@ -1200,3 +1210,6 @@ html[data-theme="light"] .pb-team.is-winner .pb-name b, html[data-theme="light"]
 html[data-theme="light"] .trade-condition input { border-top-color: #c8cacd; border-right-color: #c8cacd; border-bottom-color: #c8cacd; border-left-color: #c8cacd; background-color: #f1f2f4; color: #121213; }
 html[data-theme="light"] .trade-condition input::placeholder { color: rgba(18, 18, 19, 0.630); }
 html[data-theme="light"] .site-blocked-note { color: #121213; box-shadow: rgba(0, 0, 0, 0.113) 0px 10px 30px; }
+html[data-theme="light"] .admin-switch-track { border-top-color: rgba(18, 18, 19, 0.252); border-right-color: rgba(18, 18, 19, 0.252); border-bottom-color: rgba(18, 18, 19, 0.252); border-left-color: rgba(18, 18, 19, 0.252); }
+html[data-theme="light"] .admin-switch-track::after { background-color: #121213; }
+html[data-theme="light"] .admin-switch input:focus-visible + .admin-switch-track { outline-color: #1a5fc1; }
