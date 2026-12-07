@@ -211,11 +211,12 @@ const teamActionItems = [
   { id: "trade-block", label: "Trade Block" },
   { id: "restructure", label: "Restructure" },
   { id: "extend", label: "Extensions" },
+  { id: "expiring", label: "Expiring Contracts" },
   { id: "free-agents", label: "Free Agents" },
   { id: "ratings", label: "Player Ratings" }
 ];
 const teamActionIds = teamActionItems.map((item) => item.id);
-const tabPanelFor = (id) => ({ "player-hub": "player-hub-panel", "depth-chart": "depth-chart-panel", "multi-year": "multi-year-panel", "free-agents": "team-fa-panel", restructure: "restructure-panel", extend: "extend-panel", ratings: "ratings-panel", "trade-block": "team-block-panel", "draft-picks": "draft-picks-panel", trade: "trade-panel" })[id] || "salary-year-content";
+const tabPanelFor = (id) => ({ "player-hub": "player-hub-panel", "depth-chart": "depth-chart-panel", "multi-year": "multi-year-panel", "free-agents": "team-fa-panel", restructure: "restructure-panel", extend: "extend-panel", expiring: "expiring-panel", ratings: "ratings-panel", "trade-block": "team-block-panel", "draft-picks": "draft-picks-panel", trade: "trade-panel" })[id] || "salary-year-content";
 
 function countBadge(count, label) {
   if (!count) return null;
@@ -466,6 +467,11 @@ function updateCapOverview() {
   if (ratingsPanel) {
     ratingsPanel.hidden = activeTab !== "ratings";
     if (activeTab === "ratings") globalThis.renderRatings?.();
+  }
+  const expiringPanel = document.querySelector("#expiring-panel");
+  if (expiringPanel) {
+    expiringPanel.hidden = activeTab !== "expiring";
+    if (activeTab === "expiring") globalThis.renderExpiring?.();
   }
   const extendPanel = document.querySelector("#extend-panel");
   if (extendPanel) {

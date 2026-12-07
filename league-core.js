@@ -3,7 +3,7 @@
 const firstSeason = 2026;
 const seasonCount = 8;
 const seasons = Array.from({ length: seasonCount }, (_, index) => firstSeason + index);
-const deadCapSeasons = seasons.slice(0, 2); // only the first two salary sheets (2026, 2027) have dead-cap tables
+const deadCapSeasons = seasons; // every salary sheet has its own dead-cap table
 const pendingTradeStatuses = ["awaiting-teams", "awaiting-admin", "approved", "rejected", "declined", "withdrawn"];
 
 function emptySeasonData(position = "", rosterType = "") {
@@ -187,7 +187,8 @@ function validateOfficeData(data) {
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
     validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) &&
-    [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
+    [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
+    validTenders(data.tenders) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
 
 function migrateLegacyData(data) {
@@ -1269,7 +1270,7 @@ function describePickCondition(c) {
 // A player's totals for one season from that season's regular-season box scores.
 function playerSeasonTotals(data, playerName, season) {
   const total = { games: 0 };
-  for (const game of countedGames(data)) {
+  for (const game of allCountedGames(data)) {
     if (game.week != null && (game.week < 1 || game.week > 18)) continue;
     if (boxSeason(data, game).season !== season) continue;
     const found = boxScoreStats(game, playerName);
@@ -1421,6 +1422,180 @@ function evaluateConditionalPicks(data) {
     if (result.status && setPickConditionStatus(data, pick, result.status, "auto")) count += 1;
   }
   return count;
+}
+
+// ---- New league year: expiring contracts, RFA / ERFA tenders, rollover ----
+// When a contract ends after season Y the player is (by accrued seasons once Y is over = his experience in Y + 1):
+//   ERFA (fewer than 3): his team can offer an exclusive-rights tender, a 1-year deal at the Y+1 minimum for him;
+//   RFA (exactly 3): his team can tender him at a level (1st round, 2nd round, original round) for a 1-year deal at that
+//     level's amount (Admin sets the amounts for each league year);
+//   UFA (4 or more, or experience unknown): no tender; re-sign him with an extension or he becomes a free agent.
+// Teams put in tenders on their team page (Expiring Contracts) any time before the commissioner starts the new league
+// year on the Admin page. Then tendered players get their Y+1 season, and everyone else whose contract ended goes into
+// the free agent pool. data.tenders = [{ id, teamId, playerId, playerName, year (Y+1), kind: "erfa" | "rfa",
+//   level: "erfa" | "first" | "second" | "original", amount, createdAt, status: "pending" | "applied" | "withdrawn" }]
+// data.rfaTenderAmounts = { [year]: { first, second, original } }; data.leagueYearsStarted = [years rolled into].
+const rfaTenderLevels = { first: "1st-round tender", second: "2nd-round tender", original: "Original-round tender" };
+// Starting points only (close to the NFL's recent amounts); the commissioner sets each year's on the Admin page.
+const defaultRfaTenderAmounts = { first: 7458000, second: 5346000, original: 3263000 };
+const tenderStatuses = ["pending", "applied", "withdrawn"];
+function validTenders(tenders) {
+  if (tenders === undefined) return true;
+  if (!Array.isArray(tenders) || tenders.length > 3000) return false;
+  const teamIds = new Set(nflTeams.map(({ id }) => id));
+  return tenders.every((t) => t && typeof t.id === "string" && teamIds.has(t.teamId) && typeof t.playerId === "string" &&
+    typeof t.playerName === "string" && t.playerName.length <= 70 && isIntegerInRange(t.year, 2000, 2100) &&
+    ["erfa", "rfa"].includes(t.kind) && (t.kind === "erfa" ? t.level === "erfa" : Object.hasOwn(rfaTenderLevels, t.level)) &&
+    isIntegerInRange(t.amount, 0, 999999999) && typeof t.createdAt === "string" && tenderStatuses.includes(t.status));
+}
+function validRfaTenderAmounts(amounts) {
+  if (amounts === undefined) return true;
+  if (!amounts || typeof amounts !== "object" || Array.isArray(amounts)) return false;
+  return Object.entries(amounts).every(([year, row]) => isIntegerInRange(Number(year), 2000, 2100) && row && typeof row === "object" &&
+    Object.entries(row).every(([level, v]) => Object.hasOwn(rfaTenderLevels, level) && (v === null || isIntegerInRange(v, 0, 999999999))));
+}
+const validYearsStarted = (list) => list === undefined || (Array.isArray(list) && list.length <= 100 && list.every((y) => isIntegerInRange(y, 2000, 2100)));
+
+// The season whose contracts are ending (the one being played or just finished) and the next one.
+const closingLeagueYear = (data) => seasonInPlay(data) ?? currentLeagueYear();
+const rfaTenderAmount = (data, year, level) => data.rfaTenderAmounts?.[year]?.[level] ?? defaultRfaTenderAmounts[level];
+// { status: "erfa" | "rfa" | "ufa", accrued } for a player whose contract ends after `year`.
+function expiringStatus(player, year) {
+  const exp = seasonEntry(player, year)?.experience ?? player.experience;
+  if (exp === null || exp === undefined || !Number.isFinite(Number(exp))) return { status: "ufa", accrued: null };
+  const accrued = Number(exp) + 1;
+  return { status: accrued <= 2 ? "erfa" : accrued === 3 ? "rfa" : "ufa", accrued };
+}
+// Players under contract for `year` but not `year + 1` (not retired): [{ teamId, player, status, accrued }].
+function expiringContracts(data, year = closingLeagueYear(data), teamId = null) {
+  const out = [];
+  for (const [id, team] of Object.entries(data.teams || {})) {
+    if (teamId && id !== teamId) continue;
+    for (const player of team.roster || []) {
+      if (!isPlayerOnSeason(player, year) || isPlayerOnSeason(player, year + 1) || isRetiredPlayer(player)) continue;
+      out.push({ teamId: id, player, ...expiringStatus(player, year) });
+    }
+  }
+  return out;
+}
+const pendingTenders = (data, year = null) => (data.tenders || []).filter((t) => t.status === "pending" && (year === null || t.year === year));
+const tenderFor = (data, playerId, year) => pendingTenders(data, year).find((t) => t.playerId === playerId) || null;
+// The ERFA tender: the next year's minimum for his accrued seasons. { amount } or { error }.
+function erfaTenderAmount(data, player, year) {
+  const accrued = expiringStatus(player, year - 1).accrued;
+  const tier = minimumTierFor(accrued);
+  const amount = tier ? data.minimumSalaries?.[year]?.[tier] : null;
+  if (amount === null || amount === undefined) return { error: `The ${year} minimum salary for ${tier ? minimumTierLabel(tier) : "his experience"} isn't set, so the ERFA tender can't be priced. The commissioner sets it on Admin › League Cap Directory.` };
+  return { amount };
+}
+// A team tenders one of its expiring players for next season. Returns { tender } or { error }.
+function submitTender(data, teamId, player, level) {
+  const year = closingLeagueYear(data) + 1;
+  if (!seasons.includes(year)) return { error: `The ${year} salary sheet isn't part of this site yet.` };
+  if (isLeagueYearStarted(data, year)) return { error: `The ${year} league year has already started.` };
+  if (!leagueYearReady(data)) return { error: `Tenders for ${year} open during the ${year - 1} league year.` };
+  const expiring = expiringContracts(data, year - 1, teamId).find((e) => e.player.id === player.id);
+  if (!expiring) return { error: `${player.name}'s contract doesn't end after ${year - 1}.` };
+  if (expiring.status === "ufa") return { error: `${player.name} will be an unrestricted free agent, so he can't be tendered. Re-sign him with an extension instead.` };
+  const kind = expiring.status;
+  if (kind === "erfa" && level !== "erfa") level = "erfa";
+  if (kind === "rfa" && !Object.hasOwn(rfaTenderLevels, level)) return { error: "Choose a tender level." };
+  let amount;
+  if (kind === "erfa") { const r = erfaTenderAmount(data, player, year); if (r.error) return r; amount = r.amount; }
+  else amount = rfaTenderAmount(data, year, level);
+  if (!Array.isArray(data.tenders)) data.tenders = [];
+  const old = tenderFor(data, player.id, year);
+  if (old) old.status = "withdrawn";
+  const tender = { id: newRecordId("tender"), teamId, playerId: player.id, playerName: player.name.slice(0, 70), year, kind, level, amount, createdAt: new Date().toISOString(), status: "pending" };
+  data.tenders.push(tender);
+  if (data.tenders.length > 3000) data.tenders = data.tenders.filter((t) => t.status === "pending").concat(data.tenders.filter((t) => t.status !== "pending").slice(-2000));
+  return { tender, replaced: Boolean(old) };
+}
+function withdrawTender(data, tenderId) {
+  const t = (data.tenders || []).find((x) => x.id === tenderId && x.status === "pending");
+  if (t) t.status = "withdrawn";
+  return t || null;
+}
+const tenderLabel = (t) => (t.kind === "erfa" ? "ERFA tender" : rfaTenderLevels[t.level]);
+const isLeagueYearStarted = (data, year) => (data.leagueYearsStarted || []).includes(year);
+// The next league year can be started (and tendered for) once the season ending is the calendar's league year or
+// earlier: e.g. 2027 can be started any time from the 2026 league year on, but 2028 not until the 2027 one.
+const leagueYearReady = (data) => closingLeagueYear(data) <= currentLeagueYear();
+
+// What starting the next league year will do (for the Admin preview), without changing anything.
+function leagueYearPlan(data) {
+  const year = closingLeagueYear(data), next = year + 1;
+  const expiring = expiringContracts(data, year);
+  const tendered = [], toFreeAgency = [];
+  for (const e of expiring) {
+    const t = tenderFor(data, e.player.id, next);
+    if (t && t.teamId === e.teamId) tendered.push({ ...e, tender: t }); else toFreeAgency.push(e);
+  }
+  return { year, next, expiring, tendered, toFreeAgency, started: isLeagueYearStarted(data, next), ready: leagueYearReady(data), inRange: seasons.includes(next),
+    archiveStandings: data.standings?.season === year && Object.keys(data.standings?.teams || {}).length > 0 };
+}
+
+// Starts the next league year. tables = this season's stat tables (from Season Stats) to save to the record book.
+// Returns { error } or a summary { year, next, tendered, freeAgents, archived }.
+function startNextLeagueYear(data, { tables = null } = {}) {
+  const plan = leagueYearPlan(data);
+  const { year, next } = plan;
+  if (!plan.inRange) return { error: `The ${next} salary sheet isn't part of this site yet.` };
+  if (plan.started) return { error: `The ${next} league year has already been started.` };
+  if (!plan.ready) return { error: `The ${next} league year can't be started until the ${year} league year (March 1, ${year}).` };
+  // 1. Every box score keeps the season it belongs to.
+  for (const g of data.games || []) if (!isIntegerInRange(g.season, 2000, 2100)) g.season = boxSeason(data, g).season;
+  // 2. History: this season's records and stats.
+  const archived = [];
+  if (plan.archiveStandings) {
+    const rows = {};
+    for (const { id } of nflTeams) { const r = regularSeasonRecord(data, id); rows[id] = { w: Math.min(20, r.w || 0), l: Math.min(20, r.l || 0), t: Math.min(20, r.t || 0) }; }
+    data.seasonRecords = { ...(data.seasonRecords || {}), [year]: { ...rows, ...(data.seasonRecords?.[year] || {}) } };
+    archived.push("team records");
+  }
+  if (tables && Object.keys(tables).length) {
+    const saved = data.careerSeasons?.[year]?.tables || {};
+    data.careerSeasons = { ...(data.careerSeasons || {}), [year]: { tables: { ...saved, ...tables } } };
+    archived.push("season stats");
+  }
+  if (data.playoffSeeds?.season === year || !data.playoffSeeds) archived.push("the playoff bracket (kept with its box scores)");
+  // 3. Expiring contracts: tenders become next season's deal; everyone else becomes a free agent.
+  const tenderedNames = [], freeAgents = [];
+  for (const { teamId, player, tender } of plan.tendered) {
+    const prev = seasonEntry(player, year);
+    player.seasons[next] = { ...emptySeasonData(prev.position, isPracticeSquad(prev) ? "Active" : prev.rosterType || "Active"),
+      experience: (prev.experience ?? player.experience) == null ? null : Math.min(40, (prev.experience ?? player.experience) + 1), baseSalary: tender.amount };
+    player.activeSeasons = [...new Set([...player.activeSeasons, next])].sort((a, b) => a - b);
+    tender.status = "applied";
+    tenderedNames.push({ teamId, name: player.name, label: tenderLabel(tender), amount: tender.amount });
+  }
+  const pool = new Set((data.contractPlayers || []).filter((p) => p.team === freeAgentTeamId).map((p) => normalizePlayerName(p.name)));
+  for (const { teamId, player } of plan.toFreeAgency) {
+    if (!pool.has(normalizePlayerName(player.name))) {
+      const prev = seasonEntry(player, year);
+      addFreeAgent(data, { playerName: player.name, position: prev.position || player.position, experience: prev.experience == null ? player.experience : Math.min(40, prev.experience + 1), profile: player.profile, birthDate: player.birthDate });
+      pool.add(normalizePlayerName(player.name));
+    }
+    freeAgents.push({ teamId, name: player.name });
+  }
+  // Tenders for players who weren't expiring any more (extended, released) just lapse.
+  for (const t of pendingTenders(data, next)) t.status = "withdrawn";
+  // 4. Fresh season: standings and Season Stats for the new year; the current week and phase go back to automatic.
+  data.standings = { season: next, teams: {} };
+  data.stats = { season: next, tables: {} };
+  delete data.playoffSeeds;
+  delete data.currentWeek;
+  delete data.leaguePhase;
+  data.leagueYearsStarted = [...new Set([...(data.leagueYearsStarted || []), next])].sort((a, b) => a - b).slice(-100);
+  // 5. Log it, team by team.
+  for (const { id } of nflTeams) {
+    const t = tenderedNames.filter((x) => x.teamId === id), f = freeAgents.filter((x) => x.teamId === id);
+    if (!t.length && !f.length) continue;
+    logTransaction(data, { type: "other", auto: true, teams: [id], player: `${next} league year`,
+      details: [t.length ? `Tendered: ${t.map((x) => `${x.name} (${x.label}, ${formatCurrency(x.amount)})`).join("; ")}.` : "",
+        f.length ? `Contracts ended, now free agents: ${f.map((x) => x.name).join(", ")}.` : ""].filter(Boolean).join(" ").slice(0, 1900) });
+  }
+  return { year, next, tendered: tenderedNames, freeAgents, archived };
 }
 
 // ---- Transaction log ----
@@ -1684,6 +1859,7 @@ function validGames(games) {
     if (!game || typeof game.id !== "string" || ids.has(game.id) || typeof game.date !== "string" ||
         (game.week !== undefined && game.week !== null && !isIntegerInRange(game.week, 0, 30)) ||
         (game.preseason !== undefined && typeof game.preseason !== "boolean") ||
+        (game.season !== undefined && !isIntegerInRange(game.season, 2000, 2100)) ||
         !Array.isArray(game.teams) || game.teams.length !== 2 ||
         game.teams.some((side) => !side || !teamIds.has(side.team) || !isIntegerInRange(side.score, 0, 200)) ||
         game.teams[0].team === game.teams[1].team ||
@@ -2177,7 +2353,16 @@ const isPreseasonGame = (game) => game?.preseason === true;
 // "Week 3", "Preseason Week 2", "Playoffs"… for showing a box score's week.
 const gameWeekLabel = (game) => isPreseasonGame(game) ? (game.week ? `Preseason Week ${game.week}` : "Preseason")
   : game?.week ? (game.week > 18 ? "Playoffs" : `Week ${game.week}`) : "";
-const countedGames = (data) => (data?.games || []).filter((game) => !isPreseasonGame(game));
+// The season being played: the standings' season (or Season Stats'). null = not set, so every game counts.
+const seasonInPlay = (data) => data?.standings?.season ?? data?.stats?.season ?? null;
+// Box scores that count toward this season's stats, leaders and week: regular season and playoffs of the season in play
+// (once the league year rolls over, last season's games stay on file for the record book, game log and history).
+const countedGames = (data) => {
+  const season = seasonInPlay(data);
+  return (data?.games || []).filter((game) => !isPreseasonGame(game) && (season === null || boxSeason(data, game).season === season));
+};
+// Every season's non-preseason box scores (record book, game history, schedule results).
+const allCountedGames = (data) => (data?.games || []).filter((game) => !isPreseasonGame(game));
 
 // A player's regular-season totals from every logged box score (weeks 1–18).
 function seasonBoxScoreStats(data, playerName) {
@@ -2304,7 +2489,7 @@ function validSchedule(schedule) {
 
 // The box score (from the Season Stats page) for a scheduled game, if one was added.
 function resultForScheduled(data, game) {
-  const pool = isPreseasonScheduled(game) ? (data.games || []).filter(isPreseasonGame) : countedGames(data);
+  const pool = isPreseasonScheduled(game) ? (data.games || []).filter(isPreseasonGame) : allCountedGames(data);
   return pool.find((played) => {
     const teams = played.teams.map(({ team }) => team);
     return teams.includes(game.away) && teams.includes(game.home) &&
@@ -2851,8 +3036,10 @@ function validGameArchive(list) {
   return true;
 }
 
+// A box score's season: the season it was logged for (game.season, set when it's added), else worked out from its date.
 const boxSeason = (data, played) => {
   const date = /^\d{4}-\d{2}-\d{2}/.test(played.date || "") ? played.date.slice(0, 10) : undefined;
+  if (isIntegerInRange(played.season, 2000, 2100)) return { date, season: played.season };
   return { date, season: date ? currentLeagueYear(new Date(`${date}T12:00:00`)) : (data.standings?.season || currentLeagueYear()) };
 };
 // ---- Playoff bracket (NFL format) ----
@@ -2868,7 +3055,7 @@ function validPlayoffSeeds(seeds) {
     seeds[conf].every((id) => nflDivisions.some((d) => d.conference === conf && d.teams.includes(id))));
 }
 const playoffSeason = (data) => data.standings?.season || currentLeagueYear();
-const playoffGamesFor = (data, season = playoffSeason(data)) => countedGames(data)
+const playoffGamesFor = (data, season = playoffSeason(data)) => allCountedGames(data)
   .filter((g) => Number.isInteger(g.week) && g.week >= 19 && g.week <= 22 && g.teams?.length === 2 && boxSeason(data, g).season === season);
 // A team's regular-season record: the standings minus any playoff box scores already counted into them.
 function regularSeasonRecord(data, teamId, playoffGames = playoffGamesFor(data)) {
@@ -2988,7 +3175,7 @@ function archivedGames(data) {
   const linked = new Set(games.map((g) => g.boxId).filter(Boolean));
   const key = (g) => `${g.season}|${g.week}|${[g.away, g.home].sort().join("-")}`;
   const seen = new Set(games.map(key));
-  for (const played of countedGames(data)) {
+  for (const played of allCountedGames(data)) {
     if (linked.has(played.id)) continue;
     const [away, home] = played.teams;
     const { date, season } = boxSeason(data, played);

@@ -503,3 +503,89 @@ function flipSwitch(key, open, label) {
 adminTradesOpen.addEventListener("change", () => flipSwitch("tradesClosed", adminTradesOpen.checked, "Trades"));
 adminExtensionsOpen.addEventListener("change", () => flipSwitch("extensionsClosed", adminExtensionsOpen.checked, "Extensions"));
 renderSwitches(officeData);
+
+// ---- Start the new league year (expiring contracts, tenders, fresh standings and stats) ----
+const nyPlanBox = document.querySelector("#ny-plan");
+const nyStart = document.querySelector("#ny-start");
+const nyInputs = { first: document.querySelector("#ny-first"), second: document.querySelector("#ny-second"), original: document.querySelector("#ny-original") };
+function renderNewYear(data) {
+  const plan = leagueYearPlan(data);
+  document.querySelector("#ny-title").textContent = plan.started ? `The ${plan.next} league year has started` : `Start the ${plan.next} league year`;
+  document.querySelector("#ny-tender-title").textContent = `${plan.next} RFA tender amounts`;
+  for (const [level, input] of Object.entries(nyInputs)) {
+    input.value = formatCurrency(rfaTenderAmount(data, plan.next, level));
+    input.disabled = !safeToSave || plan.started;
+  }
+  nyStart.textContent = `Start the ${plan.next} league year`;
+  nyStart.disabled = !safeToSave || plan.started || !plan.inRange || !plan.ready;
+  if (!plan.ready) {
+    const last = Math.max(...(data.leagueYearsStarted || [plan.year]));
+    document.querySelector("#ny-title").textContent = `The ${last} league year has started`;
+    nyStart.textContent = `Start the ${plan.next} league year`;
+    for (const input of Object.values(nyInputs)) input.disabled = !safeToSave;
+  }
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const items = [];
+  if (!plan.inRange) items.push(el("p", "ny-warn", `The ${plan.next} salary sheet isn't part of this site yet.`));
+  else if (!plan.ready) items.push(el("p", "", `Standings and Season Stats are on ${plan.year}. Starting ${plan.next} opens once the ${plan.year} league year begins on March 1, ${plan.year}; teams can tender for ${plan.next} from then too.`));
+  else if (plan.started) items.push(el("p", "", `Done. Standings and Season Stats are on ${plan.next}; ${plan.year} is in the record book and history pages.`));
+  else {
+    if (currentLeagueYear() < plan.next) items.push(el("p", "ny-warn", `Heads up: the site's calendar still says the ${plan.year} league year until March 1, so salary sheets keep opening on ${plan.year} until then. Tendered players and the ${plan.next} standings are ready either way.`));
+    const list = el("ul", "ny-list");
+    const li = (text) => list.append(el("li", "", text));
+    li(`${plan.expiring.length} contract${plan.expiring.length === 1 ? "" : "s"} end after ${plan.year}: ${plan.tendered.length} tendered (they get a 1-year ${plan.next} deal), ${plan.toFreeAgency.length} go to free agency.`);
+    li(plan.archiveStandings ? `${plan.year} standings saved as team records; Season Stats saved to the record book (Career Stats).` : `Season Stats saved to the record book (Career Stats). The standings aren't for ${plan.year}, so team records aren't copied.`);
+    li(`Standings and Season Stats start fresh for ${plan.next}; the playoff seeds, current week and league phase go back to automatic. ${plan.year} box scores stay on file for the game log and record book.`);
+    li("Trades and extensions switches stay as they are.");
+    items.push(list);
+    if (plan.tendered.length) {
+      const d = el("details", "ny-details");
+      d.append(el("summary", "", `Tendered players (${plan.tendered.length})`), el("p", "", plan.tendered.map((t) => `${t.teamId} ${t.player.name}: ${tenderLabel(t.tender)}, ${formatCurrency(t.tender.amount)}`).join(" · ")));
+      items.push(d);
+    }
+    if (plan.toFreeAgency.length) {
+      const d = el("details", "ny-details");
+      const byTeam = {};
+      for (const e of plan.toFreeAgency) (byTeam[e.teamId] ||= []).push(`${e.player.name}${e.status !== "ufa" ? ` (${e.status.toUpperCase()}, not tendered)` : ""}`);
+      d.append(el("summary", "", `Going to free agency (${plan.toFreeAgency.length})`), ...Object.entries(byTeam).sort().map(([id, names]) => el("p", "", `${id}: ${names.join(", ")}`)));
+      items.push(d);
+    }
+  }
+  nyPlanBox.replaceChildren(...items);
+}
+for (const [level, input] of Object.entries(nyInputs)) {
+  input.addEventListener("change", () => {
+    if (!safeToSave) return;
+    const plan = leagueYearPlan(officeData);
+    const value = parseMoneyText(input.value);
+    if (!Number.isFinite(value) || value < 0) { renderNewYear(officeData); return; }
+    const updated = { ...officeData, rfaTenderAmounts: { ...(officeData.rfaTenderAmounts || {}), [plan.next]: { ...defaultRfaTenderAmounts, ...(officeData.rfaTenderAmounts?.[plan.next] || {}), [level]: Math.round(value) } } };
+    saveMinimums(updated, `${plan.next} ${rfaTenderLevels[level].toLowerCase()} set to ${formatCurrency(Math.round(value))}. Tenders already put in keep their amount; teams can re-tender to update.`);
+    renderNewYear(officeData);
+  });
+}
+nyStart.addEventListener("click", async () => {
+  if (!safeToSave) return;
+  const plan = leagueYearPlan(officeData);
+  const ok = await confirmAction(`Start the ${plan.next} league year? ${plan.tendered.length} tendered player${plan.tendered.length === 1 ? "" : "s"} get ${plan.next} deals and ${plan.toFreeAgency.length} go to free agency; standings and Season Stats start fresh. This can't be undone from here (an earlier save can be restored).`, { confirmLabel: `Start ${plan.next}`, danger: true });
+  if (!ok) return;
+  const updated = structuredClone(officeData);
+  let tables = null;
+  try {
+    if (typeof statTableFor === "function") {
+      tables = {};
+      for (const key of ["passing", "rushing", "receiving", "defense", "kicking"]) {
+        const t = statTableFor(updated, key);
+        if (t?.rows?.length) tables[key] = { headers: [...t.headers], rows: t.rows.map((r) => r.map((c) => String(c ?? "").slice(0, 80))).slice(0, 5000) };
+      }
+    }
+  } catch { tables = null; }
+  const result = startNextLeagueYear(updated, { tables });
+  if (result.error) { adminStatus.textContent = result.error; return; }
+  if (saveMinimums(updated, `The ${result.next} league year has started: ${result.tendered.length} tendered player${result.tendered.length === 1 ? "" : "s"} kept, ${result.freeAgents.length} now free agents${result.archived.length ? `; saved ${result.archived.join(", ")}` : ""}.`)) {
+    renderNewYear(officeData);
+    renderSwitches(officeData);
+    renderPsSalaries(officeData);
+  }
+});
+renderNewYear(officeData);

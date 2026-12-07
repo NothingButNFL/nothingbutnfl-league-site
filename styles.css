@@ -4317,3 +4317,19 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
 .admin-switch-text small { font-size: 12px; opacity: .75; }
 .window-closed-note { margin: 0 0 14px; padding: 10px 14px; border-radius: 6px; border: 1px solid rgba(255,122,122,.6); background: rgba(255,122,122,.08); font-weight: 600; }
 .window-closed-note[hidden] { display: none; }
+
+/* ---- New league year (Admin) and Expiring Contracts (team page) ---- */
+.ny-tenders { display: grid; gap: 8px; margin-bottom: 14px; }
+.ny-tender-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.ny-tender-inputs label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.ny-list { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
+.ny-warn { padding: 9px 12px; border-radius: 6px; border: 1px solid rgba(255,184,77,.55); background: rgba(255,184,77,.08); }
+.ny-details { margin: 6px 0; }
+.ny-details summary { cursor: pointer; font-weight: 700; }
+.ny-details p { margin: 6px 0 0; font-size: 13px; opacity: .85; }
+.ny-actions { margin-top: 12px; }
+.exp-status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .04em; border: 1px solid currentColor; white-space: nowrap; }
+.exp-erfa { color: #7ee08a; } .exp-rfa { color: #ffb84d; } .exp-ufa { color: #9fb4cf; }
+.exp-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.exp-actions select { font-size: 12px; padding: 6px 8px; }
+@media (max-width: 760px) { .exp-actions { justify-content: flex-start; } .exp-actions select { font-size: 16px; } }

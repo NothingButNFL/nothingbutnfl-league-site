@@ -609,3 +609,4 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tr
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .sidebar-local-note.is-shared i { background-color: rgb(var(--tm-4fa3ff)); box-shadow: rgb(var(--tm-4fa3ff) / 0.18) 0px 0px 0px 3px; }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .admin-switch-track { background-color: rgb(var(--tm-3a4658)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .admin-switch input:focus-visible + .admin-switch-track { outline-color: rgb(var(--tm-8fd0ff)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .exp-ufa { color: rgb(var(--tm-9fb4cf)); }

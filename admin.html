@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=9f9f3da8">
-    <link rel="stylesheet" href="theme-light.css?v=29b05174">
+    <link rel="stylesheet" href="styles.css?v=0caeae3d">
+    <link rel="stylesheet" href="theme-light.css?v=00f501f9">
     <link rel="stylesheet" href="theme-gray.css?v=b9117e04">
-    <link rel="stylesheet" href="theme-espn.css?v=7e0c717d">
-    <link rel="stylesheet" href="theme-team.css?v=a74a6e77">
+    <link rel="stylesheet" href="theme-espn.css?v=ae366a0e">
+    <link rel="stylesheet" href="theme-team.css?v=34d0efb1">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,12 +40,13 @@
         });
       })();
     </script>
-    <script src="teams.js?v=d5c4c44f" defer></script>
+    <script src="teams.js?v=2aa2d9c1" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=c65af2a4" defer></script>
+    <script src="league-core.js?v=7a6b0214" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
-    <script src="admin.js?v=0fb3ef7f" defer></script>
+    <script src="stat-totals.js?v=c7a627be" defer></script>
+    <script src="admin.js?v=0f43d84e" defer></script>
   </head>
   <body class="admin-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -179,6 +180,24 @@
               <label class="admin-switch"><input type="checkbox" id="admin-trades-open" role="switch"><span class="admin-switch-track" aria-hidden="true"></span><span class="admin-switch-text"><b>Trades</b><small id="admin-trades-state"></small></span></label>
               <label class="admin-switch"><input type="checkbox" id="admin-extensions-open" role="switch"><span class="admin-switch-track" aria-hidden="true"></span><span class="admin-switch-text"><b>Extensions</b><small id="admin-extensions-state"></small></span></label>
             </div>
+          </div>
+
+          <div class="management-panel admin-newyear-panel">
+            <div class="panel-heading">
+              <div><span class="panel-index">LEAGUE YEAR</span><h3 id="ny-title">Start the new league year</h3></div>
+              <p>Run this once the season is over (the NFL's league year starts in mid-March). Teams tender their ERFA and RFA players on their team page (Expiring Contracts) before you do.</p>
+            </div>
+            <div class="ny-tenders">
+              <b id="ny-tender-title">RFA tender amounts</b>
+              <div class="ny-tender-inputs">
+                <label>1st-round tender<input id="ny-first" inputmode="numeric" autocomplete="off"></label>
+                <label>2nd-round tender<input id="ny-second" inputmode="numeric" autocomplete="off"></label>
+                <label>Original-round tender<input id="ny-original" inputmode="numeric" autocomplete="off"></label>
+              </div>
+              <p class="workspace-footnote">ERFA tenders are next season's minimum salary for the player's experience (League Cap Directory below).</p>
+            </div>
+            <div class="ny-plan" id="ny-plan"></div>
+            <div class="ny-actions"><button class="button button-lime" id="ny-start" type="button">Start the new league year</button></div>
           </div>
 
           <div class="management-panel admin-cap-panel">

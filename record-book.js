@@ -66,7 +66,7 @@
   function gameEntries(stat, rookiesOnly) {
     const [, , cat, field] = stat;
     const out = [];
-    for (const g of countedGames(data)) {
+    for (const g of allCountedGames(data)) {
       const season = gameSeason(g);
       for (const line of g.players?.[cat] || []) {
         const v = Number(line[field]);

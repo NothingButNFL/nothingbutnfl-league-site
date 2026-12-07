@@ -479,6 +479,7 @@ function addGame() {
     date: game.date || localDateString(),
     week: Number.isInteger(game.week) ? game.week : null,
     ...(game.preseason ? { preseason: true } : {}),
+    season: seasonInPlay(officeData) ?? currentLeagueYear(), // the season it's logged for
     teams: game.teams.map(({ team, score }) => ({ team, score: Math.max(0, Math.round(score)) })),
     teamStats: Object.fromEntries(Object.entries(teamStats).filter(([id]) => ids.includes(id))),
     players: Object.fromEntries(Object.entries(game.players).map(([key, lines]) => [key,
@@ -758,6 +759,7 @@ document.querySelector("#scores-view").addEventListener("submit", (event) => {
     date: form.elements.date.value || localDateString(),
     week: weekText === "" ? null : Math.round(Number(weekText)),
     ...(form.elements.preseason?.checked ? { preseason: true } : {}),
+    season: seasonInPlay(officeData) ?? currentLeagueYear(),
     teams: [{ team: teamA, score: Math.round(Number(form.elements.scoreA.value)) }, { team: teamB, score: Math.round(Number(form.elements.scoreB.value)) }],
     teamStats: {},
     players: {},
