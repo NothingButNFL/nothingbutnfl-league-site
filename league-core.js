@@ -1082,6 +1082,7 @@ function validFreeAgents(freeAgents) {
         typeof player.name !== "string" || !player.name.trim() || player.name.length > 70 ||
         (player.position !== undefined && (typeof player.position !== "string" || player.position.length > 8)) ||
         (player.experience !== undefined && player.experience !== null && !isIntegerInRange(player.experience, 0, 40)) ||
+        (player.restricted !== undefined && !validRestricted(player.restricted)) ||
         !validPlayerContractFields(player)) return false;
     ids.add(player.id);
   }
@@ -1105,6 +1106,7 @@ function validContractPlayers(players) {
         typeof player.team !== "string" || !teamIds.has(player.team) ||
         (player.position !== undefined && (typeof player.position !== "string" || player.position.length > 8)) ||
         (player.experience !== undefined && player.experience !== null && !isIntegerInRange(player.experience, 0, 40)) ||
+        (player.restricted !== undefined && !validRestricted(player.restricted)) ||
         !validPlayerContractFields(player)) return false;
     ids.add(player.id);
   }
@@ -1561,21 +1563,26 @@ function startNextLeagueYear(data, { tables = null } = {}) {
   if (data.playoffSeeds?.season === year || !data.playoffSeeds) archived.push("the playoff bracket (kept with its box scores)");
   // 3. Expiring contracts: tenders become next season's deal; everyone else becomes a free agent.
   const tenderedNames = [], freeAgents = [];
+  // Everyone goes into the free agent pool; tendered players are marked restricted (ERFA / RFA) for their team.
+  const poolEntries = new Map((data.contractPlayers || []).filter((p) => p.team === freeAgentTeamId).map((p) => [normalizePlayerName(p.name), p]));
+  const toPool = (player) => {
+    const key = normalizePlayerName(player.name);
+    if (!poolEntries.has(key)) {
+      const prev = seasonEntry(player, year);
+      const exp = prev.experience ?? player.experience;
+      poolEntries.set(key, addFreeAgent(data, { playerName: player.name, position: prev.position || player.position, experience: exp == null ? null : Math.min(40, exp + 1), profile: player.profile, birthDate: player.birthDate }));
+    }
+    return poolEntries.get(key);
+  };
   for (const { teamId, player, tender } of plan.tendered) {
-    const prev = seasonEntry(player, year);
-    player.seasons[next] = { ...emptySeasonData(prev.position, isPracticeSquad(prev) ? "Active" : prev.rosterType || "Active"),
-      experience: (prev.experience ?? player.experience) == null ? null : Math.min(40, (prev.experience ?? player.experience) + 1), baseSalary: tender.amount };
-    player.activeSeasons = [...new Set([...player.activeSeasons, next])].sort((a, b) => a - b);
+    const entry = toPool(player);
+    entry.restricted = { kind: tender.kind, teamId, level: tender.level, amount: tender.amount, year: next, tenderId: tender.id };
     tender.status = "applied";
     tenderedNames.push({ teamId, name: player.name, label: tenderLabel(tender), amount: tender.amount });
   }
-  const pool = new Set((data.contractPlayers || []).filter((p) => p.team === freeAgentTeamId).map((p) => normalizePlayerName(p.name)));
   for (const { teamId, player } of plan.toFreeAgency) {
-    if (!pool.has(normalizePlayerName(player.name))) {
-      const prev = seasonEntry(player, year);
-      addFreeAgent(data, { playerName: player.name, position: prev.position || player.position, experience: prev.experience == null ? player.experience : Math.min(40, prev.experience + 1), profile: player.profile, birthDate: player.birthDate });
-      pool.add(normalizePlayerName(player.name));
-    }
+    const entry = toPool(player);
+    delete entry.restricted;
     freeAgents.push({ teamId, name: player.name });
   }
   // Tenders for players who weren't expiring any more (extended, released) just lapse.
@@ -1592,10 +1599,126 @@ function startNextLeagueYear(data, { tables = null } = {}) {
     const t = tenderedNames.filter((x) => x.teamId === id), f = freeAgents.filter((x) => x.teamId === id);
     if (!t.length && !f.length) continue;
     logTransaction(data, { type: "other", auto: true, teams: [id], player: `${next} league year`,
-      details: [t.length ? `Tendered: ${t.map((x) => `${x.name} (${x.label}, ${formatCurrency(x.amount)})`).join("; ")}.` : "",
+      details: [t.length ? `Tendered, now restricted free agents: ${t.map((x) => `${x.name} (${x.label}, ${formatCurrency(x.amount)})`).join("; ")}.` : "",
         f.length ? `Contracts ended, now free agents: ${f.map((x) => x.name).join(", ")}.` : ""].filter(Boolean).join(" ").slice(0, 1900) });
   }
   return { year, next, tendered: tenderedNames, freeAgents, archived };
+}
+
+// ---- Restricted free agents: tendered ERFAs / RFAs in the free agent pool ----
+// When the league year starts, tendered players go into the pool with entry.restricted =
+//   { kind: "erfa" | "rfa", teamId (who tendered him), level, amount, year, tenderId? }.
+// ERFA: only his team may make him an offer. RFA: any team may; when the commissioner accepts another team's offer it
+// becomes an offer sheet (offer.status "matching", offer.matchTeam). His team matches (he signs with them on those terms,
+// "matched") or declines (he signs with the offering team, "accepted", and that team sends draft-pick compensation:
+// 1st-round tender → its 1st, 2nd-round → its 2nd, original-round → the round he was drafted in; none if undrafted).
+// Anyone still unsigned signs his tender with his team (signTender / signAllTenders, on Admin › Free Agent Offers).
+function validRestricted(r) {
+  return Boolean(r) && typeof r === "object" && ["erfa", "rfa"].includes(r.kind) && nflTeams.some(({ id }) => id === r.teamId) &&
+    (r.kind === "erfa" ? r.level === "erfa" : Object.hasOwn(rfaTenderLevels, r.level)) && isIntegerInRange(r.amount, 0, 999999999) &&
+    isIntegerInRange(r.year, 2000, 2100) && (r.tenderId === undefined || typeof r.tenderId === "string");
+}
+const restrictedLabel = (r) => (r.kind === "erfa" ? `ERFA · ${r.teamId} exclusive rights` : `RFA · ${r.teamId} ${rfaTenderLevels[r.level].toLowerCase()}`);
+const restrictedFreeAgents = (data, teamId = null) => (data.contractPlayers || [])
+  .filter((p) => p.team === freeAgentTeamId && p.restricted && !isRetiredPlayer(p) && (!teamId || p.restricted.teamId === teamId));
+const matchingOffers = (data, teamId = null) => (data.faOffers || []).filter((o) => o.status === "matching" && (!teamId || o.matchTeam === teamId));
+const matchingOfferFor = (data, playerId) => matchingOffers(data).find((o) => o.playerId === playerId) || null;
+// Why `teamId` can't make `player` an offer right now, or null.
+function restrictedOfferError(data, player, teamId) {
+  const r = player?.restricted;
+  if (!r) return null;
+  if (matchingOfferFor(data, player.id)) return `${player.name} has signed an offer sheet; the ${teamName(r.teamId)} are deciding whether to match it.`;
+  if (r.kind === "erfa" && teamId !== r.teamId) return `${player.name} is an exclusive-rights free agent: only the ${teamName(r.teamId)} can make him an offer.`;
+  return null;
+}
+// The draft round owed when an RFA offer sheet isn't matched, or null (original-round tender on an undrafted player).
+function rfaCompensationRound(entry) {
+  const r = entry.restricted;
+  if (!r || r.kind !== "rfa") return null;
+  if (r.level === "first") return 1;
+  if (r.level === "second") return 2;
+  const round = Number(entry.profile?.draftRound);
+  return Number.isInteger(round) && round >= 1 && round <= 7 ? round : null;
+}
+const rfaCompensationText = (entry) => {
+  const round = rfaCompensationRound(entry);
+  return round ? `a ${entry.restricted.year} round ${round} pick` : "no draft pick (undrafted, original-round tender)";
+};
+// The offering team's own pick in that round of the league year's draft (or the next one) that it can still send.
+function compensationPick(data, teamId, year, round) {
+  for (const y of [year, year + 1]) {
+    const pick = (data.picks || []).find((p) => p.currentOwner === teamId && p.year === y && p.round === round && !p.compensatory &&
+      p.condition?.status !== "pending" && !pickUsedInDraft(data, p));
+    if (pick) return pick;
+  }
+  return null;
+}
+// Commissioner accepted another team's offer for an RFA: it becomes an offer sheet his team can match.
+function startOfferSheet(data, offer, entry) {
+  const now = new Date().toISOString();
+  Object.assign(offer, { status: "matching", matchTeam: entry.restricted.teamId, decidedAt: now, decisionNote: `Offer sheet signed; the ${entry.restricted.teamId} can match it` });
+  for (const other of pendingFaOffers(data).filter((o) => o.playerId === offer.playerId && o.id !== offer.id))
+    Object.assign(other, { status: "declined", decidedAt: now, decisionNote: `${offer.playerName} signed an offer sheet with ${offer.teamId}` });
+}
+// His team matches (match = true) or lets him go. Returns { error } or { match, teamId, pickNote }.
+function resolveOfferSheet(data, offerId, match) {
+  const offer = matchingOffers(data).find((o) => o.id === offerId);
+  if (!offer) return { error: "That offer sheet was already decided." };
+  const entry = (data.contractPlayers || []).find((p) => p.id === offer.playerId && p.team === freeAgentTeamId);
+  if (!entry) return { error: `${offer.playerName} is no longer a free agent.` };
+  const holder = entry.restricted?.teamId || offer.matchTeam;
+  const year = entry.restricted?.year || faSigningYear(data);
+  const round = match ? null : rfaCompensationRound(entry);
+  const position = String(entry.position || "").slice(0, 8);
+  const signTo = match ? holder : offer.teamId;
+  const txn = signFreeAgent(data, entry.id, signTo, offer, localDateString(), match ? ` · matched the ${offer.teamId} offer sheet (RFA)` : ` · RFA offer sheet; the ${holder} didn't match`);
+  if (!txn) return { error: `${offer.playerName} couldn't be signed.` };
+  let pickNote = "";
+  if (!match) {
+    if (round) {
+      const pick = compensationPick(data, offer.teamId, year, round);
+      if (pick) {
+        pick.currentOwner = holder;
+        pick.note = `RFA compensation for ${offer.playerName}`.slice(0, pickNoteMaxLength);
+        pickNote = `${offer.teamId} sent its ${pick.year} round ${round} pick to ${holder}`;
+      } else pickNote = `${offer.teamId} owes ${holder} a round ${round} pick but has none to send; move one on Draft Picks`;
+    } else pickNote = "no draft pick compensation (undrafted, original-round tender)";
+    logTransaction(data, { type: "other", teams: [offer.teamId, holder], player: offer.playerName, details: `RFA compensation: ${pickNote}.` });
+  }
+  Object.assign(offer, { status: match ? "matched" : "accepted", decidedAt: new Date().toISOString(),
+    decisionNote: (match ? `Matched by ${holder}` : `${holder} didn't match; ${pickNote}`).slice(0, faOfferLimits.decisionNote) });
+  if (position) offer.position = position;
+  return { match, teamId: signTo, pickNote };
+}
+// Signs a restricted free agent to his tender with the team that tendered him. Returns { error } or { teamId, amount, name }.
+function signTender(data, playerId, date = localDateString()) {
+  const entry = restrictedFreeAgents(data).find((p) => p.id === playerId);
+  if (!entry) return { error: "He's no longer a restricted free agent." };
+  if (matchingOfferFor(data, playerId)) return { error: `${entry.name} has an offer sheet waiting; his team has to match it or let him go first.` };
+  const r = entry.restricted, name = entry.name;
+  const label = r.kind === "erfa" ? "ERFA tender" : rfaTenderLevels[r.level];
+  if (!signFreeAgent(data, playerId, r.teamId, { years: 1, totalValue: r.amount }, date, ` · signed his ${label.toLowerCase()}`)) return { error: `${name} couldn't be signed.` };
+  const now = new Date().toISOString();
+  for (const o of pendingFaOffers(data).filter((x) => x.playerId === playerId))
+    Object.assign(o, { status: "declined", decidedAt: now, decisionNote: `${name} signed his tender with ${r.teamId}` });
+  return { teamId: r.teamId, amount: r.amount, name };
+}
+// Every restricted free agent without an offer sheet waiting signs his tender. Returns [{ teamId, amount, name }].
+function signAllTenders(data) {
+  return restrictedFreeAgents(data).filter((p) => !matchingOfferFor(data, p.id)).map((p) => signTender(data, p.id)).filter((r) => !r.error);
+}
+// His team pulls the tender: he stays in the pool as an unrestricted free agent.
+function releaseRestrictedRights(data, playerId, teamId) {
+  const entry = restrictedFreeAgents(data, teamId).find((p) => p.id === playerId);
+  if (!entry) return { error: "He's no longer your restricted free agent." };
+  if (matchingOfferFor(data, playerId)) return { error: `${entry.name} has an offer sheet waiting; match it or let him go instead.` };
+  delete entry.restricted;
+  return { name: entry.name };
+}
+// The season a signing starts: this league year, or the new one if the commissioner has started it early.
+function faSigningYear(data) {
+  const year = Math.max(currentLeagueYear(), ...((data?.leagueYearsStarted || []).filter((y) => seasons.includes(y))));
+  return seasons.includes(year) ? year : seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
 }
 
 // ---- Transaction log ----
@@ -2820,7 +2943,7 @@ if (typeof document !== "undefined") {
 // data.faOffers = [{ id, playerId, playerName, teamId, years, totalValue, signingBonus?, guaranteed?, notes?,
 //   status: "pending" | "accepted" | "declined" | "withdrawn", createdAt, decidedAt?, decisionNote? }]
 // Teams make offers on Free Agency; the commissioner accepts or declines them on Admin › Free Agent Offers.
-const faOfferStatuses = ["pending", "accepted", "declined", "withdrawn"];
+const faOfferStatuses = ["pending", "accepted", "declined", "withdrawn", "matching", "matched"];
 const faOfferLimits = { playerName: 70, notes: 300, decisionNote: 200 };
 
 function validFaOffers(list) {
@@ -2838,6 +2961,7 @@ function validFaOffers(list) {
         (o.minimum !== undefined && typeof o.minimum !== "string") || (o.minimum && o.minimum.length > 10) ||
         (o.voidYears !== undefined && (!isIntegerInRange(o.voidYears, 0, 4) || o.years + o.voidYears > 5)) ||
         (o.startYear !== undefined && !seasons.includes(o.startYear)) ||
+        (o.matchTeam !== undefined && !nflTeams.some(({ id }) => id === o.matchTeam)) ||
         (o.vmbCapBase !== undefined && !isIntegerInRange(o.vmbCapBase, 0, 999999999)) ||
         (o.yearsDetail !== undefined && (!Array.isArray(o.yearsDetail) || o.yearsDetail.length !== o.years ||
           o.yearsDetail.some(badOfferYear)))) return false;
@@ -2871,6 +2995,8 @@ function parseMoneyText(text) {
 // Adds a team's offer for a free agent. A team's newer offer for the same player replaces its open one.
 // Returns { offer, replaced } (call undoFaOffer with it if saving fails).
 function submitFaOffer(data, player, teamId, terms) {
+  const blocked = restrictedOfferError(data, player, teamId);
+  if (blocked) return { error: blocked };
   if (!Array.isArray(data.faOffers)) data.faOffers = [];
   const now = new Date().toISOString();
   const replaced = pendingFaOffers(data).find((o) => o.playerId === player.id && o.teamId === teamId) || null;
@@ -2983,10 +3109,10 @@ function accelerateVoidDeadCap(team, player, year, date = new Date()) {
 function signFreeAgent(data, playerId, teamId, contract, date = localDateString(), extraDetails = "") {
   const entry = (data.contractPlayers || []).find((p) => p.id === playerId && p.team === freeAgentTeamId);
   if (!entry || isRetiredPlayer(entry) || !data.teams[teamId]) return null;
-  const start = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
+  const start = faSigningYear(data);
   const breakdown = contractSeasonBreakdown(contract, start);
   const position = String(entry.position || "").trim().toUpperCase().slice(0, 8);
-  const { team, position: _position, faType, ...details } = entry;
+  const { team, position: _position, faType, restricted: _restricted, ...details } = entry;
   const player = {
     ...details,
     contract: { length: contract.years, totalValue: contract.totalValue, signingBonus: contract.signingBonus ?? null, guaranteed: contract.guaranteed ?? null },

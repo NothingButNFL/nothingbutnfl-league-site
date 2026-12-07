@@ -4333,3 +4333,19 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
 .exp-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
 .exp-actions select { font-size: 12px; padding: 6px 8px; }
 @media (max-width: 760px) { .exp-actions { justify-content: flex-start; } .exp-actions select { font-size: 16px; } }
+
+/* ---- Restricted free agents (tendered ERFAs / RFAs) ---- */
+.fa-restricted { display: inline-block; margin-left: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .03em; border: 1px solid currentColor; white-space: nowrap; }
+.fa-restricted.is-erfa { color: #7ee08a; } .fa-restricted.is-rfa { color: #ffb84d; }
+.fa-offer-count.is-sheet { border-color: #ffb84d; color: #ffb84d; }
+.fa-offer.is-matching .fa-offer-status { color: #ffb84d; }
+.fa-offer.is-matched .fa-offer-status { color: #7ee08a; }
+.rfa-admin-list { display: grid; gap: 10px; margin-bottom: 12px; }
+.rfa-row { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; }
+.rfa-row.has-sheet { border-color: rgba(255,184,77,.6); background: rgba(255,184,77,.06); }
+.rfa-row-body { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; min-width: 0; }
+.rfa-row-body .fa-offer-meta { flex-basis: 100%; margin: 2px 0 0; }
+.rfa-amount { font-size: 12px; opacity: .85; }
+.rfa-team-box { margin-bottom: 16px; }
+@media (max-width: 760px) { .rfa-row { flex-direction: column; align-items: stretch; } }
+.rfa-row .fao-actions button { white-space: nowrap; }

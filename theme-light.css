@@ -1214,3 +1214,4 @@ html[data-theme="light"] .admin-switch-track { border-top-color: rgba(18, 18, 19
 html[data-theme="light"] .admin-switch-track::after { background-color: #121213; }
 html[data-theme="light"] .admin-switch input:focus-visible + .admin-switch-track { outline-color: #1a5fc1; }
 html[data-theme="light"] .exp-ufa { color: #6c6d6f; }
+html[data-theme="light"] .rfa-row { border-top-color: rgba(18, 18, 19, 0.168); border-right-color: rgba(18, 18, 19, 0.168); border-bottom-color: rgba(18, 18, 19, 0.168); border-left-color: rgba(18, 18, 19, 0.168); }

@@ -36,6 +36,15 @@ function save(message) {
 const money = parseMoneyText;
 const shortMoney = (v) => (v >= 1e6 ? `$${String(Number((v / 1e6).toFixed(2)))}M` : formatCurrency(v));
 
+// "RFA · KC 2nd-round tender" badge for a restricted free agent.
+function restrictedBadge(p) {
+  const badge = document.createElement("span");
+  badge.className = `fa-restricted is-${p.restricted.kind}`;
+  badge.textContent = restrictedLabel(p.restricted);
+  badge.title = p.restricted.kind === "erfa" ? `Only the ${teamName(p.restricted.teamId)} can sign him. Tender: ${formatCurrency(p.restricted.amount)}.`
+    : `Tender: ${formatCurrency(p.restricted.amount)}. The ${teamName(p.restricted.teamId)} can match any offer sheet; if they don't, the signing team sends them ${rfaCompensationText(p)}.`;
+  return badge;
+}
 const freeAgents = () => (officeData.contractPlayers || []).filter((p) => p.team === freeAgentTeamId && !isRetiredPlayer(p)); // retired players aren't free agents
 
 function lastContract(player) {
@@ -79,11 +88,19 @@ function renderFreeAgents() {
     const age = playerAge(p);
     tr.insertCell().textContent = age === null ? "—" : String(age);
     tr.insertCell().textContent = p.experience == null ? "—" : String(p.experience);
-    tr.insertCell().textContent = p.faType || "—";
+    const typeCell = tr.insertCell();
+    typeCell.textContent = p.faType || (p.restricted ? "" : "—");
+    if (p.restricted) typeCell.append(restrictedBadge(p));
     tr.insertCell().textContent = lastContract(p);
     const offers = pendingFaOffers(officeData).filter((o) => o.playerId === p.id);
     const offerCell = tr.insertCell();
-    if (offers.length) {
+    const sheet = matchingOfferFor(officeData, p.id);
+    if (sheet) {
+      const badge = document.createElement("span");
+      badge.className = "fa-offer-count is-sheet";
+      badge.textContent = `${sheet.teamId} offer sheet · ${sheet.matchTeam} deciding`;
+      offerCell.append(badge);
+    } else if (offers.length) {
       const badge = document.createElement("span");
       badge.className = "fa-offer-count";
       badge.textContent = `${offers.length} open`;
@@ -96,7 +113,10 @@ function renderFreeAgents() {
     sign.dataset.action = "sign";
     sign.textContent = "Make offer";
     sign.setAttribute("aria-label", `Make an offer to ${p.name}`);
-    sign.disabled = !canSave;
+    const myTeam = siteMe().isCommissioner ? "" : String(siteMe().teamId || "").toUpperCase();
+    const blocked = restrictedOfferError(officeData, p, myTeam || p.restricted?.teamId);
+    sign.disabled = !canSave || Boolean(blocked);
+    if (blocked) sign.title = blocked;
     action.append(sign);
     return tr;
   }), ...(typeof psMarketRow === "function" ? shownPs.map(psMarketRow) : []));
@@ -158,6 +178,9 @@ faRows.addEventListener("click", (event) => {
   applyContractType(signForm, officeData, player, faEditor);
   const home = new URLSearchParams(location.search).get("team");
   if (nflTeams.some(({ id }) => id === home)) signForm.elements.team.value = home;
+  if (player.restricted) faStatus.textContent = player.restricted.kind === "erfa"
+    ? `${player.name} is an exclusive-rights free agent: only the ${teamName(player.restricted.teamId)} can make him an offer. If he doesn't sign one, he plays ${player.restricted.year} on his tender (${formatCurrency(player.restricted.amount)}).`
+    : `${player.name} is a restricted free agent (${restrictedLabel(player.restricted)}, ${formatCurrency(player.restricted.amount)}). If the commissioner accepts another team's offer, it's an offer sheet: the ${player.restricted.teamId} can match it, or let him go and get ${rfaCompensationText(player)} from that team.`;
   signPanel.hidden = false;
   signPanel.scrollIntoView({ behavior: "smooth", block: "center" });
   signForm.elements.team.focus({ preventScroll: true });
@@ -184,6 +207,7 @@ signForm.addEventListener("submit", (event) => {
   if (terms.error) { faStatus.textContent = terms.error; return; }
   const teamId = signForm.elements.team.value;
   const result = submitFaOffer(officeData, player, teamId, terms);
+  if (result.error) { faStatus.textContent = result.error; return; }
   if (!save(`${result.replaced ? "Updated offer" : "Offer"} sent: the ${teamName(teamId)} offered ${player.name} ${faOfferTerms(result.offer)}. It's waiting for the commissioner.`)) {
     undoFaOffer(officeData, result);
     return;
@@ -213,7 +237,7 @@ function offerCard(offer, { withdraw = false } = {}) {
   team.title = teamName(offer.teamId);
   const status = document.createElement("span");
   status.className = "fa-offer-status";
-  status.textContent = { pending: "Waiting", accepted: "Accepted", declined: "Declined", withdrawn: "Withdrawn" }[offer.status];
+  status.textContent = ({ pending: "Waiting", accepted: "Accepted", declined: "Declined", withdrawn: "Withdrawn", matching: `Offer sheet · ${offer.matchTeam} deciding`, matched: "Matched" })[offer.status];
   head.append(who, team, status);
   const terms = document.createElement("p");
   terms.className = "fa-offer-terms";

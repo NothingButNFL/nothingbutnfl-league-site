@@ -10,10 +10,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=0caeae3d">
-    <link rel="stylesheet" href="theme-light.css?v=00f501f9">
+    <link rel="stylesheet" href="styles.css?v=739a5dec">
+    <link rel="stylesheet" href="theme-light.css?v=a1fa56ce">
     <link rel="stylesheet" href="theme-gray.css?v=b9117e04">
-    <link rel="stylesheet" href="theme-espn.css?v=ae366a0e">
+    <link rel="stylesheet" href="theme-espn.css?v=39bd8d9d">
     <link rel="stylesheet" href="theme-team.css?v=34d0efb1">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
@@ -42,7 +42,7 @@
     </script>
     <script src="teams.js?v=2aa2d9c1" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=7a6b0214" defer></script>
+    <script src="league-core.js?v=5604575b" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
     <script src="front-office.js?v=95af384e" defer></script>
@@ -52,10 +52,10 @@
     <script src="depth-chart.js?v=36c2af8c" defer></script>
     <script src="multi-year.js?v=3438b053" defer></script>
     <script src="contract-editor.js?v=49788d2e" defer></script>
-    <script src="team-fa.js?v=4270513d" defer></script>
+    <script src="team-fa.js?v=27e5a91c" defer></script>
     <script src="restructure.js?v=6f6c0d49" defer></script>
     <script src="ratings.js?v=04f81a04" defer></script>
-    <script src="team-tenders.js?v=b36cb77d" defer></script>
+    <script src="team-tenders.js?v=b6169ce8" defer></script>
     <script src="extend.js?v=0317b099" defer></script>
     <script src="stat-totals.js?v=c7a627be" defer></script>
     <script src="career-core.js?v=c46fd854" defer></script>
@@ -399,13 +399,18 @@
               <div><span class="panel-index">OFFSEASON</span><h3>Expiring contracts</h3></div>
               <p id="expiring-intro">Players whose contracts end after this season. Tender your exclusive-rights (ERFA) and restricted (RFA) free agents before the commissioner starts the new league year; anyone you don't tender or re-sign becomes a free agent then.</p>
             </div>
+            <section class="rfa-team-box" id="rfa-team-box" aria-labelledby="rfa-team-title" hidden>
+              <h4 class="team-fa-pending-title" id="rfa-team-title">Your restricted free agents</h4>
+              <p class="ext-returned-intro">You tendered these players. They're in the free agent pool: ERFAs can only sign with you; other teams can send RFAs offer sheets, which you can match. Anyone unsigned when restricted free agency ends plays next season on his tender. To give him a longer deal, make him an offer on Free Agents.</p>
+              <div class="rfa-admin-list" id="rfa-team-list"></div>
+            </section>
             <div class="management-table-wrap">
               <table class="management-table expiring-table">
                 <thead><tr><th>Player</th><th>Pos</th><th>Accrued seasons</th><th>Status</th><th>Next season</th><th></th></tr></thead>
                 <tbody id="expiring-rows"></tbody>
               </table>
             </div>
-            <p class="workspace-footnote">ERFA: fewer than 3 accrued seasons; the tender is a 1-year deal at next season's minimum for him. RFA: exactly 3; the tender is a 1-year deal at the level's amount (set by the commissioner). 4 or more: unrestricted, so use Extensions to keep him. Accrued seasons = his years of experience this season + 1.</p>
+            <p class="workspace-footnote">ERFA: fewer than 3 accrued seasons; the tender is a 1-year deal at next season's minimum for him, and only you can sign him. RFA: exactly 3; the tender is a 1-year deal at the level's amount (set by the commissioner). Other teams can send him an offer sheet: match it to keep him, or let him go for their pick (1st-round tender: a 1st; 2nd-round: a 2nd; original-round: the round he was drafted in, nothing if undrafted). 4 or more: unrestricted, so use Extensions to keep him. Accrued seasons = his years of experience this season + 1.</p>
           </div>
 
           <div class="management-panel extend-panel" id="extend-panel" role="tabpanel" aria-labelledby="season-tab-extend" hidden>

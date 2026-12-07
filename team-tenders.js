@@ -10,8 +10,66 @@ function expEl(tag, className, text) {
 }
 const expStatusText = { erfa: "Exclusive rights (ERFA)", rfa: "Restricted (RFA)", ufa: "Unrestricted (UFA)" };
 
+// Restricted free agents this team tendered (in the free agent pool since the league year started).
+function renderRestrictedBox() {
+  const box = document.querySelector("#rfa-team-box");
+  if (!box) return;
+  const list = restrictedFreeAgents(officeData, activeTeamId).sort((a, b) => a.name.localeCompare(b.name));
+  box.hidden = !list.length;
+  const editable = siteMayEditPage();
+  document.querySelector("#rfa-team-list").replaceChildren(...list.map((p) => {
+    const r = p.restricted, sheet = matchingOfferFor(officeData, p.id);
+    const row = expEl("article", `rfa-row${sheet ? " has-sheet" : ""}`);
+    row.dataset.playerId = p.id;
+    const body = expEl("div", "rfa-row-body");
+    const link = expEl("a", "player-name-link", p.name);
+    link.href = profileUrl(p.id);
+    const offers = pendingFaOffers(officeData).filter((o) => o.playerId === p.id && o.teamId !== activeTeamId).length;
+    body.append(link, expEl("span", "fao-group-meta", p.position || ""), expEl("span", `fa-restricted is-${r.kind}`, restrictedLabel(r)), expEl("span", "rfa-amount", `Tender ${formatCurrency(r.amount)}`),
+      expEl("p", "fa-offer-meta", sheet ? `${teamName(sheet.teamId)} offer sheet: ${faOfferTerms(sheet)}. Match it to keep him on these terms, or let him go and get ${rfaCompensationText(p)}.`
+        : r.kind === "rfa" ? (offers ? `Other teams have ${offers} open offer${offers === 1 ? "" : "s"} for him with the commissioner.` : "No offer sheets.") : "Only you can sign him."));
+    row.append(body);
+    if (editable) {
+      const actions = expEl("div", "fao-actions");
+      const btn = (label, action, cls) => { const b = expEl("button", cls, label); b.type = "button"; b.dataset.rfaAction = action; return b; };
+      if (sheet) actions.append(btn("Match", "match", "button button-lime"), btn("Don't match", "nomatch", "workspace-button"));
+      else actions.append(btn("Withdraw tender", "release", "workspace-button"));
+      row.append(actions);
+    }
+    return row;
+  }));
+}
+
+document.querySelector("#rfa-team-list")?.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-rfa-action]");
+  if (!button || !siteMayEditPage()) return;
+  const p = restrictedFreeAgents(officeData, activeTeamId).find((x) => x.id === button.closest("[data-player-id]").dataset.playerId);
+  if (!p) return;
+  const action = button.dataset.rfaAction;
+  if (action === "release") {
+    const ok = await confirmAction(`Withdraw ${p.name}'s tender? He becomes an unrestricted free agent and any team can sign him.`, { confirmLabel: "Withdraw tender", danger: true });
+    if (!ok) return;
+    const result = releaseRestrictedRights(officeData, p.id, activeTeamId);
+    if (result.error) { workspaceStatus.textContent = result.error; return; }
+    saveOfficeData(`${p.name}'s tender was withdrawn. He's an unrestricted free agent now.`);
+  } else {
+    const sheet = matchingOfferFor(officeData, p.id);
+    if (!sheet) return;
+    const match = action === "match";
+    const ok = await confirmAction(match ? `Match the ${teamName(sheet.teamId)} offer sheet? ${p.name} signs with you: ${faOfferTerms(sheet)}.`
+      : `Let ${p.name} go? He signs with the ${teamName(sheet.teamId)} (${faOfferTerms(sheet)}) and you get ${rfaCompensationText(p)}.`, { confirmLabel: match ? "Match" : "Let him go", danger: !match });
+    if (!ok) return;
+    const result = resolveOfferSheet(officeData, sheet.id, match);
+    if (result.error) { workspaceStatus.textContent = result.error; return; }
+    saveOfficeData(match ? `You matched: ${p.name} is on your salary sheet (${faOfferTerms(sheet)}).` : `${p.name} signed with the ${teamName(result.teamId)}; ${result.pickNote}.`);
+  }
+  renderFrontOffice();
+  renderExpiring();
+});
+
 function renderExpiring() {
   if (!expRows) return;
+  renderRestrictedBox();
   const year = closingLeagueYear(officeData), next = year + 1;
   const started = isLeagueYearStarted(officeData, next);
   const ready = leagueYearReady(officeData);
@@ -19,7 +77,7 @@ function renderExpiring() {
   document.querySelector("#expiring-intro").textContent = !ready
     ? `The ${year} league year starts March 1, ${year}. You can tender players whose contracts end after ${year} from then until the commissioner starts the ${next} league year.`
     : started
-    ? `The ${next} league year has started: tendered players are on the ${next} sheet and the rest went to free agency.`
+    ? `The ${next} league year has started: everyone whose contract ended is in the free agent pool, with your tendered players as restricted free agents (above).`
     : `Players whose contracts end after ${year}. Tender your exclusive-rights (ERFA) and restricted (RFA) free agents before the commissioner starts the ${next} league year; anyone you don't tender or re-sign becomes a free agent then.`;
   const list = expiringContracts(officeData, year, activeTeamId).sort((a, b) => a.player.name.localeCompare(b.player.name));
   if (!list.length) {
@@ -97,7 +155,7 @@ expRows?.addEventListener("click", (event) => {
   const result = submitTender(officeData, activeTeamId, player, level);
   if (result.error) { workspaceStatus.textContent = result.error; return; }
   const t = result.tender;
-  saveOfficeData(`${player.name}: ${tenderLabel(t)} for ${t.year}, 1 year at ${formatCurrency(t.amount)}. It takes effect when the commissioner starts the ${t.year} league year.`);
+  saveOfficeData(`${player.name}: ${tenderLabel(t)} for ${t.year}, 1 year at ${formatCurrency(t.amount)}. When the commissioner starts the ${t.year} league year he becomes a restricted free agent (${t.kind === "erfa" ? "only you can sign him" : "you can match any offer sheet"}).`);
   renderExpiring();
 });
 

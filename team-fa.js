@@ -62,7 +62,7 @@ function teamFaOfferCard(offer) {
   who.append(link);
   const status = document.createElement("span");
   status.className = "fa-offer-status";
-  status.textContent = { pending: "Waiting", accepted: "Accepted", declined: "Declined", withdrawn: "Withdrawn" }[offer.status];
+  status.textContent = ({ pending: "Waiting", accepted: "Accepted", declined: "Declined", withdrawn: "Withdrawn", matching: `Offer sheet · ${offer.matchTeam} deciding`, matched: "Matched" })[offer.status];
   head.append(who, status);
   const terms = document.createElement("p");
   terms.className = "fa-offer-terms";
@@ -115,7 +115,14 @@ function renderTeamFreeAgents() {
     const age = playerAge(p);
     tr.insertCell().textContent = age === null ? "—" : String(age);
     tr.insertCell().textContent = p.experience == null ? "—" : String(p.experience);
-    tr.insertCell().textContent = p.faType || "—";
+    const typeCell = tr.insertCell();
+    typeCell.textContent = p.faType || (p.restricted ? "" : "—");
+    if (p.restricted) {
+      const badge = document.createElement("span");
+      badge.className = `fa-restricted is-${p.restricted.kind}`;
+      badge.textContent = restrictedLabel(p.restricted);
+      typeCell.append(badge);
+    }
     tr.insertCell().textContent = teamFaLastContract(p);
     const offerCell = tr.insertCell();
     const offer = mine.get(p.id);
@@ -133,7 +140,9 @@ function renderTeamFreeAgents() {
     button.dataset.action = "offer";
     button.textContent = offer ? "Change offer" : "Make offer";
     button.setAttribute("aria-label", `${offer ? "Change the offer to" : "Make an offer to"} ${p.name}`);
-    button.disabled = !storageIsAvailable;
+    const blocked = restrictedOfferError(officeData, p, activeTeamId);
+    button.disabled = !storageIsAvailable || Boolean(blocked);
+    if (blocked) button.title = blocked;
     action.append(button);
     return tr;
   }));
@@ -198,6 +207,8 @@ teamFaRows.addEventListener("click", (event) => {
   document.querySelector("#team-fa-form-note").textContent = existing
     ? `The ${teamName(activeTeamId)} already have an open offer (${faOfferTerms(existing)}). Sending this replaces it.`
     : `This offer is sent from the ${teamName(activeTeamId)}.`;
+  if (player.restricted && player.restricted.teamId !== activeTeamId) document.querySelector("#team-fa-form-note").textContent +=
+    ` ${player.name} is a restricted free agent: if the commissioner accepts this, it's an offer sheet the ${teamName(player.restricted.teamId)} can match. If they don't, you send them ${rfaCompensationText(player)}.`;
   teamFaForm.reset();
   teamFaEditor.reset(player);
   if (existing) {
@@ -223,6 +234,7 @@ teamFaForm.addEventListener("submit", (event) => {
   const terms = readOfferForm(teamFaForm, officeData, player, teamFaEditor);
   if (terms.error) { workspaceStatus.textContent = terms.error; return; }
   const result = submitFaOffer(officeData, player, activeTeamId, terms);
+  if (result.error) { workspaceStatus.textContent = result.error; return; }
   saveOfficeData(`${result.replaced ? "Updated offer" : "Offer"} sent to the commissioner: ${player.name}, ${faOfferTerms(result.offer)}.`);
   if (!storageIsAvailable) { undoFaOffer(officeData, result); return; }
   refreshNavNotifications();

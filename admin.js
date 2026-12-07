@@ -530,10 +530,11 @@ function renderNewYear(data) {
   else if (!plan.ready) items.push(el("p", "", `Standings and Season Stats are on ${plan.year}. Starting ${plan.next} opens once the ${plan.year} league year begins on March 1, ${plan.year}; teams can tender for ${plan.next} from then too.`));
   else if (plan.started) items.push(el("p", "", `Done. Standings and Season Stats are on ${plan.next}; ${plan.year} is in the record book and history pages.`));
   else {
-    if (currentLeagueYear() < plan.next) items.push(el("p", "ny-warn", `Heads up: the site's calendar still says the ${plan.year} league year until March 1, so salary sheets keep opening on ${plan.year} until then. Tendered players and the ${plan.next} standings are ready either way.`));
+    if (currentLeagueYear() < plan.next) items.push(el("p", "ny-warn", `Heads up: the site's calendar still says the ${plan.year} league year until March 1, so salary sheets keep opening on ${plan.year} until then. Free agent signings after you start go on the ${plan.next} sheet either way.`));
     const list = el("ul", "ny-list");
     const li = (text) => list.append(el("li", "", text));
-    li(`${plan.expiring.length} contract${plan.expiring.length === 1 ? "" : "s"} end after ${plan.year}: ${plan.tendered.length} tendered (they get a 1-year ${plan.next} deal), ${plan.toFreeAgency.length} go to free agency.`);
+    li(`${plan.expiring.length} contract${plan.expiring.length === 1 ? "" : "s"} end after ${plan.year}. All of them go into the free agent pool: ${plan.tendered.length} as restricted free agents (tendered; ERFAs can only sign with their team, RFAs can get offer sheets their team can match) and ${plan.toFreeAgency.length} as unrestricted free agents.`);
+    li("Restricted free agency runs on Admin › Free Agent Offers: offer sheets, matches, and a button to sign everyone left to his tender.");
     li(plan.archiveStandings ? `${plan.year} standings saved as team records; Season Stats saved to the record book (Career Stats).` : `Season Stats saved to the record book (Career Stats). The standings aren't for ${plan.year}, so team records aren't copied.`);
     li(`Standings and Season Stats start fresh for ${plan.next}; the playoff seeds, current week and league phase go back to automatic. ${plan.year} box scores stay on file for the game log and record book.`);
     li("Trades and extensions switches stay as they are.");
@@ -567,7 +568,7 @@ for (const [level, input] of Object.entries(nyInputs)) {
 nyStart.addEventListener("click", async () => {
   if (!safeToSave) return;
   const plan = leagueYearPlan(officeData);
-  const ok = await confirmAction(`Start the ${plan.next} league year? ${plan.tendered.length} tendered player${plan.tendered.length === 1 ? "" : "s"} get ${plan.next} deals and ${plan.toFreeAgency.length} go to free agency; standings and Season Stats start fresh. This can't be undone from here (an earlier save can be restored).`, { confirmLabel: `Start ${plan.next}`, danger: true });
+  const ok = await confirmAction(`Start the ${plan.next} league year? ${plan.tendered.length} tendered player${plan.tendered.length === 1 ? "" : "s"} become restricted free agents and ${plan.toFreeAgency.length} become unrestricted free agents; standings and Season Stats start fresh. This can't be undone from here (an earlier save can be restored).`, { confirmLabel: `Start ${plan.next}`, danger: true });
   if (!ok) return;
   const updated = structuredClone(officeData);
   let tables = null;
@@ -582,7 +583,7 @@ nyStart.addEventListener("click", async () => {
   } catch { tables = null; }
   const result = startNextLeagueYear(updated, { tables });
   if (result.error) { adminStatus.textContent = result.error; return; }
-  if (saveMinimums(updated, `The ${result.next} league year has started: ${result.tendered.length} tendered player${result.tendered.length === 1 ? "" : "s"} kept, ${result.freeAgents.length} now free agents${result.archived.length ? `; saved ${result.archived.join(", ")}` : ""}.`)) {
+  if (saveMinimums(updated, `The ${result.next} league year has started: ${result.tendered.length} restricted and ${result.freeAgents.length} unrestricted free agents${result.archived.length ? `; saved ${result.archived.join(", ")}` : ""}.`)) {
     renderNewYear(officeData);
     renderSwitches(officeData);
     renderPsSalaries(officeData);
