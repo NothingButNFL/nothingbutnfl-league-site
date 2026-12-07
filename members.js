@@ -8,7 +8,7 @@ const memFilterRole = document.querySelector("#mem-filter-role");
 const memForm = document.querySelector("#mem-add-form");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {

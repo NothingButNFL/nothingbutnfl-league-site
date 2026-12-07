@@ -135,7 +135,13 @@ function saveOfficeData(statusMessage) {
   if (storageIsAvailable) {
     try {
       officeData.selectedTeam = activeTeamId;
-      writeStoredOffice(officeData);
+      if (writeStoredOffice(officeData) === false) {
+        // Not this person's team (nfl.nbn.today): put the page back to what's saved.
+        try { officeData = loadStoredOfficeData(JSON.parse(localStorage.getItem(officeStorageKey))); } catch { /* keep what's shown */ }
+        renderFrontOffice();
+        workspaceStatus.textContent = "You can only make changes on your own team's page. Nothing was saved.";
+        return;
+      }
     } catch (error) {
       storageIsAvailable = false;
       storageNotice.textContent = `Could not save this data in browser storage: ${error.message}. Changes are only in memory until you export a backup.`;
@@ -239,6 +245,7 @@ function tradeBadge() {
 }
 
 function openTeamTab(id) {
+  if (!siteMayEditPage() && teamActionIds.includes(id) && id !== "ratings") id = "salary";
   activeTab = ["draft-picks", "player-hub", "depth-chart", "multi-year", ...teamActionIds].includes(id) ? id : "salary";
   if (activeTab === "salary" && id !== "salary") activeSeason = Number(id);
   renderFrontOffice();
@@ -363,6 +370,7 @@ function renderSeasonTabs() {
   menu.setAttribute("aria-label", "Team actions");
   menu.hidden = true;
   for (const { id, label } of teamActionItems) {
+    if (!siteMayEditPage() && id !== "ratings") continue; // view only: no trading, signing or contract actions
     const item = document.createElement("button");
     item.type = "button";
     item.id = `season-tab-${id}`; // the action panels are labelled by these
@@ -1680,6 +1688,7 @@ function importDeadCapPaste() {
 }
 
 function renderFrontOffice() {
+  document.body.classList.toggle("site-view-only", !siteMayEditPage());
   renderSeasonTabs();
   renderSalaryRows();
   renderDeadCapRows();
@@ -1896,7 +1905,7 @@ try {
   if (savedData) {
     officeData = loadStoredOfficeData(JSON.parse(savedData));
     officeData.selectedTeam = activeTeamId;
-    localStorage.setItem(officeStorageKey, JSON.stringify(officeData));
+    if (siteMayEditPage() && !siteHosted()) localStorage.setItem(officeStorageKey, JSON.stringify(officeData)); // shared league: don't save just for opening a page
   }
 } catch (error) {
   storageIsAvailable = false;
@@ -2443,3 +2452,21 @@ setInterval(() => {
 window.addEventListener("hashchange", () => {
   if (location.hash === "#depth-chart" && activeTab !== "depth-chart") { activeTab = "depth-chart"; renderFrontOffice(); }
 });
+
+// ---- View only (nfl.nbn.today: someone else's team page) ----
+// Every edit control on the sheet is switched off; tabs, the season picker, search boxes and filters keep working.
+(() => {
+  const main = document.querySelector("main") || document.body;
+  const safe = (el) => el.matches(".tab-button, .season-picker, .hub-view-btn, .salary-expand, .team-actions-trigger, [data-view-safe], [type=search]") ||
+    /search|filter|sort|season-picker|pos$/i.test(el.id || "") || el.closest("nav, header, .season-tabs, .site-header");
+  const apply = () => {
+    if (!document.body.classList.contains("site-view-only")) return;
+    main.querySelectorAll("input, select, textarea, button").forEach((el) => {
+      if (safe(el) || el.disabled) return;
+      el.disabled = true;
+      el.dataset.siteLocked = "true";
+    });
+  };
+  new MutationObserver(apply).observe(main, { childList: true, subtree: true });
+  apply();
+})();

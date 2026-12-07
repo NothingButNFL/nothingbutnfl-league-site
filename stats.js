@@ -13,7 +13,7 @@ const statsEditToggle = document.querySelector("#stats-edit");
 const statsSeasonInput = document.querySelector("#stats-season-input");
 
 let officeData = emptyOfficeData();
-let statsCanSave = true;
+let statsCanSave = siteMayEditPage();
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch {

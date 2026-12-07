@@ -1201,3 +1201,4 @@ html[data-theme="espn"] .pb-team + .pb-team { border-top-color: rgba(18, 18, 19,
 html[data-theme="espn"] .pb-team.is-winner .pb-name b, html[data-theme="espn"] .pb-team.is-winner .pb-score { color: #121213; }
 html[data-theme="espn"] .trade-condition input { border-top-color: #c8cacd; border-right-color: #c8cacd; border-bottom-color: #c8cacd; border-left-color: #c8cacd; background-color: #edeef0; color: #121213; }
 html[data-theme="espn"] .trade-condition input::placeholder { color: rgba(18, 18, 19, 0.630); }
+html[data-theme="espn"] .site-blocked-note { color: #121213; box-shadow: rgba(0, 0, 0, 0.113) 0px 10px 30px; }

@@ -31,7 +31,7 @@ function parseAdminCurrency(input) {
 }
 
 let officeData = emptyOfficeData();
-let safeToSave = true;
+let safeToSave = siteMayEditPage(); // commissioners only on nfl.nbn.today
 let storageAvailable = true;
 try {
   const saved = localStorage.getItem(officeStorageKey);

@@ -10,7 +10,7 @@ const drStatus = document.querySelector("#dr-status");
 let drRound = 0; // 0 = all rounds
 
 let drData = emptyOfficeData();
-let drCanSave = true;
+let drCanSave = siteMayEditPage();
 try { drData = readStoredOffice() || emptyOfficeData(); } catch { drCanSave = false; }
 
 const drNfl = typeof nflDraftHistory === "object" ? nflDraftHistory : {};

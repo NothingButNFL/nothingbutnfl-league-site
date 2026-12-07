@@ -6,7 +6,7 @@ const statusEl = document.querySelector("#player-status");
 const bioForm = document.querySelector("#player-bio");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch {

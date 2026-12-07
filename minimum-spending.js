@@ -3,7 +3,7 @@
 // seasons up to the current league year, worked out live from the sheets. Below 76.5% is short, with the Section 4
 // penalty. Also each team's dead cap, which doesn't count. Uses league-core.js and teams.js.
 let officeData = emptyOfficeData();
-let msfCanSave = true;
+let msfCanSave = siteMayEditPage();
 try { officeData = readStoredOffice() || emptyOfficeData(); } catch { msfCanSave = false; }
 
 const msfEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };

@@ -8,7 +8,7 @@ const glTeam = document.querySelector("#gl-team");
 const glForm = document.querySelector("#gl-form");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {

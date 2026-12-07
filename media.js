@@ -12,7 +12,7 @@ const imagePreview = document.querySelector("#media-image-preview");
 const imageClear = document.querySelector("#media-image-clear");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {

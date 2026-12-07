@@ -9,7 +9,7 @@ const tbFilterPos = document.querySelector("#tb-filter-pos");
 const tbFilterTeam = document.querySelector("#tb-filter-team");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {
@@ -39,6 +39,7 @@ function sheetPlayer(entry) {
 function fillTeamSelects() {
   const keep = tbFilterTeam.value;
   tbForm.elements.team.replaceChildren(new Option("Choose a team", ""), ...nflTeams.map(({ id, name }) => new Option(`${name} (${id})`, id)));
+  siteLimitTeamSelect(tbForm.elements.team); // GMs post their own players only
   tbFilterTeam.replaceChildren(new Option("All teams", ""), ...nflTeams.map(({ id, name }) => new Option(`${name} (${id})`, id)));
   tbFilterTeam.value = keep;
 }

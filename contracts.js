@@ -18,7 +18,7 @@ const blankExp = (row) => row.experience === null || row.experience === undefine
 const addForm = document.querySelector("#contracts-add-form");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 let sortState = { key: "aav", direction: -1 }; // highest AAV first; players without an AAV go last
 
 try {

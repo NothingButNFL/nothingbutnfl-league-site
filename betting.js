@@ -2,7 +2,7 @@
 // that settle from the box scores, pick'em, and leaderboards. Bettors are the Members (officeData.members); the person
 // betting is picked at the top and remembered in this browser. Uses league-core.js and teams.js.
 let officeData = emptyOfficeData();
-let betCanSave = true;
+let betCanSave = siteMayEditPage();
 try { officeData = readStoredOffice() || emptyOfficeData(); } catch { betCanSave = false; }
 
 const betMemberKey = "nbf-bet-member";

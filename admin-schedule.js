@@ -15,7 +15,7 @@ const siKindName = (pre = siPreMode()) => (pre ? "preseason schedule" : "regular
 const sameKind = (g, pre) => isPreseasonScheduled(g) === pre;
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {

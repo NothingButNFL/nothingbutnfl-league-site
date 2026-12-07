@@ -13,7 +13,7 @@ const filterYear = document.querySelector("#txn-filter-year");
 const addForm = document.querySelector("#txn-add-form");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
   // Save once so trades approved before the log existed stay in it.

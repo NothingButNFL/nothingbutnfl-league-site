@@ -8,7 +8,7 @@ const awardsSeasonSelect = document.querySelector("#awards-season");
 const awardsForm = document.querySelector("#awards-form");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {

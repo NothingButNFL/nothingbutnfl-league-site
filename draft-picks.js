@@ -16,7 +16,7 @@ const addForm = document.querySelector("#picks-add-form");
 const deleteYearButton = document.querySelector("#picks-delete-year");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {

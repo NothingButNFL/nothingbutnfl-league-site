@@ -7,7 +7,7 @@
 const dkYear = currentLeagueYear();
 const dkStatus = document.querySelector("#dk-status");
 let dkData = emptyOfficeData();
-let dkCanSave = true;
+let dkCanSave = siteMayEditPage();
 try { dkData = readStoredOffice() || emptyOfficeData(); } catch { dkCanSave = false; }
 let dkRound = 0; // board tab: 0 = the round on the clock
 

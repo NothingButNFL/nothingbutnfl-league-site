@@ -11,7 +11,7 @@ const injFilterStatus = document.querySelector("#inj-filter-status");
 const injForm = document.querySelector("#inj-add-form");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {

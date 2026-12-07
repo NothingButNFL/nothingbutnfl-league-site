@@ -7,7 +7,7 @@ const suState = document.querySelector("#su-filter-state");
 const suTeam = document.querySelector("#su-filter-team");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {

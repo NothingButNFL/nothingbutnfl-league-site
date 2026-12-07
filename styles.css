@@ -4274,3 +4274,14 @@ tr.is-conditional-return td { opacity: .85; font-style: italic; }
 .has-cash-paid { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 /* Offer sheets: guaranteed salary lowered to the year's base salary */
 input.is-capped { outline: 2px solid #ffb84d; outline-offset: -2px; }
+
+/* ---- nfl.nbn.today sign-in: view only, shared-league note ---- */
+.site-blocked-note { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 9999; max-width: min(520px, calc(100vw - 32px)); padding: 11px 16px; border-radius: 6px; background: #3b0d12; color: #fff; border: 1px solid #ff7a7a; box-shadow: 0 10px 30px rgba(0,0,0,.45); font-size: 14px; font-weight: 600; }
+.site-blocked-note[hidden] { display: none; }
+body.site-view-only #roster-edit-toggle, body.site-view-only #roster-editor, body.site-view-only .row-transaction, body.site-view-only [data-site-locked="true"].button-lime { display: none !important; }
+body.site-view-only [data-site-locked="true"] { cursor: not-allowed; }
+.sidebar-local-note.is-shared i { background: #4fa3ff; box-shadow: 0 0 0 3px rgba(79,163,255,.18); }
+.sidebar-local-note.is-view-only i { background: #ffb84d; box-shadow: 0 0 0 3px rgba(255,184,77,.18); }
+.site-view-only-banner { margin: 0 0 16px; padding: 10px 14px; border-radius: 6px; border: 1px solid rgba(255,184,77,.55); background: rgba(255,184,77,.08); font-size: 14px; }
+html.site-cannot-edit .standings-edit-toggle, html.site-cannot-edit .standings-editor { display: none !important; }
+html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-site-locked="true"].button-lime { display: none !important; }

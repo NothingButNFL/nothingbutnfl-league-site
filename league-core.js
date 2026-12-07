@@ -809,6 +809,8 @@ function readStoredOffice() {
 }
 
 function writeStoredOffice(data) {
+  // On nfl.nbn.today, people who can't edit this page (see siteMayEditPage in teams.js) don't save at all.
+  if (typeof siteMayEditPage === "function" && !siteMayEditPage()) { globalThis.siteNoteBlocked?.(); return false; }
   try { syncGameArchive(data); } catch { /* the archive copy is a convenience; never block a save */ }
   localStorage.setItem(officeStorageKey, JSON.stringify(data));
   globalThis.refreshNavNotifications?.();

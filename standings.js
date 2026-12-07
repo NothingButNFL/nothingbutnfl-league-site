@@ -8,7 +8,7 @@ const editToggle = document.querySelector("#standings-edit");
 const seasonInput = document.querySelector("#standings-season-input");
 
 let officeData = emptyOfficeData();
-let standingsCanSave = true;
+let standingsCanSave = siteMayEditPage();
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch {

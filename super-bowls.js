@@ -6,7 +6,7 @@ const sbForm = document.querySelector("#sb-form");
 const sbBoxScore = document.querySelector("#sb-boxscore");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {

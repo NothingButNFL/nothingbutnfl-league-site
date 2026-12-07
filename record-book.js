@@ -8,7 +8,7 @@
 // Uses league-core.js, stat-totals.js and career-core.js.
 (function recordBook() {
   let data = emptyOfficeData();
-  let canSave = true;
+  let canSave = siteMayEditPage();
   try { data = readStoredOffice() || emptyOfficeData(); } catch { canSave = false; /* empty book */ }
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const TOP = 5;

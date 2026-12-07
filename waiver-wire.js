@@ -6,7 +6,7 @@ const wwNotice = document.querySelector("#ww-notice");
 const wwOpen = document.querySelector("#ww-open");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {
@@ -123,6 +123,7 @@ function wwCard(entry, order) {
   select.setAttribute("aria-label", `Team claiming ${entry.playerName}`);
   select.append(new Option("Choose your team", ""), ...order.filter((id) => id !== entry.fromTeam && !entry.claims.some((c) => c.teamId === id))
     .map((id) => new Option(`#${order.indexOf(id) + 1} · ${teamName(id)}`, id)));
+  siteLimitTeamSelect(select); // GMs claim for their own team only
   const claim = wwEl("button", "button button-lime", "Put in claim");
   claim.type = "button";
   claim.dataset.action = "claim";

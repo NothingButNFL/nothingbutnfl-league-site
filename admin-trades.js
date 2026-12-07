@@ -6,7 +6,7 @@ const adminStorageNotice = document.querySelector("#admin-storage-notice");
 const adminStatus = document.querySelector("#admin-status");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {

@@ -10,7 +10,7 @@ const signPanel = document.querySelector("#fa-sign-panel");
 const signForm = document.querySelector("#fa-sign-form");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {
@@ -172,6 +172,7 @@ signForm.elements.contractType.addEventListener("change", () => {
 document.querySelector("#fa-sign-cancel").addEventListener("click", () => { signPanel.hidden = true; signingId = null; });
 
 signForm.elements.team.append(new Option("Choose a team", ""), ...nflTeams.map(({ id, name }) => new Option(`${name} (${id})`, id)));
+siteLimitTeamSelect(signForm.elements.team); // GMs sign for their own team only
 
 signForm.addEventListener("submit", (event) => {
   event.preventDefault();

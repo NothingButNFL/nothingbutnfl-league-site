@@ -34,6 +34,76 @@ const nflTeams = [
   { id: "WAS", name: "Washington Commanders", logo: "wsh" }
 ];
 
+// ---- Who's signed in, and what they may change (nfl.nbn.today) ----
+// On nfl.nbn.today the host sets window.nbnfl: { name, access: "commissioner" | "member" | "viewer", canEdit,
+// isCommissioner, member, teamId, role, signInUrl }. Anywhere else (a local copy, GitHub Pages, Claude) there's no
+// sign-in, so everyone has full access.
+// Who may save on each page:
+//   commissioners — everything;
+//   GMs ("member") — their own team's page (team.html?team=XXX) and the member pages (free agency, waivers, trade block,
+//     draft room, betting, media, home page); their own team only in "which team" pickers;
+//   viewers — nothing.
+// Admin pages and league-wide pages (stats, standings, schedule, awards, records…) are commissioner-only.
+const siteLocalMe = { name: null, access: "commissioner", isCommissioner: true, canEdit: true, teamId: null, role: null, local: true };
+const siteMe = () => window.nbnfl || siteLocalMe;
+const siteHosted = () => Boolean(window.nbnfl);
+const siteIsCommissioner = () => Boolean(siteMe().isCommissioner);
+const siteCanManageTeam = (teamId) => siteIsCommissioner() ||
+  (siteMe().access === "member" && siteMe().canEdit !== false && Boolean(teamId) && String(siteMe().teamId || "").toUpperCase() === String(teamId).toUpperCase());
+const sitePage = (location.pathname.split("/").pop() || "index.html").toLowerCase();
+const siteAdminPages = new Set(["admin.html", "admin-trades.html", "admin-fa-offers.html", "admin-restructures.html", "admin-extensions.html",
+  "admin-schedule.html", "admin-headshots.html", "injury-reviews.html", "draft-picks.html", "stream-updates.html", "upgrade-updates.html", "members.html"]);
+const siteCommissionerPages = new Set([...siteAdminPages, "stats.html", "standings.html", "schedule.html", "awards.html", "record-book.html",
+  "game-log.html", "boxscore.html", "transactions.html", "injuries.html", "contracts.html", "career-stats.html", "drafts.html", "retired.html",
+  "super-bowls.html", "minimum-spending.html", "player.html", "cap-summary.html", "roster-breakdown.html", "draft.html"]);
+const siteTeamOnPage = () => {
+  try { if (typeof activeTeamId !== "undefined" && activeTeamId) return activeTeamId; } catch { /* not the team page */ }
+  return new URLSearchParams(location.search).get("team")?.toUpperCase() || null;
+};
+function siteMayEditPage() {
+  const me = siteMe();
+  if (me.canEdit === false) return false;
+  if (me.isCommissioner) return true;
+  if (siteCommissionerPages.has(sitePage)) return false;
+  if (sitePage === "team.html") return siteCanManageTeam(siteTeamOnPage());
+  return me.access === "member";
+}
+// Members only get their own team in "which team" pickers (claims, signings, trade block posts).
+function siteLimitTeamSelect(select) {
+  if (!select || siteIsCommissioner()) return;
+  const mine = String(siteMe().teamId || "").toUpperCase();
+  for (const option of [...select.options]) if (option.value && option.value !== mine) option.remove();
+  if ([...select.options].some((o) => o.value === mine)) select.value = mine;
+}
+// A short note when a change couldn't be saved because this person can't edit here.
+let siteBlockedNoteTimer = null;
+function siteNoteBlocked() {
+  let note = document.querySelector("#site-blocked-note");
+  if (!note) {
+    note = document.createElement("div");
+    note.id = "site-blocked-note";
+    note.className = "site-blocked-note";
+    note.setAttribute("role", "status");
+    document.body.append(note);
+  }
+  const me = siteMe();
+  note.textContent = me.access === "viewer" || me.canEdit === false
+    ? `View only: ${me.name ? "your account" : "you're signed out, so"} can't make changes. Nothing was saved.`
+    : sitePage === "team.html" ? "You can only make changes on your own team's page. Nothing was saved." : "Only the commissioner can change this page. Nothing was saved.";
+  note.hidden = false;
+  clearTimeout(siteBlockedNoteTimer);
+  siteBlockedNoteTimer = setTimeout(() => { note.hidden = true; }, 6000);
+}
+// If the host's answer about who's signed in changes what this page allows, reload so every control matches.
+(() => {
+  const key = () => `${siteMe().access}|${siteMe().canEdit}|${siteMe().teamId}`;
+  let before = key();
+  window.addEventListener("nbnfl-identity", () => { if (key() !== before) { before = key(); location.reload(); } });
+})();
+if (siteHosted() && !siteIsCommissioner()) document.documentElement.classList.add("site-not-commissioner");
+if (siteHosted() && !siteMayEditPage()) document.documentElement.classList.add("site-cannot-edit");
+
+
 const teamsDropdown = document.querySelector("#teams-dropdown");
 if (teamsDropdown) {
   for (const team of nflTeams) {
@@ -73,6 +143,7 @@ const teamsTrigger = document.querySelector(".teams-trigger");
 // In the desktop sidebar, menu groups stay open until their own button is clicked again.
 const sidebarLayout = window.matchMedia("(min-width: 1181px)");
 const adminMenu = document.querySelector(".admin-menu:not(.season-menu)");
+if (adminMenu && !siteIsCommissioner()) adminMenu.hidden = true; // the Admin menu is for commissioners
 const adminTrigger = adminMenu?.querySelector(".admin-trigger");
 const adminDropdown = document.querySelector("#admin-dropdown");
 const mobileMenuToggle = document.querySelector(".menu-toggle");
@@ -205,9 +276,23 @@ if (siteHeader) {
   const local = document.createElement("span");
   local.className = "sidebar-local-note";
   local.tabIndex = 0;
-  local.title = "Edits are saved in this browser only. This workspace has no league sync or live NFL data. Use Export backup on a team sheet to keep a copy.";
+  const me = siteMe();
+  const labelText = !siteHosted() ? "Saved in this browser"
+    : !me.name ? "Signed out · view only"
+    : me.canEdit === false ? `${me.name} · view only`
+    : `${me.name} · ${me.isCommissioner ? "Commissioner" : me.teamId ? `${me.teamId} GM` : me.role || "Member"}`;
+  local.title = !siteHosted()
+    ? "Edits are saved in this browser only. This workspace has no league sync or live NFL data. Use Export backup on a team sheet to keep a copy."
+    : !me.name ? "Sign in at nbn.today to make changes. Everything here is the shared league."
+    : me.canEdit === false ? "You can look at everything, but your account can't make changes. Ask a commissioner to add you on the Members page."
+    : me.isCommissioner ? "Commissioner: you can change everything. Changes are saved for the whole league."
+    : `You can manage the ${me.teamId || "your"} team page, put in claims and offers, and use the member pages. Admin and league-wide pages are view only. Changes are saved for the whole league.`;
   local.setAttribute("aria-label", local.title);
-  local.innerHTML = '<i aria-hidden="true"></i><span class="sidebar-local-label">Saved in this browser</span>';
+  local.classList.toggle("is-shared", siteHosted());
+  local.classList.toggle("is-view-only", siteHosted() && (!me.name || me.canEdit === false));
+  local.innerHTML = '<i aria-hidden="true"></i><span class="sidebar-local-label"></span>';
+  local.querySelector(".sidebar-local-label").textContent = labelText;
+  if (siteHosted() && !me.name && me.signInUrl) { local.style.cursor = "pointer"; local.addEventListener("click", () => { location.href = me.signInUrl; }); }
   siteHeader.append(local, button);
   button.addEventListener("click", () => setSidebarCollapsed(!document.documentElement.classList.contains("nav-collapsed")));
   // Hover names for icons while collapsed.
@@ -266,7 +351,7 @@ const teamThemePalettes = {
   NYJ: ["#125740", "#ffffff"], PHI: ["#004c54", "#a5acad"], PIT: ["#121212", "#ffb612"], SF: ["#aa0000", "#b3995d"],
   SEA: ["#002244", "#69be28"], TB: ["#d50a0a", "#b1babf"], TEN: ["#0c2340", "#4b92db"], WAS: ["#5a1414", "#ffb612"]
 };
-const teamThemeColors = {"103261":[215,0.717,0.222,"s"],"142129":[203,0.344,0.12,"s"],"174477":[212,0.676,0.278,"s"],"334149":[202,0.177,0.243,"s"],"405057":[198,0.152,0.296,"s"],"013369":[211,0.981,0.208,"a"],"030c1a":[217,0.793,0.057,"s"],"06111f":[214,0.676,0.073,"s"],"07162b":[215,0.72,0.098,"s"],"071a33":[214,0.759,0.114,"s"],"0a1424":[217,0.565,0.09,"s"],"0a2140":[214,0.73,0.145,"s"],"0a2647":[212,0.753,0.159,"s"],"0b2342":[214,0.714,0.151,"s"],"0c0f14":[218,0.25,0.063,"s"],"0c151b":[204,0.385,0.076,"s"],"0c2b50":[213,0.739,0.18,"s"],"0d2a4f":[214,0.717,0.18,"s"],"0f3460":[213,0.73,0.218,"s"],"101a22":[207,0.36,0.098,"s"],"10233f":[216,0.595,0.155,"s"],"10335d":[213,0.706,0.214,"s"],"111b22":[205,0.333,0.1,"s"],"12294a":[215,0.609,0.18,"s"],"123f73":[212,0.729,0.261,"s"],"13305a":[215,0.651,0.214,"s"],"18262d":[200,0.304,0.135,"s"],"1b2a32":[201,0.299,0.151,"s"],"1c3558":[215,0.517,0.227,"s"],"1c4d85":[212,0.652,0.316,"s"],"1d3a5f":[214,0.532,0.243,"s"],"1d3f68":[213,0.564,0.261,"s"],"1f3355":[218,0.466,0.227,"s"],"1f6fc5":[211,0.728,0.447,"s"],"263a5c":[218,0.415,0.255,"s"],"264a75":[213,0.51,0.304,"s"],"29363b":[197,0.18,0.196,"s"],"29363e":[203,0.204,0.202,"s"],"2a3647":[215,0.257,0.222,"s"],"31527a":[213,0.427,0.335,"s"],"39474e":[200,0.156,0.265,"s"],"3b74d6":[218,0.654,0.535,"s"],"4f6b8f":[214,0.288,0.435,"s"],"54749b":[213,0.297,0.469,"s"],"56647a":[217,0.173,0.408,"s"],"6b7f99":[214,0.184,0.51,"s"],"6d8197":[211,0.168,0.51,"s"],"6d84a3":[214,0.227,0.533,"s"],"8ca5c5":[214,0.329,0.661,"t"],"8fd0ff":[205,1,0.78,"a"],"9fb0c8":[215,0.272,0.704,"t"],"9fb4cf":[214,0.333,0.718,"t"],"a7bdd7":[213,0.375,0.749,"t"],"c5d5e8":[213,0.432,0.841,"t"],"c9d8ea":[213,0.44,0.853,"t"],"cfd8e6":[217,0.315,0.857,"t"],"d7e8ff":[215,1,0.922,"t"],"d8e4f2":[212,0.5,0.898,"t"],"dbe7f5":[212,0.565,0.91,"t"],"e6eef9":[215,0.613,0.939,"t"],"e8edf3":[213,0.314,0.931,"t"],"e9ecef":[210,0.158,0.925,"t"],"eef1f6":[218,0.308,0.949,"t"]}; // generated by tools/build-themes.js
+const teamThemeColors = {"103261":[215,0.717,0.222,"s"],"142129":[203,0.344,0.12,"s"],"174477":[212,0.676,0.278,"s"],"334149":[202,0.177,0.243,"s"],"405057":[198,0.152,0.296,"s"],"013369":[211,0.981,0.208,"a"],"030c1a":[217,0.793,0.057,"s"],"06111f":[214,0.676,0.073,"s"],"07162b":[215,0.72,0.098,"s"],"071a33":[214,0.759,0.114,"s"],"0a1424":[217,0.565,0.09,"s"],"0a2140":[214,0.73,0.145,"s"],"0a2647":[212,0.753,0.159,"s"],"0b2342":[214,0.714,0.151,"s"],"0c0f14":[218,0.25,0.063,"s"],"0c151b":[204,0.385,0.076,"s"],"0c2b50":[213,0.739,0.18,"s"],"0d2a4f":[214,0.717,0.18,"s"],"0f3460":[213,0.73,0.218,"s"],"101a22":[207,0.36,0.098,"s"],"10233f":[216,0.595,0.155,"s"],"10335d":[213,0.706,0.214,"s"],"111b22":[205,0.333,0.1,"s"],"12294a":[215,0.609,0.18,"s"],"123f73":[212,0.729,0.261,"s"],"13305a":[215,0.651,0.214,"s"],"18262d":[200,0.304,0.135,"s"],"1b2a32":[201,0.299,0.151,"s"],"1c3558":[215,0.517,0.227,"s"],"1c4d85":[212,0.652,0.316,"s"],"1d3a5f":[214,0.532,0.243,"s"],"1d3f68":[213,0.564,0.261,"s"],"1f3355":[218,0.466,0.227,"s"],"1f6fc5":[211,0.728,0.447,"s"],"263a5c":[218,0.415,0.255,"s"],"264a75":[213,0.51,0.304,"s"],"29363b":[197,0.18,0.196,"s"],"29363e":[203,0.204,0.202,"s"],"2a3647":[215,0.257,0.222,"s"],"31527a":[213,0.427,0.335,"s"],"39474e":[200,0.156,0.265,"s"],"3b74d6":[218,0.654,0.535,"s"],"4f6b8f":[214,0.288,0.435,"s"],"4fa3ff":[211,1,0.655,"a"],"54749b":[213,0.297,0.469,"s"],"56647a":[217,0.173,0.408,"s"],"6b7f99":[214,0.184,0.51,"s"],"6d8197":[211,0.168,0.51,"s"],"6d84a3":[214,0.227,0.533,"s"],"8ca5c5":[214,0.329,0.661,"t"],"8fd0ff":[205,1,0.78,"a"],"9fb0c8":[215,0.272,0.704,"t"],"9fb4cf":[214,0.333,0.718,"t"],"a7bdd7":[213,0.375,0.749,"t"],"c5d5e8":[213,0.432,0.841,"t"],"c9d8ea":[213,0.44,0.853,"t"],"cfd8e6":[217,0.315,0.857,"t"],"d7e8ff":[215,1,0.922,"t"],"d8e4f2":[212,0.5,0.898,"t"],"dbe7f5":[212,0.565,0.91,"t"],"e6eef9":[215,0.613,0.939,"t"],"e8edf3":[213,0.314,0.931,"t"],"e9ecef":[210,0.158,0.925,"t"],"eef1f6":[218,0.308,0.949,"t"]}; // generated by tools/build-themes.js
 const teamThemes = nflTeams.map(({ id, name }) => ({ id: `team-${id}`, teamId: id, label: name, swatch: teamThemePalettes[id] }))
   .sort((a, b) => a.label.localeCompare(b.label));
 const allThemes = [...themeModes, ...seasonalThemes, ...teamThemes];
@@ -583,3 +668,48 @@ window.addEventListener("storage", (event) => {
   if (event.key === officeStorageKey || event.key === null) refreshNavNotifications();
 });
 refreshNavNotifications();
+
+// ---- nfl.nbn.today: send GMs to their own team sheet, and say when a page is view only ----
+(() => {
+  if (!siteHosted()) return;
+  const me = siteMe();
+  const params = new URLSearchParams(location.search);
+  if (sitePage === "team.html" && !params.get("team") && me.teamId && !me.isCommissioner) {
+    params.set("team", String(me.teamId).toUpperCase());
+    location.replace(`team.html?${params}${location.hash}`);
+    return;
+  }
+  if (siteMayEditPage()) return;
+  const main = document.querySelector("main");
+  if (!main) return;
+  const banner = document.createElement("p");
+  banner.className = "site-view-only-banner";
+  banner.setAttribute("role", "note");
+  const viewer = !me.name || me.canEdit === false;
+  if (viewer) {
+    banner.append(me.name ? "View only: your account can't make changes. A commissioner can add you on the Members page." : "View only: you're signed out. ");
+    if (!me.name && me.signInUrl) { const a = document.createElement("a"); a.href = me.signInUrl; a.textContent = "Sign in at nbn.today"; banner.append(a, " to make changes."); }
+  } else if (sitePage === "team.html") {
+    banner.append("View only: this isn't your team. ");
+    if (me.teamId) { const a = document.createElement("a"); a.href = `team.html?team=${encodeURIComponent(String(me.teamId).toUpperCase())}`; a.textContent = "Go to your team"; banner.append(a, "."); }
+  } else {
+    banner.append("View only: only the commissioner can change this page.");
+  }
+  main.prepend(banner);
+})();
+
+// ---- View-only pages (nfl.nbn.today): switch off the buttons that change things ----
+(() => {
+  if (!document.documentElement.classList.contains("site-cannot-edit") || sitePage === "team.html") return; // team.html does its own
+  const main = document.querySelector("main");
+  if (!main) return;
+  const targets = "button.button-lime, button[type=submit], .row-transaction, input[type=file], textarea, [data-action=delete], [data-action=remove]";
+  const apply = () => main.querySelectorAll(targets).forEach((el) => {
+    if (el.disabled || el.closest("[data-view-safe], nav")) return;
+    el.disabled = true;
+    el.dataset.siteLocked = "true";
+    el.title = el.title || "View only";
+  });
+  new MutationObserver(apply).observe(main, { childList: true, subtree: true });
+  apply();
+})();

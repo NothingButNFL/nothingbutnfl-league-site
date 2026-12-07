@@ -12,7 +12,7 @@ const crEmpty = document.querySelector("#career-empty");
 const crSearch = document.querySelector("#career-search");
 const crActive = document.querySelector("#career-active");
 let crData = emptyOfficeData();
-let crCanSave = true;
+let crCanSave = siteMayEditPage();
 try { crData = readStoredOffice() || emptyOfficeData(); } catch { crCanSave = false; }
 let crCategory = "passing";
 let crSort = null; // { key, dir }

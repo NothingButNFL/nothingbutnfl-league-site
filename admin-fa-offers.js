@@ -5,7 +5,7 @@ const faoStatus = document.querySelector("#fao-status");
 const faoNotice = document.querySelector("#fao-storage-notice");
 
 let officeData = emptyOfficeData();
-let canSave = true;
+let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
 try {
   officeData = readStoredOffice() || emptyOfficeData();
 } catch (error) {

@@ -64,6 +64,7 @@ function psMarketRow({ player, teamId, entry, year }) {
   select.append(new Option("Your team", ""), ...nflTeams.filter(({ id }) => id !== teamId).map(({ id }) => new Option(id, id)));
   const home = new URLSearchParams(location.search).get("team");
   if (home && home !== teamId && nflTeams.some(({ id }) => id === home)) select.value = home;
+  siteLimitTeamSelect(select); // GMs sign for their own team only
   const button = psmEl("button", "row-transaction", "Sign");
   button.type = "button";
   button.dataset.action = "ps-offer";
