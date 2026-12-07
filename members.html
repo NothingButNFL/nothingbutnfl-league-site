@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=2fbd8cee">
+    <link rel="stylesheet" href="styles.css?v=480cb171">
     <link rel="stylesheet" href="theme-light.css?v=80dec565">
     <link rel="stylesheet" href="theme-gray.css?v=cb1a59f7">
     <link rel="stylesheet" href="theme-espn.css?v=621656f7">
@@ -45,7 +45,7 @@
     <script src="league-core.js?v=4c48a426" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
-    <script src="members.js?v=312d0e26" defer></script>
+    <script src="members.js?v=1fa9e743" defer></script>
   </head>
   <body class="admin-page members-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -184,7 +184,19 @@
               <label>Joined<input name="joined" type="date"></label>
               <label class="mem-notes-field">Notes<input name="notes" maxlength="200" placeholder="Optional"></label>
               <button class="button button-lime add-button" type="submit">Add member <span aria-hidden="true">+</span></button>
+              <div class="mem-signin-check" id="mem-signin-check" hidden>
+                <span id="mem-signin-note"></span>
+                <label class="mem-signin-make-field" id="mem-signin-make-field"><input type="checkbox" name="account" checked> Make their nbn.today sign-in</label>
+              </div>
             </form>
+            <div class="mem-token" id="mem-token" role="status" hidden>
+              <p><strong id="mem-token-name"></strong>'s nbn.today sign-in token. Send it to them privately: it isn't shown again. They sign in on <a href="https://nbn.today/" target="_blank" rel="noopener">nbn.today</a> with it, and then they're signed in here too.</p>
+              <div class="mem-token-row">
+                <code id="mem-token-value"></code>
+                <button class="workspace-button" type="button" id="mem-token-copy">Copy</button>
+                <button class="workspace-button" type="button" id="mem-token-done">Done</button>
+              </div>
+            </div>
           </div>
 
           <div class="management-panel">

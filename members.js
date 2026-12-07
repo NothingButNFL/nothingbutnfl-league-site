@@ -28,6 +28,35 @@ function save(message) {
   }
 }
 
+// ---- nbn.today sign-ins (nfl.nbn.today only) ----
+// Members sign in here with their nbn.today account, matched by name (capitals and outer spaces don't matter).
+// Commissioners can make an account for someone who doesn't have one yet, and give an account made here a new token.
+// Off the hosted site (a local copy, GitHub Pages) none of this shows.
+const signinsHere = siteHosted() && siteIsCommissioner() && typeof window.nbnfl?.createAccount === "function";
+let nbnNames = null; // lowercased name → the exact nbn.today name, once loaded
+const nbnName = (name) => nbnNames?.get(String(name || "").trim().toLowerCase()) || null;
+const signinCheck = document.querySelector("#mem-signin-check");
+const signinNote = document.querySelector("#mem-signin-note");
+const signinMakeField = document.querySelector("#mem-signin-make-field");
+const tokenPanel = document.querySelector("#mem-token");
+
+function updateSigninCheck() {
+  const name = memForm.elements.name.value.trim();
+  signinCheck.hidden = !signinsHere || !nbnNames || !name;
+  if (signinCheck.hidden) return;
+  const existing = nbnName(name);
+  signinNote.textContent = existing ? `✓ ${existing} has an nbn.today account.` : `${name} isn't on nbn.today yet.`;
+  signinCheck.classList.toggle("is-match", Boolean(existing));
+  signinMakeField.hidden = Boolean(existing);
+}
+
+function showToken(name, token) {
+  document.querySelector("#mem-token-name").textContent = name;
+  document.querySelector("#mem-token-value").textContent = token;
+  tokenPanel.hidden = false;
+  tokenPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
 const teamOptions = () => [new Option("No team", ""), ...nflTeams.map(({ id, name }) => new Option(`${name} (${id})`, id))];
 const formatJoined = (date) => {
   const [year, month, day] = date.split("-").map(Number);
@@ -95,6 +124,30 @@ function renderMembers() {
     const name = textCell(member, "name", "Name", "");
     name.required = true;
     nameCell.append(name);
+    if (signinsHere && nbnNames) {
+      if (nbnName(member.name)) {
+        const ok = document.createElement("span");
+        ok.className = "mem-signin-ok";
+        ok.textContent = "✓ nbn.today";
+        ok.title = `Signs in as ${nbnName(member.name)}`;
+        const reset = document.createElement("button");
+        reset.type = "button";
+        reset.className = "mem-signin-reset";
+        reset.dataset.action = "reset-signin";
+        reset.textContent = "new token";
+        reset.setAttribute("aria-label", `New nbn.today sign-in token for ${member.name}`);
+        ok.append(reset);
+        nameCell.append(ok);
+      } else {
+        const make = document.createElement("button");
+        make.type = "button";
+        make.className = "mem-signin-make";
+        make.dataset.action = "make-signin";
+        make.textContent = "Make nbn.today sign-in";
+        make.title = `${member.name} has no nbn.today account, so they can't sign in here yet`;
+        nameCell.append(make);
+      }
+    }
     tr.insertCell().append(textCell(member, "role", "Role", "General Manager"));
     tr.insertCell().append(textCell(member, "contact", "Contact"));
     const joinedCell = tr.insertCell();
@@ -190,6 +243,39 @@ memRows.addEventListener("click", async (event) => {
   renderMembers();
 });
 
+memRows.addEventListener("click", async (event) => {
+  const button = event.target.closest('[data-action="make-signin"], [data-action="reset-signin"]');
+  const tr = button?.closest("tr");
+  const member = tr && officeData.members.find(({ id }) => id === tr.dataset.memberId);
+  if (!member || !signinsHere) return;
+  const making = button.dataset.action === "make-signin";
+  const ok = await confirmAction(making
+    ? `Make an nbn.today account for ${member.name}? You'll get a sign-in token to send them.`
+    : `Give ${member.name} a new sign-in token? Their old one stops working and they're signed out everywhere.`,
+    { confirmLabel: making ? "Make sign-in" : "New token" });
+  if (!ok) return;
+  button.disabled = true;
+  try {
+    const { name, token } = making ? await window.nbnfl.createAccount(member.name) : await window.nbnfl.resetToken(nbnName(member.name));
+    nbnNames.set(name.toLowerCase(), name);
+    if (member.name !== name) { member.name = name; save(`${name} now has an nbn.today sign-in.`); } // nbn.today tidied the spacing
+    else memStatus.textContent = making ? `${name} now has an nbn.today sign-in.` : `${name} has a new sign-in token.`;
+    renderMembers();
+    showToken(name, token);
+  } catch (error) {
+    memStatus.textContent = error.message;
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#mem-token-copy").addEventListener("click", async () => {
+  memStatus.textContent = await copyText(document.querySelector("#mem-token-value").textContent) ? "Token copied." : "Couldn't copy; select the token and copy it.";
+});
+document.querySelector("#mem-token-done").addEventListener("click", () => {
+  tokenPanel.hidden = true;
+  document.querySelector("#mem-token-value").textContent = "";
+});
+
 document.querySelector("#mem-open").addEventListener("click", (event) => {
   const chip = event.target.closest("[data-team]");
   if (!chip) return;
@@ -203,12 +289,31 @@ document.querySelector("#mem-open").addEventListener("click", (event) => {
 memForm.elements.team.append(...teamOptions());
 document.querySelector("#mem-role-list").append(...memberRoles.map((role) => new Option(role, role)));
 
-memForm.addEventListener("submit", (event) => {
+memForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!canSave || !memForm.reportValidity()) return;
   if (officeData.members.length >= 500) { memStatus.textContent = "The members list has reached its 500-person limit."; return; }
   const f = memForm.elements;
-  const member = { id: newRecordId("member"), name: f.name.value.trim().slice(0, memberTextLimits.name), teamId: f.team.value };
+  let name = f.name.value.trim().slice(0, memberTextLimits.name);
+  let token = null;
+  if (signinsHere && nbnNames) {
+    if (nbnName(name)) name = nbnName(name); // the exact spelling they sign in with
+    else if (f.account.checked) {
+      const submit = memForm.querySelector('[type="submit"]');
+      submit.disabled = true;
+      memStatus.textContent = `Making ${name}'s nbn.today sign-in…`;
+      try {
+        ({ name, token } = await window.nbnfl.createAccount(name));
+        nbnNames.set(name.toLowerCase(), name);
+      } catch (error) {
+        memStatus.textContent = `${error.message} ${name} wasn't added.`;
+        return;
+      } finally {
+        submit.disabled = false;
+      }
+    }
+  }
+  const member = { id: newRecordId("member"), name, teamId: f.team.value };
   const role = f.role.value.trim() || (member.teamId ? "General Manager" : "");
   if (role) member.role = role.slice(0, memberTextLimits.role);
   for (const field of ["contact", "notes"]) if (f[field].value.trim()) member[field] = f[field].value.trim().slice(0, memberTextLimits[field]);
@@ -218,8 +323,12 @@ memForm.addEventListener("submit", (event) => {
   memForm.reset();
   save(`${member.name} added${member.teamId ? ` as ${member.role} of the ${teamName(member.teamId)}` : ""}.${taken && !/co-?gm/i.test(member.role || "") ? ` ${taken.name} is also listed for that team.` : ""}`);
   renderMembers();
-  f.name.focus();
+  updateSigninCheck();
+  if (token) showToken(member.name, token);
+  else f.name.focus();
 });
+
+memForm.elements.name.addEventListener("input", updateSigninCheck);
 
 window.addEventListener("storage", (event) => {
   if (event.key !== officeStorageKey) return;
@@ -234,3 +343,10 @@ window.addEventListener("storage", (event) => {
 
 if (!canSave) for (const element of memForm.elements) element.disabled = true;
 renderMembers();
+if (signinsHere) {
+  window.nbnfl.nbnMembers().then((names) => {
+    nbnNames = new Map(names.map((n) => [n.trim().toLowerCase(), n]));
+    renderMembers();
+    updateSigninCheck();
+  }).catch(() => { /* the sign-in markers just don't show */ });
+}
