@@ -98,6 +98,24 @@ function statCell(row, key, record, teamId) {
   if (key === "diff") td.className = record.pf - record.pa > 0 ? "is-up" : record.pf - record.pa < 0 ? "is-down" : "";
 }
 
+// Playoff chances (league-core.js playoffChances), worked out once per render; none while editing records.
+let chances = null;
+const chanceNote = () => (chances ? "<span>Playoff %: the rest of the season simulated from point differential and the schedule · hover for division and No. 1 seed odds · Eliminated and Clinched are mathematically certain</span>" : "");
+function chanceCell(row, teamId) {
+  const td = row.insertCell();
+  const c = chances?.teams?.[teamId];
+  td.className = "po-chance";
+  if (!c) { td.textContent = "—"; return; }
+  const text = playoffChanceText(c);
+  td.textContent = text;
+  if (c.eliminated) td.classList.add("is-eliminated");
+  else if (c.clinched) td.classList.add("is-clinched");
+  else td.style.setProperty("--po-pct", String(Math.round(c.pct * 100)));
+  td.title = c.eliminated ? `${teamName(teamId)} can't make the playoffs, even by winning every remaining game.`
+    : chances.final ? (c.clinched ? "In the playoffs." : "")
+    : `${c.clinched ? (c.clinchedDivision ? "Division title clinched. " : "Playoff spot clinched. ") : ""}Division title ${Math.round(c.division * 100)}% · No. 1 seed ${Math.round(c.topSeed * 100)}% · ${c.remaining} game${c.remaining === 1 ? "" : "s"} left. From ${chances.sims.toLocaleString()} simulations of the rest of the season.`;
+}
+
 function buildTable(rows, { caption, firstLabel = "#", rankText, extraColumn, rowClass } = {}) {
   const wrap = document.createElement("div");
   wrap.className = "standings-table-wrap";
@@ -110,10 +128,11 @@ function buildTable(rows, { caption, firstLabel = "#", rankText, extraColumn, ro
   const table = document.createElement("table");
   table.className = "standings-table";
   const head = table.createTHead().insertRow();
-  for (const label of [firstLabel, "TEAM", ...(extraColumn ? [extraColumn.label] : []), ...statColumns.map(([, l]) => l)]) {
+  for (const label of [firstLabel, "TEAM", ...(extraColumn ? [extraColumn.label] : []), ...statColumns.map(([, l]) => l), ...(chances ? ["PO %"] : [])]) {
     const th = document.createElement("th");
     th.scope = "col";
     th.textContent = label;
+    if (label === "PO %") { th.title = "Playoff chances"; th.className = "po-chance-head"; }
     head.append(th);
   }
   const body = table.createTBody();
@@ -124,6 +143,7 @@ function buildTable(rows, { caption, firstLabel = "#", rankText, extraColumn, ro
     row.insertCell().append(teamCell(entry.teamId, entry.tag));
     if (extraColumn) row.insertCell().textContent = extraColumn.value(entry);
     for (const [key] of statColumns) statCell(row, key, entry.record, entry.teamId);
+    if (chances) chanceCell(row, entry.teamId);
   });
   wrap.append(table);
   return wrap;
@@ -186,6 +206,8 @@ function renderStandingsView() {
   seasonInput.value = String(standings.season);
   standingsPanel.replaceChildren();
   standingsPanel.dataset.view = standingsView;
+  chances = null;
+  if (!editing && standingsView !== "playoffs") { try { chances = playoffChances(officeData); } catch { chances = null; } }
 
   if (standingsView === "league") {
     const rows = rankedTeams(nflTeams.map(({ id }) => id));
@@ -195,7 +217,7 @@ function renderStandingsView() {
     boardHeading.className = "standings-section-title";
     boardHeading.textContent = "Division Standings";
     standingsPanel.append(boardHeading, divisionBoard());
-    standingsFootnote.innerHTML = "<span>All 32 teams ranked by record, then every division.</span><span>Click a team for its salary sheet</span>";
+    standingsFootnote.innerHTML = "<span>All 32 teams ranked by record, then every division.</span><span>Click a team for its salary sheet</span>" + chanceNote();
   } else if (standingsView === "playoffs") {
     renderPlayoffBracket(standingsPanel, officeData, standingsCanSave);
     standingsFootnote.innerHTML = "<span>NFL format: 7 teams per conference · the 1 seed gets a bye · the top seed left always plays the lowest seed left</span><span>Winners move on when playoff box scores (Wild Card to Super Bowl) are logged</span>";
@@ -211,7 +233,7 @@ function renderStandingsView() {
       }));
     }
     standingsPanel.append(grid);
-    standingsFootnote.innerHTML = '<span><i class="legend-dot"></i> Seeds 1–4: division winners (DIV) · 5–7: wild cards (WC)</span><span>Simplified tiebreakers: win %, wins, point differential</span>';
+    standingsFootnote.innerHTML = '<span><i class="legend-dot"></i> Seeds 1–4: division winners (DIV) · 5–7: wild cards (WC)</span><span>Simplified tiebreakers: win %, wins, point differential</span>' + chanceNote();
   } else {
     // Same AFC-left / NFC-right layout, with every stat column.
     const grid = document.createElement("div");
@@ -229,7 +251,7 @@ function renderStandingsView() {
       grid.append(column);
     }
     standingsPanel.append(grid);
-    standingsFootnote.innerHTML = '<span><i class="legend-dot"></i> Division leader highlighted</span><span>Simplified tiebreakers: win %, wins, point differential</span>';
+    standingsFootnote.innerHTML = '<span><i class="legend-dot"></i> Division leader highlighted</span><span>Simplified tiebreakers: win %, wins, point differential</span>' + chanceNote();
   }
 
   document.querySelectorAll(".standings-section .tab-button").forEach((tab) => {

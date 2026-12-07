@@ -3213,6 +3213,111 @@ function playoffSeeds(data) {
   }
   return out;
 }
+// ---- Playoff chances ----
+// Seeds from a { teamId: record } map, the same way as playoffSeeds (division winners 1–4, then the best 3 others).
+function seedsFromRecords(records) {
+  const ranked = (ids) => ids.map((teamId) => ({ teamId, record: records[teamId] })).sort(compareRecords);
+  const out = {};
+  for (const conf of ["AFC", "NFC"]) {
+    const divisions = nflDivisions.filter((d) => d.conference === conf);
+    const winners = ranked(divisions.map((d) => ranked(d.teams)[0].teamId));
+    const winnerIds = new Set(winners.map(({ teamId }) => teamId));
+    const others = ranked(divisions.flatMap((d) => d.teams)).filter(({ teamId }) => !winnerIds.has(teamId));
+    out[conf] = [...winners, ...others.slice(0, 3)].map(({ teamId }) => teamId);
+  }
+  return out;
+}
+const regularSeasonGames = 17;
+// Each team's chance of making the playoffs, from simulating the rest of the regular season `sims` times.
+// Remaining games: unplayed regular-season games on the schedule (at most 17 minus games played per team); any games a
+// team is still short (no schedule) are played against a league-average opponent. Each game's expected margin is the
+// betting line (points for/against per game, shrunk toward even early in the season, plus home field), with NFL-size
+// randomness. "eliminated" and "clinched" are proven from the records (every remaining game going the best / worst way),
+// not from the simulation, so they're never shown by chance.
+// Returns { season, final, sims, teams: { [id]: { pct, division, topSeed, eliminated, clinched, clinchedDivision, remaining } } }.
+function playoffChances(data, { sims = 4000 } = {}) {
+  const season = playoffSeason(data);
+  const pGames = playoffGamesFor(data, season);
+  const base = Object.fromEntries(nflTeams.map(({ id }) => [id, regularSeasonRecord(data, id, pGames)]));
+  const played = (r) => r.w + r.l + r.t;
+  const quota = Object.fromEntries(nflTeams.map(({ id }) => [id, Math.max(0, regularSeasonGames - played(base[id]))]));
+  const teams = {};
+  // Season over (or playoffs under way): the field is set.
+  const locked = data.playoffSeeds?.season === season || pGames.length > 0 || nflTeams.every(({ id }) => quota[id] === 0);
+  if (locked) {
+    const seeds = playoffSeeds(data);
+    for (const { id } of nflTeams) {
+      const conf = nflDivisions.find((d) => d.teams.includes(id)).conference;
+      const i = seeds[conf].indexOf(id);
+      teams[id] = { pct: i >= 0 ? 1 : 0, division: i >= 0 && i < 4 ? 1 : 0, topSeed: i === 0 ? 1 : 0, eliminated: i < 0, clinched: i >= 0, clinchedDivision: i >= 0 && i < 4, remaining: 0 };
+    }
+    return { season, final: true, sims: 0, teams };
+  }
+  // Remaining games, latest first so hand-entered standings don't double count games without box scores.
+  const left = { ...quota };
+  const games = [];
+  const unplayed = (data.schedule || []).filter((g) => !isPreseasonScheduled(g) && g.season === season && g.week >= 1 && g.week <= regularSeasonWeeks && !resultForScheduled(data, g))
+    .sort((a, b) => b.week - a.week);
+  for (const g of unplayed) if (left[g.away] > 0 && left[g.home] > 0) { games.push([g.away, g.home]); left[g.away] -= 1; left[g.home] -= 1; }
+  for (const { id } of nflTeams) for (let i = 0; i < left[id]; i += 1) games.push([id, null]); // vs an average team, neutral site
+  // Ratings: point differential per game, shrunk toward 0 with few games.
+  const rating = Object.fromEntries(nflTeams.map(({ id }) => { const r = base[id], g = played(r); return [id, g ? ((r.pf - r.pa) / g) * (g / (g + 3)) : 0]; }));
+  const expected = games.map(([a, h]) => (h ? (rating[h] - rating[a]) / 2 + bettingHomeEdge : rating[a] / 2));
+  // Seeded random numbers so the numbers don't change on every page load.
+  let seed = 0x9e3779b9 ^ games.length ^ nflTeams.reduce((n, { id }) => n + base[id].w * 7 + base[id].l * 13 + base[id].pf, 0);
+  const rand = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(rand() || 1e-9)) * Math.cos(2 * Math.PI * rand());
+  const count = Object.fromEntries(nflTeams.map(({ id }) => [id, { in: 0, div: 0, top: 0 }]));
+  for (let s = 0; s < sims; s += 1) {
+    const rec = Object.fromEntries(nflTeams.map(({ id }) => [id, { ...base[id] }]));
+    games.forEach(([a, h], i) => {
+      let m = Math.round(expected[i] + gauss() * bettingSpreadSd); // home (or a's opponent) minus a
+      if (m === 0) m = rand() < 0.5 ? 1 : -1;
+      const first = h || a; // the team whose margin m is measured for
+      if (h) {
+        rec[h][m > 0 ? "w" : "l"] += 1; rec[a][m > 0 ? "l" : "w"] += 1;
+        rec[h].pf += 21 + Math.max(0, m); rec[h].pa += 21 + Math.max(0, -m);
+        rec[a].pf += 21 + Math.max(0, -m); rec[a].pa += 21 + Math.max(0, m);
+      } else {
+        const won = -m > 0; // m is the average team's margin
+        rec[first][won ? "w" : "l"] += 1; rec[first].pf += 21 + Math.max(0, -m); rec[first].pa += 21 + Math.max(0, m);
+      }
+    });
+    const seeds = seedsFromRecords(rec);
+    for (const conf of ["AFC", "NFC"]) seeds[conf].forEach((id, i) => { count[id].in += 1; if (i < 4) count[id].div += 1; if (i === 0) count[id].top += 1; });
+  }
+  // Proven clinch / elimination (records only): best case = win every remaining game, worst case = lose them all.
+  const remaining = Object.fromEntries(nflTeams.map(({ id }) => [id, games.filter(([a, h]) => a === id || h === id).length]));
+  const finalGames = (id) => played(base[id]) + remaining[id];
+  const pts = (id) => base[id].w + base[id].t / 2;
+  const best = (id) => (finalGames(id) ? (pts(id) + remaining[id]) / finalGames(id) : 0);
+  const worst = (id) => (finalGames(id) ? pts(id) / finalGames(id) : 0);
+  for (const { id } of nflTeams) {
+    const division = nflDivisions.find((d) => d.teams.includes(id));
+    const confTeams = nflDivisions.filter((d) => d.conference === division.conference).flatMap((d) => d.teams).filter((t) => t !== id);
+    // Teams sure to finish with a better record no matter what.
+    const surelyAhead = new Set(confTeams.filter((t) => worst(t) > best(id)));
+    const canWinDivision = !division.teams.some((t) => t !== id && surelyAhead.has(t));
+    const otherDivisionsWithoutOne = nflDivisions.filter((d) => d.conference === division.conference && d !== division && !d.teams.some((t) => surelyAhead.has(t))).length;
+    const eliminated = !canWinDivision && surelyAhead.size + otherDivisionsWithoutOne >= 7;
+    // Teams that could still finish level or better.
+    const couldCatch = confTeams.filter((t) => best(t) >= worst(id)).length;
+    const clinchedDivision = division.teams.every((t) => t === id || best(t) < worst(id));
+    const clinched = clinchedDivision || couldCatch <= 3;
+    const c = count[id];
+    teams[id] = { pct: eliminated ? 0 : clinched ? 1 : c.in / sims, division: c.div / sims, topSeed: c.top / sims, eliminated, clinched, clinchedDivision, remaining: remaining[id] };
+  }
+  return { season, final: false, sims, teams };
+}
+// "63%", "<1%", ">99%", "Clinched", "Eliminated".
+function playoffChanceText(c) {
+  if (c.eliminated) return "Eliminated";
+  if (c.clinched) return c.clinchedDivision ? "Clinched division" : "Clinched";
+  if (c.pct < 0.005) return "<1%";
+  if (c.pct > 0.995) return ">99%";
+  return `${Math.round(c.pct * 100)}%`;
+}
+
 // Freezes the seeds (from the regular-season standings) when the season's first playoff box score is logged, so
 // later standings edits can't reshuffle a bracket that's already being played. Call before the game is added.
 function lockPlayoffSeedsBeforeGame(data, game) {

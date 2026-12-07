@@ -4349,3 +4349,16 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
 .rfa-team-box { margin-bottom: 16px; }
 @media (max-width: 760px) { .rfa-row { flex-direction: column; align-items: stretch; } }
 .rfa-row .fao-actions button { white-space: nowrap; }
+
+/* ---- Playoff chances (Standings) ---- */
+.standings-table td.po-chance { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; width: auto; min-width: 84px;
+  background: linear-gradient(90deg, rgba(126,224,138,.16) calc(var(--po-pct, 0) * 1%), transparent 0); }
+.standings-table td.po-chance.is-eliminated { color: #ff5a5f; font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; }
+.standings-table td.po-chance.is-clinched { color: #7ee08a; font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; }
+
+/* ---- Playoff chances (Standings) ---- */
+.standings-table td.po-chance { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; width: auto; min-width: 84px;
+  background: linear-gradient(90deg, rgba(126,224,138,.16) calc(var(--po-pct, 0) * 1%), transparent 0); }
+.standings-table td.po-chance.is-eliminated { color: #ff5a5f; font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; }
+.standings-table td.po-chance.is-clinched { color: #7ee08a; font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; }
+.standings-table th.po-chance-head { white-space: nowrap; }
