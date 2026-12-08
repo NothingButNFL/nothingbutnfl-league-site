@@ -4371,3 +4371,12 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
 @media (min-width: 1280px) { .team-page .cap-overview { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; } }
 @media (min-width: 761px) and (max-width: 1279px) { .team-page .cap-overview { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
 @media (min-width: 1280px) { .team-page .cap-overview .cap-stat strong, .team-page .cap-overview .cap-limit-input input { font-size: 18px !important; } .team-page .cap-overview .cap-limit-input input { min-width: 0; width: 100%; } }
+
+/* ---- 5th-year options ---- */
+.fyo-list { display: grid; gap: 10px; margin-bottom: 12px; }
+.fyo-row.is-exercised { border-color: rgba(126,224,138,.55); }
+.fyo-row.is-declined { opacity: .7; }
+.fyo-tier { font-size: 12px; padding: 5px 8px; }
+.fyo-amounts input { width: 130px; font-variant-numeric: tabular-nums; }
+.fyo-amounts input.is-set { border-color: #ffb84d; }
+@media (max-width: 760px) { .fyo-tier { font-size: 16px; } .fyo-amounts input { width: 110px; font-size: 16px; } }

@@ -188,7 +188,7 @@ function validateOfficeData(data) {
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
     validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
-    validTenders(data.tenders) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
+    validTenders(data.tenders) && validFifthYearData(data) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
 
 function migrateLegacyData(data) {
@@ -1749,6 +1749,132 @@ function releaseRestrictedRights(data, playerId, teamId) {
 function faSigningYear(data) {
   const year = Math.max(currentLeagueYear(), ...((data?.leagueYearsStarted || []).filter((y) => seasons.includes(y))));
   return seasons.includes(year) ? year : seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
+}
+
+// ---- 5th-year options (first-round picks) ----
+// A first-round pick's rookie deal can be extended one season by his team. The amount depends on his tier, which the
+// commissioner sets from his first three seasons (overthecap.com/fifth-year-option-projections):
+//   basic     — none of the below: avg of the 3rd–25th highest salaries at his position
+//   playtime  — 75%+ snaps in 2 of 3 seasons, 75%+ average, or 50%+ in all three: avg of the 3rd–20th highest
+//   proBowl1  — one Pro Bowl on the original ballot: the transition tender
+//   proBowl2  — two or three original-ballot Pro Bowls: the franchise tender
+// Exercising makes the option season fully guaranteed, and his 4th-year base salary becomes guaranteed too.
+// data.fifthYearAmounts = { [group]: { basic, playtime, proBowl1, proBowl2 } } (commissioner overrides of the defaults)
+// data.fifthYearTiers = { [playerId]: tier }
+// data.fifthYearOptions = [{ id, playerId, playerName, teamId, year (option season), tier, amount, status: "exercised" | "declined", date }]
+const fifthYearTiers = { basic: "Basic", playtime: "Playtime", proBowl1: "1 Pro Bowl", proBowl2: "2+ Pro Bowls" };
+const fifthYearGroups = [
+  ["QB", "QB", ["QB"]], ["RB", "RB", ["RB", "HB", "FB"]], ["WR", "WR", ["WR"]], ["TE", "TE", ["TE"]],
+  ["OL", "OL", ["OL", "OT", "T", "LT", "RT", "OG", "G", "LG", "RG", "C", "IOL"]],
+  ["DE", "DE / EDGE", ["DE", "LE", "RE", "EDGE", "ED"]], ["DT", "DT / IDL", ["DT", "NT", "IDL", "DL"]],
+  ["OLB", "OLB", ["OLB", "LOLB", "ROLB", "SAM", "WILL", "SLB", "WLB"]], ["ILB", "ILB", ["ILB", "MLB", "MIKE", "LB", "WLB"]],
+  ["CB", "CB", ["CB", "DB", "NB"]], ["S", "Safety", ["S", "FS", "SS", "SAF"]], ["ST", "K / P", ["K", "P", "LS", "PK"]]
+];
+// overthecap.com's projections (2024 first-round class); groups it doesn't list come from this league's salaries.
+const fifthYearOtc = {
+  QB: [25532000, 29684000, 43761000, 50308000], WR: [17164000, 18920000, 26544000, 30914000], OL: [20910000, 22156000, 27302000, 30076000],
+  TE: [9346000, 10376000, 14630000, 17350000], DE: [14244000, 15972000, 23367000, 27958000], DT: [14776000, 16378000, 24137000, 29521000],
+  OLB: [16390000, 17882000, 25003000, 29902000], CB: [13052000, 14254000, 19569000, 23132000]
+};
+function fifthYearGroupFor(position) {
+  const first = String(position || "").toUpperCase().split(/[\s/,-]+/).find(Boolean) || "";
+  return fifthYearGroups.find(([, , list]) => list.includes(first))?.[0] || null;
+}
+// From the league's own cap hits this season at that position: 3rd–25th avg, 3rd–20th avg, top-10 avg, top-5 avg.
+function fifthYearFromLeague(data, group, year = faSigningYear(data)) {
+  const hits = Object.values(data.teams || {}).flatMap((t) => t.roster || [])
+    .filter((p) => isPlayerOnSeason(p, year) && fifthYearGroupFor(seasonEntry(p, year).position || p.position) === group)
+    .map((p) => capHitFor(seasonEntry(p, year))).sort((a, b) => b - a);
+  const avg = (from, to) => { const s = hits.slice(from - 1, to); return s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length / 1000) * 1000 : 0; };
+  return [avg(3, 25), avg(3, 20), avg(1, 10), avg(1, 5)];
+}
+function fifthYearAmounts(data, group) {
+  const base = fifthYearOtc[group] || fifthYearFromLeague(data, group);
+  const keys = Object.keys(fifthYearTiers);
+  const set = data.fifthYearAmounts?.[group] || {};
+  return Object.fromEntries(keys.map((k, i) => [k, Number.isInteger(set[k]) ? set[k] : base[i]]));
+}
+const fifthYearDefaultSource = (group) => (fifthYearOtc[group] ? "overthecap.com" : "league salaries");
+function validFifthYearData(data) {
+  const a = data.fifthYearAmounts, t = data.fifthYearTiers, o = data.fifthYearOptions;
+  if (a !== undefined && (!a || typeof a !== "object" || Array.isArray(a) || !Object.entries(a).every(([g, row]) => fifthYearGroups.some(([id]) => id === g) && row && typeof row === "object" &&
+    Object.entries(row).every(([k, v]) => Object.hasOwn(fifthYearTiers, k) && isIntegerInRange(v, 0, 999999999))))) return false;
+  if (t !== undefined && (!t || typeof t !== "object" || Array.isArray(t) || Object.keys(t).length > 5000 || !Object.values(t).every((v) => Object.hasOwn(fifthYearTiers, v)))) return false;
+  if (o !== undefined && (!Array.isArray(o) || o.length > 5000 || !o.every((x) => x && typeof x.id === "string" && typeof x.playerId === "string" &&
+    typeof x.playerName === "string" && x.playerName.length <= 80 && nflTeams.some(({ id }) => id === x.teamId) && isIntegerInRange(x.year, 2000, 2100) &&
+    Object.hasOwn(fifthYearTiers, x.tier) && isIntegerInRange(x.amount, 0, 999999999) && ["exercised", "declined"].includes(x.status) && typeof x.date === "string"))) return false;
+  return true;
+}
+// His draft year and round: the profile, else the NFL roster snapshot (nfl-experience.js) by name.
+function fifthYearDraftInfo(player, teamId) {
+  const profile = player.profile || {};
+  if (Number.isInteger(Number(profile.draftRound)) && profile.draftRound) return { year: Number(profile.draftYear) || null, round: Number(profile.draftRound), pick: profile.draftPick || null };
+  try {
+    const match = matchNflExperience(player.name, player.position || "", teamId);
+    const r = match?.record;
+    if (r && r.draftRound) return { year: Number(r.draftYear) || null, round: Number(r.draftRound), pick: r.draftPick || null };
+  } catch { /* no snapshot on this page */ }
+  return { year: Number(profile.draftYear) || null, round: null, pick: null };
+}
+const fifthYearDecision = (data, playerId) => (data.fifthYearOptions || []).find((o) => o.playerId === playerId) || null;
+const fifthYearTierFor = (data, playerId) => data.fifthYearTiers?.[playerId] || "basic";
+// This team's players with a 5th-year option to decide (or decided): first-round picks whose rookie deal ends after this
+// season or next (his 3rd or 4th season), plus anyone with an undecided 5th-year option season already on his sheet.
+// [{ player, lastYear, optionYear, group, tier, amount, decision, placeholder }]
+function fifthYearCandidates(data, teamId) {
+  const now = faSigningYear(data);
+  const out = [];
+  for (const player of data.teams[teamId]?.roster || []) {
+    if (isRetiredPlayer(player)) continue;
+    const real = player.activeSeasons.filter((y) => !isFifthYearOption(seasonEntry(player, y)));
+    const placeholder = player.activeSeasons.find((y) => isFifthYearOption(seasonEntry(player, y))) ?? null;
+    if (!real.length) continue;
+    const lastYear = Math.max(...real);
+    const optionYear = lastYear + 1;
+    const decision = fifthYearDecision(data, player.id);
+    const draft = fifthYearDraftInfo(player, teamId);
+    const firstRound = draft.round === 1;
+    const exp = projectedExperience(player, lastYear);
+    const fourthYear = exp === 3 || (exp == null && draft.year && lastYear - draft.year === 3);
+    const inWindow = lastYear === now || lastYear === now + 1;
+    const undecidedPlaceholder = placeholder !== null && !decision && capHitFor(seasonEntry(player, placeholder)) === 0;
+    if (!decision && !undecidedPlaceholder && !(firstRound && fourthYear && inWindow)) continue;
+    if (decision && decision.teamId !== teamId) continue;
+    if (!seasons.includes(decision?.year ?? optionYear)) continue;
+    const group = fifthYearGroupFor(seasonEntry(player, lastYear).position || player.position);
+    const tier = decision?.tier || fifthYearTierFor(data, player.id);
+    const amount = decision?.amount ?? (group ? fifthYearAmounts(data, group)[tier] : null);
+    out.push({ player, lastYear: decision ? decision.year - 1 : lastYear, optionYear: decision?.year ?? optionYear, group, tier, amount, decision, placeholder, draft });
+  }
+  return out.sort((a, b) => a.player.name.localeCompare(b.player.name));
+}
+// Exercise or decline. Returns { error } or { record }.
+function decideFifthYearOption(data, teamId, playerId, exercise, date = localDateString()) {
+  const c = fifthYearCandidates(data, teamId).find((x) => x.player.id === playerId);
+  if (!c) return { error: "He doesn't have a 5th-year option to decide." };
+  if (c.decision) return { error: `His option was already ${c.decision.status}.` };
+  if (!c.group || !Number.isInteger(c.amount)) return { error: "Set his position so the option amount can be worked out." };
+  const { player, lastYear, optionYear, amount, tier } = c;
+  const position = String(seasonEntry(player, lastYear).position || player.position || "").slice(0, 8);
+  if (exercise) {
+    const prev = seasonEntry(player, lastYear);
+    const season = player.seasons[optionYear] && isPlayerOnSeason(player, optionYear) ? player.seasons[optionYear] : { ...emptySeasonData(position, prev.rosterType && !isPracticeSquad(prev) ? prev.rosterType : "Active") };
+    Object.assign(season, { baseSalary: amount, guaranteedSalary: amount, fifthYearOption: true });
+    player.seasons[optionYear] = season;
+    if (!isPlayerOnSeason(player, optionYear)) player.activeSeasons = [...player.activeSeasons, optionYear].sort((a, b) => a - b);
+    if (prev.guaranteedSalary < prev.baseSalary) prev.guaranteedSalary = prev.baseSalary;
+  } else if (c.placeholder !== null) {
+    player.activeSeasons = player.activeSeasons.filter((y) => y !== c.placeholder);
+    player.seasons[c.placeholder] = emptySeasonData();
+  }
+  if (!Array.isArray(data.fifthYearOptions)) data.fifthYearOptions = [];
+  const record = { id: newRecordId("fyo"), playerId, playerName: player.name.slice(0, 80), teamId, year: optionYear, tier, amount, status: exercise ? "exercised" : "declined", date };
+  data.fifthYearOptions.push(record);
+  logTransaction(data, { date, type: "other", teams: [teamId], player: player.name,
+    details: exercise
+      ? `**${teamName(teamId)} Exercise 5th-Year Option:**\n• ${position} ${player.name}: ${optionYear} option at ${formatCurrency(amount)}, fully guaranteed (${fifthYearTiers[tier]} tier). His ${lastYear} base salary is now fully guaranteed too.`
+      : `**${teamName(teamId)} Decline 5th-Year Option:**\n• ${position} ${player.name} becomes a free agent after the ${lastYear} season (option would have been ${formatCurrency(amount)}, ${fifthYearTiers[tier]} tier).` });
+  return { record };
 }
 
 // ---- Transaction log ----

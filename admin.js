@@ -590,3 +590,49 @@ nyStart.addEventListener("click", async () => {
   }
 });
 renderNewYear(officeData);
+
+// ---- 5th-year option amounts (league-core.js fifthYearAmounts) ----
+const fyoRows = document.querySelector("#fyo-amount-rows");
+function renderFyoAmounts(data) {
+  if (!fyoRows) return;
+  fyoRows.replaceChildren(...fifthYearGroups.map(([group, label]) => {
+    const tr = document.createElement("tr");
+    tr.insertCell().textContent = label;
+    const amounts = fifthYearAmounts(data, group);
+    for (const tier of Object.keys(fifthYearTiers)) {
+      const input = document.createElement("input");
+      input.inputMode = "numeric";
+      input.autocomplete = "off";
+      input.value = formatCurrency(amounts[tier]);
+      input.dataset.group = group;
+      input.dataset.tier = tier;
+      input.disabled = !safeToSave;
+      input.setAttribute("aria-label", `${label} ${fifthYearTiers[tier]} option amount`);
+      if (Number.isInteger(data.fifthYearAmounts?.[group]?.[tier])) input.classList.add("is-set");
+      tr.insertCell().append(input);
+    }
+    tr.insertCell().textContent = data.fifthYearAmounts?.[group] ? "Set by you" : fifthYearDefaultSource(group);
+    return tr;
+  }));
+  document.querySelector("#fyo-reset").disabled = !safeToSave || !Object.keys(data.fifthYearAmounts || {}).length;
+}
+fyoRows?.addEventListener("change", (event) => {
+  const input = event.target.closest("input[data-group]");
+  if (!input || !safeToSave) return;
+  const value = parseMoneyText(input.value);
+  if (!Number.isFinite(value) || value < 0) { renderFyoAmounts(officeData); return; }
+  const { group, tier } = input.dataset;
+  const current = officeData.fifthYearAmounts || {};
+  const updated = { ...officeData, fifthYearAmounts: { ...current, [group]: { ...fifthYearAmounts(officeData, group), ...(current[group] || {}), [tier]: Math.round(value) } } };
+  saveMinimums(updated, `${fifthYearGroups.find(([g]) => g === group)[1]} ${fifthYearTiers[tier]} 5th-year option set to ${formatCurrency(Math.round(value))}. Options already exercised keep their amount.`);
+  renderFyoAmounts(officeData);
+});
+document.querySelector("#fyo-reset")?.addEventListener("click", async () => {
+  if (!safeToSave) return;
+  if (!await confirmAction("Reset every 5th-year option amount to the defaults (overthecap.com, or league salaries for positions it doesn't list)? Options already exercised keep their amount.", { confirmLabel: "Reset amounts" })) return;
+  const updated = { ...officeData };
+  delete updated.fifthYearAmounts;
+  saveMinimums(updated, "5th-year option amounts reset to the defaults.");
+  renderFyoAmounts(officeData);
+});
+renderFyoAmounts(officeData);

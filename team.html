@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=407bf232">
+    <link rel="stylesheet" href="styles.css?v=435b112b">
     <link rel="stylesheet" href="theme-light.css?v=5fbadb65">
     <link rel="stylesheet" href="theme-gray.css?v=b9117e04">
     <link rel="stylesheet" href="theme-espn.css?v=68857811">
@@ -42,10 +42,10 @@
     </script>
     <script src="teams.js?v=2a1bb61c" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=0c5b5cb0" defer></script>
+    <script src="league-core.js?v=320c7442" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
-    <script src="front-office.js?v=cebb2aed" defer></script>
+    <script src="front-office.js?v=fdb0ce60" defer></script>
     <script src="specialist-config.js?v=baeef451" defer></script>
     <script src="position-formulas.js?v=03324e3e" defer></script>
     <script src="specialist-engine.js?v=99f9cde9" defer></script>
@@ -55,6 +55,7 @@
     <script src="team-fa.js?v=dacc7c7c" defer></script>
     <script src="restructure.js?v=6f6c0d49" defer></script>
     <script src="ratings.js?v=04f81a04" defer></script>
+    <script src="team-options.js?v=367e8796" defer></script>
     <script src="team-tenders.js?v=b6169ce8" defer></script>
     <script src="extend.js?v=0317b099" defer></script>
     <script src="stat-totals.js?v=c7a627be" defer></script>
@@ -412,6 +413,15 @@
               </table>
             </div>
             <p class="workspace-footnote">ERFA: fewer than 3 accrued seasons; the tender is a 1-year deal at next season's minimum for him, and only you can sign him. RFA: exactly 3; the tender is a 1-year deal at the level's amount (set by the commissioner). Other teams can send him an offer sheet: match it to keep him, or let him go for their pick (1st-round tender: a 1st; 2nd-round: a 2nd; original-round: the round he was drafted in, nothing if undrafted). 4 or more: unrestricted, so use Extensions to keep him. Accrued seasons = his years of experience this season + 1.</p>
+          </div>
+
+          <div class="management-panel fyo-panel" id="fifth-year-panel" role="tabpanel" aria-labelledby="season-tab-fifth-year" hidden>
+            <div class="panel-heading">
+              <div><span class="panel-index">ROOKIE DEALS</span><h3>5th-year options</h3></div>
+              <p id="fyo-intro">First-round picks heading into the last year of their rookie deal. Exercise the option to add one more season at the amount for his tier, fully guaranteed, or decline it and he becomes a free agent after his deal ends.</p>
+            </div>
+            <div class="fyo-list" id="fyo-list"></div>
+            <p class="workspace-footnote">Tiers (set by the commissioner from his first three seasons): Basic = average of the 3rd–25th highest salaries at his position · Playtime (75%+ snaps in 2 of 3 seasons, a 75%+ average, or 50%+ in all three) = 3rd–20th · 1 Pro Bowl (original ballot) = transition tender · 2+ Pro Bowls = franchise tender. Exercising also guarantees his 4th-year base salary.</p>
           </div>
 
           <div class="management-panel extend-panel" id="extend-panel" role="tabpanel" aria-labelledby="season-tab-extend" hidden>

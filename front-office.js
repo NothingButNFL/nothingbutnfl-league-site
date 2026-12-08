@@ -212,11 +212,12 @@ const teamActionItems = [
   { id: "restructure", label: "Restructure" },
   { id: "extend", label: "Extensions" },
   { id: "expiring", label: "Expiring Contracts" },
+  { id: "fifth-year", label: "5th-Year Options" },
   { id: "free-agents", label: "Free Agents" },
   { id: "ratings", label: "Player Ratings" }
 ];
 const teamActionIds = teamActionItems.map((item) => item.id);
-const tabPanelFor = (id) => ({ "player-hub": "player-hub-panel", "depth-chart": "depth-chart-panel", "multi-year": "multi-year-panel", "free-agents": "team-fa-panel", restructure: "restructure-panel", extend: "extend-panel", expiring: "expiring-panel", ratings: "ratings-panel", "trade-block": "team-block-panel", "draft-picks": "draft-picks-panel", trade: "trade-panel" })[id] || "salary-year-content";
+const tabPanelFor = (id) => ({ "player-hub": "player-hub-panel", "depth-chart": "depth-chart-panel", "multi-year": "multi-year-panel", "free-agents": "team-fa-panel", restructure: "restructure-panel", extend: "extend-panel", expiring: "expiring-panel", "fifth-year": "fifth-year-panel", ratings: "ratings-panel", "trade-block": "team-block-panel", "draft-picks": "draft-picks-panel", trade: "trade-panel" })[id] || "salary-year-content";
 
 function countBadge(count, label) {
   if (!count) return null;
@@ -475,6 +476,11 @@ function updateCapOverview() {
   if (expiringPanel) {
     expiringPanel.hidden = activeTab !== "expiring";
     if (activeTab === "expiring") globalThis.renderExpiring?.();
+  }
+  const fyoPanel = document.querySelector("#fifth-year-panel");
+  if (fyoPanel) {
+    fyoPanel.hidden = activeTab !== "fifth-year";
+    if (activeTab === "fifth-year") globalThis.renderFifthYear?.();
   }
   const extendPanel = document.querySelector("#extend-panel");
   if (extendPanel) {
