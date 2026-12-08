@@ -4433,3 +4433,5 @@ html.nav-collapsed .sidebar-login { margin: 0 8px 10px; padding: 9px 0; }
 html.nav-collapsed .sidebar-login .nav-label { display: none; }
 /* Multi-Year: orange "Void Year" badge beside the cap hit of a void-year season. */
 .vmb-mark.void-year-mark { background: rgba(255,140,40,.16); color: #ff9a3c; border-color: rgba(255,140,40,.6); }
+.contracts-more { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; padding: 14px; font-size: 13px; opacity: .9; }
+.contracts-more[hidden] { display: none; }

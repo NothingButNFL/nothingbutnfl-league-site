@@ -193,24 +193,13 @@ function parseMoney(text) {
   return isIntegerInRange(value, 0, maxContractDollars) ? value : undefined;
 }
 
-function renderContracts() {
-  const rows = allPlayers();
-  fillFilterOptions(rows);
-  renderHeader();
-  const query = normalizePlayerName(searchInput.value);
-  const filtered = rows.filter((row) =>
-    (!query || normalizePlayerName(row.name).includes(query)) &&
-    (!teamFilter.value || (teamFilter.value === "__none" ? !row.team : row.team === teamFilter.value)) &&
-    (!positionFilter.value || row.position === positionFilter.value) &&
-    (!faFilter.value || (faFilter.value === "__none" ? !row.faType : row.faType === faFilter.value)) &&
-    (!blankExpFilter.checked || blankExp(row))
-  ).sort(compareRows);
-  const blanks = rows.filter(blankExp).length;
-  document.querySelector("#contracts-blank-exp-count").textContent = `(${blanks.toLocaleString("en-US")})`;
-
+const contractsPage = 100;
+let contractsShown = contractsPage, contractsFilterKey = "", contractsFiltered = [];
+// Builds rows [from, to) of the current filtered list and adds them to the table.
+function appendContractRows(from, to) {
   const year = currentLeagueYear();
   const fragment = document.createDocumentFragment();
-  for (const row of filtered) {
+  for (const row of contractsFiltered.slice(from, to)) {
     const tr = document.createElement("tr");
     tr.dataset.source = row.source;
     tr.dataset.teamId = row.sheetTeamId;
@@ -323,8 +312,46 @@ function renderContracts() {
     }
     fragment.append(tr);
   }
-  contractsRows.replaceChildren(fragment);
+  contractsRows.append(fragment);
   if (!canSave) contractsRows.querySelectorAll("input, select, button").forEach((input) => { input.disabled = true; });
+  updateContractsMore();
+}
+function updateContractsMore() {
+  const shown = contractsRows.children.length, total = contractsFiltered.length;
+  contractsShown = Math.max(contractsShown, shown);
+  const box = document.querySelector("#contracts-more");
+  if (!box) return;
+  box.hidden = shown >= total;
+  document.querySelector("#contracts-more-count").textContent = `Showing ${shown.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`;
+}
+function showMoreContracts(all = false) {
+  const shown = contractsRows.children.length;
+  const to = all ? contractsFiltered.length : Math.min(contractsFiltered.length, shown + contractsPage);
+  if (to > shown) appendContractRows(shown, to);
+}
+
+function renderContracts() {
+  const rows = allPlayers();
+  fillFilterOptions(rows);
+  renderHeader();
+  const query = normalizePlayerName(searchInput.value);
+  const filtered = rows.filter((row) =>
+    (!query || normalizePlayerName(row.name).includes(query)) &&
+    (!teamFilter.value || (teamFilter.value === "__none" ? !row.team : row.team === teamFilter.value)) &&
+    (!positionFilter.value || row.position === positionFilter.value) &&
+    (!faFilter.value || (faFilter.value === "__none" ? !row.faType : row.faType === faFilter.value)) &&
+    (!blankExpFilter.checked || blankExp(row))
+  ).sort(compareRows);
+  const blanks = rows.filter(blankExp).length;
+  document.querySelector("#contracts-blank-exp-count").textContent = `(${blanks.toLocaleString("en-US")})`;
+
+  // Only the first rows are built (a full league is ~2,000 players and ~85,000 page elements, which is what made
+  // the page slow); more are added as you scroll down. Filters, search and sort still cover every player.
+  const filterKey = JSON.stringify([searchInput.value, teamFilter.value, positionFilter.value, faFilter.value, blankExpFilter.checked, sortState]);
+  if (filterKey !== contractsFilterKey) { contractsShown = contractsPage; contractsFilterKey = filterKey; }
+  contractsFiltered = filtered;
+  contractsRows.replaceChildren();
+  appendContractRows(0, Math.min(filtered.length, contractsShown));
 
   document.querySelector("#contracts-total").textContent = rows.length.toLocaleString("en-US");
   contractsCount.textContent = `${filtered.length} of ${rows.length} ${rows.length === 1 ? "player" : "players"}`;
@@ -816,3 +843,12 @@ window.addEventListener("storage", (event) => {
 });
 
 renderContracts();
+
+// "Show more": also loads the next rows on its own when you scroll near the bottom of the list.
+document.querySelector("#contracts-more-button")?.addEventListener("click", () => showMoreContracts());
+document.querySelector("#contracts-all-button")?.addEventListener("click", () => showMoreContracts(true));
+// The table scrolls inside its own box: load the next rows when that box nears its bottom.
+document.querySelector(".contracts-table-wrap")?.addEventListener("scroll", (event) => {
+  const box = event.currentTarget;
+  if (box.scrollTop + box.clientHeight > box.scrollHeight - 900) showMoreContracts();
+}, { passive: true });
