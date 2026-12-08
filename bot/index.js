@@ -1,0 +1,256 @@
+// NBNFL Discord bot.
+// Reads the league from the site (SITE_URL, normally https://nfl.nbn.today) in a hidden browser, the same way any
+// visitor's browser does, so it needs nothing special from the hosting. It reuses the site's own code: the
+// announcements come from the site's discord.js (the same posts the Admin › Discord webhooks make), and the commands
+// use the site's league functions. Every few minutes it checks for new items and posts them to their channels.
+//   npm run setup    install (once)
+//   npm start        run the bot
+//   npm run check    read the league once and print what would be posted, without touching Discord
+try { require("dotenv").config({ path: require("path").join(__dirname, ".env") }); } catch { /* settings from the environment instead */ }
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright");
+
+const SITE_URL = process.env.SITE_URL || "https://nfl.nbn.today/index.html";
+const POLL_MS = Math.max(1, Number(process.env.POLL_MINUTES) || 3) * 60 * 1000;
+const STATE_FILE = path.join(__dirname, "state.json");
+const CHECK_ONLY = process.argv.includes("--check");
+const TYPES = ["schedule", "news", "insider", "transactions", "trades", "waivers", "boxscores", "potw", "records"];
+const channelFor = (type) => (process.env[`CHANNEL_${type.toUpperCase()}`] || process.env.CHANNEL_DEFAULT || "").trim();
+const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
+
+// ---------- What's been posted (kept next to this file) ----------
+function loadState() {
+  try { return JSON.parse(fs.readFileSync(STATE_FILE, "utf8")); } catch { return { sent: {}, initialized: false }; }
+}
+function saveState(state) {
+  for (const t of Object.keys(state.sent)) state.sent[t] = state.sent[t].slice(-2000);
+  fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 1));
+}
+
+// ---------- The league, through a hidden browser ----------
+let browser, page;
+async function openSite() {
+  if (!browser) browser = await chromium.launch({ headless: true });
+  if (page) await page.close().catch(() => {});
+  page = await browser.newPage();
+  page.on("pageerror", () => {}); // the site's own page errors don't matter here
+  await page.goto(SITE_URL, { waitUntil: "load", timeout: 60000 });
+  // --sample (testing): fill the page with the site's sample league first.
+  if (process.argv.includes("--sample")) {
+    await page.evaluate(async () => { await sampleLoadFiles(); const d = emptyOfficeData(); buildMidseasonSample(JSON.parse(JSON.stringify(sampleLeague)), d); writeStoredOffice(d); });
+  }
+  await waitForLeague();
+}
+async function waitForLeague() {
+  await page.waitForFunction(() => {
+    try { return typeof readStoredOffice === "function" && Boolean(readStoredOffice()?.teams); } catch { return false; }
+  }, null, { timeout: 60000 });
+  // The site's announcement code, and the Insider Wire for its reports.
+  for (const file of ["insider.js", "discord.js"]) {
+    const ready = await page.evaluate((f) => (f === "discord.js" ? typeof discordItems === "function" : typeof insiderPosts === "function"), file);
+    if (!ready) await page.addScriptTag({ url: new URL(file, SITE_URL).href });
+  }
+}
+async function refreshSite() {
+  try {
+    await page.reload({ waitUntil: "load", timeout: 60000 });
+    await waitForLeague();
+  } catch {
+    await openSite();
+  }
+}
+// Everything there is to announce now, per type: { type: [{ key, embed }] }.
+async function readItems() {
+  return page.evaluate((types) => {
+    const data = readStoredOffice();
+    const out = {};
+    for (const t of types) { try { out[t] = discordItems(data, t); } catch (e) { out[t] = []; } }
+    return out;
+  }, TYPES);
+}
+// Discord only accepts web links in an embed.
+function cleanEmbed(embed, color) {
+  const e = JSON.parse(JSON.stringify({ color, ...embed }));
+  const web = (u) => /^https?:\/\//.test(u || "");
+  if (!web(e.url)) delete e.url;
+  if (e.author && !web(e.author.icon_url)) delete e.author.icon_url;
+  if (e.thumbnail && !web(e.thumbnail.url)) delete e.thumbnail;
+  return e;
+}
+const typeColors = { schedule: 0x1d4ed8, news: 0xd7ff3f, insider: 0xf59e0b, transactions: 0x64748b, trades: 0x8b5cf6, waivers: 0xef4444, boxscores: 0x10b981, potw: 0xeab308, records: 0xdc2626 };
+
+// ---------- Posting ----------
+async function postNew(client, state) {
+  await refreshSite();
+  const items = await readItems();
+  // First run: everything that exists now counts as posted, so the channels aren't flooded with the league's history.
+  if (!state.initialized) {
+    for (const t of TYPES) state.sent[t] = items[t].map((i) => i.key);
+    state.initialized = true;
+    saveState(state);
+    log("First run: the league's existing items count as already posted. New ones post from now on.");
+    return;
+  }
+  for (const type of TYPES) {
+    const sent = new Set(state.sent[type] || []);
+    const fresh = items[type].filter((i) => !sent.has(i.key));
+    if (!fresh.length) continue;
+    const channelId = channelFor(type);
+    if (!channelId) { state.sent[type] = [...sent, ...fresh.map((i) => i.key)]; continue; } // not posting this type
+    const channel = await client.channels.fetch(channelId).catch(() => null);
+    if (!channel?.isTextBased()) { log(`Can't post ${type}: channel ${channelId} not found or the bot can't see it.`); continue; }
+    for (let i = 0; i < fresh.length; i += 10) {
+      const batch = fresh.slice(i, i + 10);
+      try {
+        await channel.send({ embeds: batch.map((b) => cleanEmbed(b.embed, typeColors[type])), allowedMentions: { parse: [] } });
+        state.sent[type] = [...(state.sent[type] || []), ...batch.map((b) => b.key)];
+        saveState(state);
+        log(`Posted ${batch.length} ${type}`);
+      } catch (error) {
+        log(`Couldn't post ${type}: ${error.message}`);
+        break;
+      }
+    }
+  }
+}
+
+// ---------- Commands ----------
+const commandDefs = [
+  { name: "standings", description: "Division standings", options: [{ type: 3, name: "conference", description: "AFC or NFC", required: false, choices: [{ name: "AFC", value: "AFC" }, { name: "NFC", value: "NFC" }] }] },
+  { name: "schedule", description: "A week's games (and scores once played)", options: [{ type: 4, name: "week", description: "Week 1–18 (default: this week)", required: false, min_value: 1, max_value: 22 }] },
+  { name: "team", description: "A team's record, cap room, playoff chances and staff", options: [{ type: 3, name: "team", description: "Team name or abbreviation, e.g. KC or Chiefs", required: true }] },
+  { name: "picks", description: "Draft picks a team owns", options: [{ type: 3, name: "team", description: "Team name or abbreviation", required: true }] },
+  { name: "playoffs", description: "Playoff chances", options: [{ type: 3, name: "conference", description: "AFC or NFC", required: false, choices: [{ name: "AFC", value: "AFC" }, { name: "NFC", value: "NFC" }] }] }
+];
+
+// Each command is answered in the site's page with the site's own functions. Returns an embed or { error }.
+async function answer(name, opts) {
+  return page.evaluate(([name, opts]) => {
+    const data = readStoredOffice();
+    const base = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
+    const rec = (id) => { const r = teamRecord(data, id); return `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}`; };
+    const logo = (id) => { const t = nflTeams.find((x) => x.id === id); return t ? `https://a.espncdn.com/i/teamlogos/nfl/500/${t.logo}.png` : undefined; };
+    const team = () => { const id = lookupTeamId(opts.team || ""); return id && nflTeams.some((t) => t.id === id) ? id : null; };
+    const season = playoffSeason(data);
+    if (name === "standings") {
+      const confs = opts.conference ? [opts.conference] : ["AFC", "NFC"];
+      const fields = nflDivisions.filter((d) => confs.includes(d.conference)).map((d) => ({
+        name: d.name, inline: true,
+        value: d.teams.map((id) => ({ teamId: id, record: teamRecord(data, id) })).sort(compareRecords)
+          .map((e, i) => `${i + 1}. ${teamName(e.teamId)} **${rec(e.teamId)}**`).join("\n")
+      }));
+      return { title: `${season} Standings${opts.conference ? ` · ${opts.conference}` : ""}`, fields, url: `${base}standings.html` };
+    }
+    if (name === "schedule") {
+      const week = opts.week || leagueCurrentWeek(data).week;
+      const games = (data.schedule || []).filter((g) => !isPreseasonScheduled(g) && g.season === season && g.week === week);
+      if (!games.length) return { error: `No ${season} Week ${week} games on the schedule.` };
+      const lines = games.map((g) => {
+        const r = resultForScheduled(data, g);
+        if (r) {
+          const a = r.teams.find((t) => t.team === g.away), h = r.teams.find((t) => t.team === g.home);
+          return `${teamName(g.away)} **${a?.score ?? "?"}** @ ${teamName(g.home)} **${h?.score ?? "?"}** · Final`;
+        }
+        return `**${teamName(g.away)}** (${rec(g.away)}) @ **${teamName(g.home)}** (${rec(g.home)})`;
+      });
+      return { title: `🏈 ${season} ${scheduleWeekName(week)}`, description: lines.join("\n\n").slice(0, 4000), url: `${base}schedule.html` };
+    }
+    if (name === "team") {
+      const id = team();
+      if (!id) return { error: `I don't know the team "${opts.team}". Try an abbreviation like KC or a name like Chiefs.` };
+      const year = faSigningYear(data);
+      const cap = seasonCapFigures(id, year, data);
+      let chance = "";
+      try { const c = playoffChances(data, { sims: 1500 }).teams[id]; chance = playoffChanceText(c); } catch { /* no chances */ }
+      const staff = teamManagers(data, id).map((m) => `${m.role || "Member"}: ${m.name}`).join("\n");
+      return {
+        author: { name: teamName(id), icon_url: logo(id) }, thumbnail: { url: logo(id) },
+        title: `${teamName(id)} · ${rec(id)}`,
+        fields: [
+          { name: `${year} cap room`, value: cap.remaining === null ? "Base cap not set" : `${cap.remaining < 0 ? "−" : ""}${formatCurrency(Math.abs(cap.remaining))}`, inline: true },
+          { name: "Top 51 cap room", value: cap.top51Remaining === null ? "—" : `${cap.top51Remaining < 0 ? "−" : ""}${formatCurrency(Math.abs(cap.top51Remaining))}`, inline: true },
+          { name: "Playoff chances", value: chance || "—", inline: true },
+          ...(staff ? [{ name: "Staff", value: staff.slice(0, 1024), inline: false }] : [])
+        ],
+        url: `${base}team.html?team=${id}`
+      };
+    }
+    if (name === "picks") {
+      const id = team();
+      if (!id) return { error: `I don't know the team "${opts.team}".` };
+      const picks = (data.picks || []).filter((p) => p.currentOwner === id).sort(comparePicks);
+      if (!picks.length) return { error: `The ${teamName(id)} don't own any draft picks right now.` };
+      const years = [...new Set(picks.map((p) => p.year))];
+      return {
+        author: { name: teamName(id), icon_url: logo(id) }, title: "Owned draft picks",
+        fields: years.slice(0, 25).map((y) => ({ name: String(y), inline: true,
+          value: picks.filter((p) => p.year === y).map((p) => `Rd ${pickRoundLabel(p)}${p.originalTeam !== id ? ` (from ${p.originalTeam})` : ""}`).join("\n").slice(0, 1024) })),
+        url: `${base}team.html?team=${id}#draft-picks`
+      };
+    }
+    if (name === "playoffs") {
+      const chances = playoffChances(data, { sims: 2000 });
+      const confs = opts.conference ? [opts.conference] : ["AFC", "NFC"];
+      const fields = confs.map((c) => {
+        const ids = nflDivisions.filter((d) => d.conference === c).flatMap((d) => d.teams)
+          .sort((a, b) => chances.teams[b].pct - chances.teams[a].pct || compareRecords({ teamId: a, record: teamRecord(data, a) }, { teamId: b, record: teamRecord(data, b) }));
+        return { name: c, inline: true, value: ids.map((id) => `${teamName(id)} (${rec(id)}) **${playoffChanceText(chances.teams[id])}**`).join("\n").slice(0, 1024) };
+      });
+      return { title: `${season} playoff chances`, fields, url: `${base}standings.html` };
+    }
+    return { error: "Unknown command." };
+  }, [name, opts]);
+}
+
+// ---------- Run ----------
+(async () => {
+  if (CHECK_ONLY) {
+    await openSite();
+    const items = await readItems();
+    for (const t of TYPES) console.log(`${t}: ${items[t].length} item(s)${items[t].length ? ` · newest: ${items[t].at(-1).embed.title || items[t].at(-1).embed.author?.name || ""}` : ""}`);
+    for (const [name, opts] of [["standings", {}], ["schedule", {}], ["team", { team: "chiefs" }], ["picks", { team: "BUF" }], ["playoffs", { conference: "AFC" }], ["team", { team: "zzz" }]]) console.log(`/${name}:`, JSON.stringify(await answer(name, opts)).slice(0, 220));
+    await browser.close();
+    return;
+  }
+  for (const key of ["DISCORD_TOKEN", "CLIENT_ID", "GUILD_ID"]) {
+    if (!process.env[key] || /paste-your/.test(process.env[key])) { console.error(`Fill in ${key} in bot/.env first (see .env.example).`); process.exit(1); }
+  }
+  const { Client, GatewayIntentBits, REST, Routes, Events } = require("discord.js");
+  const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+  const state = loadState();
+  log(`Opening ${SITE_URL}…`);
+  await openSite();
+  client.once(Events.ClientReady, async () => {
+    log(`Logged in as ${client.user.tag}.`);
+    try {
+      await new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN)
+        .put(Routes.applicationGuildCommands(process.env.CLIENT_ID, process.env.GUILD_ID), { body: commandDefs });
+      log("Commands ready: /standings /schedule /team /picks /playoffs");
+    } catch (error) { log(`Couldn't register commands: ${error.message}`); }
+    let busy = false;
+    const tick = async () => {
+      if (busy) return;
+      busy = true;
+      try { await postNew(client, state); } catch (error) { log(`Check failed: ${error.message}`); }
+      busy = false;
+    };
+    await tick();
+    setInterval(tick, POLL_MS);
+  });
+  client.on(Events.InteractionCreate, async (interaction) => {
+    if (!interaction.isChatInputCommand()) return;
+    await interaction.deferReply();
+    try {
+      await refreshSite();
+      const opts = Object.fromEntries(interaction.options.data.map((o) => [o.name, o.value]));
+      const result = await answer(interaction.commandName, opts);
+      if (result.error) await interaction.editReply(result.error);
+      else await interaction.editReply({ embeds: [cleanEmbed(result, 0x1d4ed8)] });
+    } catch (error) {
+      await interaction.editReply(`Something went wrong reading the league: ${error.message}`).catch(() => {});
+    }
+  });
+  process.on("SIGINT", async () => { log("Stopping."); await browser?.close().catch(() => {}); client.destroy(); process.exit(0); });
+  await client.login(process.env.DISCORD_TOKEN);
+})().catch((error) => { console.error(error); process.exit(1); });

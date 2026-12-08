@@ -1,0 +1,19 @@
+{
+  "name": "nbnfl-discord-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Discord bot for the Nothing But NFL league: posts league news on time and answers commands. Reads the league from nfl.nbn.today the way any visitor's browser does.",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "setup": "npm install && npx playwright install chromium",
+    "start": "node index.js",
+    "check": "node index.js --check"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5",
+    "playwright": "^1.48.0"
+  }
+}

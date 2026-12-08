@@ -1,0 +1,77 @@
+# NBNFL Discord bot
+
+Posts the league's news to Discord on time (whether or not anyone has the site open) and answers commands.
+It runs on your PC. It reads the league from **nfl.nbn.today** in a hidden browser, the same way any visitor sees it,
+and reuses the site's own code, so its posts look exactly like the webhook posts from **Admin › Discord**.
+
+**Posts:** the weekly schedule, recent news, Insider Wire, transactions, trades, waivers and claims, box scores,
+Players of the Week and NBNFL records broken. Like the webhooks, the schedule, box scores and Players of the Week
+wait for the league week to advance.
+**Commands:** `/standings`, `/schedule [week]`, `/team <team>`, `/picks <team>`, `/playoffs`.
+
+## One-time setup (Windows)
+
+1. **Install Node.js** (the LTS version) from https://nodejs.org. Restart PowerShell afterwards.
+2. **Get the latest code** and open the bot folder:
+   ```powershell
+   cd "C:\Users\ahend\Documents\nothingbutnfl-league-site"
+   git pull origin main
+   cd bot
+   ```
+3. **Install** (downloads discord.js and a hidden Chrome, a few minutes):
+   ```powershell
+   npm run setup
+   ```
+4. **Settings:** copy `.env.example` to `.env`, then open `.env` in Notepad and fill it in:
+   ```powershell
+   copy .env.example .env
+   notepad .env
+   ```
+   - `DISCORD_TOKEN`: Developer Portal › your app › **Bot** › **Reset Token**.
+   - `CLIENT_ID`: Developer Portal › your app › **General Information** › **Application ID**.
+   - `GUILD_ID` and the `CHANNEL_…` IDs: in Discord turn on **User Settings › Advanced › Developer Mode**, then
+     right-click your server icon › **Copy Server ID**, and right-click each channel › **Copy Channel ID**.
+     Put a channel ID next to each kind of post you want. Blank = not posted. `CHANNEL_DEFAULT` catches any you leave blank.
+   - Keep `.env` private: the token controls your bot. It's never uploaded (it's in `.gitignore`).
+5. **Invite the bot** to your server if you haven't (Developer Portal › **OAuth2**, scopes `bot` and
+   `applications.commands`; permissions Send Messages, Embed Links, Attach Files). Make sure it can see and post in
+   the channels you picked.
+6. **Check it can read the league** (doesn't touch Discord):
+   ```powershell
+   npm run check
+   ```
+   You should see counts like `boxscores: 120 item(s)` and a `/standings` answer.
+7. **Start it:**
+   ```powershell
+   npm start
+   ```
+   Leave the window open. The bot shows as online in Discord. The first time it runs, everything already in the league
+   counts as posted (so the channels aren't flooded); new items post from then on, checked every 3 minutes
+   (`POLL_MINUTES` in `.env`).
+
+**Turn off the browser webhooks** once the bot is posting: on **Admin › Discord**, untick Auto (or remove the links),
+or you'll get every post twice.
+
+## Starting it automatically
+
+Double-click **`start-bot.bat`** to run the bot (it restarts itself if it ever stops). To start it with Windows:
+press **Win+R**, type `shell:startup`, press Enter, and put a shortcut to `start-bot.bat` in that folder.
+The PC has to be on and awake for the bot to run.
+
+## Updating
+
+```powershell
+cd "C:\Users\ahend\Documents\nothingbutnfl-league-site"
+git pull origin main
+```
+Then close the bot window and start it again. Run `npm run setup` again only if this README says a new package was added.
+
+## If something's wrong
+
+- **`npm run check` times out:** it couldn't load the league from nfl.nbn.today. Check the site opens in your
+  browser while signed out. If the site needs a sign-in to view, the bot can't read it.
+- **"Fill in DISCORD_TOKEN…":** `.env` is missing or still has the placeholders.
+- **"channel … not found":** the channel ID is wrong, or the bot can't see that channel (check its permissions there).
+- **Commands don't appear:** check `GUILD_ID`, and that the bot was invited with `applications.commands`.
+- **Start over on what's been posted:** stop the bot and delete `state.json` (the next start counts everything as
+  posted again).
