@@ -1946,9 +1946,9 @@ form.is-minimum input[readonly] { opacity: .75; }
 .fao-announcement-text { margin: 0 0 12px; padding: 14px 16px; border-left: 3px solid #75e28b; background: #071a33; color: #fff; font: 14px/1.6 var(--body); white-space: pre-wrap; }
 .fifth-year-mark { border-color: #ffb36b; color: #ffb36b; }
 .fifth-year-mark:hover, .fifth-year-mark:focus-visible { background: rgba(255, 179, 107, .15); }
-.multi-year-table .fifth-year-mark { margin: 0 4px 0 0; cursor: default; }
+.multi-year-table .fifth-year-mark { margin: 0 0 0 4px; cursor: default; }
 .salary-table td[data-label="Player name"] { white-space: normal; overflow-wrap: anywhere; } .salary-table td[data-label="Player name"] .vmb-mark { margin: 2px 4px 0 0; }
-.contracts-fifth-year { min-width: 90px; } .contracts-fifth-year.is-set { border-color: #ffb36b; color: #ffb36b; } .contracts-money .fifth-year-mark { margin-right: 4px; }
+.contracts-fifth-year { min-width: 90px; } .contracts-fifth-year.is-set { border-color: #ffb36b; color: #ffb36b; } .contracts-money .fifth-year-mark { margin-left: 4px; }
 
 /* ---- Theme picker (NBNFL / Dark / Light / NFL teams) ---- */
 .theme-picker { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; border: 1px solid #31527a; border-radius: 6px; background: #0a2647; color: #ffffff; cursor: pointer; }
@@ -4432,6 +4432,6 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
 html.nav-collapsed .sidebar-login { margin: 0 8px 10px; padding: 9px 0; }
 html.nav-collapsed .sidebar-login .nav-label { display: none; }
 /* Multi-Year: orange "Void Year" badge beside the cap hit of a void-year season. */
-.vmb-mark.void-year-mark { background: rgba(255,140,40,.16); color: #ff9a3c; border-color: rgba(255,140,40,.6); }
+/* Void Year uses the 5th Year badge's look (fifth-year-mark): both sit after the cap hit. */
 .contracts-more { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; padding: 14px; font-size: 13px; opacity: .9; }
 .contracts-more[hidden] { display: none; }

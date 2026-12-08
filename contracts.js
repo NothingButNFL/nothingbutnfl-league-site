@@ -288,7 +288,7 @@ function appendContractRows(from, to) {
         const tag = document.createElement("span");
         tag.className = "vmb-mark fifth-year-mark";
         tag.textContent = "5th Year";
-        cell.prepend(tag, " ");
+        cell.append(" ", tag);
       }
       if (directory && season === firstSeason) cell.title = "Cap hits appear once this player is added to his team's salary sheet";
     }
