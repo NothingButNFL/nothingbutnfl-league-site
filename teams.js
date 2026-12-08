@@ -48,6 +48,8 @@ const siteLocalMe = { name: null, access: "commissioner", isCommissioner: true, 
 const siteMe = () => window.nbnfl || siteLocalMe;
 const siteHosted = () => Boolean(window.nbnfl);
 const siteIsCommissioner = () => Boolean(siteMe().isCommissioner);
+// The Commissioner proper (not a Co-Commissioner): the site owner, or a member whose role is Commissioner.
+const siteIsHeadCommissioner = () => siteIsCommissioner() && !/co[\s-]*commissioner/i.test(siteMe().role || "");
 const siteCanManageTeam = (teamId) => siteIsCommissioner() ||
   (siteMe().access === "member" && siteMe().canEdit !== false && Boolean(teamId) && String(siteMe().teamId || "").toUpperCase() === String(teamId).toUpperCase());
 // A team's depth chart is private: only its own GMs and the commissioner can see it.

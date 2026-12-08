@@ -169,7 +169,8 @@ function renderMembers() {
     remove.textContent = "×";
     remove.setAttribute("aria-label", `Remove ${member.name} from the members list`);
     remove.disabled = !canSave;
-    actions.append(remove);
+    // Only the Commissioner (not a Co-Commissioner) removes members.
+    if (siteIsHeadCommissioner()) actions.append(remove);
     fragment.append(tr);
   }
   memRows.replaceChildren(fragment);
@@ -236,6 +237,7 @@ memRows.addEventListener("click", async (event) => {
   const tr = button?.closest("tr");
   const member = tr && officeData.members.find(({ id }) => id === tr.dataset.memberId);
   if (!member || !canSave) return;
+  if (!siteIsHeadCommissioner()) { memStatus.textContent = "Only the Commissioner can remove members."; return; }
   const ok = await confirmAction(`Remove ${member.name}${member.teamId ? ` (${member.teamId})` : ""} from the members list?`, { confirmLabel: "Remove member", danger: true });
   if (!ok) return;
   officeData.members = officeData.members.filter(({ id }) => id !== member.id);
