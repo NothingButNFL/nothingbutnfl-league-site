@@ -160,6 +160,7 @@ function validateOfficeData(data) {
             Math.abs(entry.tradeNetSavings) > 999999999 || !isIntegerInRange(entry.releasePenalty) ||
             !Number.isSafeInteger(entry.releaseNetSavings) || Math.abs(entry.releaseNetSavings) > 999999999 ||
             (entry.vmbCapBase !== undefined && !isIntegerInRange(entry.vmbCapBase, 0, 999999999)) ||
+            (entry.voidCapHit !== undefined && !isIntegerInRange(entry.voidCapHit, 0, 999999999)) ||
             (entry.rosterBonusDue !== undefined && !validRosterBonusDue(entry.rosterBonusDue)) ||
             (entry.rosterBonusGuaranteed !== undefined && typeof entry.rosterBonusGuaranteed !== "boolean") ||
             (entry.fifthYearOption !== undefined && typeof entry.fifthYearOption !== "boolean") ||
@@ -474,6 +475,8 @@ function formatSignedCurrency(value) {
 
 // Cap hit for one season. A Veteran Minimum Benefit season (vmbCapBase set) counts the 2-year minimum instead of the base salary paid.
 function capHitFor(entry) {
+  // Void years: the first one carries all of his void-year bonus (what it'd be as dead cap); the rest carry $0.
+  if (Number.isSafeInteger(entry.voidCapHit)) return entry.voidCapHit;
   const base = Number.isSafeInteger(entry.vmbCapBase) ? entry.vmbCapBase : entry.baseSalary;
   return base + entry.proratedBonus + entry.rosterBonus;
 }
@@ -640,6 +643,7 @@ function loadStoredOfficeData(raw) {
   guaranteeDueRosterBonuses(data);
   upgradeVoidDeadCap(data);
   accelerateDueVoidYears(data);
+  syncAllVoidCapHits(data);
   try { evaluateConditionalPicks(data); } catch { /* never block loading the league */ }
   upgradeAwards(data);
   moveSuperBowlAwards(data);
@@ -830,6 +834,7 @@ function writeStoredOffice(data) {
   // On nfl.nbn.today, people who can't edit this page (see siteMayEditPage in teams.js) don't save at all.
   if (typeof siteMayEditPage === "function" && !siteMayEditPage()) { globalThis.siteNoteBlocked?.(); return false; }
   try { syncGameArchive(data); } catch { /* the archive copy is a convenience; never block a save */ }
+  try { syncAllVoidCapHits(data); } catch { /* never block a save */ }
   localStorage.setItem(officeStorageKey, JSON.stringify(data));
   globalThis.refreshNavNotifications?.();
   globalThis.renderDraftTicker?.(); // a save on this page (e.g. approving a trade with a pick in the draft) updates the ticker
@@ -3287,13 +3292,31 @@ function addVoidSeasons(player, firstYear, shares, position = "") {
     } else return;
     placed += share;
   });
+  syncVoidCapHits(player);
   return placed;
 }
 const voidSeasonsOf = (player) => player.activeSeasons.filter((y) => isVoidSeason(seasonEntry(player, y))).sort((a, b) => a - b);
+// Cap hits on void years: the first void season's cap hit is all his void-year bonus combined (what would become dead
+// cap then), even though its prorated bonus column still shows just its own share; later void seasons count $0.
+// Seasons that aren't void years lose the override. Kept in step on load and on every save.
+function syncVoidCapHits(player) {
+  const voids = voidSeasonsOf(player);
+  const total = voids.reduce((sum, y) => sum + (seasonEntry(player, y).proratedBonus || 0), 0);
+  for (const y of seasons) {
+    const entry = player.seasons?.[y];
+    if (!entry) continue;
+    if (voids.includes(y)) entry.voidCapHit = y === voids[0] ? total : 0;
+    else delete entry.voidCapHit;
+  }
+}
+function syncAllVoidCapHits(data) {
+  for (const team of Object.values(data?.teams || {})) for (const player of team.roster || []) syncVoidCapHits(player);
+}
 function clearVoidSeasons(player) {
   const gone = voidSeasonsOf(player);
   for (const y of gone) player.seasons[y] = emptySeasonData();
   player.activeSeasons = player.activeSeasons.filter((y) => !gone.includes(y));
+  syncVoidCapHits(player);
   return gone;
 }
 
