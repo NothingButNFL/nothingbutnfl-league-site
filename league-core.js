@@ -2403,7 +2403,8 @@ function injuryForPlayer(data, player, teamId) {
 
 // ---- League members ----
 // data.members = [{ id, name, teamId ("" = no team), role, contact?, joined?, notes? }]
-const memberRoles = ["Commissioner", "Co-Commissioner", "General Manager", "Co-GM", "Waitlist"];
+// Team staff roles: any role without "Commissioner" in it can save everything but the Members list on nfl.nbn.today.
+const memberRoles = ["Commissioner", "Co-Commissioner", "Owner", "General Manager", "Coach", "Consultant", "Waitlist"];
 const memberTextLimits = { name: 60, role: 30, contact: 80, notes: 200 };
 
 function validMembers(members) {

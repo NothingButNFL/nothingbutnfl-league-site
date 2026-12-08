@@ -282,7 +282,7 @@ if (siteHeader) {
   const labelText = !siteHosted() ? "Saved in this browser"
     : !me.name ? "Signed out · view only"
     : me.canEdit === false ? `${me.name} · view only`
-    : `${me.name} · ${me.isCommissioner ? "Commissioner" : me.teamId ? `${me.teamId} GM` : me.role || "Member"}`;
+    : `${me.name} · ${me.isCommissioner ? "Commissioner" : me.teamId ? `${me.teamId} ${me.role || "GM"}` : me.role || "Member"}`;
   local.title = !siteHosted()
     ? "Edits are saved in this browser only. This workspace has no league sync or live NFL data. Use Export backup on a team sheet to keep a copy."
     : !me.name ? "Sign in at nbn.today to make changes. Everything here is the shared league."

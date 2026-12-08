@@ -235,7 +235,7 @@ function fillSuggestions() {
 // The GM listed for a team on the Members page.
 function gmFor(teamId) {
   const members = (officeData.members || []).filter((m) => m.teamId === teamId);
-  return (members.find((m) => !/co-?gm/i.test(m.role || "")) || members[0])?.name || "";
+  return (members.find((m) => /^general manager$/i.test(m.role || "")) || members.find((m) => /^owner$/i.test(m.role || "")) || members[0])?.name || "";
 }
 
 function resetForm() {

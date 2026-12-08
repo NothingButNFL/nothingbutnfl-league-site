@@ -177,13 +177,13 @@ function renderMembers() {
   const filled = new Set(officeData.members.map((m) => m.teamId).filter(Boolean));
   document.querySelector("#mem-filled").textContent = `${filled.size} / ${nflTeams.length}`;
   memEmpty.hidden = shown.length > 0;
-  memEmpty.textContent = officeData.members.length ? "No members match these filters." : "No members yet. Add the commissioner and each GM above.";
+  memEmpty.textContent = officeData.members.length ? "No members match these filters." : "No members yet. Add the commissioner and each team's staff above.";
 
   // Open teams, by division.
   const open = document.querySelector("#mem-open");
   const openTeams = nflDivisions.flatMap((division) => division.teams.filter((id) => !filled.has(id)).map((id) => ({ id, division: division.name })));
   if (!openTeams.length) {
-    open.textContent = "Every team has a GM.";
+    open.textContent = "Every team has someone.";
     open.className = "mem-open is-full";
   } else {
     open.className = "mem-open";
@@ -217,9 +217,9 @@ memRows.addEventListener("change", (event) => {
     if (!value) { input.value = member.name; memStatus.textContent = "A member needs a name."; return; }
     member.name = value.slice(0, memberTextLimits.name);
   } else if (field === "teamId") {
-    const taken = value && officeData.members.find((m) => m !== member && m.teamId === value && !/co-?gm/i.test(m.role || ""));
+    const taken = value && officeData.members.find((m) => m !== member && m.teamId === value && (m.role || "") === (member.role || ""));
     member.teamId = value;
-    save(`${member.name} ${value ? `now runs the ${teamName(value)}` : "has no team"}.${taken ? ` ${taken.name} is also listed for that team; set one of them as Co-GM or change their team.` : ""}`);
+    save(`${member.name} ${value ? `is now with the ${teamName(value)}${member.role ? ` (${member.role})` : ""}` : "has no team"}.${taken ? ` ${taken.name} is also the ${teamName(value)}'s ${member.role || "member"}; change one of their roles if that's not right.` : ""}`);
     renderMembers();
     return;
   } else if (field === "joined") {
@@ -318,10 +318,10 @@ memForm.addEventListener("submit", async (event) => {
   if (role) member.role = role.slice(0, memberTextLimits.role);
   for (const field of ["contact", "notes"]) if (f[field].value.trim()) member[field] = f[field].value.trim().slice(0, memberTextLimits[field]);
   if (f.joined.value) member.joined = f.joined.value;
-  const taken = member.teamId && officeData.members.find((m) => m.teamId === member.teamId && !/co-?gm/i.test(m.role || ""));
+  const taken = member.teamId && officeData.members.find((m) => m.teamId === member.teamId && (m.role || "") === (member.role || ""));
   officeData.members.push(member);
   memForm.reset();
-  save(`${member.name} added${member.teamId ? ` as ${member.role} of the ${teamName(member.teamId)}` : ""}.${taken && !/co-?gm/i.test(member.role || "") ? ` ${taken.name} is also listed for that team.` : ""}`);
+  save(`${member.name} added${member.teamId ? ` as ${member.role} of the ${teamName(member.teamId)}` : ""}.${taken ? ` ${taken.name} is also the ${teamName(member.teamId)}'s ${member.role || "member"}.` : ""}`);
   renderMembers();
   updateSigninCheck();
   if (token) showToken(member.name, token);
