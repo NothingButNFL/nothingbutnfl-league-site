@@ -77,7 +77,9 @@ function discordItems(data, type) {
     case "transactions":
       return (data.transactions || []).filter((t) => t.type !== "trade" && t.type !== "waiver").map((t) => ({ key: t.id, embed: txEmbed(t) }));
     case "trades":
-      return (data.transactions || []).filter((t) => t.type === "trade").map((t) => ({ key: t.id, embed: { ...txEmbed(t), title: "Trade" } }));
+      return (data.transactions || []).filter((t) => t.type === "trade").map((t) => ({ key: t.id, embed: { ...txEmbed(t), title: t.tradeNumber ? `Trade ${t.tradeNumber}` : "Trade",
+        // The log's details already start with "Trade 12:"; it's the title now.
+        description: discordClip(String(t.details || "").replace(/^\s*\**Trade\s*#?\d+:?\**\s*/i, "").replace(/\n{3,}/g, "\n\n"), 1800) } }));
     case "waivers": {
       const placed = (data.waivers || []).map((w) => ({ key: `placed-${w.id}`, embed: {
         ...discordTeamsHeader([w.fromTeam]),
