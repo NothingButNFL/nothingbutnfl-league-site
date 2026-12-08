@@ -1217,3 +1217,5 @@ html[data-theme="light"] .exp-ufa { color: #6c6d6f; }
 html[data-theme="light"] .rfa-row { border-top-color: rgba(18, 18, 19, 0.168); border-right-color: rgba(18, 18, 19, 0.168); border-bottom-color: rgba(18, 18, 19, 0.168); border-left-color: rgba(18, 18, 19, 0.168); }
 html[data-theme="light"] .fa-auto { color: #6c6d6f; }
 html[data-theme="light"] .fyo-window.is-early { color: #6c6d6f; }
+html[data-theme="light"] .pick-year-tab { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
+html[data-theme="light"] .pick-year-tab.is-active { color: #121213; }

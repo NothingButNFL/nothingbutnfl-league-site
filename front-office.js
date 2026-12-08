@@ -1296,14 +1296,36 @@ function makeTeamSelect(selectedId, ariaLabel) {
   return select;
 }
 
-// Read-only: picks are created and edited on Admin › Draft Pick Manager.
+// Read-only: picks are created and edited on Admin › Draft Pick Manager. One tab per draft year.
+let pickYearTab = null;
 function renderPickRows() {
-  const ownedPicks = officeData.picks
+  const allOwned = officeData.picks
     .filter((pick) => pick.currentOwner === activeTeamId)
     .sort(comparePicks);
-  document.querySelector("#owned-pick-count").textContent = String(ownedPicks.length);
+  document.querySelector("#owned-pick-count").textContent = String(allOwned.length);
+  const allOwed = officeData.picks.filter((pick) => pick.condition?.status === "pending" && pick.condition.fromTeam === activeTeamId &&
+    pick.currentOwner !== activeTeamId && pick.condition.outcome !== "round").sort(comparePicks);
+  const years = [...new Set([...allOwned, ...allOwed].map((pick) => pick.year))].sort((a, b) => a - b);
+  if (!years.includes(pickYearTab)) pickYearTab = years[0] ?? null;
+  const tabs = document.querySelector("#pick-year-tabs");
+  if (tabs) {
+    tabs.hidden = years.length < 2;
+    tabs.replaceChildren(...years.map((year) => {
+      const count = allOwned.filter((pick) => pick.year === year).length;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "tab");
+      button.dataset.pickYear = String(year);
+      button.className = `pick-year-tab${year === pickYearTab ? " is-active" : ""}`;
+      button.setAttribute("aria-selected", String(year === pickYearTab));
+      button.innerHTML = "";
+      button.append(String(year), Object.assign(document.createElement("small"), { textContent: ` ${count} pick${count === 1 ? "" : "s"}` }));
+      return button;
+    }));
+  }
+  const ownedPicks = allOwned.filter((pick) => pick.year === pickYearTab);
   picksRows.replaceChildren();
-  document.querySelector("#picks-empty").hidden = ownedPicks.length > 0;
+  document.querySelector("#picks-empty").hidden = allOwned.length > 0 || allOwed.length > 0;
   for (const pick of ownedPicks) {
     const row = picksRows.insertRow();
     row.dataset.pickId = pick.id;
@@ -1320,8 +1342,7 @@ function renderPickRows() {
     if (pick.condition) noteCell.append(pickConditionBlock(officeData, pick));
   }
   // Picks this team traded away that can still come back to it.
-  const owed = officeData.picks.filter((pick) => pick.condition?.status === "pending" && pick.condition.fromTeam === activeTeamId &&
-    pick.currentOwner !== activeTeamId && pick.condition.outcome !== "round").sort(comparePicks);
+  const owed = allOwed.filter((pick) => pick.year === pickYearTab);
   for (const pick of owed) {
     const row = picksRows.insertRow();
     row.className = "is-conditional-return";
@@ -2547,3 +2568,10 @@ window.addEventListener("hashchange", () => {
   new MutationObserver(apply).observe(main, { childList: true, subtree: true });
   apply();
 })();
+
+document.querySelector("#pick-year-tabs")?.addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-pick-year]");
+  if (!tab) return;
+  pickYearTab = Number(tab.dataset.pickYear);
+  renderPickRows();
+});

@@ -453,3 +453,5 @@ html[data-theme="gray"] .cap-overview .cap-stat { border-right-color: #47494f !i
   html[data-theme="gray"] .salary-expand { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; background-color: #18191b; }
 }
 html[data-theme="gray"] .trade-condition input { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; background-color: #18191b; }
+html[data-theme="gray"] .pick-year-tab { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
+html[data-theme="gray"] .pick-year-tab.is-active { color: #18191b; }

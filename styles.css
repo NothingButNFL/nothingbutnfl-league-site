@@ -4388,3 +4388,12 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
 .salary-table input.is-commish-only, input.is-commish-only { cursor: default; background: transparent !important; border-color: transparent !important; }
 /* The Admin menu is for the Commissioner and Co-Commissioner only (teams.js hides it; the menu's own display rule overrode [hidden]). */
 .admin-menu[hidden], html.site-not-commissioner .admin-menu:not(.season-menu) { display: none !important; }
+
+/* ---- Team page › Draft Picks: a tab per draft year; room for notes ---- */
+.pick-year-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.pick-year-tab { padding: 7px 14px; border: 1px solid #31527a; border-radius: 999px; background: transparent; color: inherit; font: 700 13px var(--mono, inherit); cursor: pointer; }
+.pick-year-tab small { opacity: .65; font-weight: 400; }
+.pick-year-tab.is-active { background: #d7ff3f; border-color: #d7ff3f; color: #071a33; }
+.pick-year-tab.is-active small { opacity: .8; }
+.picks-table td:last-child, .picks-table th:last-child { width: auto; min-width: 320px; text-align: left; white-space: normal; }
+.picks-table td:nth-child(-n+4), .picks-table th:nth-child(-n+4) { white-space: nowrap; }
