@@ -4362,3 +4362,9 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
 .standings-table td.po-chance.is-eliminated { color: #ff5a5f; font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; }
 .standings-table td.po-chance.is-clinched { color: #7ee08a; font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; }
 .standings-table th.po-chance-head { white-space: nowrap; }
+
+/* ---- Automatic free agent type (Player Contracts) ---- */
+.contracts-fa-cell { white-space: nowrap; }
+.contracts-fa-cell input { width: 96px; margin-left: 6px; }
+.fa-auto { display: inline-block; min-width: 40px; padding: 2px 6px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-align: center; border: 1px solid currentColor; color: #9fb4cf; }
+.fa-auto.is-erfa { color: #7ee08a; } .fa-auto.is-rfa { color: #ffb84d; }

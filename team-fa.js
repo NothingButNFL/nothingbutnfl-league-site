@@ -116,7 +116,7 @@ function renderTeamFreeAgents() {
     tr.insertCell().textContent = age === null ? "—" : String(age);
     tr.insertCell().textContent = p.experience == null ? "—" : String(p.experience);
     const typeCell = tr.insertCell();
-    typeCell.textContent = p.faType || (p.restricted ? "" : "—");
+    typeCell.textContent = p.restricted ? "" : faTypeInfo(p).text;
     if (p.restricted) {
       const badge = document.createElement("span");
       badge.className = `fa-restricted is-${p.restricted.kind}`;

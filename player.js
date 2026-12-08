@@ -432,7 +432,7 @@ function renderContract(entry) {
   const summary = document.createElement("dl");
   summary.className = "player-contract-summary";
   for (const [label, value] of [
-    ["FA type", player.faType || "—"], ["Length", contract.length ? `${contract.length} ${contract.length === 1 ? "year" : "years"}` : "—"],
+    ["FA type", faTypeInfo(player).text || "—"], ["Length", contract.length ? `${contract.length} ${contract.length === 1 ? "year" : "years"}` : "—"],
     ["Total value", money(contract.totalValue)], ["Signing bonus", money(contract.signingBonus)],
     ["Guaranteed", money(contract.guaranteed)], ["AAV", money(aav)]
   ]) {

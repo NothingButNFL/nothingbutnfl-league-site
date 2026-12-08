@@ -62,13 +62,13 @@ function renderFreeAgents() {
   const keep = [faFilterPos.value, faFilterType.value];
   const groups = [...new Set([...all.map((p) => positionGroupFor(p.position)), ...psPlayers.map(({ entry }) => positionGroupFor(entry.position))])];
   faFilterPos.replaceChildren(new Option("All positions", ""), ...rosterPositionGroups.filter(([k]) => groups.includes(k)).map(([k, label]) => new Option(label, k)), ...(groups.includes("OTHER") ? [new Option("Other / not set", "OTHER")] : []));
-  const types = [...new Set(all.map((p) => p.faType).filter(Boolean))].sort();
+  const types = [...new Set(all.map((p) => faTypeInfo(p).type).filter(Boolean))].sort();
   faFilterType.replaceChildren(new Option("All types", ""), ...types.map((t) => new Option(t, t)));
   faFilterPos.value = groups.includes(keep[0]) ? keep[0] : "";
   faFilterType.value = types.includes(keep[1]) ? keep[1] : "";
   const query = faSearch.value.trim().toLowerCase();
   const shown = all.filter((p) => (!faFilterPos.value || positionGroupFor(p.position) === faFilterPos.value) &&
-    (!faFilterType.value || p.faType === faFilterType.value) && (!query || p.name.toLowerCase().includes(query)))
+    (!faFilterType.value || faTypeInfo(p).type === faFilterType.value) && (!query || p.name.toLowerCase().includes(query)))
     .sort((a, b) => (contractAav(playerContract(b)) ?? -1) - (contractAav(playerContract(a)) ?? -1) || a.name.localeCompare(b.name))
     .filter(() => !psOnly);
   const shownPs = faFilterType.value ? [] : psPlayers.filter(({ player, entry }) => (!faFilterPos.value || positionGroupFor(entry.position) === faFilterPos.value) &&
@@ -89,7 +89,7 @@ function renderFreeAgents() {
     tr.insertCell().textContent = age === null ? "—" : String(age);
     tr.insertCell().textContent = p.experience == null ? "—" : String(p.experience);
     const typeCell = tr.insertCell();
-    typeCell.textContent = p.faType || (p.restricted ? "" : "—");
+    typeCell.textContent = p.restricted ? "" : faTypeInfo(p).text;
     if (p.restricted) typeCell.append(restrictedBadge(p));
     tr.insertCell().textContent = lastContract(p);
     const offers = pendingFaOffers(officeData).filter((o) => o.playerId === p.id);

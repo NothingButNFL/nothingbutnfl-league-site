@@ -130,7 +130,7 @@ function render() {
     name.className = "player-name-link";
     name.href = profileUrl(playerId);
     name.textContent = offers[0].playerName;
-    const details = [player?.position, player && playerAge(player) !== null ? `Age ${playerAge(player)}` : "", player?.faType].filter(Boolean).join(" · ");
+    const details = [player?.position, player && playerAge(player) !== null ? `Age ${playerAge(player)}` : "", player && !player.restricted ? faTypeInfo(player).text : ""].filter(Boolean).join(" · ");
     head.append(name, textEl("span", "fao-group-meta", details), textEl("span", "fa-offer-count", `${offers.length} offer${offers.length === 1 ? "" : "s"}`));
     if (player && player.team !== freeAgentTeamId) head.append(textEl("span", "fao-warning", `No longer a free agent (now ${player.team})`));
     if (player?.restricted) head.append(textEl("span", `fa-restricted is-${player.restricted.kind}`, restrictedLabel(player.restricted)));

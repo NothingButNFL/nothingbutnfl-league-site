@@ -1463,11 +1463,34 @@ const closingLeagueYear = (data) => seasonInPlay(data) ?? currentLeagueYear();
 const rfaTenderAmount = (data, year, level) => data.rfaTenderAmounts?.[year]?.[level] ?? defaultRfaTenderAmounts[level];
 // { status: "erfa" | "rfa" | "ufa", accrued } for a player whose contract ends after `year`.
 function expiringStatus(player, year) {
-  const exp = seasonEntry(player, year)?.experience ?? player.experience;
+  const exp = projectedExperience(player, year) ?? seasonEntry(player, year)?.experience ?? player.experience;
   if (exp === null || exp === undefined || !Number.isFinite(Number(exp))) return { status: "ufa", accrued: null };
   const accrued = Number(exp) + 1;
   return { status: accrued <= 2 ? "erfa" : accrued === 3 ? "rfa" : "ufa", accrued };
 }
+// A player's free agent type, worked out automatically: { type: "ERFA" | "RFA" | "UFA" | null, accrued, lastYear, note, text, why }.
+// Under contract: accrued seasons when his deal ends = his experience in its last season + 1 (experience now plus one per
+// season left), so a rookie (0 years) on a 4-year deal is a UFA (4) and a UDFA on a 3-year deal an RFA (3), 2 years an ERFA.
+// In the free agent pool: a tendered player is an ERFA / RFA for his team; everyone else is unrestricted (UFA).
+// A hand-entered designation that isn't ERFA / RFA / UFA (Franchise Tag, Transition Tag…) is kept as a note.
+const faTypeLevels = ["ERFA", "RFA", "UFA"];
+const faTypeFromAccrued = (accrued) => (accrued <= 2 ? "ERFA" : accrued === 3 ? "RFA" : "UFA");
+function faTypeInfo(player) {
+  const manual = String(player?.faType || "").trim();
+  const note = manual && !faTypeLevels.includes(manual.toUpperCase()) ? manual : "";
+  const done = (type, accrued, lastYear, why) => ({ type, accrued, lastYear, note, why, text: type ? `${type}${note ? ` · ${note}` : ""}` : note });
+  if (!player) return done(null, null, null, "");
+  if (player.restricted) return done(player.restricted.kind.toUpperCase(), player.experience ?? null, null, `Tendered by ${player.restricted.teamId}`);
+  if (player.team === freeAgentTeamId) return done("UFA", player.experience ?? null, null, "Free agent without a tender: any team can sign him");
+  const years = Array.isArray(player.activeSeasons) ? player.activeSeasons.filter((y) => seasons.includes(y)) : [];
+  if (!years.length) return done(null, null, null, "");
+  const lastYear = Math.max(...years);
+  const exp = projectedExperience(player, lastYear);
+  if (exp === null || exp === undefined || !Number.isFinite(Number(exp))) return done(null, null, lastYear, "Set his years of experience to work out his free agent type");
+  const accrued = Number(exp) + 1;
+  return done(faTypeFromAccrued(accrued), accrued, lastYear, `${accrued} accrued season${accrued === 1 ? "" : "s"} when his deal ends after ${lastYear}`);
+}
+
 // Players under contract for `year` but not `year + 1` (not retired): [{ teamId, player, status, accrued }].
 function expiringContracts(data, year = closingLeagueYear(data), teamId = null) {
   const out = [];

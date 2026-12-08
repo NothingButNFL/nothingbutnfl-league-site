@@ -36,7 +36,7 @@ const columns = [
   { key: "position", label: "POS" },
   { key: "age", label: "AGE" },
   { key: "experience", label: "YRS EXP", title: "Accrued seasons: completed NFL seasons, rookies = 0" },
-  { key: "faType", label: "FA TYPE" },
+  { key: "faType", label: "FA TYPE", title: "Worked out automatically from years of experience and when his deal ends: under 3 accrued seasons at that point = ERFA, 3 = RFA, 4+ = UFA. The box beside it is for a tag or note (Franchise Tag…)." },
   { key: "fifthYear", label: "5TH YEAR OPTION", title: "The season that is this player's 5th-year option (first-round rookies). It's added to his team salary sheet with a 5th Year badge." },
   ...seasons.map((year) => ({ key: `cap${year}`, label: String(year), title: `${year} cap hit from the team salary sheet` })),
   { key: "length", label: "LENGTH (YRS)" },
@@ -57,7 +57,7 @@ function contractFields(player) {
   const contract = playerContract(player);
   return {
     age: playerAge(player),
-    faType: player.faType || "",
+    faType: faTypeInfo(player).text,
     length: contract.length,
     totalValue: contract.totalValue,
     signingBonus: contract.signingBonus,
@@ -263,9 +263,17 @@ function renderContracts() {
     tr.insertCell().append(numberInput(row.age, "age", `${row.name} age`, { min: 15, max: 60 }));
     const expCell = tr.insertCell();
     expCell.append(numberInput(row.experience, "experience", `${row.name} years of experience (${year})`, { max: 40 }));
-    const faInput = textField(row.faType, "faType", `${row.name} free agent type`, 24);
+    const faInfo = faTypeInfo(row.player);
+    const faCell = tr.insertCell();
+    faCell.className = "contracts-fa-cell";
+    const faAuto = document.createElement("span");
+    faAuto.className = `fa-auto${faInfo.type ? ` is-${faInfo.type.toLowerCase()}` : ""}`;
+    faAuto.textContent = faInfo.type || "—";
+    faAuto.title = faInfo.why || "Not under contract";
+    const faInput = textField(faInfo.note, "faType", `${row.name} free agent tag or note`, 24);
     faInput.setAttribute("list", "fa-type-options");
-    tr.insertCell().append(faInput);
+    faInput.placeholder = "Tag / note";
+    faCell.append(faAuto, faInput);
 
     const fifthCell = tr.insertCell();
     if (directory) {
@@ -421,8 +429,13 @@ contractsRows.addEventListener("change", (event) => {
     return;
   }
   if (field === "faType") {
+    if (faTypeLevels.includes(raw.toUpperCase())) {
+      input.value = faTypeInfo(player).note;
+      contractsStatus.textContent = `${player.name}'s free agent type (${faTypeInfo(player).type || "not set"}) is worked out automatically from his experience and contract. This box is for tags and notes such as Franchise Tag.`;
+      return;
+    }
     player.faType = raw;
-    save(`${player.name}'s free agent type ${raw ? "set to " + raw : "cleared"}.`);
+    save(`${player.name}'s free agent note ${raw ? "set to " + raw : "cleared"}.`);
     return;
   }
   if (field === "age" || field === "experience" || field === "length") {
