@@ -4404,3 +4404,18 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
   .md-mid-row > .md-stream-slot[hidden] { display: none; }
   .md-mid-row > .md-stream-slot > .stream-card.is-beside { flex: 1 1 auto; display: flex; flex-direction: column; }
 }
+
+/* ---- Admin › Discord ---- */
+.discord-table input.discord-hook { width: 100%; min-width: 240px; font-family: var(--mono, monospace); font-size: 12px; }
+.discord-table td:nth-child(3), .discord-table td:nth-child(4) { text-align: center; }
+.discord-table td:last-child { width: auto; white-space: nowrap; }
+.discord-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.discord-private { margin: 0 0 10px; }
+
+/* ---- Admin › Discord ---- */
+.discord-table input.discord-hook { width: 100%; min-width: 240px; font-family: var(--mono, monospace); font-size: 12px; }
+.discord-table td:nth-child(3), .discord-table td:nth-child(4) { text-align: center; }
+.discord-table td:last-child { width: auto; white-space: nowrap; }
+.discord-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.discord-private { margin: 0 0 10px; }
+.discord-table button:disabled, .discord-actions button:disabled { opacity: .4; cursor: not-allowed; }

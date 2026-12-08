@@ -718,6 +718,18 @@ refreshNavNotifications();
   apply();
 })();
 
+// ---- Discord announcements: once the commissioner sets them up (Admin › Discord, saved in this browser only),
+// load discord.js on every page so new items post automatically. ----
+(() => {
+  try {
+    if (!siteIsCommissioner() || !localStorage.getItem("nbnfl-discord-v1") || document.querySelector('script[src^="discord.js"]')) return;
+    const s = document.createElement("script");
+    s.src = "discord.js";
+    s.defer = true;
+    document.head.append(s);
+  } catch { /* storage off */ }
+})();
+
 // ---- nfl.nbn.today's "Signed in as …" notice: show it once, not on every page ----
 // The hosting adds it on each page load. After it has been seen, hide it on later pages for 12 hours.
 // Only that notice is matched (text starting "Signed in as"); the hosting's "saved" notes are left alone.
