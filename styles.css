@@ -4435,3 +4435,5 @@ html.nav-collapsed .sidebar-login .nav-label { display: none; }
 /* Void Year uses the 5th Year badge's look (fifth-year-mark): both sit after the cap hit. */
 .contracts-more { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; padding: 14px; font-size: 13px; opacity: .9; }
 .contracts-more[hidden] { display: none; }
+
+.multi-year-table .my-money.has-tip { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }

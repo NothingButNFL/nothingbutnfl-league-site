@@ -61,10 +61,18 @@ function renderMultiYear() {
   const listed = seasons.map((year) => players.reduce((sum, p) => sum + (isPlayerOnSeason(p, year) ? capHitFor(seasonEntry(p, year)) : 0), 0));
   const others = figures.map((f, i) => f.payroll - listed[i]);
   const footRows = [["Roster cap hits", listed.map(formatCurrency)]];
-  if (others.some((v) => v !== 0)) footRows.push(["Players not on the " + current + " roster", others.map((v) => v ? formatCurrency(v) : "—")]);
+  // Who makes up "Players not on the current roster" in each season (shown on hover).
+  const otherTips = seasons.map((year) => team.roster
+    .filter((p) => !isPlayerOnSeason(p, current) && isPlayerOnSeason(p, year))
+    .map((p) => ({ name: p.name, pos: seasonEntry(p, year).position || "", cap: capHitFor(seasonEntry(p, year)) }))
+    .filter((p) => p.cap !== 0)
+    .sort((x, y) => y.cap - x.cap)
+    .map((p) => `${p.name}${p.pos ? " (" + p.pos + ")" : ""}: ${formatCurrency(p.cap)}`)
+    .join("\n"));
+  if (others.some((v) => v !== 0)) footRows.push(["Players not on the " + current + " roster", others.map((v) => v ? formatCurrency(v) : "—"), otherTips]);
   footRows.push(["Dead cap", figures.map((f) => f.deadCap ? formatCurrency(f.deadCap) : "—")]);
   footRows.push(["Total cap space", figures.map((f) => f.totalCap === null ? "Not set" : money(f.totalCap))]);
-  const foot = footRows.map(([label, values]) => {
+  const foot = footRows.map(([label, values, tips]) => {
     const tr = document.createElement("tr");
     const th = document.createElement("th");
     th.scope = "row";
@@ -75,6 +83,7 @@ function renderMultiYear() {
       const td = tr.insertCell();
       td.className = `my-money${seasons[i] === current ? " is-current" : ""}`;
       td.textContent = value;
+      if (tips?.[i]) { td.title = tips[i]; td.classList.add("has-tip"); td.tabIndex = 0; }
     });
     return tr;
   });
