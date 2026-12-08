@@ -102,17 +102,14 @@ function discordItems(data, type) {
       const games = (data.schedule || []).filter((g) => !isPreseasonScheduled(g) && g.season === season && g.week === week)
         .sort((x, y) => String(x.date || "").localeCompare(String(y.date || "")) || String(x.time || "").localeCompare(String(y.time || "")) || teamName(x.away).localeCompare(teamName(y.away)));
       if (!games.length || week > regularSeasonWeeks + 4) return [];
-      // One field per game: "Arizona Cardinals at Los Angeles Chargers", then the day, kickoff and records under it.
-      const record = (id) => { const r = teamRecord(data, id); return r.w + r.l + r.t ? `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}` : ""; };
+      // One field per game: "Detroit Lions (1-0) @ Buffalo Bills (1-0)", with the day and kickoff under it.
+      const record = (id) => { const r = teamRecord(data, id); return `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}`; };
       const day = (g) => (g.date ? new Date(`${g.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) : "");
-      const fields = games.slice(0, 25).map((g) => {
-        const recs = [record(g.away), record(g.home)];
-        return {
-          name: discordClip(`${teamName(g.away)} at ${teamName(g.home)}`, 256),
-          value: discordClip([[day(g), g.time].filter(Boolean).join(" · ") || "Kickoff TBD", recs.every(Boolean) ? `${teamName(g.away).split(" ").pop()} ${recs[0]} · ${teamName(g.home).split(" ").pop()} ${recs[1]}` : "", g.note || ""].filter(Boolean).join("  ·  "), 1024),
-          inline: false
-        };
-      });
+      const fields = games.slice(0, 25).map((g) => ({
+        name: discordClip(`${teamName(g.away)} (${record(g.away)}) @ ${teamName(g.home)} (${record(g.home)})`, 256),
+        value: discordClip([[day(g), g.time].filter(Boolean).join(" · ") || "Kickoff TBD", g.note || ""].filter(Boolean).join("  ·  "), 1024),
+        inline: false
+      }));
       return [{ key: `${season}-w${week}`, embed: {
         title: `🏈 ${season} ${typeof scheduleWeekName === "function" ? scheduleWeekName(week) : `Week ${week}`} Schedule`,
         description: `${games.length} game${games.length === 1 ? "" : "s"} this week.`,
