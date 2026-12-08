@@ -102,18 +102,12 @@ function discordItems(data, type) {
       const games = (data.schedule || []).filter((g) => !isPreseasonScheduled(g) && g.season === season && g.week === week)
         .sort((x, y) => String(x.date || "").localeCompare(String(y.date || "")) || String(x.time || "").localeCompare(String(y.time || "")) || teamName(x.away).localeCompare(teamName(y.away)));
       if (!games.length || week > regularSeasonWeeks + 4) return [];
-      // One field per game: "Detroit Lions (1-0) @ Buffalo Bills (1-0)", with the day and kickoff under it.
+      // One line per game: "Detroit Lions (1-0) @ Buffalo Bills (1-0)".
       const record = (id) => { const r = teamRecord(data, id); return `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}`; };
-      const day = (g) => (g.date ? new Date(`${g.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) : "");
-      const fields = games.slice(0, 25).map((g) => ({
-        name: discordClip(`${teamName(g.away)} (${record(g.away)}) @ ${teamName(g.home)} (${record(g.home)})`, 256),
-        value: discordClip([[day(g), g.time].filter(Boolean).join(" · ") || "Kickoff TBD", g.note || ""].filter(Boolean).join("  ·  "), 1024),
-        inline: false
-      }));
+      const lines = games.map((g) => `**${teamName(g.away)}** (${record(g.away)}) @ **${teamName(g.home)}** (${record(g.home)})`);
       return [{ key: `${season}-w${week}`, embed: {
         title: `🏈 ${season} ${typeof scheduleWeekName === "function" ? scheduleWeekName(week) : `Week ${week}`} Schedule`,
-        description: `${games.length} game${games.length === 1 ? "" : "s"} this week.`,
-        fields, url: `${base}schedule.html` } }];
+        description: discordClip(lines.join("\n\n"), 4000), url: `${base}schedule.html` } }];
     }
     case "potw":
       return discordPlayersOfWeek(data, season).map(({ week, picks }) => ({ key: `${season}-w${week}`, embed: {
