@@ -4385,3 +4385,4 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
 .fyo-deadline-row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
 .fyo-deadline-row label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .fyo-deadline-row input { width: 90px; }
+.salary-table input.is-commish-only, input.is-commish-only { cursor: default; background: transparent !important; border-color: transparent !important; }

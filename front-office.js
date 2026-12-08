@@ -997,7 +997,14 @@ function renderSalaryRows() {
         input.title = "Count of this and future seasons with a base salary above $0.";
         cell.append(input);
       } else {
-        cell.append(currencyInput(entry[field], ariaLabel, field, signed === true, false));
+        const money = currencyInput(entry[field], ariaLabel, field, signed === true, false);
+        // Contract values are the commissioner's (and co-commissioner's) to change.
+        if (!siteIsCommissioner()) {
+          money.readOnly = true;
+          money.classList.add("is-commish-only");
+          money.title = money.title || "Only the commissioner can edit contract values.";
+        }
+        cell.append(money);
         if (field === "rosterBonus" && entry.rosterBonus > 0 && entry.rosterBonusDue) {
           // Guarantee date pops up on hover (or focus) over the amount instead of sitting under it.
           cell.classList.add("has-rb-due");
@@ -1638,7 +1645,7 @@ function renderDeadCapRows() {
     const dateCell = row.insertCell();
     dateCell.textContent = new Date(record.date).toLocaleDateString();
     const actionCell = row.insertCell();
-    actionCell.append(deleteButton(`Remove ${record.playerName}'s ${year} dead-cap record`));
+    if (siteIsCommissioner()) actionCell.append(deleteButton(`Remove ${record.playerName}'s ${year} dead-cap record`));
   }
 }
 
@@ -1944,6 +1951,7 @@ deadCapRows.addEventListener("click", (event) => {
   const button = event.target.closest(".row-delete");
   const row = button?.closest("[data-dead-cap-id]");
   if (!row) return;
+  if (!siteIsCommissioner()) { workspaceStatus.textContent = "Only the commissioner can remove dead-cap records."; return; }
   const ledger = selectedTeamData().deadCap[activeSeason];
   const recordIndex = ledger.findIndex(({ id }) => id === row.dataset.deadCapId);
   if (recordIndex === -1) return;
@@ -2110,6 +2118,11 @@ salaryRows.addEventListener("change", (event) => {
   if (!player) return;
   const field = input.dataset.field;
   if (field === "yearsRemaining") return;
+  if (contractFields.some(([f, , kind]) => f === field && kind !== "computed") && !siteIsCommissioner()) {
+    workspaceStatus.textContent = "Only the commissioner can edit contract values.";
+    renderSalaryRows();
+    return;
+  }
   if (field === "name" || field === "position" || field === "rosterType") {
     const value = input.value.trim();
     const maxLength = field === "name" ? 70 : field === "position" ? 8 : 30;
