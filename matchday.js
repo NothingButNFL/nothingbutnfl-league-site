@@ -753,7 +753,8 @@ const mdSlotFits = {
 // [{ slot, label, player|null }] for one side of the ball.
 function mdStarters(teamId, side) {
   const year = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
-  const chart = mdData.depthCharts?.[teamId]?.slots || {};
+  // Another team's depth chart is private: their starters are worked out from positions and cap hits instead.
+  const chart = (typeof siteMaySeeDepthChart !== "function" || siteMaySeeDepthChart(teamId)) ? mdData.depthCharts?.[teamId]?.slots || {} : {};
   const roster = (mdData.teams[teamId]?.roster || []).filter((p) => isPlayerOnSeason(p, year) && !(isPracticeSquad(seasonEntry(p, year)) && !isPsElevated(seasonEntry(p, year))));
   const used = new Set();
   const rows = [];

@@ -388,6 +388,7 @@ function slotSelect(slot, index, chosen, roster, short = false, taken = null) {
 
 function renderDepthChart() {
   if (!depthPanel) return;
+  if (!siteMaySeeDepthChart(activeTeamId)) { depthPanel.replaceChildren(); depthPanel.hidden = true; return; }
   dcOverallCache = new Map(); // picks or rating changes since the last render show up
   dcSpecEnsure();
   dcSpecRefresh();

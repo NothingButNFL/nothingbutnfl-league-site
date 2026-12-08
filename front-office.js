@@ -247,6 +247,7 @@ function tradeBadge() {
 
 function openTeamTab(id) {
   if (!siteMayEditPage() && teamActionIds.includes(id) && id !== "ratings") id = "salary";
+  if (id === "depth-chart" && !siteMaySeeDepthChart(activeTeamId)) id = "salary";
   activeTab = ["draft-picks", "player-hub", "depth-chart", "multi-year", ...teamActionIds].includes(id) ? id : "salary";
   if (activeTab === "salary" && id !== "salary") activeSeason = Number(id);
   renderFrontOffice();
@@ -276,6 +277,7 @@ function openActionsMenu(focusIndex = null) {
 }
 
 function renderSeasonTabs() {
+  if (activeTab === "depth-chart" && !siteMaySeeDepthChart(activeTeamId)) activeTab = "salary";
   const tabs = document.querySelector("#season-tabs");
   tabs.replaceChildren();
   document.querySelector("#team-actions-menu")?.remove();
@@ -283,7 +285,7 @@ function renderSeasonTabs() {
   const tabItems = [{ id: "salary", label: "SALARIES" }, { id: "multi-year", label: "MULTI-YEAR" }, { id: "depth-chart", label: "DEPTH CHART" }, {
     id: "draft-picks",
     label: "DRAFT PICKS"
-  }, { id: "player-hub", label: "PLAYER HUB" }, { id: "actions", label: "TEAM ACTIONS" }];
+  }, { id: "player-hub", label: "PLAYER HUB" }, { id: "actions", label: "TEAM ACTIONS" }].filter(({ id }) => id !== "depth-chart" || siteMaySeeDepthChart(activeTeamId));
   const isActive = (id) => id === "actions" ? teamActionIds.includes(activeTab) : activeTab === id;
   for (const { id, label } of tabItems) {
     const tab = document.createElement("button");
@@ -439,6 +441,7 @@ function placeActionsMenu() {
 document.addEventListener("scroll", placeActionsMenu, true);
 
 function updateCapOverview() {
+  if (activeTab === "depth-chart" && !siteMaySeeDepthChart(activeTeamId)) activeTab = "salary";
   document.querySelector("#salary-year-content").hidden = activeTab !== "salary";
   document.querySelector("#draft-picks-panel").hidden = activeTab !== "draft-picks";
   document.querySelector("#trade-panel").hidden = activeTab !== "trade";
@@ -2477,7 +2480,7 @@ setInterval(() => {
 
 // Following a #depth-chart link while already on the sheet switches to that tab.
 window.addEventListener("hashchange", () => {
-  if (location.hash === "#depth-chart" && activeTab !== "depth-chart") { activeTab = "depth-chart"; renderFrontOffice(); }
+  if (location.hash === "#depth-chart" && activeTab !== "depth-chart" && siteMaySeeDepthChart(activeTeamId)) { activeTab = "depth-chart"; renderFrontOffice(); }
 });
 
 // ---- View only (nfl.nbn.today: someone else's team page) ----

@@ -50,6 +50,8 @@ const siteHosted = () => Boolean(window.nbnfl);
 const siteIsCommissioner = () => Boolean(siteMe().isCommissioner);
 const siteCanManageTeam = (teamId) => siteIsCommissioner() ||
   (siteMe().access === "member" && siteMe().canEdit !== false && Boolean(teamId) && String(siteMe().teamId || "").toUpperCase() === String(teamId).toUpperCase());
+// A team's depth chart is private: only its own GMs and the commissioner can see it.
+const siteMaySeeDepthChart = (teamId) => siteCanManageTeam(teamId);
 const sitePage = (location.pathname.split("/").pop() || "index.html").toLowerCase();
 const siteAdminPages = new Set(["admin.html", "admin-trades.html", "admin-fa-offers.html", "admin-restructures.html", "admin-extensions.html",
   "admin-schedule.html", "admin-headshots.html", "injury-reviews.html", "draft-picks.html", "stream-updates.html", "upgrade-updates.html", "members.html"]);
