@@ -71,10 +71,20 @@ function insiderAsset(item) {
 const insiderList = (items) => items.length <= 1 ? (items[0] || "future considerations")
   : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 
-function insiderTradeText(entry, seed) {
+// Two voices, so the two insiders don't read alike:
+//   "insider" (NBNFL Insider): plain and to the point. Full team names, no hashtags, the facts first and the money
+//     second, "sources tell NBNFL" / "per sources". Short, matter-of-fact closers.
+//   "sources" (Huddle Sources): conversational. Team hashtags, "per me" / "sources say", a "The terms:" breakdown
+//     of the money, and a line of context or a take at the end.
+const insiderFull = (teamId) => (teamId === freeAgentTeamId ? "free agency" : teamName(teamId) || teamId);
+const insiderCap = (text) => (text ? `${text[0].toUpperCase()}${text.slice(1)}` : text);
+const insiderTidy = (text) => text.replace(/\s+/g, " ").replace(/\s+([.,])/g, "$1").trim();
+
+function insiderTradeText(entry, seed, voice = "insider") {
   const sides = (entry.sides || []).filter((s) => s.teamId !== freeAgentTeamId);
   if (sides.length < 2) {
-    return `${insiderPick(["Trade!", "Trade alert:", "🚨 Trade:"], seed)} ${insiderPlain(entry.details).replace(/^trade\s*\d*:?\s*/i, "")}`;
+    const rest = insiderPlain(entry.details).replace(/^trade\s*\d*:?\s*/i, "");
+    return voice === "sources" ? `Trade: ${rest} Per me.` : `Trade: ${rest} Sources tell NBNFL.`;
   }
   const players = (side) => side.items.filter((i) => !/^\d{4}\s+\d+(st|nd|rd|th)/i.test(i));
   if (sides.length === 2) {
@@ -82,116 +92,136 @@ function insiderTradeText(entry, seed) {
     const [a, b] = players(sides[1]).length >= players(sides[0]).length ? [sides[0], sides[1]] : [sides[1], sides[0]];
     const gets = insiderList(b.items.map(insiderAsset));
     const gives = insiderList(a.items.map(insiderAsset));
-    return insiderPick([
-      `Trade! ${insiderThe(a.teamId)} are acquiring ${gets} from the ${insiderTag(b.teamId)} for ${gives}, sources tell me.`,
-      `🚨 Trade alert: ${insiderThe(b.teamId)} are sending ${gets} to the ${insiderTag(a.teamId)}. Coming back: ${gives}. Deal is done.`,
-      `Sources: ${insiderThe(a.teamId)} land ${gets}, sending ${gives} to the ${insiderTag(b.teamId)}. Big swing.`,
-      `${insiderThe(b.teamId)} and ${insiderTag(a.teamId)} have agreed to a trade: ${gets} heads to ${insiderNickname(a.teamId)} for ${gives}, per sources.`
-    ], seed);
+    if (voice === "sources") return insiderTidy(insiderPick([
+      `The ${insiderTag(a.teamId)} are trading for ${gets}, per me. The ${insiderTag(b.teamId)} get ${gives} in return. ${insiderPick(["A big swing.", "Aggressive move.", "They wanted him badly."], seed, 1)}`,
+      `Sources say the ${insiderTag(b.teamId)} have agreed to send ${gets} to the ${insiderTag(a.teamId)}. The return: ${gives}. ${insiderPick(["This one came together fast.", "Talks heated up this week.", "Done, pending paperwork."], seed, 1)}`,
+      `Trade: ${gets} to the ${insiderTag(a.teamId)}. ${insiderCap(gives)} to the ${insiderTag(b.teamId)}. Per me. ${insiderPick(["#" + insiderNickname(a.teamId) + " go all in.", "A fresh start.", "Wow."], seed, 2)}`
+    ], seed));
+    return insiderTidy(insiderPick([
+      `Trade: The ${insiderFull(b.teamId)} are trading ${gets} to the ${insiderFull(a.teamId)} for ${gives}, sources tell NBNFL.`,
+      `The ${insiderFull(a.teamId)} are acquiring ${gets} from the ${insiderFull(b.teamId)}, per sources. ${insiderCap(gives)} goes back to the ${insiderFull(b.teamId)}.`,
+      `${insiderCap(gets)} is being traded to the ${insiderFull(a.teamId)}, sources tell NBNFL. The ${insiderFull(b.teamId)} receive ${gives}.`
+    ], seed));
   }
-  const lines = sides.map((s) => `${insiderTag(s.teamId)} send ${insiderList(s.items.map(insiderAsset))}`);
-  return `${insiderPick(["Three-team trade!", "🚨 A three-way deal:", "Blockbuster, three teams:"], seed)} ${lines.join("; ")}. Sources say it's finalized.`;
+  const lines = sides.map((s) => voice === "sources" ? `${insiderTag(s.teamId)} send ${insiderList(s.items.map(insiderAsset))}` : `the ${insiderFull(s.teamId)} send ${insiderList(s.items.map(insiderAsset))}`);
+  return voice === "sources"
+    ? `Three-team trade, per me: ${lines.join("; ")}. ${insiderPick(["A lot of moving parts.", "Took a while to line up."], seed)}`
+    : `Three-team trade: ${insiderCap(lines.join("; "))}, sources tell NBNFL.`;
 }
 
-function insiderSigningText(entry, seed) {
+function insiderSigningText(entry, seed, voice = "insider") {
   const team = entry.teams.find((t) => t !== freeAgentTeamId) || entry.teams[0];
   const who = insiderWho(insiderPlayer(entry));
   const c = insiderContract(entry.details);
   const deal = [c.years ? `${c.years}-year` : "", c.total ? insiderMoney(c.total) : ""].filter(Boolean).join(", ");
   const kind = c.vmb ? " veteran minimum benefit" : c.minimum ? " minimum" : "";
-  const extras = [c.bonus ? `${insiderMoney(c.bonus)} signing bonus` : "", c.guaranteed ? `${insiderMoney(c.guaranteed)} guaranteed` : ""].filter(Boolean).join(", ");
-  const big = c.total >= 40e6;
-  return insiderPick([
-    `${big ? "Big payday: " : ""}${insiderThe(team)} are signing ${who} to a ${deal || "new"}${kind} deal, sources tell me.${extras ? ` Includes ${extras}.` : ""}`,
-    `Free agent ${who} is signing with the ${insiderTag(team)}, per sources. ${deal ? `It's a ${deal}${kind} deal.` : ""}${extras ? ` ${extras}.` : ""}`,
-    `${big ? "💰 " : ""}Sources: ${who} agrees to terms with the ${insiderTag(team)}${deal ? ` on a ${deal}${kind} contract` : ""}.${extras ? ` ${extras[0].toUpperCase()}${extras.slice(1)}.` : ""} ${insiderPick(["Done deal.", "Agent got it done.", "A nice fit."], seed, 1)}`,
-    `${insiderThe(team)} add ${who}${deal ? ` on a ${deal}${kind} deal` : ""}, per me. ${extras ? `${extras[0].toUpperCase()}${extras.slice(1)}.` : insiderPick(["Depth move.", "Quietly a solid signing."], seed, 2)}`
-  ], seed).replace(/\s+/g, " ").trim();
+  const gtd = c.guaranteed ? `${insiderMoney(c.guaranteed)} guaranteed` : "";
+  const bonus = c.bonus ? `${insiderMoney(c.bonus)} signing bonus` : "";
+  if (voice === "sources") {
+    const terms = [deal, bonus, gtd].filter(Boolean).join(", ");
+    return insiderTidy(insiderPick([
+      `The ${insiderTag(team)} are signing ${who}, per me.${terms ? ` The terms: ${terms}.` : ""} ${insiderPick(["A nice add.", "Filling a need.", "Good get."], seed, 1)}`,
+      `Sources say ${who} is headed to the ${insiderTag(team)}${deal ? ` on a ${deal}${kind} deal` : ""}.${gtd ? ` ${insiderCap(gtd)}.` : ""} ${c.total >= 40e6 ? "Big money." : insiderPick(["He had other interest.", "Quick decision."], seed, 2)}`,
+      `#${insiderNickname(team)} land ${who}.${terms ? ` The terms: ${terms}.` : ""} Per me.`
+    ], seed));
+  }
+  return insiderTidy(insiderPick([
+    `${insiderCap(who)} is signing a ${deal || "new"}${kind} deal with the ${insiderFull(team)}, sources tell NBNFL.${gtd ? ` Deal includes ${gtd}.` : ""}`,
+    `The ${insiderFull(team)} are signing ${who}${deal ? ` to a ${deal}${kind} deal` : ""}, per sources.${bonus ? ` ${insiderCap(bonus)}.` : ""}`,
+    `${insiderCap(who)} has agreed to terms with the ${insiderFull(team)}${deal ? ` on a ${deal}${kind} contract` : ""}, per sources.${gtd ? ` ${insiderCap(gtd)}.` : ""}${c.total >= 40e6 ? " Big payday." : ""}`
+  ], seed));
 }
 
-function insiderExtensionText(entry, seed) {
+function insiderExtensionText(entry, seed, voice = "insider") {
   const team = entry.teams[0];
   const who = insiderWho(insiderPlayer(entry));
   const c = insiderContract(entry.details);
   const deal = [c.years ? `${c.years}-year` : "", c.total ? insiderMoney(c.total) : ""].filter(Boolean).join(", ");
   const gtd = c.guaranteed ? `${insiderMoney(c.guaranteed)} guaranteed` : "";
   const aav = c.years && c.total ? insiderMoney(Math.round(c.total / c.years)) : "";
-  return insiderPick([
-    `Paid. ${insiderThe(team)} are giving ${who} a ${deal || "new"} extension, sources tell me.${gtd ? ` ${gtd[0].toUpperCase()}${gtd.slice(1)}.` : ""} He's not going anywhere.`,
-    `${big(c) ? "💰 " : ""}Sources: ${who} and the ${insiderTag(team)} have agreed to a ${deal || "contract"} extension${gtd ? ` with ${gtd}` : ""}.${aav ? ` That's ${aav} per year.` : ""}`,
-    `${insiderThe(team)} lock up ${who}: ${deal || "a new deal"}${gtd ? `, ${gtd}` : ""}, per sources. ${insiderPick(["Cornerstone money.", "Team gets its guy.", "Done deal."], seed, 1)}`,
-    `Extension: ${who} is staying with the ${insiderTag(team)} on a ${deal || "new"} deal, per me.${gtd ? ` Includes ${gtd}.` : ""}`
-  ], seed).replace(/\s+/g, " ").trim();
+  if (voice === "sources") return insiderTidy(insiderPick([
+    `The ${insiderTag(team)} are locking up ${who}, per me.${deal ? ` The terms: ${[deal, gtd].filter(Boolean).join(", ")}.` : ""}${aav ? ` That's ${aav} a year.` : ""} ${insiderPick(["He bet on himself and won.", "A cornerstone piece.", "Long overdue."], seed, 1)}`,
+    `Sources say ${who} and the ${insiderTag(team)} have a deal on an extension${deal ? `: ${deal}` : ""}.${gtd ? ` ${insiderCap(gtd)}.` : ""} ${insiderPick(["Not going anywhere.", "Huge day for him."], seed, 2)}`,
+    `#${insiderNickname(team)} extend ${who}.${deal ? ` The terms: ${[deal, gtd].filter(Boolean).join(", ")}.` : ""} Per me.`
+  ], seed));
+  return insiderTidy(insiderPick([
+    `The ${insiderFull(team)} and ${who} have agreed to a ${deal || "contract"} extension, sources tell NBNFL.${gtd ? ` It includes ${gtd}.` : ""}`,
+    `${insiderCap(who)} is signing a ${deal || "new"} extension with the ${insiderFull(team)}, per sources.${aav ? ` It averages ${aav} per year.` : ""}`,
+    `Extension: ${insiderCap(who)} and the ${insiderFull(team)}, ${deal || "terms agreed"}${gtd ? `, ${gtd}` : ""}, per sources.`
+  ], seed));
 }
 const big = (c) => c.total >= 40e6;
 
-function insiderReleaseText(entry, seed) {
+function insiderReleaseText(entry, seed, voice = "insider") {
   const team = entry.teams[0];
   const who = insiderWho(insiderPlayer(entry));
-  if (/signed to the practice squad/i.test(entry.details)) return insiderPick([
-    `${insiderThe(team)} are releasing ${who} and bringing him back on the practice squad, sources tell me.`,
-    `Sources: ${who} is staying with the ${insiderTag(team)}, moving to the practice squad.`
-  ], seed).replace(/\s+/g, " ").trim();
-  if (/placed on waivers \(to the practice squad/i.test(entry.details)) return insiderPick([
-    `${insiderThe(team)} are waiving ${who} with the plan to bring him back on the practice squad, sources tell me. Other teams get the first shot.`,
-    `Sources: ${insiderTag(team)} waive ${who}, hoping he clears for the practice squad.`
-  ], seed).replace(/\s+/g, " ").trim();
-  if (/placed on waivers/i.test(entry.details)) return insiderPick([
-    `${insiderThe(team)} are waiving ${who}, sources tell me. He's on the wire for 24 hours.`,
-    `Sources: ${insiderTag(team)} have waived ${who}. Teams have a day to put in a claim.`,
-    `Roster move: ${who} waived by the ${insiderTag(team)}, per me. Watch the waiver wire.`
-  ], seed).replace(/\s+/g, " ").trim();
+  const R = voice === "sources";
+  const name = R ? `the ${insiderTag(team)}` : `the ${insiderFull(team)}`;
+  if (/signed to the practice squad/i.test(entry.details)) return insiderTidy(R
+    ? insiderPick([`${insiderCap(name)} are releasing ${who} and bringing him back on the practice squad, per me.`, `Sources say ${who} stays with ${name}, just on the practice squad now.`], seed)
+    : insiderPick([`${insiderCap(name)} are releasing ${who} and re-signing him to the practice squad, per sources.`, `${insiderCap(who)} is moving to the practice squad of ${name}, sources tell NBNFL.`], seed));
+  if (/placed on waivers \(to the practice squad/i.test(entry.details)) return insiderTidy(R
+    ? `${insiderCap(name)} are waiving ${who}, per me, hoping he clears so they can bring him back on the practice squad.`
+    : `${insiderCap(name)} are waiving ${who} with the plan to re-sign him to the practice squad, per sources.`);
+  if (/placed on waivers/i.test(entry.details)) return insiderTidy(R
+    ? insiderPick([`${insiderCap(name)} are waiving ${who}, per me. He's on the wire for 24 hours.`, `Sources say ${name} have waived ${who}. Someone may take a shot.`], seed)
+    : insiderPick([`${insiderCap(name)} are waiving ${who}, sources tell NBNFL.`, `${insiderCap(who)} has been waived by ${name}, per sources.`], seed));
   const dead = insiderDollars(entry.details)[0];
   const deadText = dead ? `${insiderMoney(dead)} in dead cap` : "";
-  return insiderPick([
-    `${insiderThe(team)} are releasing ${who}, sources tell me.${deadText ? ` The move leaves ${deadText}.` : ""} He'll hit the open market.`,
-    `Sources: ${insiderTag(team)} have cut ${who}.${deadText ? ` ${deadText[0].toUpperCase()}${deadText.slice(1)}.` : ""} ${insiderPick(["Teams will call.", "Expect interest quickly.", "A surprise in some circles."], seed, 1)}`,
-    `Roster move: ${insiderThe(team)} part ways with ${who}, per me.${deadText ? ` They'll carry ${deadText}.` : ""}`
-  ], seed).replace(/\s+/g, " ").trim();
+  return insiderTidy(R
+    ? insiderPick([
+      `${insiderCap(name)} are releasing ${who}, per me.${deadText ? ` They'll eat ${deadText}.` : ""} ${insiderPick(["He'll have suitors.", "Surprising timing.", "A tough call."], seed, 1)}`,
+      `Sources say ${name} have cut ${who}.${deadText ? ` ${insiderCap(deadText)} on the books.` : ""} Expect interest.`
+    ], seed)
+    : insiderPick([
+      `${insiderCap(name)} are releasing ${who}, sources tell NBNFL.${deadText ? ` The move leaves ${deadText}.` : ""}`,
+      `${insiderCap(who)} has been released by ${name}, per sources.${deadText ? ` ${insiderCap(deadText)}.` : ""} He's a free agent.`
+    ], seed));
 }
 
-function insiderWaiverText(entry, seed) {
+function insiderWaiverText(entry, seed, voice = "insider") {
   const team = entry.teams[0];
   const who = insiderWho(insiderPlayer(entry));
-  if (/cleared waivers and signed to the .* practice squad/i.test(entry.details)) return insiderPick([
-    `${who} cleared waivers and is back with the ${insiderTag(team)} on their practice squad, sources tell me.`,
-    `Sources: ${who} went unclaimed and signs to the ${insiderTag(team)} practice squad.`
-  ], seed);
-  if (/cleared waivers/i.test(entry.details)) return insiderPick([
-    `${who} has cleared waivers and is a free agent, sources tell me. Open market now.`,
-    `No takers: ${who} went unclaimed on waivers and is now a free agent, per sources.`,
-    `Sources: ${who} clears waivers. Any team can sign him now.`
-  ], seed);
-  return insiderPick([
-    `${insiderThe(team)} have claimed ${who} off waivers, sources tell me.`,
-    `Waiver claim: ${who} is headed to the ${insiderTag(team)}, per sources.`,
-    `Sources: ${insiderTag(team)} were awarded ${who} on waivers. Low-risk add.`
-  ], seed);
+  const R = voice === "sources";
+  const name = R ? `the ${insiderTag(team)}` : `the ${insiderFull(team)}`;
+  if (/cleared waivers and signed to the .* practice squad/i.test(entry.details)) return insiderTidy(R
+    ? `${insiderCap(who)} went unclaimed and is back with ${name} on the practice squad, per me.`
+    : `${insiderCap(who)} cleared waivers and is signing to the practice squad of ${name}, per sources.`);
+  if (/cleared waivers/i.test(entry.details)) return insiderTidy(R
+    ? insiderPick([`No takers. ${insiderCap(who)} cleared waivers and is a free agent, per me.`, `Sources say ${who} went unclaimed. Open market now.`], seed)
+    : insiderPick([`${insiderCap(who)} has cleared waivers and is now a free agent, per sources.`, `${insiderCap(who)} cleared waivers, sources tell NBNFL.`], seed));
+  return insiderTidy(R
+    ? insiderPick([`${insiderCap(name)} claimed ${who} off waivers, per me. ${insiderPick(["Low-risk add.", "Worth a look."], seed, 1)}`, `Sources say ${who} is headed to ${name} on a waiver claim.`], seed)
+    : insiderPick([`${insiderCap(name)} have claimed ${who} off waivers, sources tell NBNFL.`, `${insiderCap(who)} was awarded to ${name} on waivers, per sources.`], seed));
 }
 
-function insiderRestructureText(entry, seed) {
+function insiderRestructureText(entry, seed, voice = "insider") {
   const team = entry.teams[0];
   const who = insiderWho(insiderPlayer(entry));
   const text = insiderPlain(entry.details);
   const [converted] = insiderDollars(text);
   const space = text.match(/creating\s+\$\s?([\d,]+)/i);
   const room = space ? insiderMoney(Number(space[1].replace(/,/g, ""))) : "";
-  return insiderPick([
-    `${insiderThe(team)} have restructured ${who}'s contract, sources tell me${converted ? `, converting ${insiderMoney(converted)} into a signing bonus` : ""}.${room ? ` That creates ${room} in cap space.` : ""} More room to work with.`,
-    `Cap move: ${who} restructures with the ${insiderTag(team)}, per sources.${room ? ` ${room} freed up.` : ""} ${insiderPick(["Keep an eye on what's next.", "Sets up another move?", "Smart business."], seed, 1)}`,
-    `Sources: ${insiderTag(team)} create${room ? ` ${room} of` : ""} cap space by restructuring ${who}.`
-  ], seed).replace(/\s+/g, " ").trim();
+  if (voice === "sources") return insiderTidy(insiderPick([
+    `The ${insiderTag(team)} restructured ${who}, per me${converted ? `, turning ${insiderMoney(converted)} into a signing bonus` : ""}.${room ? ` That frees up ${room}.` : ""} ${insiderPick(["Keep an eye on what's next.", "Setting up another move?"], seed, 1)}`,
+    `Sources say ${who} agreed to a restructure with the ${insiderTag(team)}.${room ? ` The result: ${room} in cap space.` : ""}`
+  ], seed));
+  return insiderTidy(insiderPick([
+    `The ${insiderFull(team)} have restructured the contract of ${who}, sources tell NBNFL${converted ? `, converting ${insiderMoney(converted)} into a signing bonus` : ""}.${room ? ` The move creates ${room} in cap space.` : ""}`,
+    `${insiderCap(who)} has restructured his deal with the ${insiderFull(team)}, per sources.${room ? ` It clears ${room} in cap space.` : ""}`
+  ], seed));
 }
 
 function insiderPostFor(entry, builtins = insiderReporters) {
   const seed = insiderHash(entry.id);
   const reporter = builtins[seed % builtins.length];
-  const text = entry.type === "trade" ? insiderTradeText(entry, seed)
-    : entry.type === "signing" ? insiderSigningText(entry, seed)
-    : entry.type === "extension" ? insiderExtensionText(entry, seed)
-    : entry.type === "release" ? insiderReleaseText(entry, seed)
-    : entry.type === "waiver" ? insiderWaiverText(entry, seed)
-    : entry.type === "restructure" ? insiderRestructureText(entry, seed)
+  const voice = reporter.id === "sources" ? "sources" : "insider";
+  const text = entry.type === "trade" ? insiderTradeText(entry, seed, voice)
+    : entry.type === "signing" ? insiderSigningText(entry, seed, voice)
+    : entry.type === "extension" ? insiderExtensionText(entry, seed, voice)
+    : entry.type === "release" ? insiderReleaseText(entry, seed, voice)
+    : entry.type === "waiver" ? insiderWaiverText(entry, seed, voice)
+    : entry.type === "restructure" ? insiderRestructureText(entry, seed, voice)
     : `Roster note${entry.teams[0] ? ` from the ${insiderTag(entry.teams[0])}` : ""}: ${entry.player ? `${entry.player} — ` : ""}${insiderPlain(entry.details)}`;
   return { id: entry.id, reporter, text, date: entry.date, createdAt: entry.createdAt, teams: entry.teams.filter((t) => t !== freeAgentTeamId), type: entry.type };
 }
