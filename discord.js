@@ -44,6 +44,21 @@ function discordSaveConfig(c) {
 const discordSiteBase = () => location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
 const discordClip = (text, n) => { const s = String(text ?? ""); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 const discordTeam = (id) => (id && id !== freeAgentTeamId ? teamName(id) : "Free agency");
+// The team's logo (the same ESPN image the site uses), or "" for free agency / unknown.
+const discordLogo = (id) => { const t = nflTeams.find((x) => x.id === id); return t ? `https://a.espncdn.com/i/teamlogos/nfl/500/${t.logo}.png` : ""; };
+// Team name(s) and logo(s) for a move: the first team as the embed's author (name + logo), the second team's logo as
+// the thumbnail (one team: its logo both places). Trades join the names with ↔.
+function discordTeamsHeader(teamIds, joiner = " · ") {
+  const ids = [...new Set((teamIds || []).filter((id) => id && id !== freeAgentTeamId && nflTeams.some((t) => t.id === id)))];
+  if (!ids.length) return {};
+  return { author: { name: discordClip(ids.map(teamName).join(joiner), 250), icon_url: discordLogo(ids[0]) }, thumbnail: { url: discordLogo(ids[1] || ids[0]) } };
+}
+// A reporter's picture: their photo if it's a web link, else the site's avatar for the built-in reporters (or a
+// league one for the others). Discord can't show pictures stored inside the league data.
+function discordReporterImage(reporter, base) {
+  if (/^https?:\/\//.test(reporter?.photo || "")) return reporter.photo;
+  return `${base}assets/reporters/${["insider", "sources"].includes(reporter?.id) ? reporter.id : "league"}.png`;
+}
 
 // ---------- What there is to announce ----------
 // Each item: { key, embed }. Keys are unique within a type and never change, so nothing posts twice.
@@ -52,6 +67,7 @@ function discordItems(data, type) {
   const season = playoffSeason(data);
   const txLink = `${base}transactions.html`;
   const txEmbed = (t) => ({
+    ...discordTeamsHeader(t.teams, t.type === "trade" ? " ↔ " : " · "),
     title: discordClip(`${t.type ? t.type[0].toUpperCase() + t.type.slice(1) : "Move"}${t.player ? `: ${t.player}` : ""}`, 250),
     description: discordClip(String(t.details || "").replace(/\n{3,}/g, "\n\n"), 1800),
     footer: { text: [t.teams?.filter((x) => x !== freeAgentTeamId).map(discordTeam).join(" · "), t.date].filter(Boolean).join(" · ") },
@@ -61,9 +77,10 @@ function discordItems(data, type) {
     case "transactions":
       return (data.transactions || []).filter((t) => t.type !== "trade" && t.type !== "waiver").map((t) => ({ key: t.id, embed: txEmbed(t) }));
     case "trades":
-      return (data.transactions || []).filter((t) => t.type === "trade").map((t) => ({ key: t.id, embed: { ...txEmbed(t), title: discordClip(`Trade${t.teams?.length ? `: ${t.teams.map((x) => x).join(" ↔ ")}` : ""}`, 250) } }));
+      return (data.transactions || []).filter((t) => t.type === "trade").map((t) => ({ key: t.id, embed: { ...txEmbed(t), title: "Trade" } }));
     case "waivers": {
       const placed = (data.waivers || []).map((w) => ({ key: `placed-${w.id}`, embed: {
+        ...discordTeamsHeader([w.fromTeam]),
         title: discordClip(`On waivers: ${w.playerName}${w.position ? ` (${w.position})` : ""}`, 250),
         description: `Waived by the ${discordTeam(w.fromTeam)}.${w.clearsAt ? ` Clears ${new Date(w.clearsAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.` : ""}`,
         url: `${base}waiver-wire.html` } }));
@@ -78,9 +95,9 @@ function discordItems(data, type) {
         footer: { text: [m.author, m.date].filter(Boolean).join(" · ") } } }));
     case "insider": {
       const posts = typeof insiderPosts === "function" ? insiderPosts(data, 200)
-        : (data.insiderPosts || []).map((p) => ({ id: p.id, text: p.text, date: p.date, reporter: { name: "League reporter", handle: "@NBNFL" } }));
+        : (data.insiderPosts || []).map((p) => ({ id: p.id, text: p.text, date: p.date, reporter: (data.insiderReporters || []).find((r) => r.id === p.reporterId) || { name: "League reporter", handle: "@NBNFL" } }));
       return posts.map((p) => ({ key: p.id, embed: {
-        author: { name: discordClip(`${p.reporter?.name || "Insider"} ${p.reporter?.handle || ""}`.trim(), 250) },
+        author: { name: discordClip(`${p.reporter?.name || "Insider"} ${p.reporter?.handle || ""}`.trim(), 250), icon_url: discordReporterImage(p.reporter, base) },
         description: discordClip(p.text, 1800), url: `${base}media.html?view=insider-wire`, footer: { text: p.date || "" } } }));
     }
     case "boxscores":
@@ -248,7 +265,14 @@ async function discordPost(data, types, { limit = 30 } = {}) {
       const batch = items.slice(i, i + 10);
       try {
         // Discord only accepts http(s) links in an embed (a copy opened from a file has none).
-        await discordSend(url, batch.map((item) => { const e = { color, ...item.embed }; if (!/^https?:\/\//.test(e.url || "")) delete e.url; return e; }));
+        await discordSend(url, batch.map((item) => {
+          const e = { color, ...item.embed };
+          const web = (u) => /^https?:\/\//.test(u || "");
+          if (!web(e.url)) delete e.url;
+          if (e.author && !web(e.author.icon_url)) delete e.author.icon_url;
+          if (e.thumbnail && !web(e.thumbnail.url)) delete e.thumbnail;
+          return e;
+        }));
         const fresh = discordConfig() || cfg;
         fresh.sent[type] = [...(fresh.sent[type] || []), ...batch.map((b) => b.key)];
         discordSaveConfig(fresh);
