@@ -497,7 +497,23 @@ function updateCapOverview() {
   document.querySelector("#dead-cap-card-year").textContent = String(activeSeason);
   document.querySelector("#base-cap-value").textContent = figures.baseCap === null ? "Not set" : formatCurrency(figures.baseCap);
   document.querySelector("#cap-rollover").textContent = formatCurrency(figures.rollover);
-  document.querySelector("#cap-adjustment").value = formatCurrency(team.seasons[activeSeason].manualAdjustment);
+  const adjustment = document.querySelector("#cap-adjustment");
+  adjustment.value = formatCurrency(team.seasons[activeSeason].manualAdjustment);
+  // Only the commissioner sets manual adjustments.
+  adjustment.disabled = !siteIsCommissioner() || !siteMayEditPage();
+  adjustment.title = siteIsCommissioner() ? "" : "Only the commissioner can change the manual adjustment.";
+  document.querySelector("#cap-adjustment-note").textContent = siteIsCommissioner() ? "Fines, rewards, or league corrections" : "Fines, rewards, or league corrections · set by the commissioner";
+  const top51 = document.querySelector("#top51-room");
+  const top51Card = document.querySelector(".top51-stat");
+  if (figures.top51Remaining === null) {
+    top51.textContent = "Set base cap";
+    top51Card.classList.remove("is-over", "is-under");
+  } else {
+    top51.textContent = `${figures.top51Remaining < 0 ? "−" : ""}${formatCurrency(Math.abs(figures.top51Remaining))}`;
+    top51Card.classList.toggle("is-over", figures.top51Remaining < 0);
+    top51Card.classList.toggle("is-under", figures.top51Remaining > 0);
+  }
+  document.querySelector("#top51-note").textContent = `Total cap space minus dead cap and the ${figures.top51Count} largest cap hits (${formatCurrency(figures.top51)})${figures.top51Count < 51 ? `; only ${figures.top51Count} under contract` : ""}`;
   document.querySelector("#total-cap-space").textContent = figures.totalCap === null ? "Not set" : formatCurrency(figures.totalCap);
   const room = document.querySelector("#cap-room");
   const roomCard = document.querySelector(".cap-room-stat");
@@ -2000,6 +2016,11 @@ teamLogo.addEventListener("error", () => {
 
 document.querySelector("#cap-adjustment").addEventListener("change", (event) => {
   const input = event.currentTarget;
+  if (!siteIsCommissioner()) {
+    input.value = formatCurrency(selectedTeamData().seasons[activeSeason].manualAdjustment);
+    workspaceStatus.textContent = "Only the commissioner can change the manual adjustment.";
+    return;
+  }
   const value = parseCurrencyInput(input);
   if (value === null) {
     input.setCustomValidity("Enter a whole dollar amount, such as $1,000,000 or -$1,000,000.");

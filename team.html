@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=6cad66ab">
+    <link rel="stylesheet" href="styles.css?v=407bf232">
     <link rel="stylesheet" href="theme-light.css?v=5fbadb65">
     <link rel="stylesheet" href="theme-gray.css?v=b9117e04">
     <link rel="stylesheet" href="theme-espn.css?v=68857811">
@@ -42,10 +42,10 @@
     </script>
     <script src="teams.js?v=2a1bb61c" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=59ffd0ae" defer></script>
+    <script src="league-core.js?v=0c5b5cb0" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
-    <script src="front-office.js?v=744f9124" defer></script>
+    <script src="front-office.js?v=cebb2aed" defer></script>
     <script src="specialist-config.js?v=baeef451" defer></script>
     <script src="position-formulas.js?v=03324e3e" defer></script>
     <script src="specialist-engine.js?v=99f9cde9" defer></script>
@@ -200,9 +200,10 @@
             <article class="cap-stat" id="dead-cap-card"><span>DEAD CAP · <span id="dead-cap-card-year">2026</span></span><strong id="dead-cap-card-total">$0</strong><small>Recorded for this salary year</small></article>
             <article class="cap-stat"><span>BASE SALARY CAP</span><strong id="base-cap-value">Not set</strong><small>Shared league-wide base · <a href="admin.html">Set in Admin</a></small></article>
             <article class="cap-stat"><span>CAP ROLLOVER</span><strong id="cap-rollover">$0</strong><small>Previous season's remaining cap</small></article>
-            <article class="cap-stat adjustment-stat"><span>MANUAL ADJUSTMENT</span><label class="cap-limit-input" for="cap-adjustment"><span aria-hidden="true">±</span><input id="cap-adjustment" type="text" inputmode="decimal" maxlength="14" value="$0" aria-label="Manual cap space adjustment in dollars" data-currency="true" data-allow-negative="true"></label><small>Fines, rewards, or league corrections</small></article>
+            <article class="cap-stat adjustment-stat"><span>MANUAL ADJUSTMENT</span><label class="cap-limit-input" for="cap-adjustment"><span aria-hidden="true">±</span><input id="cap-adjustment" type="text" inputmode="decimal" maxlength="14" value="$0" aria-label="Manual cap space adjustment in dollars" data-currency="true" data-allow-negative="true"></label><small id="cap-adjustment-note">Fines, rewards, or league corrections</small></article>
             <article class="cap-stat"><span>TOTAL CAP SPACE</span><strong id="total-cap-space">Not set</strong><small>Base cap + rollover + adjustment</small></article>
             <article class="cap-stat cap-room-stat"><span>REMAINING CAP ROOM</span><strong id="cap-room">Not set</strong><small>Total cap space minus season cap hit and dead cap</small></article>
+            <article class="cap-stat cap-room-stat top51-stat" title="The NFL's offseason Top 51 rule: only a team's 51 largest cap hits count (practice squad not included)."><span>TOP 51 CAP ROOM</span><strong id="top51-room">Not set</strong><small id="top51-note">Total cap space minus the 51 largest cap hits and dead cap</small></article>
             <article class="cap-stat"><span>OWNED DRAFT PICKS</span><strong id="owned-pick-count">0</strong><small>Assets assigned to this team</small></article>
           </div>
 

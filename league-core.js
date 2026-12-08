@@ -560,8 +560,15 @@ function seasonCapFigures(teamId, year, data = officeData) {
   const rollover = previous?.remaining ?? 0;
   const baseCap = data.leagueCaps[year];
   const totalCap = baseCap === null ? null : baseCap + rollover + team.seasons[year].manualAdjustment;
+  // Top 51 (the NFL's offseason rule): only the 51 largest cap hits count, practice squad aside.
+  const hits = team.roster.filter((player) => isPlayerOnSeason(player, year) && !isPracticeSquad(seasonEntry(player, year)))
+    .map((player) => capHitFor(seasonEntry(player, year))).sort((a, b) => b - a);
+  const top51 = hits.slice(0, 51).reduce((sum, hit) => sum + hit, 0);
   return {
     payroll,
+    top51,
+    top51Count: Math.min(51, hits.length),
+    top51Remaining: totalCap === null ? null : totalCap - top51 - deadCap,
     deadCap,
     baseCap,
     rollover,
