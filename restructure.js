@@ -121,7 +121,7 @@ function rsUpdate() {
   const afterRows = plan.rows.map((r) => ({ season: r.season, ...r.after, changed: r.after.capHit !== r.before.capHit }));
   const afterVoid = rsVoidRows(plan.voidAfter, plan.voidSeason, plan.voidHave + plan.addVoid);
   const voidNote = plan.voidAfter
-    ? `${formatCurrency(plan.voidAfter)} of signing bonus on void years becomes ${plan.voidSeason} dead cap after his final season${plan.voidTracked ? "" : " (past the last salary sheet, so it isn't tracked)"}.`
+    ? `${formatCurrency(plan.voidAfter)} of signing bonus sits on his Void Year seasons from ${plan.voidSeason}. It becomes ${plan.voidSeason} dead cap when that league year starts, unless he's extended first${plan.voidTracked ? "" : " (past the last salary sheet, so it isn't tracked)"}.`
     : "";
   document.querySelector("#rs-after").innerHTML = rsTable("Restructured", player, afterRows, afterVoid, voidNote);
   apply.disabled = !plan.amount || !storageIsAvailable;

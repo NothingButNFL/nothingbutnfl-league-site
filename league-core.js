@@ -480,6 +480,10 @@ function capHitFor(entry) {
 const isVmbSeason = (entry) => Number.isSafeInteger(entry?.vmbCapBase);
 // A first-round rookie's 5th-year option season (often all $0 until it's exercised).
 const isFifthYearOption = (entry) => entry?.fifthYearOption === true;
+// A void year: a season on the salary sheet whose roster type says "Void Year" (or "Void"). It holds only that year's
+// share of the signing bonus; it isn't a contract year (no roster spot, doesn't stop him expiring or being extended).
+const isVoidSeason = (entry) => /\bvoid\b/i.test(entry?.rosterType || "");
+const isContractSeason = (player, year) => isPlayerOnSeason(player, year) && !isVoidSeason(seasonEntry(player, year));
 
 // ---- Practice squad ----
 // A season is on the practice squad when its roster type says so ("Practice Squad", "PS", "P-Squad").
@@ -540,7 +544,7 @@ function celPlayers(data, year) {
 function rosterCounts(teamId, year, data = officeData) {
   const counts = { active: 0, practiceSquad: 0, elevated: 0, cel: 0 };
   for (const player of data.teams[teamId]?.roster || []) {
-    if (!isPlayerOnSeason(player, year)) continue;
+    if (!isContractSeason(player, year)) continue;
     const entry = seasonEntry(player, year);
     if (isPracticeSquad(entry)) { counts.practiceSquad += 1; if (isPsElevated(entry)) counts.elevated += 1; }
     else if (isOnCel(entry)) counts.cel += 1;
@@ -561,9 +565,12 @@ function seasonCapFigures(teamId, year, data = officeData) {
   const baseCap = data.leagueCaps[year];
   const totalCap = baseCap === null ? null : baseCap + rollover + team.seasons[year].manualAdjustment;
   // Top 51 (the NFL's offseason rule): only the 51 largest cap hits count, practice squad aside.
-  const hits = team.roster.filter((player) => isPlayerOnSeason(player, year) && !isPracticeSquad(seasonEntry(player, year)))
+  const hits = team.roster.filter((player) => isContractSeason(player, year) && !isPracticeSquad(seasonEntry(player, year)))
     .map((player) => capHitFor(seasonEntry(player, year))).sort((a, b) => b - a);
-  const top51 = hits.slice(0, 51).reduce((sum, hit) => sum + hit, 0);
+  // Void-year bonus counts like dead money, outside the 51.
+  const voidCap = team.roster.filter((player) => isPlayerOnSeason(player, year) && isVoidSeason(seasonEntry(player, year)))
+    .reduce((sum, player) => sum + capHitFor(seasonEntry(player, year)), 0);
+  const top51 = hits.slice(0, 51).reduce((sum, hit) => sum + hit, 0) + voidCap;
   return {
     payroll,
     top51,
@@ -631,6 +638,8 @@ function loadStoredOfficeData(raw) {
   upgradeTradeLogEntries(data);
   upgradeInjuries(data);
   guaranteeDueRosterBonuses(data);
+  upgradeVoidDeadCap(data);
+  accelerateDueVoidYears(data);
   try { evaluateConditionalPicks(data); } catch { /* never block loading the league */ }
   upgradeAwards(data);
   moveSuperBowlAwards(data);
@@ -1489,7 +1498,7 @@ function faTypeInfo(player) {
   if (!player) return done(null, null, null, "");
   if (player.restricted) return done(player.restricted.kind.toUpperCase(), player.experience ?? null, null, `Tendered by ${player.restricted.teamId}`);
   if (player.team === freeAgentTeamId) return done("UFA", player.experience ?? null, null, "Free agent without a tender: any team can sign him");
-  const years = Array.isArray(player.activeSeasons) ? player.activeSeasons.filter((y) => seasons.includes(y)) : [];
+  const years = Array.isArray(player.activeSeasons) ? player.activeSeasons.filter((y) => seasons.includes(y) && !isVoidSeason(seasonEntry(player, y))) : [];
   if (!years.length) return done(null, null, null, "");
   const lastYear = Math.max(...years);
   const exp = projectedExperience(player, lastYear);
@@ -1504,7 +1513,7 @@ function expiringContracts(data, year = closingLeagueYear(data), teamId = null) 
   for (const [id, team] of Object.entries(data.teams || {})) {
     if (teamId && id !== teamId) continue;
     for (const player of team.roster || []) {
-      if (!isPlayerOnSeason(player, year) || isPlayerOnSeason(player, year + 1) || isRetiredPlayer(player)) continue;
+      if (!isContractSeason(player, year) || isContractSeason(player, year + 1) || isRetiredPlayer(player)) continue;
       out.push({ teamId: id, player, ...expiringStatus(player, year) });
     }
   }
@@ -1624,6 +1633,8 @@ function startNextLeagueYear(data, { tables = null } = {}) {
   delete data.currentWeek;
   delete data.leaguePhase;
   data.leagueYearsStarted = [...new Set([...(data.leagueYearsStarted || []), next])].sort((a, b) => a - b).slice(-100);
+  // Void years reaching the new league year (deals not extended) become its dead cap.
+  accelerateDueVoidYears(data, next);
   // 5. Log it, team by team.
   for (const { id } of nflTeams) {
     const t = tenderedNames.filter((x) => x.teamId === id), f = freeAgents.filter((x) => x.teamId === id);
@@ -1844,7 +1855,7 @@ function fifthYearCandidates(data, teamId) {
   const out = [];
   for (const player of data.teams[teamId]?.roster || []) {
     if (isRetiredPlayer(player)) continue;
-    const real = player.activeSeasons.filter((y) => !isFifthYearOption(seasonEntry(player, y)));
+    const real = player.activeSeasons.filter((y) => !isFifthYearOption(seasonEntry(player, y)) && !isVoidSeason(seasonEntry(player, y)));
     const placeholder = player.activeSeasons.find((y) => isFifthYearOption(seasonEntry(player, y))) ?? null;
     if (!real.length) continue;
     const lastYear = Math.max(...real);
@@ -3259,12 +3270,81 @@ function voidBonusFor(contract, startYear = contract.startYear ?? currentLeagueY
   const bonus = contract.includesCurrent ? (contract.signingBonus || 0) : Math.min(contract.signingBonus || 0, contract.totalValue);
   const shares = prorationShares(bonus, realCount + contract.voidYears);
   const amount = shares.slice(realCount).reduce((sum, v) => sum + v, 0);
-  return amount > 0 ? { amount, year: startYear + realCount, voidYears: contract.voidYears } : null;
+  return amount > 0 ? { amount, year: startYear + realCount, voidYears: contract.voidYears, shares: shares.slice(realCount) } : null;
+}
+
+// Puts void-year bonus on the player's salary sheet as "Void Year" seasons from `firstYear` on, one share per year
+// (added to a void season already there). Shares past the last tracked season are left off. Returns the amount placed.
+function addVoidSeasons(player, firstYear, shares, position = "") {
+  let placed = 0;
+  shares.forEach((share, i) => {
+    const year = firstYear + i;
+    if (!seasons.includes(year) || !share) return;
+    if (isPlayerOnSeason(player, year) && isVoidSeason(seasonEntry(player, year))) player.seasons[year].proratedBonus += share;
+    else if (!isPlayerOnSeason(player, year)) {
+      player.seasons[year] = { ...emptySeasonData(position || player.position || "", "Void Year"), proratedBonus: share };
+      player.activeSeasons = [...player.activeSeasons, year].sort((a, b) => a - b);
+    } else return;
+    placed += share;
+  });
+  return placed;
+}
+const voidSeasonsOf = (player) => player.activeSeasons.filter((y) => isVoidSeason(seasonEntry(player, y))).sort((a, b) => a - b);
+function clearVoidSeasons(player) {
+  const gone = voidSeasonsOf(player);
+  for (const y of gone) player.seasons[y] = emptySeasonData();
+  player.activeSeasons = player.activeSeasons.filter((y) => !gone.includes(y));
+  return gone;
+}
+
+// When a void year's league year arrives and he wasn't extended through it, the bonus on all his void years
+// accelerates into that year's dead cap. Runs when the league loads and when a new league year starts.
+function accelerateDueVoidYears(data, year = faSigningYear(data)) {
+  const moved = [];
+  for (const [teamId, team] of Object.entries(data.teams || {})) {
+    for (const player of team.roster || []) {
+      const voids = voidSeasonsOf(player);
+      if (!voids.length || voids[0] > year) continue;
+      const target = voids[0];
+      const amount = voids.reduce((sum, y) => sum + (seasonEntry(player, y).proratedBonus || 0), 0);
+      const position = seasonEntry(player, target).position || player.position || "";
+      clearVoidSeasons(player);
+      if (amount > 0 && team.deadCap?.[target]) {
+        team.deadCap[target].push({ id: newRecordId("dead-cap"), playerName: player.name.slice(0, 70), position: String(position).slice(0, 8), transaction: "void",
+          transactionYear: target, amount, date: new Date().toISOString(), voidFor: player.id, voidYears: voids.length });
+        moved.push({ teamId, player: player.name, amount, year: target });
+        logTransaction(data, { type: "other", teams: [teamId], player: player.name,
+          details: `**${teamName(teamId)} Void Years:**\n• ${position ? `${position} ` : ""}${player.name}: his contract voided, so ${formatCurrency(amount)} of signing bonus from ${voids.length} void year${voids.length === 1 ? "" : "s"} is now ${target} dead cap.` });
+      }
+    }
+  }
+  return moved;
+}
+
+// Earlier versions put void-year bonus straight into dead cap on the first void season. Move any of those still in a
+// future season back onto the player's sheet as Void Year seasons (it accelerates when that league year comes).
+function upgradeVoidDeadCap(data) {
+  const now = faSigningYear(data);
+  for (const team of Object.values(data.teams || {})) {
+    for (const season of seasons.filter((y) => y > now)) {
+      const ledger = team.deadCap?.[season];
+      if (!Array.isArray(ledger)) continue;
+      team.deadCap[season] = ledger.filter((record) => {
+        if (record.transaction !== "void" || !record.voidFor) return true;
+        const player = (team.roster || []).find((p) => p.id === record.voidFor);
+        if (!player || isPlayerOnSeason(player, season)) return true;
+        addVoidSeasons(player, season, prorationShares(record.amount, Math.max(1, record.voidYears || 1)), record.position);
+        return false;
+      });
+    }
+  }
 }
 
 // When a player with void years is released or traded early, his void-year bonus accelerates now:
 // into this season (March 1–May 31) or next season (June 1–February 28), like other prorated bonuses.
 function accelerateVoidDeadCap(team, player, year, date = new Date()) {
+  // Void Year seasons on his sheet were counted with his other future proration in the release/trade dead cap.
+  clearVoidSeasons(player);
   const target = isEarlyLeagueWindow(date) || !seasons.includes(year + 1) ? year : year + 1;
   let moved = 0;
   for (const season of seasons) {
@@ -3307,13 +3387,12 @@ function signFreeAgent(data, playerId, teamId, contract, date = localDateString(
   data.teams[teamId].roster.push(player);
   data.contractPlayers = data.contractPlayers.filter((p) => p !== entry);
   const lastYear = breakdown.length ? breakdown[breakdown.length - 1].year : start;
-  // Void-year bonus: dead cap on the first void season's table.
+  // Void-year bonus: Void Year seasons on his sheet; it becomes dead cap when the first one's league year comes.
   const voided = voidBonusFor(contract, start);
   let voidNote = "";
   if (voided && seasons.includes(voided.year)) {
-    data.teams[teamId].deadCap[voided.year].push({ id: newRecordId("dead-cap"), playerName: entry.name.slice(0, 70), position, transaction: "void",
-      transactionYear: voided.year, amount: voided.amount, date: new Date().toISOString(), voidFor: player.id, voidYears: voided.voidYears });
-    voidNote = `; ${formatCurrency(voided.amount)} of signing bonus on ${voided.voidYears} void year${voided.voidYears === 1 ? "" : "s"} becomes ${voided.year} dead cap`;
+    addVoidSeasons(player, voided.year, voided.shares, position);
+    voidNote = `; ${formatCurrency(voided.amount)} of signing bonus on ${voided.voidYears} void year${voided.voidYears === 1 ? "" : "s"} (from ${voided.year}), dead cap then unless he's extended`;
   }
   return logTransaction(data, { date, type: "signing", teams: [freeAgentTeamId, teamId], player: entry.name,
     details: `${signingAnnouncement(teamId, position, entry.name, contract)}\nOn the ${teamId} salary sheet ${start}${lastYear > start ? `–${lastYear}` : ""}${voidNote}${extraDetails}.` });
@@ -3750,12 +3829,11 @@ async function copyText(text) {
 // money into signing bonus. It's spread evenly over the rest of the deal including this season, up to 5 seasons;
 // void years (new or already on the contract) can stretch it to 5. Bonus on void years sits as "Void year" dead cap
 // on the first void season, like a free agent deal.
-function voidRecordFor(team, playerId) {
-  for (const season of seasons) {
-    const record = team.deadCap[season].find((r) => r.transaction === "void" && r.voidFor === playerId);
-    if (record) return { season, record, voidYears: record.voidYears || 1 };
-  }
-  return null;
+// His Void Year seasons from `year` on: { season (the first), years, amount }, or null.
+function voidRecordFor(player, year = currentLeagueYear()) {
+  const years = voidSeasonsOf(player).filter((y) => y >= year);
+  if (!years.length) return null;
+  return { season: years[0], years, voidYears: years.length, amount: years.reduce((s, y) => s + (seasonEntry(player, y).proratedBonus || 0), 0) };
 }
 
 // Returns the restructure, or { error }. terms = { newBase, newRoster, addVoid }.
@@ -3772,8 +3850,8 @@ function restructurePlan(data, teamId, player, terms) {
   if (newRoster > entry.rosterBonus) return { error: `A restructure can only lower the ${year} roster bonus (now ${formatCurrency(entry.rosterBonus)}).` };
   if (newBase < Math.min(floor, entry.baseSalary)) return { error: `${year} base salary can't go below ${player.name}'s league minimum of ${formatCurrency(floor)} (${minimumTierLabel(minimum.tier)} of experience).` };
   const amount = (entry.baseSalary - newBase) + (entry.rosterBonus - newRoster);
-  const real = player.activeSeasons.filter((s) => s >= year && !isFifthYearOption(seasonEntry(player, s))).sort((a, b) => a - b);
-  const existingVoid = voidRecordFor(team, player.id);
+  const real = player.activeSeasons.filter((s) => s >= year && !isFifthYearOption(seasonEntry(player, s)) && !isVoidSeason(seasonEntry(player, s))).sort((a, b) => a - b);
+  const existingVoid = voidRecordFor(player, year);
   const voidHave = existingVoid ? existingVoid.voidYears : 0;
   const maxAddVoid = Math.max(0, maxProrationSeasons - real.length - voidHave);
   const addVoid = Math.min(Math.max(0, terms.addVoid || 0), maxAddVoid);
@@ -3794,11 +3872,11 @@ function restructurePlan(data, teamId, player, terms) {
     after.capHit = (isVmbSeason(e) ? e.vmbCapBase : after.baseSalary) + after.proratedBonus + after.rosterBonus;
     return { season, before, after };
   });
-  const voidBefore = existingVoid ? existingVoid.record.amount : 0;
+  const voidBefore = existingVoid ? existingVoid.amount : 0;
   return {
     year, amount, floor, spread, shares, addVoid, maxAddVoid, voidHave, voidSeason, voidBefore, voidAfter: voidBefore + voidAdded, voidAdded,
     rows, capSavings: rows[0].before.capHit - rows[0].after.capHit, position: entry.position,
-    voidTracked: seasons.includes(voidSeason)
+    voidShares: shares.slice(real.length), voidTracked: seasons.includes(voidSeason)
   };
 }
 
@@ -3809,12 +3887,8 @@ function applyRestructure(data, teamId, player, plan) {
     Object.assign(e, { baseSalary: row.after.baseSalary, proratedBonus: row.after.proratedBonus, rosterBonus: row.after.rosterBonus, guaranteedSalary: row.after.guaranteedSalary });
     if (!e.rosterBonus) { delete e.rosterBonusDue; delete e.rosterBonusGuaranteed; }
   }
-  if (plan.voidAdded > 0 && plan.voidTracked) {
-    const existing = voidRecordFor(team, player.id);
-    if (existing) { existing.record.amount += plan.voidAdded; existing.record.voidYears = plan.voidHave + plan.addVoid; }
-    else team.deadCap[plan.voidSeason].push({ id: newRecordId("dead-cap"), playerName: player.name.slice(0, 70), position: plan.position, transaction: "void",
-      transactionYear: plan.voidSeason, amount: plan.voidAdded, date: new Date().toISOString(), voidFor: player.id, voidYears: plan.addVoid });
-  }
+  // New bonus on void years: onto his Void Year seasons (existing ones first, then new ones after them).
+  if (plan.voidAdded > 0 && plan.voidTracked) addVoidSeasons(player, plan.voidSeason, plan.voidShares, plan.position);
   if (player.contract) {
     const contract = playerContract(player);
     contract.signingBonus = (contract.signingBonus || 0) + plan.amount;
@@ -3906,7 +3980,7 @@ const extensionStartYear = () => (seasons.includes(currentLeagueYear()) ? curren
 // Players on a team sheet whose deal ends this season (nothing on later sheets) can be extended.
 function isExtensionEligible(player) {
   const year = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
-  return isPlayerOnSeason(player, year) && seasons.includes(year + 1) && !player.activeSeasons.some((s) => s > year);
+  return isPlayerOnSeason(player, year) && seasons.includes(year + 1) && !player.activeSeasons.some((s) => s > year && !isVoidSeason(seasonEntry(player, s)));
 }
 
 // League switches (Admin): the commissioner can close trading and/or extensions. Closed = no new proposals or
@@ -3954,6 +4028,14 @@ function applyExtension(data, offer) {
   const thisYear = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
   const current = seasonEntry(player, thisYear);
   const rows = contractSeasonBreakdown(offer, offer.startYear);
+  // Void years the new deal now covers become real years: their bonus stays, on top of the new deal's.
+  for (const row of rows) {
+    if (row.year !== thisYear && isPlayerOnSeason(player, row.year) && isVoidSeason(seasonEntry(player, row.year))) {
+      row.proratedBonus += seasonEntry(player, row.year).proratedBonus || 0;
+      player.seasons[row.year] = emptySeasonData();
+      player.activeSeasons = player.activeSeasons.filter((y) => y !== row.year);
+    }
+  }
   for (const row of rows) {
     if (row.year === thisYear && offer.includesCurrent) {
       // The current season is reworked in place (keeping position, roster type and tags).
@@ -3966,12 +4048,12 @@ function applyExtension(data, offer) {
     setSeasonRosterBonus(player.seasons[row.year], row.rosterBonus, row.rosterBonusDue);
     if (!player.activeSeasons.includes(row.year)) player.activeSeasons.push(row.year);
   }
+  player.activeSeasons.sort((a, b) => a - b);
   const voided = voidBonusFor(offer, offer.startYear);
   let voidNote = "";
   if (voided && seasons.includes(voided.year)) {
-    team.deadCap[voided.year].push({ id: newRecordId("dead-cap"), playerName: player.name.slice(0, 70), position: current.position, transaction: "void",
-      transactionYear: voided.year, amount: voided.amount, date: new Date().toISOString(), voidFor: player.id, voidYears: voided.voidYears });
-    voidNote = `; ${formatCurrency(voided.amount)} of signing bonus on ${voided.voidYears} void year${voided.voidYears === 1 ? "" : "s"} becomes ${voided.year} dead cap`;
+    addVoidSeasons(player, voided.year, voided.shares, current.position);
+    voidNote = `; ${formatCurrency(voided.amount)} of signing bonus on ${voided.voidYears} void year${voided.voidYears === 1 ? "" : "s"} (from ${voided.year}), dead cap then unless he's extended again`;
   }
   player.contract = { length: offer.years, totalValue: offer.totalValue, signingBonus: offer.signingBonus || null, guaranteed: offer.guaranteed || null };
   const last = rows.length ? rows[rows.length - 1].year : offer.startYear;

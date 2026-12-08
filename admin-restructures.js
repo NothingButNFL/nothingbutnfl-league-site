@@ -53,7 +53,7 @@ function beforeAfter(plan) {
     tr.insertCell().textContent = "—";
     tr.insertCell().textContent = pair(plan.voidBefore, plan.voidAfter);
     tr.insertCell().textContent = "—";
-    tr.insertCell().textContent = `dead cap ${plan.voidSeason}`;
+    tr.insertCell().textContent = `dead cap ${plan.voidSeason} if not extended`;
   }
   return table;
 }

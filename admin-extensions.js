@@ -51,7 +51,7 @@ function contractTable(o) {
     tr.className = "fao-void-note";
     const cell = tr.insertCell();
     cell.colSpan = 7;
-    cell.textContent = `${formatCurrency(voided.amount)} on ${voided.voidYears} void year${voided.voidYears === 1 ? "" : "s"} becomes ${voided.year} dead cap after his final season.`;
+    cell.textContent = `${formatCurrency(voided.amount)} on ${voided.voidYears} void year${voided.voidYears === 1 ? "" : "s"} sits on Void Year seasons, then becomes ${voided.year} dead cap when that league year starts unless he's extended.`;
   }
   return table;
 }

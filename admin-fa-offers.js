@@ -63,7 +63,7 @@ function contractTable(offer) {
       tr.className = "fao-void-note";
       const cell = tr.insertCell();
       cell.colSpan = 6;
-      cell.textContent = `${formatCurrency(voided.amount)} on void years becomes ${voided.year} dead cap after his final season.`;
+      cell.textContent = `${formatCurrency(voided.amount)} on void years sits on Void Year seasons, then becomes ${voided.year} dead cap when that league year starts unless he's extended.`;
     }
   }
   return table;
@@ -215,7 +215,7 @@ faoOpen.addEventListener("click", async (event) => {
   Object.assign(offer, { status: "accepted", decidedAt: now, decisionNote: "Accepted by the commissioner", position: String(signedPosition).slice(0, 8) || undefined });
   if (!offer.position) delete offer.position;
   for (const other of others) Object.assign(other, { status: "declined", decidedAt: now, decisionNote: `${offer.playerName} signed with ${offer.teamId}` });
-  if (!save(`${offer.playerName} signed with the ${teamName(offer.teamId)}: ${faOfferTerms(offer)}.${others.length ? ` ${others.length} other offer${others.length === 1 ? " was" : "s were"} declined.` : ""} He's on the ${offer.teamId} salary sheet with these cap hits: ${contractSeasonBreakdown(offer, faSigningYear(officeData)).map((b) => `${b.year} ${formatCurrency(breakdownCapHit(b))}`).join(", ")}${voidBonusFor(offer, faSigningYear(officeData)) ? `, plus ${formatCurrency(voidBonusFor(offer, faSigningYear(officeData)).amount)} void-year dead cap in ${voidBonusFor(offer, faSigningYear(officeData)).year}` : ""}.`)) {
+  if (!save(`${offer.playerName} signed with the ${teamName(offer.teamId)}: ${faOfferTerms(offer)}.${others.length ? ` ${others.length} other offer${others.length === 1 ? " was" : "s were"} declined.` : ""} He's on the ${offer.teamId} salary sheet with these cap hits: ${contractSeasonBreakdown(offer, faSigningYear(officeData)).map((b) => `${b.year} ${formatCurrency(breakdownCapHit(b))}`).join(", ")}${voidBonusFor(offer, faSigningYear(officeData)) ? `, plus ${formatCurrency(voidBonusFor(offer, faSigningYear(officeData)).amount)} on void years from ${voidBonusFor(offer, faSigningYear(officeData)).year} (dead cap then unless he's extended)` : ""}.`)) {
     officeData = loadStoredOfficeData(JSON.parse(before));
     render();
     return;

@@ -207,7 +207,7 @@ function createContractEditor(container, { getData = () => null, startYear: star
     const voidAmount = shares.slice(rowCount()).reduce((s, v) => s + v, 0);
     const voidSeason = startYear() + rowCount();
     $(".ce-void-note").textContent = voidYears && voidAmount
-      ? `${money(voidAmount)} of signing bonus sits on the void year${voidYears === 1 ? "" : "s"}. The player isn't under contract then: after his final season (${voidSeason - 1}) it accelerates onto the ${voidSeason} dead-cap table${seasons.includes(voidSeason) ? "" : " (past the last salary sheet, so it isn't tracked)"}.`
+      ? `${money(voidAmount)} of signing bonus sits on the void year${voidYears === 1 ? "" : "s"}. The player isn't under contract then: it shows on his salary sheet as Void Year seasons, and when the ${voidSeason} league year starts it accelerates onto the ${voidSeason} dead-cap table, unless he's extended first${seasons.includes(voidSeason) ? "" : " (past the last salary sheet, so it isn't tracked)"}.`
       : "";
     const sub = $(".ce-main-title .ce-subtitle");
     sub.textContent = vmb ? "Veteran Minimum Benefit" : locked ? "League minimum" : extension ? "Extension" : "Original";
