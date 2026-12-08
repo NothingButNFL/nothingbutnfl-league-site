@@ -1218,3 +1218,4 @@ html[data-theme="espn"] .admin-switch input:focus-visible + .admin-switch-track 
 html[data-theme="espn"] .exp-ufa { color: #6c6d6f; }
 html[data-theme="espn"] .rfa-row { border-top-color: rgba(18, 18, 19, 0.168); border-right-color: rgba(18, 18, 19, 0.168); border-bottom-color: rgba(18, 18, 19, 0.168); border-left-color: rgba(18, 18, 19, 0.168); }
 html[data-theme="espn"] .fa-auto { color: #6c6d6f; }
+html[data-theme="espn"] .fyo-window.is-early { color: #6c6d6f; }

@@ -4380,3 +4380,8 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
 .fyo-amounts input { width: 130px; font-variant-numeric: tabular-nums; }
 .fyo-amounts input.is-set { border-color: #ffb84d; }
 @media (max-width: 760px) { .fyo-tier { font-size: 16px; } .fyo-amounts input { width: 110px; font-size: 16px; } }
+.fyo-window { flex-basis: 100%; margin: 2px 0 0; font-size: 12px; font-weight: 700; }
+.fyo-window.is-open { color: #7ee08a; } .fyo-window.is-early { color: #9fb4cf; } .fyo-window.is-closed { color: #ff5a5f; }
+.fyo-deadline-row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.fyo-deadline-row label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.fyo-deadline-row input { width: 90px; }

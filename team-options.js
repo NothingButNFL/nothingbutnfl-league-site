@@ -58,10 +58,17 @@ function renderFifthYear() {
     body.append(fyoEl("p", "fa-offer-meta", decision
       ? (decision.status === "exercised" ? `Exercised ${decision.date}: on the ${decision.year} salary sheet, fully guaranteed.` : `Declined ${decision.date}: he becomes a free agent after ${decision.year - 1}.`)
       : `His rookie deal ends after ${c.lastYear}. Exercising adds ${c.optionYear} at ${c.amount !== null ? formatCurrency(c.amount) : "his tier's amount"}, fully guaranteed, and guarantees his ${c.lastYear} base salary.${commissioner ? "" : " The commissioner sets his tier."}`));
+    if (!decision) body.append(fyoEl("p", `fyo-window is-${c.window.state}`, c.window.state === "closed" ? `${c.window.text} The option wasn't exercised, so he becomes a free agent after ${c.lastYear}.` : c.window.text));
     row.append(body);
     if (editable && !decision) {
       const actions = fyoEl("div", "fao-actions");
-      const btn = (label, action, cls) => { const b = fyoEl("button", cls, label); b.type = "button"; b.dataset.fyoAction = action; b.disabled = c.amount === null; return b; };
+      const outside = c.window.state !== "open";
+      const btn = (label, action, cls) => {
+        const b = fyoEl("button", cls, label); b.type = "button"; b.dataset.fyoAction = action;
+        b.disabled = c.amount === null || (outside && !commissioner);
+        if (outside) b.title = commissioner ? `Outside the window (${c.window.text}) — as commissioner you can still decide it.` : c.window.text;
+        return b;
+      };
       actions.append(btn("Exercise option", "exercise", "button button-lime"), btn("Decline", "decline", "workspace-button"));
       row.append(actions);
     }
@@ -88,12 +95,14 @@ document.querySelector("#fyo-list")?.addEventListener("click", async (event) => 
   const c = fifthYearCandidates(officeData, activeTeamId).find((x) => x.player.id === playerId);
   if (!c) return;
   const exercise = button.dataset.fyoAction === "exercise";
-  const ok = await confirmAction(exercise
+  const override = c.window.state !== "open";
+  if (override && !siteIsCommissioner()) { workspaceStatus.textContent = c.window.text; return; }
+  const ok = await confirmAction((override ? `Outside the 5th-year option window (${c.window.text}) — you're deciding this as commissioner. ` : "") + (exercise
     ? `Exercise ${c.player.name}'s 5th-year option? He's on your ${c.optionYear} salary sheet at ${formatCurrency(c.amount)} (${fifthYearTiers[c.tier]} tier), fully guaranteed, and his ${c.lastYear} base salary becomes guaranteed. This can't be undone here.`
-    : `Decline ${c.player.name}'s 5th-year option? He becomes a free agent after the ${c.lastYear} season (you can still extend him before then).`,
+    : `Decline ${c.player.name}'s 5th-year option? He becomes a free agent after the ${c.lastYear} season (you can still extend him before then).`),
     { confirmLabel: exercise ? "Exercise option" : "Decline option", danger: !exercise });
   if (!ok) return;
-  const result = decideFifthYearOption(officeData, activeTeamId, playerId, exercise);
+  const result = decideFifthYearOption(officeData, activeTeamId, playerId, exercise, localDateString(), { override });
   if (result.error) { workspaceStatus.textContent = result.error; return; }
   saveOfficeData(exercise ? `${c.player.name}'s ${c.optionYear} option exercised: ${formatCurrency(c.amount)}, fully guaranteed.` : `${c.player.name}'s 5th-year option declined.`);
   renderFrontOffice();

@@ -615,6 +615,9 @@ function renderFyoAmounts(data) {
     return tr;
   }));
   document.querySelector("#fyo-reset").disabled = !safeToSave || !Object.keys(data.fifthYearAmounts || {}).length;
+  const deadline = document.querySelector("#fyo-deadline");
+  deadline.value = data.fifthYearDeadline || fifthYearDeadlineDefault;
+  deadline.disabled = !safeToSave;
 }
 fyoRows?.addEventListener("change", (event) => {
   const input = event.target.closest("input[data-group]");
@@ -636,3 +639,15 @@ document.querySelector("#fyo-reset")?.addEventListener("click", async () => {
   renderFyoAmounts(officeData);
 });
 renderFyoAmounts(officeData);
+
+document.querySelector("#fyo-deadline")?.addEventListener("change", (event) => {
+  if (!safeToSave) return;
+  const raw = event.target.value.trim().replace(/\//g, "-");
+  const m = raw.match(/^(\d{1,2})-(\d{1,2})$/);
+  const value = m ? `${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : "";
+  if (!value || !validFifthYearDeadline(value)) { adminStatus.textContent = "Enter the deadline as MM-DD, for example 05-01."; renderFyoAmounts(officeData); return; }
+  const updated = { ...officeData, fifthYearDeadline: value };
+  if (value === fifthYearDeadlineDefault) delete updated.fifthYearDeadline;
+  saveMinimums(updated, `5th-year option deadline set to ${value} (month-day).`);
+  renderFyoAmounts(officeData);
+});

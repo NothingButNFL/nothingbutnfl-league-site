@@ -188,7 +188,7 @@ function validateOfficeData(data) {
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
     validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
-    validTenders(data.tenders) && validFifthYearData(data) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
+    validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
 
 function migrateLegacyData(data) {
@@ -1816,6 +1816,24 @@ function fifthYearDraftInfo(player, teamId) {
   } catch { /* no snapshot on this page */ }
   return { year: Number(profile.draftYear) || null, round: null, pick: null };
 }
+// The decision window for a player whose rookie deal ends after `lastYear` (his 4th season): it opens once his 3rd
+// regular season (lastYear − 1) is over and closes on the deadline (data.fifthYearDeadline "MM-DD", default May 1) of
+// the offseason heading into year 4. Returns { state: "early" | "open" | "closed", deadline: "YYYY-MM-DD", text }.
+const fifthYearDeadlineDefault = "05-01";
+const validFifthYearDeadline = (v) => v === undefined || (typeof v === "string" && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v));
+function regularSeasonOver(data, season, now = new Date()) {
+  if (faSigningYear(data) > season || currentLeagueYear(now) > season) return true;
+  if (playoffSeason(data) !== season) return false;
+  if (leaguePhase(data, now).id === "postseason") return true;
+  return nflTeams.every(({ id }) => { const r = regularSeasonRecord(data, id); return r.w + r.l + r.t >= regularSeasonGames; });
+}
+function fifthYearWindow(data, lastYear, now = new Date()) {
+  const deadline = `${lastYear}-${validFifthYearDeadline(data.fifthYearDeadline) && data.fifthYearDeadline ? data.fifthYearDeadline : fifthYearDeadlineDefault}`;
+  const deadlineText = new Date(`${deadline}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+  if (localDateString(now) >= deadline) return { state: "closed", deadline, deadlineText, text: `The deadline (${deadlineText}) has passed.` };
+  if (!regularSeasonOver(data, lastYear - 1, now)) return { state: "early", deadline, deadlineText, text: `Opens when the ${lastYear - 1} regular season ends (his 3rd season); decide by ${deadlineText}.` };
+  return { state: "open", deadline, deadlineText, text: `Decide by ${deadlineText}.` };
+}
 const fifthYearDecision = (data, playerId) => (data.fifthYearOptions || []).find((o) => o.playerId === playerId) || null;
 const fifthYearTierFor = (data, playerId) => data.fifthYearTiers?.[playerId] || "basic";
 // This team's players with a 5th-year option to decide (or decided): first-round picks whose rookie deal ends after this
@@ -1844,15 +1862,18 @@ function fifthYearCandidates(data, teamId) {
     const group = fifthYearGroupFor(seasonEntry(player, lastYear).position || player.position);
     const tier = decision?.tier || fifthYearTierFor(data, player.id);
     const amount = decision?.amount ?? (group ? fifthYearAmounts(data, group)[tier] : null);
-    out.push({ player, lastYear: decision ? decision.year - 1 : lastYear, optionYear: decision?.year ?? optionYear, group, tier, amount, decision, placeholder, draft });
+    const window = fifthYearWindow(data, decision ? decision.year - 1 : lastYear);
+    out.push({ player, lastYear: decision ? decision.year - 1 : lastYear, optionYear: decision?.year ?? optionYear, group, tier, amount, decision, placeholder, draft, window });
   }
   return out.sort((a, b) => a.player.name.localeCompare(b.player.name));
 }
 // Exercise or decline. Returns { error } or { record }.
-function decideFifthYearOption(data, teamId, playerId, exercise, date = localDateString()) {
+// override: the commissioner deciding outside the window (corrections).
+function decideFifthYearOption(data, teamId, playerId, exercise, date = localDateString(), { override = false } = {}) {
   const c = fifthYearCandidates(data, teamId).find((x) => x.player.id === playerId);
   if (!c) return { error: "He doesn't have a 5th-year option to decide." };
   if (c.decision) return { error: `His option was already ${c.decision.status}.` };
+  if (c.window.state !== "open" && !override) return { error: `${c.player.name}'s option can't be decided now. ${c.window.text}` };
   if (!c.group || !Number.isInteger(c.amount)) return { error: "Set his position so the option amount can be worked out." };
   const { player, lastYear, optionYear, amount, tier } = c;
   const position = String(seasonEntry(player, lastYear).position || player.position || "").slice(0, 8);
