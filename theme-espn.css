@@ -1221,3 +1221,6 @@ html[data-theme="espn"] .fa-auto { color: #6c6d6f; }
 html[data-theme="espn"] .fyo-window.is-early { color: #6c6d6f; }
 html[data-theme="espn"] .pick-year-tab { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
 html[data-theme="espn"] .pick-year-tab.is-active { color: #121213; }
+html[data-theme="espn"] .sidebar-login { color: #121213; }
+html[data-theme="espn"] .sidebar-login.is-signed-in { color: rgba(18, 18, 19, 1.000); border-top-color: rgba(18, 18, 19, 0.252); border-right-color: rgba(18, 18, 19, 0.252); border-bottom-color: rgba(18, 18, 19, 0.252); border-left-color: rgba(18, 18, 19, 0.252); }
+html[data-theme="espn"] .sidebar-login.is-signed-in:hover { color: #121213; border-top-color: rgba(18, 18, 19, 0.560); border-right-color: rgba(18, 18, 19, 0.560); border-bottom-color: rgba(18, 18, 19, 0.560); border-left-color: rgba(18, 18, 19, 0.560); }

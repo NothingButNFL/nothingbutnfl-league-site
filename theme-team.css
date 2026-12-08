@@ -614,3 +614,4 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .fa
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .fyo-window.is-early { color: rgb(var(--tm-9fb4cf)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .pick-year-tab { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .pick-year-tab.is-active { color: rgb(var(--tm-071a33)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .sidebar-login { color: rgb(var(--tm-071a33)); }

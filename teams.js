@@ -297,7 +297,15 @@ if (siteHeader) {
   local.innerHTML = '<i aria-hidden="true"></i><span class="sidebar-local-label"></span>';
   local.querySelector(".sidebar-local-label").textContent = labelText;
   if (siteHosted() && !me.name && me.signInUrl) { local.style.cursor = "pointer"; local.addEventListener("click", () => { location.href = me.signInUrl; }); }
-  siteHeader.append(local, button);
+  // Log in (signed out) / Account (signed in) at nbn.today, at the bottom of the sidebar.
+  const login = document.createElement("a");
+  const signedIn = siteHosted() && Boolean(me.name);
+  login.className = `sidebar-login${signedIn ? " is-signed-in" : ""}`;
+  login.href = me.signInUrl || "https://nbn.today/";
+  login.innerHTML = '<span class="sidebar-login-icon" aria-hidden="true"></span><span class="nav-label"></span>';
+  login.querySelector(".nav-label").textContent = signedIn ? "Account" : "Log in";
+  login.title = signedIn ? `Signed in as ${me.name}. Manage your account at nbn.today.` : "Log in at nbn.today to make changes for your team.";
+  siteHeader.append(local, login, button);
   button.addEventListener("click", () => setSidebarCollapsed(!document.documentElement.classList.contains("nav-collapsed")));
   // Hover names for icons while collapsed.
   siteHeader.querySelectorAll(".primary-nav > a, .teams-trigger, .admin-trigger").forEach((item) => {

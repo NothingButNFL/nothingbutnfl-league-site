@@ -4419,3 +4419,15 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
 .discord-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .discord-private { margin: 0 0 10px; }
 .discord-table button:disabled, .discord-actions button:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ---- Sidebar: Log in / Account button at the bottom ---- */
+.sidebar-login { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 12px 10px; padding: 9px 12px; border-radius: 6px;
+  background: #d7ff3f; color: #071a33; font: 800 12px/1 var(--mono, inherit); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
+.sidebar-login:hover, .sidebar-login:focus-visible { filter: brightness(1.08); outline: none; }
+.sidebar-login.is-signed-in { background: transparent; color: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.18); }
+.sidebar-login.is-signed-in:hover { color: #fff; border-color: rgba(255,255,255,.4); }
+.sidebar-login-icon { width: 14px; height: 14px; flex: none; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4.4 0-8 2.2-8 5v3h16v-3c0-2.8-3.6-5-8-5z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4.4 0-8 2.2-8 5v3h16v-3c0-2.8-3.6-5-8-5z'/%3E%3C/svg%3E") center / contain no-repeat; }
+html.nav-collapsed .sidebar-login { margin: 0 8px 10px; padding: 9px 0; }
+html.nav-collapsed .sidebar-login .nav-label { display: none; }
