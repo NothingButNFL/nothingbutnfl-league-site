@@ -4431,3 +4431,5 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4.4 0-8 2.2-8 5v3h16v-3c0-2.8-3.6-5-8-5z'/%3E%3C/svg%3E") center / contain no-repeat; }
 html.nav-collapsed .sidebar-login { margin: 0 8px 10px; padding: 9px 0; }
 html.nav-collapsed .sidebar-login .nav-label { display: none; }
+/* Multi-Year: orange "Void Year" badge beside the cap hit of a void-year season. */
+.vmb-mark.void-year-mark { background: rgba(255,140,40,.16); color: #ff9a3c; border-color: rgba(255,140,40,.6); }

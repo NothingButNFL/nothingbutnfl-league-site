@@ -41,6 +41,14 @@ function renderMultiYear() {
           tag.textContent = "5th Year";
           cell.prepend(tag, " ");
         }
+        // A season whose roster type says "Void Year" (or just "Void").
+        if (/\bvoid/i.test(seasonEntry(player, year).rosterType || "")) {
+          const tag = document.createElement("span");
+          tag.className = "vmb-mark void-year-mark";
+          tag.textContent = "Void Year";
+          tag.title = "Void year: no salary, only the signing bonus proration that's left counts here.";
+          cell.append(" ", tag);
+        }
       }
       else { cell.textContent = "—"; cell.classList.add("is-empty"); }
     }
