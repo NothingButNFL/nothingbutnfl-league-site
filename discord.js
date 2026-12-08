@@ -4,14 +4,15 @@
 // the webhook links and post into the league's Discord. It runs for the commissioner: the Admin page's Discord panel
 // sets it up, and teams.js loads this file on every page once it's set up, so new items post automatically.
 // Types (one webhook each; several types can share a webhook):
-//   schedule      the current week's games (once per week, when the week changes)
+//   schedule      the new week's games, once the league week advances
 //   news          Media posts (Recent News)
 //   insider       Insider Wire reports (automatic ones from the Transaction Log, and written posts)
 //   transactions  Transaction Log moves other than trades and waiver claims
 //   trades        trades
 //   waivers       players placed on waivers, and waiver claims
-//   boxscores     box scores as they're logged
-//   potw          AFC / NFC Offensive and Defensive Players of the Week, once a week is complete
+//   boxscores     a week's box scores, once the league week advances past it (playoff rounds once the next round's
+//                 games are logged; the Super Bowl right away)
+//   potw          AFC / NFC Offensive and Defensive Players of the Week, once the league week advances past it
 //   records       NBNFL single-game records broken
 const discordKey = "nbnfl-discord-v1";
 const discordTypes = [
@@ -83,7 +84,7 @@ function discordItems(data, type) {
         description: discordClip(p.text, 1800), url: `${base}media.html?view=insider-wire`, footer: { text: p.date || "" } } }));
     }
     case "boxscores":
-      return allCountedGames(data).concat((data.games || []).filter(isPreseasonGame)).filter((g) => g.teams?.length === 2).map((g) => {
+      return allCountedGames(data).concat((data.games || []).filter(isPreseasonGame)).filter((g) => g.teams?.length === 2 && discordWeekIsOver(data, g)).map((g) => {
         const [a, h] = g.teams;
         const top = (cat, field, label) => {
           const best = (g.players?.[cat] || []).filter((p) => Number(p[field]) > 0).sort((x, y) => Number(y[field]) - Number(x[field]))[0];
@@ -121,8 +122,26 @@ function discordItems(data, type) {
   }
 }
 
+// Whether a box score's week is over, so it can be announced: an earlier season; a regular-season week the league has
+// moved past (the current week is later); a preseason or playoff week once a later week of that kind has a game
+// logged (or the regular season has started, for the preseason); the Super Bowl as soon as it's logged.
+function discordWeekIsOver(data, g) {
+  const season = playoffSeason(data);
+  const gSeason = boxSeason(data, g).season;
+  if (gSeason !== season) return gSeason < season;
+  const week = Number(g.week) || 0;
+  const sameSeason = (x) => boxSeason(data, x).season === season;
+  if (isPreseasonGame(g)) {
+    return ["regular", "postseason"].includes(leaguePhase(data).id) || allCountedGames(data).some(sameSeason) ||
+      (data.games || []).some((x) => isPreseasonGame(x) && sameSeason(x) && (Number(x.week) || 0) > week);
+  }
+  if (week >= 22) return true;
+  if (week > regularSeasonWeeks) return allCountedGames(data).some((x) => sameSeason(x) && Number(x.week) > week);
+  return leagueCurrentWeek(data).week > week;
+}
+
 // AFC / NFC Offensive and Defensive Players of the Week for each completed regular-season week of `season`.
-// A week is complete once every scheduled game has a box score, or the league has moved on to a later week.
+// A week is announced once the league week has advanced past it.
 // Offense: fantasy-style points (25 passing yds = 1, passing TD 4, INT −2, 10 rushing/receiving yds = 1, rushing or
 // receiving TD 6, catch 0.5). Defense: tackle 1, TFL 1, sack 4, INT 5, forced or recovered fumble 3, pass defended 1.5, TD 6.
 function discordPlayersOfWeek(data, season) {
@@ -132,9 +151,7 @@ function discordPlayersOfWeek(data, season) {
   const conf = (team) => nflDivisions.find((d) => d.teams.includes(team))?.conference;
   const out = [];
   for (const week of weeks) {
-    const scheduled = (data.schedule || []).filter((s) => !isPreseasonScheduled(s) && s.season === season && s.week === week);
-    const done = week < current || (scheduled.length && scheduled.every((s) => resultForScheduled(data, s)));
-    if (!done) continue;
+    if (week >= current) continue;
     const off = new Map(), def = new Map();
     const add = (map, p, pts, part) => {
       if (!p?.player || !p.team) return;

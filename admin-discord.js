@@ -62,11 +62,11 @@
       if (url && !discordWebhookPattern.test(url)) { status.textContent = "That doesn't look like a Discord webhook link. It should start with https://discord.com/api/webhooks/"; render(); return; }
       const wasSet = Boolean(c.hooks[type]);
       if (url) c.hooks[type] = url; else { delete c.hooks[type]; delete c.auto[type]; }
-      // A new link starts from now: what already exists counts as posted (except this week's schedule), so the
-      // channel isn't flooded with the league's whole history.
-      if (url && !wasSet && type !== "schedule") discordMarkAllSent(data(), c, [type]);
+      // A new link starts from now: what already exists counts as posted (this week's schedule too: schedules post
+      // when the week advances), so the channel isn't flooded with the league's whole history.
+      if (url && !wasSet) discordMarkAllSent(data(), c, [type]);
       discordSaveConfig(c);
-      status.textContent = url ? `${discordTypeLabel(type)} link saved in this browser.${!wasSet && type !== "schedule" ? " Earlier items count as already posted; new ones post from now on." : ""}` : `${discordTypeLabel(type)} link removed.`;
+      status.textContent = url ? `${discordTypeLabel(type)} link saved in this browser.${!wasSet ? (["schedule", "boxscores", "potw"].includes(type) ? " It posts when the league week advances." : " Earlier items count as already posted; new ones post from now on.") : ""}` : `${discordTypeLabel(type)} link removed.`;
     } else if (event.target.matches(".discord-auto")) {
       c.auto[type] = event.target.checked;
       discordSaveConfig(c);
