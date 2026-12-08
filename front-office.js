@@ -543,8 +543,8 @@ function updateCapOverview() {
   }
   const picker = document.querySelector("#season-picker");
   if (picker) picker.value = String(activeSeason);
-  document.querySelector("#salary-import-season").textContent = String(activeSeason);
-  document.querySelector("#salary-import-button-season").textContent = String(activeSeason);
+  document.querySelector("#salary-import-season")?.replaceChildren(String(activeSeason));
+  document.querySelector("#salary-import-button-season")?.replaceChildren(String(activeSeason));
   document.querySelector("#salary-panel-index").textContent = `${String(activeSeason - firstSeason + 1).padStart(2, "0")} / CONTRACTS`;
   document.querySelectorAll(".season-tab").forEach((tab) => {
     const active = tab.id === "season-tab-actions" ? teamActionIds.includes(activeTab)
@@ -704,6 +704,7 @@ function applyRosterTypeTags(player, year) {
 }
 
 function importSalaryPaste() {
+  if (!siteIsCommissioner()) { workspaceStatus.textContent = "Only the commissioner can import roster rows."; return; }
   let importedRows;
   try {
     importedRows = parseSalaryPaste(salaryPasteInput.value);
@@ -1648,7 +1649,7 @@ function renderDeadCapRows() {
     : `Dead-cap tracking is available for the ${deadCapSeasons.join(" and ")} salary tables.`;
   emptyMessage.hidden = records.length > 0;
   document.querySelector("#dead-cap-ledger-year").textContent = String(year);
-  document.querySelector("#dead-cap-ledger-year-button").textContent = String(year);
+  document.querySelector("#dead-cap-ledger-year-button")?.replaceChildren(String(year));
   for (const record of records) {
     const row = body.insertRow();
     row.dataset.deadCapId = record.id;
@@ -1671,6 +1672,7 @@ function renderDeadCapRows() {
 }
 
 function importDeadCapPaste() {
+  if (!siteIsCommissioner()) { workspaceStatus.textContent = "Only the commissioner can import dead cap."; return; }
   if (!deadCapSeasons.includes(activeSeason)) {
     workspaceStatus.textContent = `Dead-cap imports are available only for ${deadCapSeasons.join(" and ")}. Select one of those salary tabs first.`;
     return;
@@ -1966,7 +1968,7 @@ document.querySelector("#trade-offers").addEventListener("click", (event) => {
   if (card) respondToTrade(card.dataset.tradeId, button.dataset.tradeAction);
 });
 
-document.querySelector("#import-dead-cap-paste").addEventListener("click", importDeadCapPaste);
+document.querySelector("#import-dead-cap-paste")?.addEventListener("click", importDeadCapPaste);
 
 deadCapRows.addEventListener("click", (event) => {
   const button = event.target.closest(".row-delete");
@@ -2028,6 +2030,12 @@ document.querySelector("#selected-team-name").textContent = `${currentTeam.name}
 {
   const toggle = document.querySelector("#roster-edit-toggle");
   const editor = document.querySelector("#roster-editor");
+  // Adding players and importing rows (both set contract values) is for the Commissioner and Co-Commissioner.
+  if (!siteIsCommissioner()) {
+    toggle?.remove();
+    editor?.remove();
+    document.querySelector(".dead-cap-import-panel")?.remove();
+  }
   toggle?.addEventListener("click", () => {
     editor.hidden = !editor.hidden;
     toggle.setAttribute("aria-expanded", String(!editor.hidden));
@@ -2079,8 +2087,9 @@ document.querySelector("#cap-adjustment").addEventListener("change", (event) => 
   saveOfficeData(`${currentTeam.name} ${activeSeason} manual cap adjustment updated.`);
 });
 
-document.querySelector("#add-player-form").addEventListener("submit", (event) => {
+document.querySelector("#add-player-form")?.addEventListener("submit", (event) => {
   event.preventDefault();
+  if (!siteIsCommissioner()) { workspaceStatus.textContent = "Only the commissioner can add players to a salary sheet."; return; }
   const form = event.currentTarget;
   if (!form.reportValidity()) return;
   const values = new FormData(form);
@@ -2099,7 +2108,7 @@ document.querySelector("#add-player-form").addEventListener("submit", (event) =>
   saveOfficeData(`${player.name} added to the ${currentTeam.name} roster.`);
 });
 
-document.querySelector("#import-salary-paste").addEventListener("click", importSalaryPaste);
+document.querySelector("#import-salary-paste")?.addEventListener("click", importSalaryPaste);
 
 salaryRows.addEventListener("click", async (event) => {
   const elevated = event.target.closest('[data-action="remove-elevation"]');
