@@ -715,3 +715,29 @@ refreshNavNotifications();
   new MutationObserver(apply).observe(main, { childList: true, subtree: true });
   apply();
 })();
+
+// ---- nfl.nbn.today's "Signed in as …" notice: show it once, not on every page ----
+// The hosting adds it on each page load. After it has been seen, hide it on later pages for 12 hours.
+// Only that notice is matched (text starting "Signed in as"); the hosting's "saved" notes are left alone.
+(() => {
+  if (!siteHosted()) return;
+  const key = "nbnfl-signin-note-seen";
+  let seenRecently = false;
+  try {
+    const last = Number(localStorage.getItem(key)) || 0;
+    seenRecently = Date.now() - last < 12 * 60 * 60 * 1000;
+    if (!seenRecently) localStorage.setItem(key, String(Date.now()));
+  } catch { return; }
+  if (!seenRecently) return;
+  const isNotice = (el) => el instanceof HTMLElement && /^\s*Signed in as\b/.test(el.textContent || "") && (el.textContent || "").length < 300;
+  const hideIn = (root) => {
+    if (!(root instanceof HTMLElement)) return;
+    const found = [root, ...root.querySelectorAll("*")].filter(isNotice);
+    // Hide the outermost match (the notice box itself, not just its text).
+    for (const el of found) if (!found.some((other) => other !== el && other.contains(el))) el.style.setProperty("display", "none", "important");
+  };
+  hideIn(document.body);
+  const observer = new MutationObserver((records) => { for (const r of records) for (const n of r.addedNodes) { hideIn(n); if (n.parentElement && isNotice(n.parentElement)) hideIn(n.parentElement); } });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(() => observer.disconnect(), 15000);
+})();
