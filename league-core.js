@@ -648,6 +648,10 @@ function loadStoredOfficeData(raw) {
   upgradeAwards(data);
   moveSuperBowlAwards(data);
   mergeDirectoryIntoRosters(data);
+  // Once: the league drafts already entered set the draft round and pick on those players' bios.
+  if ((data.draftProfilesSynced || 0) < 1) {
+    try { syncDraftProfiles(data); data.draftProfilesSynced = 1; } catch { /* never block loading the league */ }
+  }
   return data;
 }
 
@@ -911,8 +915,9 @@ function officePathSet(root, path, value) {
   else parent[step] = value;
   return true;
 }
-const isRosterMoveOp = (op) => moveApprovalKeys.has(op.path[0]) ||
-  (op.path[0] === "teams" && (op.path[2] === "roster" || op.path[2] === "deadCap"));
+// A player's bio (profile) isn't a roster move.
+const isRosterMoveOp = (op) => !op.path.includes("profile") && op.path[0] !== "draftProfilesSynced" && (moveApprovalKeys.has(op.path[0]) ||
+  (op.path[0] === "teams" && (op.path[2] === "roster" || op.path[2] === "deadCap")));
 // Apply a request's ops to the league as it is now. Anything someone else changed since (a value that's neither what
 // it was nor what the request sets) is a conflict, and nothing is applied.
 function applyOfficeOps(data, ops) {
@@ -2534,6 +2539,45 @@ function findPlayerByName(data, name, teamId) {
   ].filter(({ player }) => normalizePlayerName(player.name) === key);
   if (all.length <= 1) return all[0] || null;
   return all.filter((entry) => entry.teamId === teamId).length === 1 ? all.find((entry) => entry.teamId === teamId) : null;
+}
+
+// The league's own drafts (League History › Previous Drafts) set the draft year, round and pick on each drafted
+// player's bio, replacing whatever was there. Players are matched by name; if two players share the name, the one at
+// the drafted position (then on the drafting team) is used, and a name that still can't be told apart is skipped.
+function syncDraftProfiles(data, years = null) {
+  const wanted = years ? new Set(years) : null;
+  const picks = (data.draftHistory || []).filter((d) => d && d.player && (!wanted || wanted.has(d.year)));
+  if (!picks.length) return 0;
+  const byName = new Map();
+  const add = (player, teamId) => {
+    const key = normalizePlayerName(player.name);
+    if (!key) return;
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key).push({ player, teamId });
+  };
+  for (const { id } of nflTeams) for (const player of data.teams[id]?.roster || []) add(player, id);
+  for (const player of data.contractPlayers || []) add(player, player.team);
+  const position = (player) => String(player.position || Object.values(player.seasons || {})[0]?.position || player.profile?.positions || "").toUpperCase();
+  let changed = 0;
+  for (const d of picks) {
+    let found = byName.get(normalizePlayerName(d.player)) || [];
+    if (found.length > 1 && d.position) {
+      const pos = found.filter((f) => position(f.player).split(/[\s,/]+/).includes(String(d.position).toUpperCase()));
+      if (pos.length) found = pos;
+    }
+    if (found.length > 1) found = found.filter((f) => f.teamId === d.teamId);
+    if (found.length !== 1) continue;
+    const { player } = found[0];
+    const round = isIntegerInRange(Number(d.round), 1, 20) ? Number(d.round) : null;
+    const pick = isIntegerInRange(Number(d.pick), 1, 400) ? Number(d.pick) : null;
+    const profile = player.profile || (player.profile = {});
+    if (profile.draftYear === d.year && profile.draftRound === round && profile.draftPick === pick) continue;
+    profile.draftYear = d.year;
+    profile.draftRound = round;
+    profile.draftPick = pick;
+    changed += 1;
+  }
+  return changed;
 }
 
 function profileUrl(playerId) {

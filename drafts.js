@@ -146,9 +146,15 @@ function drRender() {
 
 function drSave(change, message) {
   if (!drCanSave) { drStatus.textContent = "Saved league data couldn't be read, so nothing can be saved here."; return false; }
-  const next = change(drLeague());
+  const before = drLeague();
+  const next = change(before);
   for (const year of new Set(next.map((d) => d.year))) drReround(next, year);
   drData.draftHistory = next;
+  // The draft years that changed: their picks replace the draft round and pick on those players' bios.
+  const yearKey = (list, year) => JSON.stringify(list.filter((d) => d.year === year).map((d) => [d.pick, d.round, d.player, d.position, d.teamId]));
+  const touched = [...new Set([...before, ...next].map((d) => d.year))].filter((year) => yearKey(before, year) !== yearKey(next, year));
+  const bios = touched.length ? syncDraftProfiles(drData, touched) : 0;
+  if (bios) message += ` ${bios} player bio${bios === 1 ? "" : "s"} updated with the draft round and pick.`;
   try {
     writeStoredOffice(drData);
   } catch (error) {
