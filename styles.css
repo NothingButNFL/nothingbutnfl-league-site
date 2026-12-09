@@ -4457,3 +4457,8 @@ html.nav-collapsed .sidebar-login .nav-label { display: none; }
 .move-approvals-status { margin: 10px 0 0; color: #ffd37a; font-size: 14px; }
 a.move-approval-note, .move-approval-note { display: flex; align-items: center; gap: 12px; background: #3a2c08; border-color: #ffd37a; text-decoration: none; color: #fff; }
 .move-approval-close { margin-left: auto; background: none; border: 0; color: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+
+/* Import past seasons (Awards, Super Bowls) */
+.history-import textarea { width: 100%; min-height: 150px; padding: 10px 12px; border: 1px solid #31527a; background: #071d38; color: #fff; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical; box-sizing: border-box; }
+.history-import-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+.history-import[hidden] { display: none; }

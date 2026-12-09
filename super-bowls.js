@@ -371,7 +371,80 @@ window.addEventListener("storage", (event) => {
   }
 });
 
+// ---- Import past champions (pasted lines) ----
+function parseChampionLines(text) {
+  const rows = [];
+  const errors = [];
+  String(text || "").split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line) return;
+    const cells = splitPastedRow(line);
+    const fail = (why) => errors.push({ line: i + 1, text: line, why });
+    const year = Number(cells[0]);
+    if (!isIntegerInRange(year, 1920, 2100)) { if (i > 0 || rows.length) fail("the first column isn't a season"); return; }
+    const champion = lookupTeamId(cells[1]);
+    if (!champion) { fail(cells[1] ? `"${cells[1]}" isn't a team the site knows` : "no champion"); return; }
+    const runnerUp = cells[2] ? lookupTeamId(cells[2]) : null;
+    if (cells[2] && !runnerUp) { fail(`"${cells[2]}" isn't a team the site knows`); return; }
+    if (runnerUp === champion) { fail("the runner-up is the same team as the champion"); return; }
+    let rest = cells.slice(3);
+    let scores = [];
+    const combined = /^(\d{1,3})\s*[-–—]\s*(\d{1,3})$/.exec(rest[0] || "");
+    if (combined) { scores = [Number(combined[1]), Number(combined[2])]; rest = rest.slice(1); }
+    else { scores = [rest[0], rest[1]].filter((v) => v !== undefined && v !== "").map(Number); rest = rest.slice(2); }
+    if (scores.length === 1 || scores.some((v) => !isIntegerInRange(v, 0, 200))) { fail("the scores should be two numbers (or one like 31-24)"); return; }
+    if (scores.length === 2 && scores[0] < scores[1]) scores = [scores[1], scores[0]];
+    const [mvp = "", mvpPosition = "", gm = ""] = rest;
+    rows.push({ season: year, champion, runnerUp, scores, mvp: mvp.slice(0, championshipLimits.mvp),
+      mvpPosition: mvpPosition.slice(0, championshipLimits.mvpPosition), gm: gm.slice(0, championshipLimits.gm) });
+  });
+  return { rows, errors };
+}
+function showSbSkipped(errors) {
+  const box = document.querySelector("#sb-skipped");
+  box.hidden = !errors.length;
+  if (!errors.length) return;
+  box.querySelector("summary").textContent = `${errors.length} line${errors.length === 1 ? "" : "s"} skipped`;
+  box.querySelector("ul").replaceChildren(...errors.map(({ line, text, why }) => {
+    const li = document.createElement("li");
+    const b = document.createElement("strong");
+    b.textContent = `Line ${line}: ${why}. `;
+    const code = document.createElement("code");
+    code.textContent = text;
+    li.append(b, code);
+    return li;
+  }));
+}
+document.querySelector("#sb-import-save").addEventListener("click", async () => {
+  if (!canSave) return;
+  const box = document.querySelector("#sb-paste");
+  const { rows, errors } = parseChampionLines(box.value);
+  showSbSkipped(errors);
+  if (!rows.length) { sbStatus.textContent = errors.length ? "No champions could be read; the lines are listed under the box with the reason." : "Paste the champions first."; return; }
+  const unique = [...new Map(rows.map((r) => [r.season, r])).values()];
+  const replacing = unique.filter((r) => officeData.championships.some((c) => c.season === r.season)).length;
+  if (officeData.championships.length + unique.length - replacing > 500) { sbStatus.textContent = "That's more seasons than the list can hold (500)."; return; }
+  if (replacing && !(await confirmAction(`Import ${unique.length} champion${unique.length === 1 ? "" : "s"}? ${replacing} season${replacing === 1 ? " already has a champion that will be" : "s already have champions that will be"} replaced.`, { confirmLabel: "Import champions" }))) return;
+  for (const r of unique) {
+    const existing = officeData.championships.find((c) => c.season === r.season);
+    // A replaced season keeps its MVP stat boxes only if the MVP is the same player.
+    const keepLine = existing && existing.mvp && r.mvp && existing.mvp.toLowerCase() === r.mvp.toLowerCase() ? existing.mvpLine : undefined;
+    const entry = { id: existing?.id || newRecordId("title"), season: r.season, champion: r.champion };
+    if (r.runnerUp) entry.runnerUp = r.runnerUp;
+    if (r.scores.length === 2) { entry.championScore = r.scores[0]; entry.runnerUpScore = r.scores[1]; }
+    if (r.mvp) { entry.mvp = r.mvp; if (r.mvpPosition) entry.mvpPosition = r.mvpPosition; if (keepLine) entry.mvpLine = keepLine; }
+    if (r.gm) entry.gm = r.gm;
+    if (existing) officeData.championships[officeData.championships.indexOf(existing)] = entry;
+    else officeData.championships.push(entry);
+  }
+  const seasons = unique.map((r) => r.season);
+  save(`Imported ${unique.length} Super Bowl champion${unique.length === 1 ? "" : "s"} (${Math.min(...seasons)}–${Math.max(...seasons)}).${errors.length ? ` ${errors.length} line${errors.length === 1 ? " was" : "s were"} skipped; they're listed under the box.` : ""}`);
+  if (!errors.length) box.value = "";
+  render();
+});
+
 if (!canSave) for (const element of sbForm.elements) element.disabled = true;
+if (!canSave) document.querySelector("#sb-import").hidden = true;
 fillSuggestions();
 resetForm();
 render();

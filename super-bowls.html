@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=4c739fa9">
-    <link rel="stylesheet" href="theme-light.css?v=621c3562">
-    <link rel="stylesheet" href="theme-gray.css?v=068b8bb1">
-    <link rel="stylesheet" href="theme-espn.css?v=cd10710a">
-    <link rel="stylesheet" href="theme-team.css?v=32d40eca">
+    <link rel="stylesheet" href="styles.css?v=82ef55e5">
+    <link rel="stylesheet" href="theme-light.css?v=5023920d">
+    <link rel="stylesheet" href="theme-gray.css?v=511968b4">
+    <link rel="stylesheet" href="theme-espn.css?v=25cc96a6">
+    <link rel="stylesheet" href="theme-team.css?v=cf7fa300">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,12 +40,12 @@
         });
       })();
     </script>
-    <script src="teams.js?v=e9987b5e" defer></script>
+    <script src="teams.js?v=51175983" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=16f93f19" defer></script>
+    <script src="league-core.js?v=1d3afe4c" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
-    <script src="super-bowls.js?v=30fcbef2" defer></script>
+    <script src="super-bowls.js?v=29b3f8c9" defer></script>
   </head>
   <body class="admin-page awards-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -197,6 +197,16 @@
               </fieldset>
               <button class="button button-lime add-button" type="submit">Save champion <span aria-hidden="true">+</span></button>
             </form>
+          </div>
+
+          <div class="management-panel history-import" id="sb-import">
+            <div class="panel-heading">
+              <div><span class="panel-index">IMPORT</span><h3>Import Past Champions</h3></div>
+              <p>Paste one season per line: <strong>Season, Champion, Runner-up, Champion score, Runner-up score, MVP, MVP position, Winning GM</strong>. Only season and champion are needed. The score can also be one column like 31-24. Teams can be abbreviations, nicknames or full names. Columns can be split by commas or pasted straight from a spreadsheet. A season that already has a champion is replaced.</p>
+            </div>
+            <textarea id="sb-paste" rows="8" placeholder="2024, Eagles, Chiefs, 40, 22, Jalen Hurts, QB, Jordan&#10;2023, KC, SF, 25-22, Patrick Mahomes, QB&#10;2022, Kansas City Chiefs, Philadelphia Eagles"></textarea>
+            <details class="hs-unmatched dr-skipped" id="sb-skipped" hidden><summary>Skipped lines</summary><ul></ul></details>
+            <div class="history-import-actions"><button class="button button-lime" id="sb-import-save" type="button">Import champions</button></div>
           </div>
 
           <div class="management-panel">

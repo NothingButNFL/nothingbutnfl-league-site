@@ -457,3 +457,4 @@ html[data-theme="gray"] .pick-year-tab { border-top-color: #47494f; border-right
 html[data-theme="gray"] .pick-year-tab.is-active { color: #18191b; }
 html[data-theme="gray"] .sidebar-login { color: #18191b; }
 html[data-theme="gray"] .move-request { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
+html[data-theme="gray"] .history-import textarea { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }

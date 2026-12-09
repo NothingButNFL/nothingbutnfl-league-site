@@ -361,7 +361,67 @@ window.addEventListener("storage", (event) => {
   }
 });
 
+// ---- Import past winners (pasted lines: Season, Award, Winner, Team, Position) ----
+function showSkipped(box, errors) {
+  box.hidden = !errors.length;
+  if (!errors.length) return;
+  box.querySelector("summary").textContent = `${errors.length} line${errors.length === 1 ? "" : "s"} skipped`;
+  box.querySelector("ul").replaceChildren(...errors.map(({ line, text, why }) => {
+    const li = document.createElement("li");
+    const b = document.createElement("strong");
+    b.textContent = `Line ${line}: ${why}. `;
+    const code = document.createElement("code");
+    code.textContent = text;
+    li.append(b, code);
+    return li;
+  }));
+}
+function parseAwardLines(text) {
+  const rows = [];
+  const errors = [];
+  String(text || "").split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line) return;
+    const [season, award, winner, team = "", position = ""] = splitPastedRow(line);
+    const year = Number(season);
+    if (!isIntegerInRange(year, 1920, 2100)) { if (rows.length || errors.length || i > 0) errors.push({ line: i + 1, text: line, why: "the first column isn't a season" }); return; }
+    if (!award) { errors.push({ line: i + 1, text: line, why: "no award" }); return; }
+    if (!winner) { errors.push({ line: i + 1, text: line, why: "no winner" }); return; }
+    const teamId = team ? lookupTeamId(team) : "";
+    if (team && !teamId) { errors.push({ line: i + 1, text: line, why: `"${team}" isn't a team the site knows` }); return; }
+    rows.push({ season: year, award: awardFromText(award), winner: winner.slice(0, awardTextLimits.winner), teamId, position: position.slice(0, awardTextLimits.position) });
+  });
+  return { rows, errors };
+}
+document.querySelector("#awards-import-save").addEventListener("click", async () => {
+  if (!canSave) return;
+  const box = document.querySelector("#awards-paste");
+  const { rows, errors } = parseAwardLines(box.value);
+  showSkipped(document.querySelector("#awards-skipped"), errors);
+  if (!rows.length) { awardsStatus.textContent = errors.length ? "No awards could be read; the lines are listed under the box with the reason." : "Paste the awards first."; return; }
+  const key = (season, award) => `${season}|${award.toLowerCase()}`;
+  const unique = [...new Map(rows.map((r) => [key(r.season, r.award), r])).values()];
+  const replacing = unique.filter((r) => officeData.awards.some((a) => key(a.season, a.award) === key(r.season, r.award))).length;
+  if (officeData.awards.length + unique.length - replacing > 2000) { awardsStatus.textContent = "That's more awards than the list can hold (2,000)."; return; }
+  if (replacing && !(await confirmAction(`Import ${unique.length} award${unique.length === 1 ? "" : "s"}? ${replacing} replace${replacing === 1 ? "s a winner" : " winners"} already saved.`, { confirmLabel: "Import awards" }))) return;
+  for (const r of unique) {
+    const existing = officeData.awards.find((a) => key(a.season, a.award) === key(r.season, r.award));
+    const entry = existing || { id: newRecordId("award"), season: r.season, award: r.award };
+    entry.award = r.award;
+    entry.winner = r.winner;
+    entry.teamId = r.teamId;
+    if (r.position) entry.position = r.position; else delete entry.position;
+    if (!existing) officeData.awards.push(entry);
+  }
+  const seasons = unique.map((r) => r.season);
+  viewSeason = Math.max(...seasons);
+  save(`Imported ${unique.length} award${unique.length === 1 ? "" : "s"} (${Math.min(...seasons)}–${Math.max(...seasons)}).${errors.length ? ` ${errors.length} line${errors.length === 1 ? " was" : "s were"} skipped; they're listed under the box.` : ""}`);
+  if (!errors.length) box.value = "";
+  renderAwards();
+});
+
 if (!canSave) for (const element of awardsForm.elements) element.disabled = true;
+if (!canSave) document.querySelector("#awards-import").hidden = true;
 awardsForm.elements.season.value = String(viewSeason);
 showStatBoxes("");
 renderAwards();

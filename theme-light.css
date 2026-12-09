@@ -1228,3 +1228,4 @@ html[data-theme="light"] .move-request-head strong { color: #121213; }
 html[data-theme="light"] .move-request-status { color: #946100; }
 html[data-theme="light"] .move-approvals-status { color: #946100; }
 html[data-theme="light"] a.move-approval-note, html[data-theme="light"] .move-approval-note { border-top-color: #c98a12; border-right-color: #c98a12; border-bottom-color: #c98a12; border-left-color: #c98a12; color: #121213; }
+html[data-theme="light"] .history-import textarea { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; color: #121213; }

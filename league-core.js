@@ -2793,6 +2793,35 @@ function upgradeAwards(data) {
 }
 const awardTextLimits = { award: 60, winner: 70, position: 10, notes: 200 };
 
+// Pasted history (League History › Awards and Super Bowls): one row per line, columns split by tabs (pasted from a
+// spreadsheet) or commas ("quoted, text" keeps its comma).
+function splitPastedRow(line) {
+  if (line.includes("\t")) return line.split("\t").map((cell) => cell.trim());
+  const cells = [];
+  let cell = "";
+  let quoted = false;
+  for (const ch of line) {
+    if (ch === '"') quoted = !quoted;
+    else if (ch === "," && !quoted) { cells.push(cell.trim()); cell = ""; }
+    else cell += ch;
+  }
+  cells.push(cell.trim());
+  return cells;
+}
+// "MVP", "opoy", "Offensive Player of the Year", "Coach of the Year", "Kurt Warner"… → the league's award name.
+// Anything else is kept as typed (a custom award).
+function awardFromText(text) {
+  const value = String(text || "").trim().replace(/\s+/g, " ");
+  const key = value.toLowerCase().replace(/[.']/g, "");
+  if (!key) return "";
+  const aliases = { "coy": "Coach Of The Year", "gm of the year": "General Manager Of The Year", "gmoty": "General Manager Of The Year",
+    "comeback player": "Comeback Player Of The Year", "cpoty": "Comeback Player Of The Year", "most valuable player": "Most Valuable Player",
+    "overachiever of the year": "Kurt Warner Award", "best value signing": "Shaq Barrett Award", "fleece of the year": "Hershel Walker Award" };
+  const found = awardInfo.find((a) => a.name.toLowerCase() === key || a.short.toLowerCase() === key ||
+    a.name.toLowerCase().replace(/ award$/, "") === key || (a.about && a.about.toLowerCase() === key));
+  return found?.name || aliases[key] || value.slice(0, awardTextLimits.award);
+}
+
 function validAwards(awards) {
   if (awards === undefined) return true;
   if (!Array.isArray(awards) || awards.length > 2000) return false;

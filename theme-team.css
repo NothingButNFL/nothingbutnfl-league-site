@@ -620,3 +620,4 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mo
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .move-request-time { color: rgb(var(--tm-9fb3cc)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .move-request ul { color: rgb(var(--tm-dce7f5)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .move-request-by { color: rgb(var(--tm-9fb3cc)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .history-import textarea { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-071d38)); }
