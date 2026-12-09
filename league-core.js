@@ -835,10 +835,240 @@ function writeStoredOffice(data) {
   if (typeof siteMayEditPage === "function" && !siteMayEditPage()) { globalThis.siteNoteBlocked?.(); return false; }
   try { syncGameArchive(data); } catch { /* the archive copy is a convenience; never block a save */ }
   try { syncAllVoidCapHits(data); } catch { /* never block a save */ }
+  mergeMoveRequests(data);
+  if (typeof siteNeedsMoveApproval === "function" && siteNeedsMoveApproval()) {
+    const held = holdRosterMoves(data);
+    if (held) return held;
+  }
   localStorage.setItem(officeStorageKey, JSON.stringify(data));
   globalThis.refreshNavNotifications?.();
   globalThis.renderDraftTicker?.(); // a save on this page (e.g. approving a trade with a pick in the draft) updates the ticker
 }
+
+// ---- Roster moves that wait for approval ----
+// When a General Manager or Coach saves, the roster-move part of the change (rosters, dead cap, picks, trades, offers,
+// waivers, tenders, options, transactions…) isn't applied. It's stored as a request in data.teamMoveRequests: a list of
+// exact changes ("ops") against the saved league. The team's Owner, a Co-Commissioner or the Commissioner approves it
+// (the ops are applied to the league as it is then) or declines it. Everything else in the save (depth charts, media,
+// trade block posts…) saves as usual.
+const moveApprovalKeys = new Set(["picks", "pendingTrades", "contractPlayers", "transactions", "extensionOffers", "waivers",
+  "faOffers", "restructureRequests", "psOffers", "tenders", "fifthYearOptions", "draftTrades", "tradeNumberNext"]);
+const moveRequestStatusLabels = { pending: "Waiting for approval", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
+const isPlainRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const isKeyedList = (list) => Array.isArray(list) && list.every((item) => isPlainRecord(item) && typeof item.id === "string" && item.id) &&
+  new Set(list.map((item) => item.id)).size === list.length;
+function sameJson(a, b) {
+  if (a === b) return true;
+  if (a === undefined || b === undefined) return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+// The exact changes from one league snapshot to another. Lists of records with ids are compared record by record,
+// so a request still applies after other records are added or removed elsewhere in the same list.
+function officeDiff(before, after, path = [], ops = []) {
+  if (sameJson(before, after)) return ops;
+  if (isKeyedList(before) && isKeyedList(after)) {
+    const was = new Map(before.map((item) => [item.id, item]));
+    const kept = new Set(after.map((item) => item.id));
+    for (const item of before) if (!kept.has(item.id)) ops.push({ path: [...path, { id: item.id }], before: item });
+    for (const item of after) {
+      const old = was.get(item.id);
+      if (old === undefined) ops.push({ path: [...path, { id: item.id }], after: item });
+      else officeDiff(old, item, [...path, { id: item.id }], ops);
+    }
+    return ops;
+  }
+  if (isPlainRecord(before) && isPlainRecord(after)) {
+    for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) officeDiff(before[key], after[key], [...path, key], ops);
+    return ops;
+  }
+  const op = { path };
+  if (before !== undefined) op.before = before;
+  if (after !== undefined) op.after = after;
+  ops.push(op);
+  return ops;
+}
+function officePathGet(root, path) {
+  let here = root;
+  for (const step of path) {
+    if (here === null || typeof here !== "object") return undefined;
+    here = typeof step === "object" ? (Array.isArray(here) ? here.find((item) => item?.id === step.id) : undefined) : here[step];
+  }
+  return here;
+}
+function officePathSet(root, path, value) {
+  const parent = officePathGet(root, path.slice(0, -1));
+  const step = path[path.length - 1];
+  if (parent === null || typeof parent !== "object") return false;
+  if (typeof step === "object") {
+    if (!Array.isArray(parent)) return false;
+    const at = parent.findIndex((item) => item?.id === step.id);
+    if (value === undefined) { if (at >= 0) parent.splice(at, 1); }
+    else if (at >= 0) parent[at] = value;
+    else parent.push(value);
+    return true;
+  }
+  if (value === undefined) delete parent[step];
+  else parent[step] = value;
+  return true;
+}
+const isRosterMoveOp = (op) => moveApprovalKeys.has(op.path[0]) ||
+  (op.path[0] === "teams" && (op.path[2] === "roster" || op.path[2] === "deadCap"));
+// Apply a request's ops to the league as it is now. Anything someone else changed since (a value that's neither what
+// it was nor what the request sets) is a conflict, and nothing is applied.
+function applyOfficeOps(data, ops) {
+  const conflicts = [];
+  const todo = [];
+  for (const op of ops) {
+    const now = officePathGet(data, op.path);
+    if (sameJson(now, op.after)) continue;
+    if (!sameJson(now, op.before)) { conflicts.push(op); continue; }
+    todo.push(op);
+  }
+  if (conflicts.length) return { ok: false, conflicts };
+  for (const op of todo) if (!officePathSet(data, op.path, op.after)) return { ok: false, conflicts: [op] };
+  return { ok: true };
+}
+// A plain-English list of what a request does, read from the records it adds and changes.
+function moveRequestSummary(ops, data) {
+  const lines = [];
+  const add = (line) => { if (line && !lines.includes(line) && lines.length < 12) lines.push(line); };
+  const playerName = (op) => {
+    const team = op.path[1];
+    const id = op.path[3]?.id;
+    return (op.after || op.before)?.name || officePathGet(data, ["teams", team, "roster", { id }])?.name || "a player";
+  };
+  for (const op of ops) {
+    const [key] = op.path;
+    const added = op.path.length === 2 && op.after && !op.before;
+    const removed = op.path.length === 2 && op.before && !op.after;
+    const item = op.after || op.before || {};
+    if (key === "transactions" && added) add(`${({ signing: "Signing", release: "Release", waiver: "Waivers", trade: "Trade", restructure: "Restructure", extension: "Extension" })[item.type] || "Move"}: ${item.player || ""}${item.details ? " — " + String(item.details).slice(0, 160) : ""}`.trim());
+    else if (key === "faOffers" && added) add(`Free agent offer: ${item.playerName || "player"} (${item.years || "?"} yr, ${formatCurrency(item.totalValue || 0)})`);
+    else if (key === "faOffers") add(`Free agent offer updated: ${officePathGet(data, op.path.slice(0, 2))?.playerName || item.playerName || "player"}`);
+    else if (key === "pendingTrades" && added) add(`Trade proposal with ${(item.participants || []).filter((t) => t !== item.proposedBy).map(teamName).join(", ") || "another team"}`);
+    else if (key === "pendingTrades") add("Trade response (accept, decline, withdraw or counter)");
+    else if (key === "waivers" && added) add(`Released to waivers: ${item.playerName || "player"}`);
+    else if (key === "waivers") add(`Waiver claim: ${officePathGet(data, op.path.slice(0, 2))?.playerName || item.playerName || "player"}`);
+    else if (key === "restructureRequests" && added) add(`Restructure request: ${item.playerName || "player"}`);
+    else if (key === "extensionOffers" && added) add(`Extension offer: ${item.playerName || "player"}`);
+    else if (key === "extensionOffers") add(`Extension offer updated: ${officePathGet(data, op.path.slice(0, 2))?.playerName || "player"}`);
+    else if (key === "psOffers" && added) add(`Practice squad offer: ${item.playerName || "player"}`);
+    else if (key === "psOffers") add("Practice squad offer response");
+    else if (key === "tenders") add("RFA/ERFA tender change");
+    else if (key === "fifthYearOptions") add("5th-year option decision");
+    else if (key === "picks") add("Draft pick change");
+    else if (key === "contractPlayers" && removed) add(`Free agent signed: ${item.name || "player"}`);
+    else if (key === "teams" && op.path[2] === "roster" && op.path.length === 4) add(`${op.after ? "Added to" : "Removed from"} the ${teamName(op.path[1])} roster: ${playerName(op)}`);
+    else if (key === "teams" && op.path[2] === "roster" && op.path.includes("rosterType")) add(`${playerName(op)}: ${op.before || "—"} → ${op.after || "—"}`);
+    else if (key === "teams" && op.path[2] === "roster") add(`Contract change: ${playerName(op)}`);
+    else if (key === "teams" && op.path[2] === "deadCap") add(`Dead cap change (${teamName(op.path[1])})`);
+  }
+  if (!lines.length) add(`${ops.length} roster ${ops.length === 1 ? "change" : "changes"}`);
+  return lines;
+}
+// Keep requests saved by someone else since this page loaded (a page's copy may be older than what's saved).
+function mergeMoveRequests(data) {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(officeStorageKey) || "null")?.teamMoveRequests; } catch { /* nothing saved */ }
+  if (!Array.isArray(saved) || !saved.length) return;
+  const mine = Array.isArray(data.teamMoveRequests) ? data.teamMoveRequests : [];
+  const byId = new Map(saved.map((r) => [r.id, r]));
+  for (const r of mine) {
+    const other = byId.get(r.id);
+    // A decided request wins over a pending copy of it; otherwise the newer copy.
+    if (!other || (other.status === "pending" && r.status !== "pending") ||
+        (other.status === r.status && String(r.updatedAt || r.decidedAt || "") > String(other.updatedAt || other.decidedAt || ""))) byId.set(r.id, r);
+  }
+  data.teamMoveRequests = [...byId.values()].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+}
+// One request per page visit: several saves in a row (or a save that continues a move) update the same request.
+const moveRequestPageId = `move-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+function holdRosterMoves(data) {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(officeStorageKey) || "null"); } catch { saved = null; }
+  if (!saved || typeof saved !== "object") return false;
+  const requests = Array.isArray(saved.teamMoveRequests) ? saved.teamMoveRequests : [];
+  const strip = (league) => { const copy = { ...league }; delete copy.teamMoveRequests; return copy; };
+  const ops = officeDiff(strip(saved), JSON.parse(JSON.stringify(strip(data))));
+  const moves = ops.filter(isRosterMoveOp);
+  data.teamMoveRequests = requests;
+  if (!moves.length) return false; // nothing that needs approval: a normal save
+  for (const op of ops) if (!isRosterMoveOp(op)) officePathSet(saved, op.path, op.after);
+  const me = siteMe();
+  const teamId = String(me.teamId || "").toUpperCase() || null;
+  let request = requests.find((r) => r.id === moveRequestPageId && r.status === "pending");
+  if (!request) {
+    request = { id: moveRequestPageId, teamId, status: "pending", requestedBy: me.name || "A team member", role: me.role || "",
+      createdAt: new Date().toISOString(), page: sitePage };
+    requests.push(request);
+  }
+  request.ops = moves;
+  request.summary = moveRequestSummary(moves, saved);
+  request.updatedAt = new Date().toISOString();
+  if (requests.length > 500) requests.splice(0, requests.length - 500);
+  saved.teamMoveRequests = requests;
+  localStorage.setItem(officeStorageKey, JSON.stringify(saved));
+  globalThis.refreshNavNotifications?.();
+  // Put the page back to the saved league (the move hasn't happened yet) and say where it went.
+  try { sessionStorage.setItem("nbnfl-move-held", JSON.stringify(request.summary)); } catch { /* the note is optional */ }
+  clearTimeout(holdRosterMoves.timer);
+  holdRosterMoves.timer = setTimeout(() => location.reload(), 60);
+  return "held";
+}
+// Approve or decline a request (Owner of that team, a Co-Commissioner or the Commissioner).
+function decideMoveRequest(data, requestId, approve) {
+  const request = (data.teamMoveRequests || []).find((r) => r.id === requestId);
+  if (!request || request.status !== "pending") return { ok: false, message: "That request was already handled." };
+  if (approve) {
+    const result = applyOfficeOps(data, request.ops || []);
+    if (!result.ok) return { ok: false, message: `Can't approve: ${result.conflicts.length} of the things this move changes ${result.conflicts.length === 1 ? "has" : "have"} changed since it was asked (another move got there first). Decline it and ask them to make the move again.` };
+  }
+  request.status = approve ? "approved" : "declined";
+  request.decidedBy = siteMe().name || (siteIsCommissioner() ? "Commissioner" : "Owner");
+  request.decidedAt = new Date().toISOString();
+  delete request.ops;
+  return { ok: true };
+}
+function pendingMoveRequests(data, teamId = null) {
+  return (Array.isArray(data?.teamMoveRequests) ? data.teamMoveRequests : [])
+    .filter((r) => r?.status === "pending" && (!teamId || r.teamId === teamId));
+}
+// On any page: after a held save, say it went for approval; for approvers, a link to moves waiting on them.
+document.addEventListener("DOMContentLoaded", () => {
+  let held = null;
+  try { held = JSON.parse(sessionStorage.getItem("nbnfl-move-held") || "null"); sessionStorage.removeItem("nbnfl-move-held"); } catch { /* none */ }
+  const note = (text, href) => {
+    const box = document.createElement(href ? "a" : "div");
+    box.className = "site-blocked-note move-approval-note";
+    box.setAttribute("role", "status");
+    if (href) box.href = href;
+    box.textContent = text;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "move-approval-close";
+    close.setAttribute("aria-label", "Dismiss");
+    close.textContent = "×";
+    close.addEventListener("click", (event) => { event.preventDefault(); box.remove(); });
+    box.append(close);
+    document.body.append(box);
+    return box;
+  };
+  if (Array.isArray(held)) {
+    const box = note(`Sent for approval: ${held.slice(0, 3).join("; ")}${held.length > 3 ? "…" : ""}. It happens once your Owner or a commissioner approves it.`);
+    setTimeout(() => box.remove(), 12000);
+    return;
+  }
+  if (typeof siteHosted !== "function" || !siteHosted()) return;
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem(officeStorageKey) || "null"); } catch { return; }
+  const waiting = pendingMoveRequests(data).filter((r) => siteMayApproveMoves(r.teamId));
+  const onTeamPage = sitePage === "team.html";
+  if (!waiting.length || onTeamPage) return;
+  if (sessionStorage.getItem("nbnfl-move-nudge") === String(waiting.length)) return; // once per visit
+  try { sessionStorage.setItem("nbnfl-move-nudge", String(waiting.length)); } catch { /* fine */ }
+  const team = waiting[0].teamId;
+  note(`${waiting.length} roster ${waiting.length === 1 ? "move is" : "moves are"} waiting for your approval. Review →`, `team.html?team=${team}#move-approvals`);
+});
 
 const tradeStatusLabels = {
   "awaiting-teams": "Waiting on teams",

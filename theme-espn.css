@@ -1224,3 +1224,9 @@ html[data-theme="espn"] .pick-year-tab.is-active { color: #121213; }
 html[data-theme="espn"] .sidebar-login { color: #121213; }
 html[data-theme="espn"] .sidebar-login.is-signed-in { color: rgba(18, 18, 19, 1.000); border-top-color: rgba(18, 18, 19, 0.252); border-right-color: rgba(18, 18, 19, 0.252); border-bottom-color: rgba(18, 18, 19, 0.252); border-left-color: rgba(18, 18, 19, 0.252); }
 html[data-theme="espn"] .sidebar-login.is-signed-in:hover { color: #121213; border-top-color: rgba(18, 18, 19, 0.560); border-right-color: rgba(18, 18, 19, 0.560); border-bottom-color: rgba(18, 18, 19, 0.560); border-left-color: rgba(18, 18, 19, 0.560); }
+html[data-theme="espn"] .move-approvals.has-pending { border-left-color: #d00; }
+html[data-theme="espn"] .move-request { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
+html[data-theme="espn"] .move-request-head strong { color: #121213; }
+html[data-theme="espn"] .move-request-status { color: #d00; }
+html[data-theme="espn"] .move-approvals-status { color: #d00; }
+html[data-theme="espn"] a.move-approval-note, html[data-theme="espn"] .move-approval-note { border-top-color: #d00; border-right-color: #d00; border-bottom-color: #d00; border-left-color: #d00; color: #121213; }

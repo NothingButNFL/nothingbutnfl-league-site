@@ -4437,3 +4437,23 @@ html.nav-collapsed .sidebar-login .nav-label { display: none; }
 .contracts-more[hidden] { display: none; }
 
 .multi-year-table .my-money.has-tip { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* Roster moves waiting for an Owner / commissioner (team-approvals.js) */
+.move-approvals.has-pending { border-left-color: #ffd37a; }
+.move-approvals-note { margin: -4px 0 12px; color: #b9c9de; font-size: 14px; }
+.move-approvals-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+.move-request { padding: 12px 14px; border: 1px solid #31527a; background: #0d2d52; border-radius: 4px; }
+.move-request-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.move-request-head strong { color: #fff; }
+.move-request-time { color: #9fb3cc; font-size: 13px; }
+.move-request-status { margin-left: auto; padding: 2px 8px; border: 1px solid currentColor; border-radius: 3px; font-size: 12px; font-weight: 700; color: #ffd37a; }
+.move-request.is-approved .move-request-status { color: #9be15d; }
+.move-request.is-declined .move-request-status, .move-request.is-cancelled .move-request-status { color: #ff8f8f; }
+.move-request ul { margin: 0; padding-left: 18px; color: #dce7f5; font-size: 14px; }
+.move-request li + li { margin-top: 3px; }
+.move-request-by { margin: 8px 0 0; color: #9fb3cc; font-size: 13px; }
+.move-request-actions { display: flex; gap: 8px; margin-top: 10px; }
+.move-approvals-status:empty { display: none; }
+.move-approvals-status { margin: 10px 0 0; color: #ffd37a; font-size: 14px; }
+a.move-approval-note, .move-approval-note { display: flex; align-items: center; gap: 12px; background: #3a2c08; border-color: #ffd37a; text-decoration: none; color: #fff; }
+.move-approval-close { margin-left: auto; background: none; border: 0; color: inherit; font-size: 20px; line-height: 1; cursor: pointer; }

@@ -1222,3 +1222,9 @@ html[data-theme="light"] .pick-year-tab.is-active { color: #121213; }
 html[data-theme="light"] .sidebar-login { color: #121213; }
 html[data-theme="light"] .sidebar-login.is-signed-in { color: rgba(18, 18, 19, 1.000); border-top-color: rgba(18, 18, 19, 0.252); border-right-color: rgba(18, 18, 19, 0.252); border-bottom-color: rgba(18, 18, 19, 0.252); border-left-color: rgba(18, 18, 19, 0.252); }
 html[data-theme="light"] .sidebar-login.is-signed-in:hover { color: #121213; border-top-color: rgba(18, 18, 19, 0.560); border-right-color: rgba(18, 18, 19, 0.560); border-bottom-color: rgba(18, 18, 19, 0.560); border-left-color: rgba(18, 18, 19, 0.560); }
+html[data-theme="light"] .move-approvals.has-pending { border-left-color: #c98a12; }
+html[data-theme="light"] .move-request { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
+html[data-theme="light"] .move-request-head strong { color: #121213; }
+html[data-theme="light"] .move-request-status { color: #946100; }
+html[data-theme="light"] .move-approvals-status { color: #946100; }
+html[data-theme="light"] a.move-approval-note, html[data-theme="light"] .move-approval-note { border-top-color: #c98a12; border-right-color: #c98a12; border-bottom-color: #c98a12; border-left-color: #c98a12; color: #121213; }

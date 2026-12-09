@@ -1,0 +1,96 @@
+// Team page: roster moves by this team's General Manager or Coach that wait for the Owner, a Co-Commissioner or the
+// Commissioner (see holdRosterMoves in league-core.js). Approvers get Approve / Decline; the person who asked can cancel.
+(() => {
+  const box = document.querySelector("#move-approvals");
+  if (!box) return;
+  const list = box.querySelector("#move-approvals-list");
+  const status = box.querySelector("#move-approvals-status");
+  const teamId = () => (typeof activeTeamId !== "undefined" && activeTeamId) || new URLSearchParams(location.search).get("team")?.toUpperCase();
+  const savedLeague = () => { try { return JSON.parse(localStorage.getItem(officeStorageKey) || "null"); } catch { return null; } };
+  const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+  const weekAgo = Date.now() - 7 * 864e5;
+
+  function render() {
+    const team = teamId();
+    const data = savedLeague();
+    const all = (Array.isArray(data?.teamMoveRequests) ? data.teamMoveRequests : []).filter((r) => r?.teamId === team);
+    const approver = siteMayApproveMoves(team);
+    const member = siteCanManageTeam(team);
+    const shown = all.filter((r) => r.status === "pending" || (member && Date.parse(r.decidedAt || r.updatedAt || 0) > weekAgo)).reverse();
+    box.hidden = !(approver || member) || !shown.length;
+    if (box.hidden) return;
+    const pending = shown.filter((r) => r.status === "pending").length;
+    box.querySelector("#move-approvals-count").textContent = String(pending);
+    box.classList.toggle("has-pending", pending > 0);
+    box.querySelector("#move-approvals-note").textContent = approver
+      ? "Your General Manager or Coach asked for these moves. Nothing happens until you approve."
+      : "These moves happen once your Owner or a commissioner approves them.";
+    list.replaceChildren(...shown.map((r) => {
+      const card = document.createElement("article");
+      card.className = `move-request is-${r.status}`;
+      const head = document.createElement("div");
+      head.className = "move-request-head";
+      const who = document.createElement("strong");
+      who.textContent = `${r.requestedBy || "A team member"}${r.role ? ` (${r.role})` : ""}`;
+      const tag = document.createElement("span");
+      tag.className = "move-request-status";
+      tag.textContent = moveRequestStatusLabels[r.status] || r.status;
+      const time = document.createElement("span");
+      time.className = "move-request-time";
+      time.textContent = when(r.updatedAt || r.createdAt);
+      head.append(who, time, tag);
+      const ul = document.createElement("ul");
+      for (const line of (r.summary || []).slice(0, 8)) { const li = document.createElement("li"); li.textContent = line; ul.append(li); }
+      card.append(head, ul);
+      if (r.status !== "pending" && r.decidedBy) {
+        const by = document.createElement("p");
+        by.className = "move-request-by";
+        by.textContent = `${moveRequestStatusLabels[r.status]} by ${r.decidedBy}${r.decidedAt ? `, ${when(r.decidedAt)}` : ""}`;
+        card.append(by);
+      }
+      if (r.status === "pending") {
+        const actions = document.createElement("div");
+        actions.className = "move-request-actions";
+        const button = (text, action, cls) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = cls; b.textContent = text; b.dataset.moveAction = action; b.dataset.id = r.id;
+          return b;
+        };
+        if (approver) actions.append(button("Approve", "approve", "button button-lime trade-offer-button"), button("Decline", "decline", "workspace-button trade-offer-button"));
+        else if (member && r.requestedBy === (siteMe().name || "A team member")) actions.append(button("Cancel request", "cancel", "workspace-button trade-offer-button"));
+        if (actions.children.length) card.append(actions);
+      }
+      return card;
+    }));
+  }
+
+  list.addEventListener("click", (event) => {
+    const b = event.target.closest("[data-move-action]");
+    if (!b) return;
+    const data = savedLeague();
+    if (!data) return;
+    const action = b.dataset.moveAction;
+    if (action === "cancel") {
+      const r = (data.teamMoveRequests || []).find((x) => x.id === b.dataset.id);
+      if (!r || r.status !== "pending") { render(); return; }
+      r.status = "cancelled"; r.decidedBy = siteMe().name || "Requester"; r.decidedAt = new Date().toISOString(); delete r.ops;
+      localStorage.setItem(officeStorageKey, JSON.stringify(data));
+      status.textContent = "Request cancelled.";
+      render();
+      return;
+    }
+    if (!siteMayApproveMoves(teamId())) return;
+    const result = decideMoveRequest(data, b.dataset.id, action === "approve");
+    if (!result.ok) { status.textContent = result.message; return; }
+    if (writeStoredOffice(data) === false) { status.textContent = "Couldn't save. Nothing changed."; return; }
+    status.textContent = action === "approve" ? "Approved. Updating the page…" : "Declined.";
+    if (action === "approve") setTimeout(() => location.reload(), 400); else render();
+  });
+
+  document.addEventListener("DOMContentLoaded", () => {
+    render();
+    if (location.hash === "#move-approvals" && !box.hidden) box.scrollIntoView({ block: "start" });
+  });
+  window.addEventListener("storage", (event) => { if (event.key === officeStorageKey) render(); });
+  window.renderMoveApprovals = render;
+})();
