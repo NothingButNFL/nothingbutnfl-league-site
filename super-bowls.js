@@ -32,8 +32,17 @@ const byNewest = () => [...officeData.championships].sort((a, b) => b.season - a
 const hasScore = (entry) => entry.championScore !== undefined && entry.runnerUpScore !== undefined;
 const scoreText = (entry) => hasScore(entry) ? `${entry.championScore}–${entry.runnerUpScore}` : "";
 
+// A side of a Super Bowl: today's team, or an older name as written (teamText), linked to its franchise when it has one.
+const sideName = (entry, side) => entry[`${side}Text`] || teamName(entry[side]);
 function teamLogo(teamId, className) {
   const team = nflTeams.find(({ id }) => id === teamId);
+  if (!team) {
+    const wrap = document.createElement("span");
+    wrap.className = className;
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.append(Object.assign(document.createElement("span"), { className: "sb-logo-fallback", textContent: "🏆" }));
+    return wrap;
+  }
   const wrap = document.createElement("span");
   wrap.className = className;
   wrap.setAttribute("aria-hidden", "true");
@@ -50,7 +59,16 @@ function teamLogo(teamId, className) {
   return wrap;
 }
 
-function teamLink(teamId) {
+function teamLink(teamId, text = "") {
+  if (text) {
+    const old = document.createElement(teamId ? "a" : "span");
+    old.className = "sb-team award-old-team";
+    if (teamId) { old.href = `team.html?team=${encodeURIComponent(teamId)}`; old.title = `Now the ${teamName(teamId)}`; }
+    const code = document.createElement("b");
+    code.textContent = teamId || "—";
+    old.append(code, text);
+    return old;
+  }
   const link = document.createElement("a");
   link.className = "sb-team";
   link.href = `team.html?team=${encodeURIComponent(teamId)}`;
@@ -90,6 +108,7 @@ function mvpNode(entry) {
 }
 
 function titleCount(teamId, upTo) {
+  if (!teamId) return 1;
   return officeData.championships.filter((c) => c.champion === teamId && c.season <= upTo).length;
 }
 
@@ -108,11 +127,11 @@ function renderLatest() {
   kicker.className = "sb-latest-kicker";
   kicker.textContent = latest.season === thisSeason() ? `REIGNING CHAMPION · ${latest.season}` : `MOST RECENT CHAMPION · ${latest.season}`;
   const name = document.createElement("strong");
-  name.textContent = teamName(latest.champion);
+  name.textContent = sideName(latest, "champion");
   const detail = document.createElement("p");
   const count = titleCount(latest.champion, latest.season);
   const parts = [];
-  if (latest.runnerUp) parts.push(`Beat the ${teamName(latest.runnerUp)}${hasScore(latest) ? ` ${scoreText(latest)}` : ""}`);
+  if (latest.runnerUp || latest.runnerUpText) parts.push(`Beat the ${sideName(latest, "runnerUp")}${hasScore(latest) ? ` ${scoreText(latest)}` : ""}`);
   else if (hasScore(latest)) parts.push(`Won ${scoreText(latest)}`);
   if (latest.gm) parts.push(`GM ${latest.gm}`);
   parts.push(count === 1 ? "First league title" : `League title No. ${count}`);
@@ -140,18 +159,18 @@ function renderTable() {
     season.className = "sb-season";
     season.textContent = String(entry.season);
     const champ = tr.insertCell();
-    champ.append(teamLink(entry.champion));
+    champ.append(teamLink(entry.champion, entry.championText));
     const count = titleCount(entry.champion, entry.season);
     if (count > 1) {
       const badge = document.createElement("span");
       badge.className = "sb-count";
       badge.textContent = `×${count}`;
-      badge.title = `League title No. ${count} for the ${teamName(entry.champion)}`;
+      badge.title = `League title No. ${count} for the ${teamName(entry.champion)} franchise`;
       champ.append(badge);
     }
     tr.insertCell().textContent = scoreText(entry) || "—";
     const runner = tr.insertCell();
-    if (entry.runnerUp) runner.append(teamLink(entry.runnerUp)); else runner.textContent = "—";
+    if (entry.runnerUp || entry.runnerUpText) runner.append(teamLink(entry.runnerUp, entry.runnerUpText)); else runner.textContent = "—";
     const mvpCell = tr.insertCell();
     mvpCell.className = "sb-mvp";
     if (entry.mvp) mvpCell.append(mvpNode(entry)); else mvpCell.textContent = "—";
@@ -176,22 +195,25 @@ function renderTrophies() {
   const box = document.querySelector("#sb-trophies");
   const counts = new Map();
   for (const entry of officeData.championships) {
-    const item = counts.get(entry.champion) || { titles: 0, seasons: [] };
+    // A title counts for today's franchise; a team that folded keeps its own card under its old name.
+    const key = entry.champion || `old:${entry.championText}`;
+    const item = counts.get(key) || { titles: 0, seasons: [] };
     item.titles += 1;
     item.seasons.push(entry.season);
-    counts.set(entry.champion, item);
+    counts.set(key, item);
   }
   if (!counts.size) { box.className = "sb-trophies is-empty"; box.textContent = "No titles yet."; return; }
   box.className = "sb-trophies";
   const sorted = [...counts.entries()].sort((a, b) => b[1].titles - a[1].titles || Math.max(...b[1].seasons) - Math.max(...a[1].seasons));
   box.replaceChildren(...sorted.map(([teamId, { titles, seasons: years }]) => {
-    const card = document.createElement("a");
+    const old = teamId.startsWith("old:");
+    const card = document.createElement(old ? "div" : "a");
     card.className = "sb-trophy";
-    card.href = `team.html?team=${encodeURIComponent(teamId)}`;
+    if (!old) card.href = `team.html?team=${encodeURIComponent(teamId)}`;
     const body = document.createElement("span");
     body.className = "sb-trophy-text";
     const name = document.createElement("strong");
-    name.textContent = teamName(teamId);
+    name.textContent = old ? teamId.slice(4) : teamName(teamId);
     const when = document.createElement("span");
     when.textContent = years.sort((a, b) => a - b).join(", ");
     body.append(name, when);
@@ -205,6 +227,7 @@ function renderTrophies() {
 }
 
 function render() {
+  renderOldTeamPanel(document.querySelector("#sb-old-teams"), officeData, canSave, (message) => { save(message); render(); });
   renderLatest();
   renderTable();
   renderTrophies();
@@ -213,6 +236,7 @@ function render() {
 
 // ---- Form ----
 const f = sbForm.elements;
+let sbEditingTexts = null; // the teams of the Super Bowl open in the form, to keep its older names unless changed
 document.querySelector("#sb-stat-inputs").replaceChildren(statInputsNode(playerStatGroups, "MVP "));
 const teamOptions = (blank) => [new Option(blank, ""), ...nflTeams.map(({ id, name }) => new Option(`${name} (${id})`, id))];
 f.champion.append(...teamOptions("Choose a team"));
@@ -240,6 +264,7 @@ function gmFor(teamId) {
 
 function resetForm() {
   sbForm.reset();
+  sbEditingTexts = null;
   f.season.value = String(thisSeason());
   document.querySelector("#sb-form-title").textContent = "Add A Champion";
   showBoxScoreHint();
@@ -250,6 +275,7 @@ function openForm(entry) {
   f.season.value = String(entry.season);
   f.champion.value = entry.champion;
   f.runnerUp.value = entry.runnerUp || "";
+  sbEditingTexts = { champion: entry.champion, runnerUp: entry.runnerUp || "" };
   f.championScore.value = entry.championScore ?? "";
   f.runnerUpScore.value = entry.runnerUpScore ?? "";
   f.mvp.value = entry.mvp || "";
@@ -329,8 +355,11 @@ sbForm.addEventListener("submit", (event) => {
   const existing = officeData.championships.find((c) => c.season === season);
   if (!existing && officeData.championships.length >= 500) { sbStatus.textContent = "The champions list has reached its limit."; return; }
   const entry = existing || { id: newRecordId("title"), season };
+  // An older name imported for a side stays unless a different team is picked here.
+  if (f.champion.value !== sbEditingTexts?.champion) delete entry.championText;
+  if (f.runnerUp.value !== sbEditingTexts?.runnerUp) delete entry.runnerUpText;
   entry.champion = f.champion.value;
-  if (f.runnerUp.value) entry.runnerUp = f.runnerUp.value; else delete entry.runnerUp;
+  if (f.runnerUp.value) entry.runnerUp = f.runnerUp.value; else if (!entry.runnerUpText) delete entry.runnerUp; else entry.runnerUp = "";
   if (scores.every(Boolean)) { entry.championScore = Number(scores[0]); entry.runnerUpScore = Number(scores[1]); }
   else { delete entry.championScore; delete entry.runnerUpScore; }
   for (const field of Object.keys(championshipLimits)) {
@@ -382,11 +411,19 @@ function parseChampionLines(text) {
     const fail = (why) => errors.push({ line: i + 1, text: line, why });
     const year = Number(cells[0]);
     if (!isIntegerInRange(year, 1920, 2100)) { if (i > 0 || rows.length) fail("the first column isn't a season"); return; }
-    const champion = lookupTeamId(cells[1]);
-    if (!champion) { fail(cells[1] ? `"${cells[1]}" isn't a team the site knows` : "no champion"); return; }
-    const runnerUp = cells[2] ? lookupTeamId(cells[2]) : null;
-    if (cells[2] && !runnerUp) { fail(`"${cells[2]}" isn't a team the site knows`); return; }
-    if (runnerUp === champion) { fail("the runner-up is the same team as the champion"); return; }
+    if (!cells[1]) { fail("no champion"); return; }
+    // Any team name is fine: today's teams match as usual; an older name (Baltimore Colts, Oakland Raiders…) is kept
+    // as written and linked to today's franchise when there is one.
+    const side = (text) => {
+      if (!text) return { id: null, text: "" };
+      const current = lookupTeamId(text);
+      return current ? { id: current, text: "" } : { id: franchiseForTeamText(text, officeData) || "", text: text.slice(0, 60) };
+    };
+    const champ = side(cells[1]);
+    const runner = side(cells[2]);
+    const champion = champ.id;
+    const runnerUp = runner.id;
+    if (runnerUp && runnerUp === champion && !champ.text && !runner.text) { fail("the runner-up is the same team as the champion"); return; }
     let rest = cells.slice(3);
     let scores = [];
     const combined = /^(\d{1,3})\s*[-–—]\s*(\d{1,3})$/.exec(rest[0] || "");
@@ -395,7 +432,7 @@ function parseChampionLines(text) {
     if (scores.length === 1 || scores.some((v) => !isIntegerInRange(v, 0, 200))) { fail("the scores should be two numbers (or one like 31-24)"); return; }
     if (scores.length === 2 && scores[0] < scores[1]) scores = [scores[1], scores[0]];
     const [mvp = "", mvpPosition = "", gm = ""] = rest;
-    rows.push({ season: year, champion, runnerUp, scores, mvp: mvp.slice(0, championshipLimits.mvp),
+    rows.push({ season: year, champion, runnerUp, championText: champ.text, runnerUpText: runner.text, scores, mvp: mvp.slice(0, championshipLimits.mvp),
       mvpPosition: mvpPosition.slice(0, championshipLimits.mvpPosition), gm: gm.slice(0, championshipLimits.gm) });
   });
   return { rows, errors };
@@ -430,7 +467,9 @@ document.querySelector("#sb-import-save").addEventListener("click", async () => 
     // A replaced season keeps its MVP stat boxes only if the MVP is the same player.
     const keepLine = existing && existing.mvp && r.mvp && existing.mvp.toLowerCase() === r.mvp.toLowerCase() ? existing.mvpLine : undefined;
     const entry = { id: existing?.id || newRecordId("title"), season: r.season, champion: r.champion };
-    if (r.runnerUp) entry.runnerUp = r.runnerUp;
+    if (r.championText) entry.championText = r.championText;
+    if (r.runnerUp !== null) entry.runnerUp = r.runnerUp;
+    if (r.runnerUpText) entry.runnerUpText = r.runnerUpText;
     if (r.scores.length === 2) { entry.championScore = r.scores[0]; entry.runnerUpScore = r.scores[1]; }
     if (r.mvp) { entry.mvp = r.mvp; if (r.mvpPosition) entry.mvpPosition = r.mvpPosition; if (keepLine) entry.mvpLine = keepLine; }
     if (r.gm) entry.gm = r.gm;

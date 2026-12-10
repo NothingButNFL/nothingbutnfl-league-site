@@ -2803,6 +2803,55 @@ const historicTeamNames = {
   "card-pitt": "PIT", "dallas texans": "KC", "new york titans": "NYJ", "titans of new york": "NYJ", "boston patriots ": "NE",
   "los angeles chargers ": "LAC", "baltimore ravens": "BAL", "cleveland browns": "CLE"
 };
+// Older team names used in Awards and Super Bowls (as imported), with today's franchise each is linked to, and how
+// many records use it. Linking one (Older team names, on either page) updates every record with that name.
+const oldTeamKey = (text) => String(text || "").trim().toLowerCase().replace(/\s+/g, " ").replace(/\.$/, "");
+function oldTeamNames(data) {
+  const names = new Map();
+  const add = (text, teamId) => {
+    if (!text) return;
+    const key = oldTeamKey(text);
+    const item = names.get(key) || { key, text, teamId: "", count: 0 };
+    item.count += 1;
+    if (!item.teamId && teamId) item.teamId = teamId;
+    names.set(key, item);
+  };
+  for (const a of data.awards || []) add(a.teamText, a.teamId);
+  for (const c of data.championships || []) { add(c.championText, c.champion); add(c.runnerUpText, c.runnerUp); }
+  return [...names.values()];
+}
+function linkOldTeamName(data, key, teamId) {
+  for (const a of data.awards || []) if (a.teamText && oldTeamKey(a.teamText) === key) a.teamId = teamId;
+  for (const c of data.championships || []) {
+    if (c.championText && oldTeamKey(c.championText) === key) c.champion = teamId;
+    if (c.runnerUpText && oldTeamKey(c.runnerUpText) === key) c.runnerUp = teamId;
+  }
+  data.teamNameLinks = { ...(data.teamNameLinks || {}), [key]: teamId };
+}
+// The "Older team names" table (Awards and Super Bowls pages): box holds #…-old-count and a tbody.
+function renderOldTeamPanel(box, data, editable, saved) {
+  if (!box) return;
+  const list = oldTeamNames(data).sort((a, b) => Number(Boolean(a.teamId)) - Number(Boolean(b.teamId)) || a.text.localeCompare(b.text));
+  box.hidden = !editable || !list.length;
+  if (box.hidden) return;
+  const unlinked = list.filter((v) => !v.teamId).length;
+  box.querySelector("[data-old-count]").textContent = unlinked ? `${unlinked} not linked` : "All linked";
+  box.querySelector("tbody").replaceChildren(...list.map((item) => {
+    const tr = document.createElement("tr");
+    tr.insertCell().textContent = item.text;
+    tr.insertCell().textContent = String(item.count);
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", `Today's franchise for the ${item.text}`);
+    select.append(new Option("No franchise today", ""), ...[...nflTeams].sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => new Option(name, id)));
+    select.value = item.teamId;
+    select.addEventListener("change", () => {
+      linkOldTeamName(data, item.key, select.value);
+      saved(select.value ? `The ${item.text} are linked to the ${teamName(select.value)}: their awards and Super Bowls count for that franchise.` : `The ${item.text} aren't linked to a franchise.`);
+    });
+    tr.insertCell().append(select);
+    return tr;
+  }));
+}
 // Today's franchise for a team name from any era, or null when there isn't one (a defunct team, or a typo).
 // data.teamNameLinks = { "duluth eskimos": "" | teamId }: links the commissioner set by hand (Awards › Older team names).
 function franchiseForTeamText(text, data = null) {
@@ -3022,7 +3071,8 @@ function seasonBoxScoreStats(data, playerName) {
 }
 
 // ---- Super Bowl champions ----
-// data.championships = [{ id, season, champion, runnerUp?, championScore?, runnerUpScore?, mvp?, mvpPosition?, mvpLine?, gm? }]
+// data.championships = [{ id, season, champion, runnerUp?, championText?, runnerUpText? (a team as written, for a name from
+// earlier NFL history; champion is "" when it has no franchise today), championScore?, runnerUpScore?, mvp?, mvpPosition?, mvpLine?, gm? }]
 // mvpLine = { passYds: 281, passTd: 2, ... } — the MVP's individual stat boxes (keys from mvpStatGroups).
 // Older entries may also carry mvpStats (a typed stat line) and notes.
 const championshipLimits = { mvp: 70, mvpPosition: 10, gm: 70 };
@@ -3038,8 +3088,14 @@ function validChampionships(list) {
   const seasonsSeen = new Set();
   for (const entry of list) {
     if (!entry || typeof entry.id !== "string" || !entry.id || ids.has(entry.id) ||
-        !isIntegerInRange(entry.season, 1920, 2100) || seasonsSeen.has(entry.season) || !teamIds.has(entry.champion) ||
-        (entry.runnerUp !== undefined && (!teamIds.has(entry.runnerUp) || entry.runnerUp === entry.champion))) return false;
+        !isIntegerInRange(entry.season, 1920, 2100) || seasonsSeen.has(entry.season)) return false;
+    // A team is one of today's 32, or (for a team that folded) "" with its name in championText / runnerUpText.
+    const teamOk = (id, text) => teamIds.has(id) || (id === "" && typeof text === "string" && text.trim() !== "");
+    if (!teamOk(entry.champion, entry.championText) ||
+        (entry.runnerUp !== undefined && (!teamOk(entry.runnerUp, entry.runnerUpText) || (entry.runnerUp && entry.runnerUp === entry.champion)))) return false;
+    for (const field of ["championText", "runnerUpText"]) {
+      if (entry[field] !== undefined && (typeof entry[field] !== "string" || entry[field].length > 60)) return false;
+    }
     for (const field of ["championScore", "runnerUpScore"]) {
       if (entry[field] !== undefined && !isIntegerInRange(entry[field], 0, 200)) return false;
     }

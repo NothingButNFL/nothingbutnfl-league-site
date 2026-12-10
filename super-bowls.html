@@ -42,10 +42,10 @@
     </script>
     <script src="teams.js?v=15bdf32a" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=47935626" defer></script>
+    <script src="league-core.js?v=e9c13ac5" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
-    <script src="super-bowls.js?v=29b3f8c9" defer></script>
+    <script src="super-bowls.js?v=c17a9c2c" defer></script>
   </head>
   <body class="admin-page awards-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -199,10 +199,23 @@
             </form>
           </div>
 
+          <div class="management-panel" id="sb-old-teams" hidden>
+            <div class="panel-heading">
+              <div><span class="panel-index">OLDER TEAM NAMES</span><h3>Link to today's franchises <span class="fa-offer-count" data-old-count></span></h3></div>
+              <p>Team names from imported Super Bowls and awards that aren't one of today's 32 names. Pick the franchise each one became, and its titles and awards count for that team (title counts here and its Franchise History). Choose "No franchise today" for a team that folded. Future imports use the same link.</p>
+            </div>
+            <div class="management-table-wrap">
+              <table class="management-table awards-old-table">
+                <thead><tr><th>Name as imported</th><th>Records</th><th>Today's franchise</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
           <div class="management-panel history-import" id="sb-import">
             <div class="panel-heading">
               <div><span class="panel-index">IMPORT</span><h3>Import Past Champions</h3></div>
-              <p>Paste one season per line: <strong>Season, Champion, Runner-up, Champion score, Runner-up score, MVP, MVP position, Winning GM</strong>. Only season and champion are needed. The score can also be one column like 31-24. Teams can be abbreviations, nicknames or full names. Columns can be split by commas or pasted straight from a spreadsheet. A season that already has a champion is replaced.</p>
+              <p>Paste one season per line: <strong>Season, Champion, Runner-up, Champion score, Runner-up score, MVP, MVP position, Winning GM</strong>. Only season and champion are needed. The score can also be one column like 31-24. Teams can be abbreviations, nicknames or full names, including older ones like the Baltimore Colts or Los Angeles Raiders: they're shown as written and linked to today's franchise. Columns can be split by commas or pasted straight from a spreadsheet. A season that already has a champion is replaced.</p>
             </div>
             <textarea id="sb-paste" rows="8" placeholder="2024, Eagles, Chiefs, 40, 22, Jalen Hurts, QB, Jordan&#10;2023, KC, SF, 25-22, Patrick Mahomes, QB&#10;2022, Kansas City Chiefs, Philadelphia Eagles"></textarea>
             <details class="hs-unmatched dr-skipped" id="sb-skipped" hidden><summary>Skipped lines</summary><ul></ul></details>

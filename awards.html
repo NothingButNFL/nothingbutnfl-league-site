@@ -42,10 +42,10 @@
     </script>
     <script src="teams.js?v=15bdf32a" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=47935626" defer></script>
+    <script src="league-core.js?v=e9c13ac5" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
-    <script src="awards.js?v=52f96704" defer></script>
+    <script src="awards.js?v=1b704ed5" defer></script>
   </head>
   <body class="admin-page awards-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -214,12 +214,12 @@
 
           <div class="management-panel" id="awards-old-teams" hidden>
             <div class="panel-heading">
-              <div><span class="panel-index">OLDER TEAM NAMES</span><h3>Link to today's franchises <span class="fa-offer-count" id="awards-old-count"></span></h3></div>
-              <p>Team names from imported awards that aren't one of today's 32 names. Pick the franchise each one became, and its awards count on that team's Franchise History (Team Actions). Choose "No franchise today" for a team that folded. Future imports use the same link.</p>
+              <div><span class="panel-index">OLDER TEAM NAMES</span><h3>Link to today's franchises <span class="fa-offer-count" id="awards-old-count" data-old-count></span></h3></div>
+              <p>Team names from imported awards and Super Bowls that aren't one of today's 32 names. Pick the franchise each one became, and its awards and titles count on that team's Franchise History (Team Actions). Choose "No franchise today" for a team that folded. Future imports use the same link.</p>
             </div>
             <div class="management-table-wrap">
               <table class="management-table awards-old-table">
-                <thead><tr><th>Name as imported</th><th>Awards</th><th>Today's franchise</th></tr></thead>
+                <thead><tr><th>Name as imported</th><th>Records</th><th>Today's franchise</th></tr></thead>
                 <tbody id="awards-old-rows"></tbody>
               </table>
             </div>

@@ -469,40 +469,9 @@ document.querySelector("#awards-import-save").addEventListener("click", async ()
   renderAwards();
 });
 
-// ---- Older team names: link each to today's franchise (or to none) by hand ----
-const teamKey = (text) => String(text || "").trim().toLowerCase().replace(/\s+/g, " ").replace(/\.$/, "");
+// ---- Older team names: link each to today's franchise (or to none) by hand (shared with Super Bowls) ----
 function renderOldTeams() {
-  const box = document.querySelector("#awards-old-teams");
-  const names = new Map();
-  for (const a of officeData.awards) if (a.teamText) {
-    const key = teamKey(a.teamText);
-    const item = names.get(key) || { text: a.teamText, teamId: a.teamId || "", count: 0 };
-    item.count += 1;
-    if (!item.teamId && a.teamId) item.teamId = a.teamId;
-    names.set(key, item);
-  }
-  box.hidden = !canSave || !names.size;
-  if (box.hidden) return;
-  const list = [...names.entries()].sort((a, b) => Number(Boolean(a[1].teamId)) - Number(Boolean(b[1].teamId)) || a[1].text.localeCompare(b[1].text));
-  const unlinked = list.filter(([, v]) => !v.teamId).length;
-  document.querySelector("#awards-old-count").textContent = unlinked ? `${unlinked} not linked` : "All linked";
-  document.querySelector("#awards-old-rows").replaceChildren(...list.map(([key, item]) => {
-    const tr = document.createElement("tr");
-    tr.insertCell().textContent = item.text;
-    tr.insertCell().textContent = String(item.count);
-    const select = document.createElement("select");
-    select.setAttribute("aria-label", `Today's franchise for the ${item.text}`);
-    select.append(new Option("No franchise today", ""), ...[...nflTeams].sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => new Option(name, id)));
-    select.value = item.teamId;
-    select.addEventListener("change", () => {
-      for (const a of officeData.awards) if (a.teamText && teamKey(a.teamText) === key) a.teamId = select.value;
-      officeData.teamNameLinks = { ...(officeData.teamNameLinks || {}), [key]: select.value };
-      save(select.value ? `The ${item.text} are linked to the ${teamName(select.value)}: their ${item.count} award${item.count === 1 ? "" : "s"} count in that team's Franchise History.` : `The ${item.text} aren't linked to a franchise.`);
-      renderAwards();
-    });
-    tr.insertCell().append(select);
-    return tr;
-  }));
+  renderOldTeamPanel(document.querySelector("#awards-old-teams"), officeData, canSave, (message) => { save(message); renderAwards(); });
 }
 
 if (!canSave) for (const element of awardsForm.elements) element.disabled = true;
