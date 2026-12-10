@@ -678,6 +678,8 @@ function refreshNavNotifications() {
   show("admin-fa", fa, `${fa} free agent ${fa === 1 ? "offer" : "offers"} waiting`);
   show("admin-restructure", restructures, `${restructures} ${restructures === 1 ? "restructure" : "restructures"} waiting`);
   show("admin-extension", extensions, `${extensions} ${extensions === 1 ? "extension" : "extensions"} waiting`);
+  // The Admin menu's Stream Updates link counts both of its tabs (depth chart updates and player upgrades).
+  show("admin-stream-all", stream + upgrades, [stream ? `${stream} depth chart ${stream === 1 ? "update" : "updates"}` : "", upgrades ? `${upgrades} player upgrade ${upgrades === 1 ? "lock-in" : "lock-ins"}` : ""].filter(Boolean).join(", ") + " for the stream");
   show("admin-upgrades", upgrades, `${upgrades} player upgrade ${upgrades === 1 ? "lock-in" : "lock-ins"} for the stream`);
   show("admin-injuries", injuries, `${injuries} injured ${injuries === 1 ? "player is" : "players are"} ready to return and waiting for approval`);
   const total = trades + stream + fa + restructures + extensions + upgrades + injuries;
