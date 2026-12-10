@@ -1229,3 +1229,6 @@ html[data-theme="light"] .move-request-status { color: #946100; }
 html[data-theme="light"] .move-approvals-status { color: #946100; }
 html[data-theme="light"] a.move-approval-note, html[data-theme="light"] .move-approval-note { border-top-color: #c98a12; border-right-color: #c98a12; border-bottom-color: #c98a12; border-left-color: #c98a12; color: #121213; }
 html[data-theme="light"] .history-import textarea { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; color: #121213; }
+html[data-theme="light"] .cs-year-head { color: #121213; border-left-color: #dcdddf; }
+html[data-theme="light"] .cs-table.is-multi .cs-year-start { border-left-color: #dcdddf; }
+html[data-theme="light"] .cs-table.is-multi #cs-head th:nth-child(2n) { border-left-color: #dcdddf; }

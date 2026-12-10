@@ -4470,3 +4470,15 @@ a.move-approval-note, .move-approval-note { display: flex; align-items: center; 
 .contracts-cleanup { display: flex; flex-wrap: wrap; gap: 8px; }
 .contracts-cleanup .danger-button:not(:disabled) { border-color: #ff8f8f; color: #ff8f8f; }
 .contracts-cleanup button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Cap Summary › Multi-Year View */
+.cs-multi-toggle { display: flex !important; grid-auto-flow: column; align-items: center; gap: 8px !important; font: 600 13px var(--body) !important; letter-spacing: 0 !important; cursor: pointer; }
+.cs-multi-toggle input { width: 16px; height: 16px; accent-color: #9be15d; }
+.cs-toolbar .tab-list[hidden], .cs-totals[hidden] { display: none; }
+.cs-table.is-multi { min-width: 0; }
+.cs-table.is-multi th, .cs-table.is-multi td { white-space: nowrap; }
+.cs-year-head { padding: 8px 10px !important; text-align: center; color: #fff; font: 700 13px var(--mono); border-left: 1px solid #31527a; }
+.cs-year-head.is-current { color: #9be15d; }
+.cs-table.is-multi .cs-year-start { border-left: 1px solid #31527a; }
+.cs-table.is-multi #cs-head th:nth-child(2n) { border-left: 1px solid #31527a; }
+.cs-table.is-multi tbody td:first-child, .cs-table.is-multi thead th:first-child { position: sticky; left: 0; z-index: 1; background: #0b2645; }

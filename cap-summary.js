@@ -30,7 +30,92 @@ function money(value, signed = false) {
   return value < 0 ? `−${formatCurrency(Math.abs(value))}` : formatCurrency(value);
 }
 
+// Multi-Year View: every season's cap room and Top 51 room for every team, side by side.
+const csMultiBox = document.querySelector("#cs-multi");
+let csMulti = false;
+try { csMulti = localStorage.getItem("nbnfl-cs-multi") === "1"; } catch { /* remembered per browser when it can be */ }
+csMultiBox.checked = csMulti;
+let csMultiSort = { key: `remaining:${csSeason}`, direction: -1 };
+
+function renderMultiYear() {
+  document.querySelector("#cs-seasons").hidden = true;
+  document.querySelector("#cs-totals").hidden = true;
+  const table = document.querySelector(".cs-table");
+  table.classList.add("is-multi");
+  const rows = nflTeams.map(({ id }) => {
+    const row = { id };
+    for (const year of seasons) {
+      const f = seasonCapFigures(id, year, officeData);
+      row[`remaining:${year}`] = f.remaining;
+      row[`top51:${year}`] = f.remaining === null ? null : f.top51Remaining;
+    }
+    return row;
+  });
+  const { key, direction } = csMultiSort;
+  const sorted = [...rows].sort((a, b) => key === "team"
+    ? direction * teamName(a.id).localeCompare(teamName(b.id))
+    : direction * ((a[key] ?? -Infinity) - (b[key] ?? -Infinity)) || teamName(a.id).localeCompare(teamName(b.id)));
+  // Two header rows: the season over its two columns, then the sortable column names.
+  const group = document.querySelector("#cs-group-head");
+  group.hidden = false;
+  const corner = document.createElement("th");
+  corner.scope = "col";
+  group.replaceChildren(corner, ...seasons.map((year) => {
+    const th = document.createElement("th");
+    th.scope = "colgroup";
+    th.colSpan = 2;
+    th.className = `cs-year-head${year === currentLeagueYear() ? " is-current" : ""}`;
+    th.textContent = String(year);
+    return th;
+  }));
+  const sortButton = (k, label, title) => {
+    const th = document.createElement("th");
+    th.scope = "col";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cs-sort";
+    button.dataset.key = k;
+    if (title) button.title = title;
+    button.textContent = label + (key === k ? (direction === 1 ? " ↑" : " ↓") : "");
+    th.setAttribute("aria-sort", key === k ? (direction === 1 ? "ascending" : "descending") : "none");
+    th.append(button);
+    return th;
+  };
+  document.querySelector("#cs-head").replaceChildren(sortButton("team", "TEAM"), ...seasons.flatMap((year) => [
+    sortButton(`remaining:${year}`, "CAP SPACE", `${year} cap room: total cap minus payroll and dead cap`),
+    sortButton(`top51:${year}`, "TOP 51", `${year} Top 51 room: total cap minus the 51 largest cap hits and dead cap`)
+  ]));
+  const cell = (tr, value, first) => {
+    const td = tr.insertCell();
+    td.className = `cs-room${first ? " cs-year-start" : ""}${value === null ? "" : value < 0 ? " is-negative" : value > 0 ? " is-positive" : ""}`;
+    td.textContent = value === null ? "—" : money(value);
+    return td;
+  };
+  document.querySelector("#cs-rows").replaceChildren(...sorted.map((row) => {
+    const tr = document.createElement("tr");
+    const link = document.createElement("a");
+    link.className = "cs-team";
+    link.href = `team.html?team=${encodeURIComponent(row.id)}`;
+    const code = document.createElement("b");
+    code.textContent = row.id;
+    link.append(code, teamName(row.id));
+    tr.insertCell().append(link);
+    for (const year of seasons) {
+      cell(tr, row[`remaining:${year}`], true);
+      cell(tr, row[`top51:${year}`], false);
+    }
+    return tr;
+  }));
+  const unset = seasons.filter((year) => officeData.leagueCaps[year] === null);
+  document.querySelector("#cs-note").textContent = `Cap space is total cap minus payroll and dead cap; Top 51 space counts only each team's 51 largest cap hits (plus dead cap), the offseason rule.${unset.length ? ` No base cap is set for ${unset.join(", ")}, so those seasons show —. Set it on Admin → League Cap Directory.` : ""}`;
+}
+
 function renderSummary() {
+  if (csMulti) { renderMultiYear(); return; }
+  document.querySelector("#cs-seasons").hidden = false;
+  document.querySelector("#cs-totals").hidden = false;
+  document.querySelector(".cs-table").classList.remove("is-multi");
+  document.querySelector("#cs-group-head").hidden = true;
   // Season tabs
   document.querySelector("#cs-seasons").replaceChildren(...seasons.map((year) => {
     const tab = document.createElement("button");
@@ -140,7 +225,13 @@ document.querySelector("#cs-head").addEventListener("click", (event) => {
   const button = event.target.closest("[data-key]");
   if (!button) return;
   const key = button.dataset.key;
-  csSort = csSort.key === key ? { key, direction: -csSort.direction } : { key, direction: key === "team" ? 1 : -1 };
+  if (csMulti) csMultiSort = csMultiSort.key === key ? { key, direction: -csMultiSort.direction } : { key, direction: key === "team" ? 1 : -1 };
+  else csSort = csSort.key === key ? { key, direction: -csSort.direction } : { key, direction: key === "team" ? 1 : -1 };
+  renderSummary();
+});
+csMultiBox.addEventListener("change", () => {
+  csMulti = csMultiBox.checked;
+  try { localStorage.setItem("nbnfl-cs-multi", csMulti ? "1" : "0"); } catch { /* fine */ }
   renderSummary();
 });
 window.addEventListener("storage", (event) => {

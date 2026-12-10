@@ -1231,3 +1231,6 @@ html[data-theme="espn"] .move-request-status { color: #d00; }
 html[data-theme="espn"] .move-approvals-status { color: #d00; }
 html[data-theme="espn"] a.move-approval-note, html[data-theme="espn"] .move-approval-note { border-top-color: #d00; border-right-color: #d00; border-bottom-color: #d00; border-left-color: #d00; color: #121213; }
 html[data-theme="espn"] .history-import textarea { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; color: #121213; }
+html[data-theme="espn"] .cs-year-head { color: #121213; border-left-color: #dcdddf; }
+html[data-theme="espn"] .cs-table.is-multi .cs-year-start { border-left-color: #dcdddf; }
+html[data-theme="espn"] .cs-table.is-multi #cs-head th:nth-child(2n) { border-left-color: #dcdddf; }
