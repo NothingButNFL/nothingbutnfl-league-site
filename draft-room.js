@@ -11,6 +11,80 @@ let dkCanSave = siteMayEditPage();
 try { dkData = readStoredOffice() || emptyOfficeData(); } catch { dkCanSave = false; }
 let dkRound = 0; // board tab: 0 = the round on the clock
 
+// ---------- Who can do what (nfl.nbn.today) ----------
+// Commissioner / Co-Commissioner: run the draft (clock, skips, setup, picks for any team, undo).
+// Owner: makes his own team's pick when it's up (on the clock, or a late pick after a skip) and keeps its queue.
+// General Manager / Coach: suggest players for their team; the Owner or a commissioner drafts a suggestion or dismisses it.
+// Off the hosted site (this browser only) whoever has the page runs the draft.
+const dkHosted = typeof siteHosted === "function" && siteHosted();
+const dkMe = dkHosted ? siteMe() : {};
+const dkRoleIs = (pattern) => pattern.test(String(dkMe.role || "").trim());
+const dkRunner = dkCanSave && (!dkHosted || siteIsCommissioner());
+const dkMyTeam = dkHosted && !siteIsCommissioner() ? String(dkMe.teamId || "").toUpperCase() : "";
+const dkIsOwner = dkCanSave && !dkRunner && Boolean(dkMyTeam) && dkRoleIs(/^owner$/i);
+const dkIsSuggester = dkCanSave && !dkRunner && Boolean(dkMyTeam) && dkRoleIs(/^(general\s*manager|gm|coach)$/i);
+const dkMayPickFor = (slot) => Boolean(slot) && (dkRunner || (dkIsOwner && slot.teamId === dkMyTeam));
+const dkMayQueueFor = (teamId) => Boolean(teamId) && (dkRunner || (dkIsOwner && teamId === dkMyTeam));
+document.documentElement.classList.toggle("dk-not-runner", !dkRunner);
+
+// ---------- Pick suggestions (General Managers and Coaches) ----------
+// data.draftSuggestions = [{ id, year, teamId, poolId, name, position, college, by, role, at }]
+const dkSuggestions = () => (dkData.draftSuggestions || []).filter((s) => s.year === dkYear);
+function dkSuggest(p) {
+  if (!dkIsSuggester) return;
+  const have = dkSuggestions().find((s) => s.teamId === dkMyTeam && s.poolId === p.id);
+  if (have) { dkStatus.textContent = `${p.name} is already suggested for the ${teamName(dkMyTeam)}.`; return; }
+  dkSave((data) => {
+    data.draftSuggestions = [...(data.draftSuggestions || []), { id: newRecordId("suggest"), year: dkYear, teamId: dkMyTeam, poolId: p.id,
+      name: p.name, position: p.position || "", college: p.college || "", by: dkMe.name || "A team member", role: dkMe.role || "", at: new Date().toISOString() }];
+  }, `${p.name} suggested for the ${teamName(dkMyTeam)}. Your Owner or a commissioner decides whether to draft him.`);
+}
+function dkRemoveSuggestion(id, message) {
+  dkSave((data) => { data.draftSuggestions = (data.draftSuggestions || []).filter((s) => s.id !== id); if (!data.draftSuggestions.length) delete data.draftSuggestions; }, message);
+}
+function dkRenderSuggestions() {
+  const box = document.querySelector("#dk-suggest");
+  if (!box) return;
+  const drafted = dkDrafted();
+  const pool = new Map(dkPool().map((p) => [p.id, p]));
+  const visible = dkSuggestions().filter((s) => (dkRunner || s.teamId === dkMyTeam) && !(pool.get(s.poolId) ? drafted(pool.get(s.poolId)) : drafted({ name: s.name })));
+  const slot = dkActive();
+  box.hidden = !visible.length && !dkIsSuggester;
+  document.querySelector("#dk-suggest-note").textContent = dkIsSuggester
+    ? `Press Suggest next to a player in the pool. Your Owner or a commissioner drafts a suggestion when the ${teamName(dkMyTeam)} are up.`
+    : dkIsOwner ? "Players your General Manager or Coach would like. Draft one when you're up, or dismiss it." : "Players suggested by General Managers and Coaches, by team.";
+  const list = document.querySelector("#dk-suggest-list");
+  list.replaceChildren(...visible.sort((a, b) => a.teamId.localeCompare(b.teamId) || a.at.localeCompare(b.at)).map((s) => {
+    const li = document.createElement("li");
+    li.className = "dk-suggest-row";
+    const who = document.createElement("span");
+    who.className = "dk-suggest-who";
+    who.append(Object.assign(document.createElement("strong"), { textContent: `${s.teamId} · ${s.name}` }),
+      Object.assign(document.createElement("small"), { textContent: `${[s.position, s.college].filter(Boolean).join(" · ")}${s.position || s.college ? " · " : ""}suggested by ${s.by}${s.role ? ` (${s.role})` : ""}` }));
+    li.append(who);
+    const tools = document.createElement("span");
+    tools.className = "dk-suggest-tools";
+    if (dkMayPickFor(slot) && slot.teamId === s.teamId) {
+      const go = Object.assign(document.createElement("button"), { type: "button", className: "button button-lime dk-draft-btn", textContent: "Draft him" });
+      go.addEventListener("click", async () => {
+        const now = dkActive();
+        if (!dkMayPickFor(now) || now.teamId !== s.teamId) return;
+        if (!(await confirmAction(`${now.skipped ? "Late pick" : "Pick"} ${now.pick}: the ${teamName(now.teamId)} select ${s.name}${s.position ? `, ${s.position}` : ""}? (Suggested by ${s.by}.)`, { confirmLabel: "Make the pick" }))) return;
+        dkMakePick({ name: s.name, position: s.position, college: s.college, poolId: s.poolId || undefined }, { note: "Suggested pick: " });
+      });
+      tools.append(go);
+    }
+    if (dkRunner || (dkIsOwner && s.teamId === dkMyTeam) || (dkIsSuggester && s.teamId === dkMyTeam && s.by === (dkMe.name || "A team member"))) {
+      const rm = Object.assign(document.createElement("button"), { type: "button", className: "workspace-button", textContent: dkIsSuggester ? "Withdraw" : "Dismiss" });
+      rm.addEventListener("click", () => dkRemoveSuggestion(s.id, `${s.name} ${dkIsSuggester ? "withdrawn" : "dismissed"}.`));
+      tools.append(rm);
+    }
+    li.append(tools);
+    return li;
+  }));
+  document.querySelector("#dk-suggest-empty").hidden = visible.length > 0;
+}
+
 const dkOrder = () => draftOrderFor(dkData, dkYear); // open picks' teams come from Draft Pick Manager
 const dkPicks = () => (dkData.draftHistory || []).filter((d) => d.year === dkYear);
 const dkPool = () => (dkData.draftPool || []).filter((p) => p.year === dkYear);
@@ -50,16 +124,19 @@ function dkQueueSet(teamId, ids, message) {
 // Teams that still have a pick to make in this draft, in draft order.
 function dkQueueTeams() {
   const seen = new Set();
-  return dkOrder().filter((s) => !dkMadeAt(s.pick)).map((s) => s.teamId).filter((id) => !seen.has(id) && seen.add(id));
+  return dkOrder().filter((s) => !dkMadeAt(s.pick)).map((s) => s.teamId).filter((id) => !seen.has(id) && seen.add(id))
+    .filter((id) => dkRunner || id === dkMyTeam); // an Owner (or GM/Coach, to see it) only gets his own team
 }
 function dkQueueTeam() {
   const teams = dkQueueTeams();
   let saved = "";
   try { saved = localStorage.getItem(dkQueueTeamKey) || ""; } catch { /* none */ }
-  return teams.includes(saved) ? saved : dkOnClock()?.teamId || teams[0] || "";
+  const onClock = dkOnClock()?.teamId;
+  return teams.includes(saved) ? saved : (teams.includes(onClock) ? onClock : teams[0]) || "";
 }
 function dkQueueToggle(p) {
   const team = dkQueueTeam();
+  if (!dkMayQueueFor(team)) return;
   if (!team) { dkStatus.textContent = "Set the draft order first; queues are for teams with picks left."; return; }
   const ids = dkQueueFor(team).map((x) => x.id);
   const has = ids.includes(p.id);
@@ -152,12 +229,14 @@ document.querySelector("#dk-own").addEventListener("submit", async (event) => {
   const f = form.elements;
   const slot = dkActive();
   if (!slot) { dkMakePick({ name: "" }); return; }
+  if (!dkMayPickFor(slot)) return;
   if (!(await confirmAction(`${slot.skipped ? "Late pick" : "Pick"} ${slot.pick}: the ${teamName(slot.teamId)} select ${f.name.value.trim()}?`, { confirmLabel: "Make the pick" }))) return;
   dkMakePick({ name: f.name.value, position: f.position.value, college: f.college.value });
   form.reset();
 });
 
 document.querySelector("#dk-undo").addEventListener("click", async () => {
+  if (!dkRunner) return;
   const made = dkPicks().sort((a, b) => String(b.madeAt || "").localeCompare(String(a.madeAt || "")) || b.pick - a.pick)[0];
   if (!made) { dkStatus.textContent = "No picks to undo."; return; }
   if (!(await confirmAction(`Undo pick ${made.pick}, ${made.player} to the ${teamName(made.teamId)}? He goes back into the pool.`, { confirmLabel: "Undo pick", danger: true }))) return;
@@ -228,7 +307,7 @@ function dkRenderClock() {
     q.className = "dk-clock-queue";
     q.append(Object.assign(document.createElement("span"), { className: "dk-clock-queue-label", textContent: `QUEUE (${queued.length})` }),
       Object.assign(document.createElement("span"), { textContent: queued.slice(0, 3).map((p, i) => `${i + 1}. ${p.name}${p.position ? ` (${p.position})` : ""}`).join("  ·  ") + (queued.length > 3 ? "  ·  …" : "") }));
-    if (dkCanSave) {
+    if (dkMayPickFor(slot)) {
       const go = Object.assign(document.createElement("button"), { type: "button", className: "workspace-button dk-queue-pick", textContent: `Pick ${queued[0].name} from queue` });
       go.addEventListener("click", async () => {
         if (!(await confirmAction(`Pick ${slot.pick}: the ${teamName(slot.teamId)} select ${queued[0].name}, the first player in their queue?`, { confirmLabel: "Make the pick" }))) return;
@@ -274,7 +353,7 @@ function dkRenderSkipped() {
     go.type = "button";
     go.className = "button button-lime dk-draft-btn";
     go.textContent = dkLate === s.pick ? "Picking now" : "Make pick";
-    go.disabled = dkLate === s.pick || !dkCanSave;
+    go.disabled = dkLate === s.pick || !dkMayPickFor(s);
     go.addEventListener("click", () => { dkLate = s.pick; dkRender(); dkStatus.textContent = `The ${teamName(s.teamId)} are making their late pick ${s.pick}. Choose from the players left in the pool.`; });
     const undo = document.createElement("button");
     undo.type = "button";
@@ -284,6 +363,7 @@ function dkRenderSkipped() {
     undo.addEventListener("click", async () => {
       if (await confirmAction(`Undo the skip for the ${teamName(s.teamId)} at pick ${s.pick}?`, { confirmLabel: "Undo skip" })) dkUnskip(s);
     });
+    undo.hidden = !dkRunner;
     row.append(go, undo);
     return row;
   }));
@@ -333,7 +413,7 @@ function dkRenderPool() {
     // Year in school: filled from ESPN (FR/SO/JR/SR) or the pasted list; the commissioner can set it here, redshirts too.
     const yr = tr.insertCell();
     yr.className = "dk-pool-yr";
-    if (dkCanSave) {
+    if (dkRunner) {
       const sel = document.createElement("select");
       sel.className = "dk-yr-select";
       sel.setAttribute("aria-label", `${p.name}: year in school`);
@@ -350,11 +430,12 @@ function dkRenderPool() {
     b.type = "button";
     b.className = "button button-lime dk-draft-btn";
     b.textContent = "Draft";
-    b.disabled = !slot || !dkCanSave;
-    b.title = slot ? `Draft ${p.name} for the ${teamName(slot.teamId)}` : "No team on the clock";
+    b.disabled = !dkMayPickFor(slot);
+    b.title = !slot ? "No team on the clock" : dkMayPickFor(slot) ? `Draft ${p.name} for the ${teamName(slot.teamId)}` : dkIsOwner ? `The ${teamName(slot.teamId)} are up, not your team` : "Only the commissioners and the team's Owner make picks";
+    b.hidden = dkIsSuggester || (!dkRunner && !dkIsOwner);
     b.addEventListener("click", async () => {
       const now = dkActive();
-      if (!now) return;
+      if (!dkMayPickFor(now)) return;
       if (!(await confirmAction(`${now.skipped ? "Late pick" : "Pick"} ${now.pick}: the ${teamName(now.teamId)} select ${p.name}${p.position ? `, ${p.position}` : ""}${p.college ? `, ${p.college}` : ""}?`, { confirmLabel: "Make the pick" }))) return;
       dkMakePick({ name: p.name, position: p.position, college: p.college, poolId: p.id });
     });
@@ -365,12 +446,21 @@ function dkRenderPool() {
     qb.type = "button";
     qb.className = `workspace-button dk-queue-btn${qAt >= 0 ? " is-queued" : ""}`;
     qb.textContent = qAt >= 0 ? `Q${qAt + 1}` : "Queue";
-    qb.disabled = !qTeam || !dkCanSave;
+    qb.disabled = !dkMayQueueFor(qTeam);
+    qb.hidden = !dkRunner && !dkIsOwner;
     qb.title = !qTeam ? "No team has a pick left" : qAt >= 0 ? `#${qAt + 1} in the ${teamName(qTeam)} queue: click to remove` : `Add ${p.name} to the ${teamName(qTeam)} queue`;
     qb.setAttribute("aria-pressed", String(qAt >= 0));
     qb.addEventListener("click", () => dkQueueToggle(p));
     cell.className = "dk-pool-actions";
     cell.append(b, qb);
+    if (dkIsSuggester) {
+      const already = dkSuggestions().some((x) => x.teamId === dkMyTeam && x.poolId === p.id);
+      const sb = Object.assign(document.createElement("button"), { type: "button", className: `workspace-button dk-suggest-btn${already ? " is-queued" : ""}`, textContent: already ? "Suggested" : "Suggest" });
+      sb.disabled = already || !dkQueueTeams().includes(dkMyTeam);
+      sb.title = already ? `${p.name} is already suggested` : `Suggest ${p.name} for the ${teamName(dkMyTeam)}`;
+      sb.addEventListener("click", () => dkSuggest(p));
+      cell.append(sb);
+    }
     return tr;
   }));
   dkRenderQueue();
@@ -378,7 +468,9 @@ function dkRenderPool() {
   empty.hidden = shown.length > 0;
   empty.textContent = !pool.length ? "The Draft Pool is empty. Add prospects under Draft setup, or type a player into the form below."
     : available.length ? "No prospects match." : "Every prospect in the pool has been drafted.";
-  document.querySelector("#dk-own-submit").disabled = !slot || !dkCanSave;
+  document.querySelector("#dk-own-submit").disabled = !dkMayPickFor(slot);
+  document.querySelector("#dk-own").hidden = !dkRunner && !dkMayPickFor(slot);
+  dkRenderSuggestions();
 }
 
 // The "Queue for" team picker and that team's queue (reorder with ↑ ↓, remove with ×).
@@ -408,13 +500,13 @@ function dkRenderQueue() {
     const move = (label, text, to) => {
       const b = Object.assign(document.createElement("button"), { type: "button", className: "dk-queue-move", textContent: text, title: label });
       b.setAttribute("aria-label", `${label}: ${p.name}`);
-      b.disabled = !dkCanSave || to < 0 || to >= ids.length;
+      b.disabled = !dkMayQueueFor(team) || to < 0 || to >= ids.length;
       b.addEventListener("click", () => { const next = [...ids]; next.splice(i, 1); next.splice(to, 0, p.id); dkQueueSet(team, next, `${p.name} is now #${to + 1} in the ${teamName(team)} queue.`); });
       return b;
     };
     const rm = Object.assign(document.createElement("button"), { type: "button", className: "dk-queue-move", textContent: "×", title: "Remove" });
     rm.setAttribute("aria-label", `Remove ${p.name} from the queue`);
-    rm.disabled = !dkCanSave;
+    rm.disabled = !dkMayQueueFor(team);
     rm.addEventListener("click", () => dkQueueSet(team, ids.filter((id) => id !== p.id), `${p.name} removed from the ${teamName(team)} queue.`));
     tools.append(move("Move up", "↑", i - 1), move("Move down", "↓", i + 1), rm);
     li.append(tools);
@@ -801,7 +893,7 @@ function dkRenderLive() {
   const button = document.querySelector("#dk-live");
   button.textContent = live ? "End draft (hide ticker)" : "Start draft (show ticker)";
   button.classList.toggle("is-live", live);
-  button.disabled = !dkCanSave || (!live && !dkOrder().length);
+  button.disabled = !dkRunner || (!live && !dkOrder().length);
   if (typeof renderDraftTicker === "function") renderDraftTicker();
 }
 
@@ -836,7 +928,7 @@ function dkTimerShow() {
 }
 function dkTimerStop() { clearInterval(dkTimerHandle); dkTimerHandle = null; dkSoundStop(); dkTimerShow(); }
 function dkTimerStart() {
-  if (dkTimerHandle || !dkOnClock()) return;
+  if (dkTimerHandle || !dkOnClock() || !dkRunner) return;
   dkTimerHandle = setInterval(() => {
     dkTimerLeft -= 1;
     dkSoundTick(dkTimerLeft);
@@ -848,6 +940,7 @@ function dkTimerStart() {
 function dkTimerRestart(keepRunning = false) { const running = keepRunning || dkTimerHandle !== null; dkTimerStop(); dkTimerLeft = dkTimerLength(); if (running) dkTimerStart(); dkTimerShow(); }
 document.querySelector("#dk-timer-toggle").addEventListener("click", () => (dkTimerHandle ? dkTimerStop() : dkTimerStart()));
 document.querySelector("#dk-skip").addEventListener("click", async () => {
+  if (!dkRunner) return;
   const slot = dkOnClock();
   if (!slot) return;
   if (await confirmAction(`Skip the ${teamName(slot.teamId)} at pick ${slot.pick}? They can still pick later from the players left.`, { confirmLabel: "Skip team" })) dkSkip(false);
@@ -1182,11 +1275,14 @@ document.querySelector("#dk-reset").addEventListener("click", async () => {
   dkSave((data) => { data.draftHistory = (data.draftHistory || []).filter((d) => d.year !== dkYear); }, "All picks cleared. The first pick is on the clock.");
 });
 
-if (!dkCanSave) document.querySelector("#dk-setup").hidden = true;
+if (!dkRunner) document.querySelector("#dk-setup").hidden = true;
 if (!dkOrder().length) document.querySelector("#dk-setup").open = true;
 window.addEventListener("storage", (event) => {
   if (event.key !== officeStorageKey) return;
+  const before = dkOnClock()?.pick ?? null;
   try { dkData = readStoredOffice() || emptyOfficeData(); dkRender(); } catch { /* keep the current view */ }
+  // An Owner made his pick from his own screen: the next team gets a fresh clock here (the commissioner's screen).
+  if (dkRunner && (dkOnClock()?.pick ?? null) !== before) dkTimerRestart();
 });
 dkTimerLeft = dkTimerLength();
 dkTimerShow();

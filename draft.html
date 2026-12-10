@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=ecbd1199">
-    <link rel="stylesheet" href="theme-light.css?v=fb7f6c6e">
-    <link rel="stylesheet" href="theme-gray.css?v=636ca804">
-    <link rel="stylesheet" href="theme-espn.css?v=dce98287">
-    <link rel="stylesheet" href="theme-team.css?v=dae12d09">
+    <link rel="stylesheet" href="styles.css?v=93f2420e">
+    <link rel="stylesheet" href="theme-light.css?v=e49561fe">
+    <link rel="stylesheet" href="theme-gray.css?v=de27a3a7">
+    <link rel="stylesheet" href="theme-espn.css?v=9bc921a7">
+    <link rel="stylesheet" href="theme-team.css?v=e9472fd5">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,7 +40,7 @@
         });
       })();
     </script>
-    <script src="teams.js?v=5b924a18" defer></script>
+    <script src="teams.js?v=15bdf32a" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
     <script src="league-core.js?v=1d3afe4c" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
@@ -48,7 +48,7 @@
     <script src="draft-core.js?v=fe85255e" defer></script>
     <script src="combine-data.js?v=a605b3cf" defer></script>
     <script src="prospect-headshots.js?v=c95f64ea" defer></script>
-    <script src="draft-room.js?v=86d68bb3" defer></script>
+    <script src="draft-room.js?v=35cef29a" defer></script>
   </head>
   <body class="admin-page awards-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -203,6 +203,12 @@
               <div class="dk-pool-tools">
                 <label>Search<input id="dk-pool-search" type="search" placeholder="Name or school"></label>
                 <label>Position<select id="dk-pool-pos"><option value="">All</option></select></label>
+              </div>
+              <div class="dk-suggest" id="dk-suggest" hidden>
+                <div class="dk-queue-head"><strong>Pick suggestions</strong></div>
+                <p class="hs-help" id="dk-suggest-note"></p>
+                <ul class="dk-suggest-list" id="dk-suggest-list"></ul>
+                <p class="hs-help" id="dk-suggest-empty">No suggestions yet.</p>
               </div>
               <div class="dk-queue" id="dk-queue" hidden>
                 <div class="dk-queue-head">

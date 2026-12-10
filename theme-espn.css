@@ -1235,3 +1235,4 @@ html[data-theme="espn"] .cs-year-head { color: #121213; border-left-color: #dcdd
 html[data-theme="espn"] .cs-table.is-multi .cs-year-start { border-left-color: #dcdddf; }
 html[data-theme="espn"] .cs-table.is-multi #cs-head th:nth-child(2n) { border-left-color: #dcdddf; }
 html[data-theme="espn"] .contracts-bio-gap { color: #d00; }
+html[data-theme="espn"] .dk-suggest { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
