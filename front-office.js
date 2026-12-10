@@ -873,11 +873,13 @@ function renderSalaryRows() {
   // Two sections: the 53-man active roster, then the practice squad (roster type "Practice Squad").
   const onPs = (player) => isPracticeSquad(seasonEntry(player, activeSeason));
   const active = roster.filter((player) => !onPs(player)), practice = roster.filter(onPs);
+  // The practice squad (its counter and table) only shows for the current league year.
+  const showPracticeSquad = activeSeason === currentLeagueYear();
   // The practice squad section shows even when it's empty.
   // The practice squad has its own table below (renderPracticeSquadRows); the counters for both sit on top here.
   const sequence = roster.length ? [{ section: "active" }, ...active] : [];
   for (const item of sequence) {
-    if (item.section) { salaryRows.append(salarySectionRow(item.section, active.filter((p) => !isOnCel(seasonEntry(p, activeSeason))).length, practice.length, active.filter((p) => isOnCel(seasonEntry(p, activeSeason))).length)); continue; }
+    if (item.section) { salaryRows.append(salarySectionRow(item.section, active.filter((p) => !isOnCel(seasonEntry(p, activeSeason))).length, showPracticeSquad ? practice.length : null, active.filter((p) => isOnCel(seasonEntry(p, activeSeason))).length)); continue; }
     const player = item;
     const entry = seasonEntry(player, activeSeason);
     const row = salaryRows.insertRow();
@@ -1034,7 +1036,9 @@ function renderSalaryRows() {
     actionCell.append(actions);
   }
   updateComputedCells();
-  renderPracticeSquadRows(practice);
+  const psPanel = document.querySelector("#ps-panel");
+  if (psPanel) psPanel.hidden = !showPracticeSquad;
+  if (showPracticeSquad) renderPracticeSquadRows(practice);
 }
 
 // The team's practice squad for the selected salary year, in its own table (like the dead-cap table).
@@ -1223,7 +1227,7 @@ function salarySectionRow(section, activeCount, psCount, celCount = 0) {
     wrap.className = "salary-section-counters";
     wrap.append(
       counter("ACTIVE ROSTER", activeCount, activeRosterLimit, activeRosterLimit, `Active roster limit: ${activeRosterLimit} players. Practice squad and Commissioner's Exempt List players aren't counted here.`),
-      counter("PRACTICE SQUAD", psCount, practiceSquadLimit, practiceSquadLimit + 1, psTitle),
+      ...(psCount === null ? [] : [counter("PRACTICE SQUAD", psCount, practiceSquadLimit, practiceSquadLimit + 1, psTitle)]),
       counter("CEL", celCount, celLimit, celLimit, `Commissioner's Exempt List: up to ${celLimit} players with 0 years of experience. They keep their contracts but don't count toward the active roster, until the next league year.`));
     cell.append(wrap);
   } else if (section === "ps") {
