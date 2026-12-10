@@ -64,7 +64,7 @@ const siteMayApproveMoves = (teamId) => siteIsCommissioner() ||
 const siteMaySeeDepthChart = (teamId) => siteCanManageTeam(teamId);
 const sitePage = (location.pathname.split("/").pop() || "index.html").toLowerCase();
 const siteAdminPages = new Set(["admin.html", "admin-trades.html", "admin-fa-offers.html", "admin-restructures.html", "admin-extensions.html",
-  "admin-schedule.html", "admin-headshots.html", "injury-reviews.html", "draft-picks.html", "stream-updates.html", "upgrade-updates.html", "members.html"]);
+  "admin-schedule.html", "notifications.html", "admin-headshots.html", "injury-reviews.html", "draft-picks.html", "stream-updates.html", "upgrade-updates.html", "members.html"]);
 const siteCommissionerPages = new Set([...siteAdminPages, "stats.html", "standings.html", "schedule.html", "awards.html", "record-book.html",
   "game-log.html", "boxscore.html", "transactions.html", "injuries.html", "contracts.html", "career-stats.html", "drafts.html", "retired.html",
   "super-bowls.html", "minimum-spending.html", "player.html", "cap-summary.html", "roster-breakdown.html", "draft.html"]);
@@ -736,7 +736,7 @@ refreshNavNotifications();
   apply();
 })();
 
-// ---- Discord announcements: once the commissioner sets them up (Admin › Discord, saved in this browser only),
+// ---- Discord announcements: once the commissioner sets them up (Admin › Notification Settings, saved in this browser only),
 // load discord.js on every page so new items post automatically. ----
 (() => {
   try {

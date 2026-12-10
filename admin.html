@@ -40,7 +40,7 @@
         });
       })();
     </script>
-    <script src="teams.js?v=3173f320" defer></script>
+    <script src="teams.js?v=0639ed3a" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
     <script src="league-core.js?v=1d3afe4c" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
@@ -48,7 +48,7 @@
     <script src="stat-totals.js?v=c7a627be" defer></script>
     <script src="insider.js?v=9d0e8824" defer></script>
     <script src="discord.js?v=d9659f7f" defer></script>
-    <script src="admin-discord.js?v=ab321da4" defer></script>
+    <script src="admin-discord.js?v=8189bfc7" defer></script>
     <script src="admin.js?v=f1d5c45e" defer></script>
   </head>
   <body class="admin-page">
@@ -139,6 +139,7 @@
             <a class="admin-menu-link" href="draft-picks.html" role="menuitem"><span>Draft Pick Manager</span></a>
             <a class="admin-menu-link" href="stream-updates.html" role="menuitem"><span>Stream Updates</span><span class="nav-badge" data-badge="admin-stream-all" hidden></span></a>
             <a class="admin-menu-link" href="admin-schedule.html" role="menuitem"><span>Schedule Import</span></a>
+            <a class="admin-menu-link" href="notifications.html" role="menuitem"><span>Notification Settings</span></a>
             <a class="admin-menu-link" href="admin-headshots.html" role="menuitem"><span>Player Details</span><span class="nav-badge" data-badge="admin-injuries" hidden></span></a>
           </div>
         </div>
@@ -182,26 +183,6 @@
               <label class="admin-switch"><input type="checkbox" id="admin-trades-open" role="switch"><span class="admin-switch-track" aria-hidden="true"></span><span class="admin-switch-text"><b>Trades</b><small id="admin-trades-state"></small></span></label>
               <label class="admin-switch"><input type="checkbox" id="admin-extensions-open" role="switch"><span class="admin-switch-track" aria-hidden="true"></span><span class="admin-switch-text"><b>Extensions</b><small id="admin-extensions-state"></small></span></label>
             </div>
-          </div>
-
-          <div class="management-panel admin-discord-panel" id="discord-panel">
-            <div class="panel-heading">
-              <div><span class="panel-index">ANNOUNCEMENTS</span><h3>Discord</h3></div>
-              <p>Posts league news to your Discord. For each kind of announcement, paste a webhook link from the channel it should go to (in Discord: Edit Channel › Integrations › Webhooks › New Webhook › Copy Webhook URL). Several kinds can use the same link. Turn on Auto to post new items automatically whenever you have the site open; Post now sends what's waiting.</p>
-            </div>
-            <p class="workspace-footnote discord-private">The webhook links are saved only in this browser, not in the league data, because anyone viewing the site can read the league data and could use a link to post into your Discord. Set this up on the device you use most; automatic posts happen while the site is open there. Weekly schedule, Box scores and Players of the Week wait for the league week to advance: then the new week's schedule, the finished week's box scores and its Players of the Week go out.</p>
-            <div class="management-table-wrap">
-              <table class="management-table discord-table">
-                <thead><tr><th>Announcement</th><th>Webhook link</th><th>Auto</th><th>Waiting</th><th></th></tr></thead>
-                <tbody id="discord-rows"></tbody>
-              </table>
-            </div>
-            <div class="ny-actions discord-actions">
-              <button class="button button-lime" id="discord-post-all" type="button">Post everything waiting</button>
-              <button class="workspace-button" id="discord-skip" type="button">Skip what's waiting</button>
-              <button class="workspace-button" id="discord-forget" type="button">Remove Discord setup from this browser</button>
-            </div>
-            <p class="key-dates-status" id="discord-status" role="status" aria-live="polite"></p>
           </div>
 
           <div class="management-panel admin-fyo-panel">

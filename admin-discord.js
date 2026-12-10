@@ -1,4 +1,4 @@
-// Admin › Discord: webhook links per announcement type (this browser only), Auto switches, what's waiting, Post now.
+// Admin › Notification Settings: webhook links per announcement type (this browser only), Auto switches, what's waiting, Post now.
 // The posting itself is in discord.js.
 (function adminDiscord() {
   const rows = document.querySelector("#discord-rows");

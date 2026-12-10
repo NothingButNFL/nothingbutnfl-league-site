@@ -2,7 +2,7 @@
 
 Posts the league's news to Discord on time (whether or not anyone has the site open) and answers commands.
 It runs on your PC. It reads the league from **nfl.nbn.today** in a hidden browser, the same way any visitor sees it,
-and reuses the site's own code, so its posts look exactly like the webhook posts from **Admin › Discord**.
+and reuses the site's own code, so its posts look exactly like the webhook posts from **Admin › Notification Settings**.
 
 **Posts:** the weekly schedule, recent news, Insider Wire, transactions, trades, waivers and claims, box scores,
 Players of the Week and NBNFL records broken. Like the webhooks, the schedule, box scores and Players of the Week
@@ -49,7 +49,7 @@ wait for the league week to advance.
    counts as posted (so the channels aren't flooded); new items post from then on, checked every 3 minutes
    (`POLL_MINUTES` in `.env`).
 
-**Turn off the browser webhooks** once the bot is posting: on **Admin › Discord**, untick Auto (or remove the links),
+**Turn off the browser webhooks** once the bot is posting: on **Admin › Notification Settings**, untick Auto (or remove the links),
 or you'll get every post twice.
 
 ## Starting it automatically

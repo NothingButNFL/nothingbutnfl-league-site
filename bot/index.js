@@ -1,7 +1,7 @@
 // NBNFL Discord bot.
 // Reads the league from the site (SITE_URL, normally https://nfl.nbn.today) in a hidden browser, the same way any
 // visitor's browser does, so it needs nothing special from the hosting. It reuses the site's own code: the
-// announcements come from the site's discord.js (the same posts the Admin › Discord webhooks make), and the commands
+// announcements come from the site's discord.js (the same posts the Admin › Notification Settings webhooks make), and the commands
 // use the site's league functions. Every few minutes it checks for new items and posts them to their channels.
 //   npm run setup    install (once)
 //   npm start        run the bot
