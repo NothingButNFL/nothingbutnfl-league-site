@@ -2029,12 +2029,12 @@ document.title = `${currentTeam.name} Salary Sheet — Nothing But NFL`;
       const role = m.role || "General Manager";
       byRole.set(role, [...(byRole.get(role) || []), m.name]);
     }
-    gm.textContent = [...byRole].map(([role, names]) => `${role}: ${names.join(" & ")}`).join(" · ");
+    gm.textContent = [...byRole].map(([role, names]) => `${role} ${names.join(" & ")}`).join(" · ");
     gmBox.append(gm);
   }
 }
 document.querySelector("#team-heading-name").textContent = currentTeam.name;
-document.querySelector("#selected-team-name").textContent = `${currentTeam.name} (${currentTeam.id})`;
+document.querySelector("#selected-team-name").textContent = currentTeam.name;
 // Team colors on the salary sheet header.
 {
   const colors = typeof teamThemePalettes !== "undefined" ? teamThemePalettes[currentTeam.id] : null;

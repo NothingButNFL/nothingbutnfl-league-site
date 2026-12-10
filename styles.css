@@ -4547,3 +4547,45 @@ a.player-award-team:hover { text-decoration: underline; }
 .msf-apply-status { white-space: nowrap; }
 .msf-apply-table .msf-apply-picks { justify-content: flex-start; margin: 0; width: 100%; }
 .msf-apply-table .msf-apply-note { text-align: left; }
+
+/* ---- Team page banner (team-banner.js) ---- */
+.team-banner.workspace-toolbar { position: relative; overflow: hidden; display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px auto; align-items: center; gap: 14px; margin-top: 24px; padding: 26px 26px 28px 14px;
+  background: var(--team-base, #0c2b50) !important; border: 0 !important; border-bottom: 5px solid var(--team-accent, #9be15d) !important; border-radius: 4px; color: #fff; }
+.team-banner .tb-watermark { position: absolute; left: 50%; top: 50%; transform: translate(-30%, -50%) rotate(-8deg); font: 900 clamp(90px, 13vw, 190px)/1 var(--display, "Arial Black", sans-serif); letter-spacing: .02em;
+  color: rgba(255,255,255,.07); white-space: nowrap; pointer-events: none; user-select: none; }
+.team-banner > *:not(.tb-watermark) { position: relative; }
+.tb-arrow { display: grid; place-items: center; width: 28px; height: 44px; color: rgba(255,255,255,.75); font-size: 34px; line-height: 1; text-decoration: none; border-radius: 4px; }
+.tb-arrow:hover { color: #fff; background: rgba(255,255,255,.12); }
+.tb-main { display: grid; gap: 18px; min-width: 0; }
+.tb-identity { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.team-banner .tb-logo { flex: none; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+.team-banner .tb-logo .team-page-logo { width: 64px; height: 64px; object-fit: contain; }
+.team-banner .tb-logo .team-page-fallback { width: 64px; height: 64px; display: grid; place-items: center; color: var(--team-base, #0c2b50); font: 800 18px var(--mono); background: none; }
+.tb-names { display: grid; gap: 4px; min-width: 0; }
+.team-banner .tb-name { color: #fff; font: 800 clamp(26px, 3.4vw, 44px)/1 var(--display, inherit); text-transform: uppercase; letter-spacing: .01em; }
+.team-banner .tb-staff, .team-banner .tb-staff .team-gm-link { color: rgba(255,255,255,.8); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
+.tb-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 4px; color: rgba(255,255,255,.8); font-size: 11px; font-weight: 700; letter-spacing: .06em; }
+.tb-facts b { color: #fff; font-size: 20px; font-weight: 800; letter-spacing: 0; margin-right: 4px; }
+.tb-season { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 34px; }
+.tb-record { color: #fff; font: 900 clamp(48px, 6vw, 72px)/.9 var(--display, inherit); letter-spacing: -.01em; }
+.tb-stat { display: grid; gap: 2px; padding-bottom: 4px; }
+.tb-stat b { color: #fff; font-size: 20px; font-weight: 800; }
+.tb-stat span { color: rgba(255,255,255,.75); font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+.tb-side { display: grid; gap: 12px; justify-items: stretch; align-content: center; min-width: 250px; }
+.team-banner .data-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.team-banner .data-actions .workspace-button { min-height: 28px; padding: 4px 9px; font-size: 11px; background: transparent; border: 1px solid rgba(255,255,255,.7); color: #fff; }
+.team-banner .data-actions .workspace-button:hover { background: rgba(255,255,255,.14); }
+.tb-next-game { display: grid; gap: 6px; padding: 14px 16px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.18); border-radius: 4px; color: #fff; text-decoration: none; }
+.tb-next-game:hover { background: rgba(0,0,0,.38); }
+.tb-next-label { color: rgba(255,255,255,.75); font-size: 11px; font-weight: 700; letter-spacing: .1em; }
+.tb-next-match { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; }
+.tb-next-match > span { font-size: 16px; color: rgba(255,255,255,.85); }
+.tb-next-match img { width: 30px; height: 30px; padding: 2px; border-radius: 50%; background: #fff; object-fit: contain; }
+.tb-next-when { color: rgba(255,255,255,.8); font-size: 13px; }
+@media (max-width: 900px) {
+  .team-banner.workspace-toolbar { grid-template-columns: 24px minmax(0, 1fr) 24px; padding: 18px 10px 20px; }
+  .team-banner .tb-side { grid-column: 1 / -1; min-width: 0; }
+  .team-banner .tb-logo { width: 60px; height: 60px; }
+  .team-banner .tb-logo .team-page-logo { width: 46px; height: 46px; }
+  .tb-season { gap: 8px 20px; }
+}
