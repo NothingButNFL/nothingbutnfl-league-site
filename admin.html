@@ -40,7 +40,7 @@
         });
       })();
     </script>
-    <script src="teams.js?v=15bdf32a" defer></script>
+    <script src="teams.js?v=0b3624cc" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
     <script src="league-core.js?v=b9f11c69" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
@@ -49,7 +49,6 @@
     <script src="insider.js?v=9d0e8824" defer></script>
     <script src="discord.js?v=d9659f7f" defer></script>
     <script src="admin-discord.js?v=8189bfc7" defer></script>
-    <script src="admin-banners.js?v=dd39a4e5" defer></script>
     <script src="admin.js?v=f1d5c45e" defer></script>
   </head>
   <body class="admin-page">
@@ -141,6 +140,7 @@
             <a class="admin-menu-link" href="admin-trades.html" role="menuitem"><span>Pending Trades</span><span class="nav-badge" data-badge="admin-trades" hidden></span></a>
             <a class="admin-menu-link" href="admin-headshots.html" role="menuitem"><span>Player Details</span><span class="nav-badge" data-badge="admin-injuries" hidden></span></a>
             <a class="admin-menu-link" href="admin-schedule.html" role="menuitem"><span>Schedule Import</span></a>
+            <a class="admin-menu-link" href="site-appearance.html" role="menuitem"><span>Site Appearance</span></a>
             <a class="admin-menu-link" href="stream-updates.html" role="menuitem"><span>Stream Updates</span><span class="nav-badge" data-badge="admin-stream-all" hidden></span></a>
           </div>
         </div>
@@ -273,16 +273,6 @@
               <p id="admin-ps-week-note"></p>
             </div>
             <p class="workspace-footnote">Amounts in whole dollars per week, like 14,000. Leave a box blank if it hasn't been set; players then join at $0 until you set it and adjust their base salary.</p>
-          </div>
-
-          <div class="management-panel admin-banner-panel" id="admin-banner-panel" data-collapsible="admin-banners">
-            <div class="panel-heading">
-              <div><span class="panel-index">TEAM PAGES</span><h3>Banner watermarks</h3></div>
-              <p>An image shown faintly in the background of a team's banner, behind the name and record (a logo, wordmark or icon; PNG with a transparent background looks best). Teams without one show their nickname instead. Images are shrunk to 600 pixels wide and saved with the league.</p>
-            </div>
-            <div class="admin-banner-grid" id="admin-banner-grid"></div>
-            <input type="file" id="admin-banner-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>
-            <p class="workspace-status" id="admin-banner-status" role="status" aria-live="polite"></p>
           </div>
 
           <div class="management-panel admin-vmb-panel">
