@@ -285,6 +285,7 @@ function openForm(entry) {
   document.querySelector("#sb-form-title").textContent = `Change the ${entry.season} champion`;
   showBoxScoreHint();
   showMvpFill();
+  setEditorOpen(true);
   document.querySelector("#sb-editor").scrollIntoView({ behavior: "smooth", block: "center" });
   f.champion.focus({ preventScroll: true });
 }
@@ -487,3 +488,15 @@ if (!canSave) document.querySelector("#sb-import").hidden = true;
 fillSuggestions();
 resetForm();
 render();
+
+// The Add A Champion card collapses (remembered in this browser); clicking a season opens it again.
+const sbEditorToggle = document.querySelector("#sb-editor-toggle");
+function setEditorOpen(open, remember = false) {
+  document.querySelector("#sb-editor-body").hidden = !open;
+  document.querySelector("#sb-editor").classList.toggle("is-collapsed", !open);
+  sbEditorToggle.setAttribute("aria-expanded", String(open));
+  sbEditorToggle.textContent = open ? "Collapse" : "Expand";
+  if (remember) try { localStorage.setItem("nbnfl-sb-editor-open", open ? "1" : "0"); } catch { /* fine */ }
+}
+sbEditorToggle.addEventListener("click", () => setEditorOpen(document.querySelector("#sb-editor-body").hidden, true));
+try { if (localStorage.getItem("nbnfl-sb-editor-open") === "0") setEditorOpen(false); } catch { /* open */ }

@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=b1408347">
+    <link rel="stylesheet" href="styles.css?v=c4a61516">
     <link rel="stylesheet" href="theme-light.css?v=51307b95">
     <link rel="stylesheet" href="theme-gray.css?v=2e6ef35b">
     <link rel="stylesheet" href="theme-espn.css?v=829be367">
@@ -45,7 +45,7 @@
     <script src="league-core.js?v=e9c13ac5" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
-    <script src="super-bowls.js?v=c17a9c2c" defer></script>
+    <script src="super-bowls.js?v=1e047446" defer></script>
   </head>
   <body class="admin-page awards-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -176,7 +176,9 @@
             <div class="panel-heading">
               <div><span class="panel-index">SET A CHAMPION</span><h3 id="sb-form-title">Add A Champion</h3></div>
               <p>One champion per season. Saving a season that already has a champion replaces it.</p>
+              <button class="workspace-button panel-collapse" type="button" id="sb-editor-toggle" aria-expanded="true" aria-controls="sb-editor-body">Collapse</button>
             </div>
+            <div class="panel-collapse-body" id="sb-editor-body">
             <p class="sb-boxscore" id="sb-boxscore" hidden></p>
             <form class="management-form sb-form" id="sb-form">
               <label>Season<input name="season" type="number" min="1920" max="2100" step="1" required></label>
@@ -197,6 +199,7 @@
               </fieldset>
               <button class="button button-lime add-button" type="submit">Save champion <span aria-hidden="true">+</span></button>
             </form>
+            </div>
           </div>
 
           <div class="management-panel" id="sb-old-teams" hidden>

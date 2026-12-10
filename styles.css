@@ -4517,3 +4517,8 @@ a.fh-name:hover { text-decoration: underline; }
 .award-trade-fields textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #31527a; background: #071a33; color: #fff; font: 14px/1.5 var(--body); resize: vertical; }
 .award-trade-pick { display: grid; gap: 6px; max-width: 520px; }
 .award-notes, .award-cell-stats { white-space: pre-line; }
+
+/* Collapsible panels (Super Bowls › Add A Champion) */
+.panel-collapse { align-self: start; margin-left: auto; white-space: nowrap; }
+.panel-collapse-body[hidden] { display: none; }
+.management-panel.is-collapsed .panel-heading { margin-bottom: 0; }
