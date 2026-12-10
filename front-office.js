@@ -214,10 +214,13 @@ const teamActionItems = [
   { id: "expiring", label: "Expiring Contracts" },
   { id: "fifth-year", label: "5th-Year Options" },
   { id: "free-agents", label: "Free Agents" },
-  { id: "ratings", label: "Player Ratings" }
+  { id: "ratings", label: "Player Ratings" },
+  { id: "franchise", label: "Franchise History" }
 ];
+// Team actions anyone can open (the rest need edit rights on this team).
+const teamViewActions = new Set(["ratings", "franchise"]);
 const teamActionIds = teamActionItems.map((item) => item.id);
-const tabPanelFor = (id) => ({ "player-hub": "player-hub-panel", "depth-chart": "depth-chart-panel", "multi-year": "multi-year-panel", "free-agents": "team-fa-panel", restructure: "restructure-panel", extend: "extend-panel", expiring: "expiring-panel", "fifth-year": "fifth-year-panel", ratings: "ratings-panel", "trade-block": "team-block-panel", "draft-picks": "draft-picks-panel", trade: "trade-panel" })[id] || "salary-year-content";
+const tabPanelFor = (id) => ({ "player-hub": "player-hub-panel", "depth-chart": "depth-chart-panel", "multi-year": "multi-year-panel", "free-agents": "team-fa-panel", restructure: "restructure-panel", extend: "extend-panel", expiring: "expiring-panel", "fifth-year": "fifth-year-panel", ratings: "ratings-panel", franchise: "franchise-panel", "trade-block": "team-block-panel", "draft-picks": "draft-picks-panel", trade: "trade-panel" })[id] || "salary-year-content";
 
 function countBadge(count, label) {
   if (!count) return null;
@@ -247,7 +250,7 @@ function tradeBadge() {
 }
 
 function openTeamTab(id) {
-  if (!siteMayEditPage() && teamActionIds.includes(id) && id !== "ratings") id = "salary";
+  if (!siteMayEditPage() && teamActionIds.includes(id) && !teamViewActions.has(id)) id = "salary";
   if (id === "depth-chart" && !siteMaySeeDepthChart(activeTeamId)) id = "salary";
   activeTab = ["draft-picks", "player-hub", "depth-chart", "multi-year", ...teamActionIds].includes(id) ? id : "salary";
   if (activeTab === "salary" && id !== "salary") activeSeason = Number(id);
@@ -374,7 +377,7 @@ function renderSeasonTabs() {
   menu.setAttribute("aria-label", "Team actions");
   menu.hidden = true;
   for (const { id, label } of teamActionItems) {
-    if (!siteMayEditPage() && id !== "ratings") continue; // view only: no trading, signing or contract actions
+    if (!siteMayEditPage() && !teamViewActions.has(id)) continue; // view only: no trading, signing or contract actions
     const item = document.createElement("button");
     item.type = "button";
     item.id = `season-tab-${id}`; // the action panels are labelled by these
@@ -476,6 +479,11 @@ function updateCapOverview() {
   if (expiringPanel) {
     expiringPanel.hidden = activeTab !== "expiring";
     if (activeTab === "expiring") globalThis.renderExpiring?.();
+  }
+  const franchisePanel = document.querySelector("#franchise-panel");
+  if (franchisePanel) {
+    franchisePanel.hidden = activeTab !== "franchise";
+    if (activeTab === "franchise") globalThis.renderFranchiseHistory?.();
   }
   const fyoPanel = document.querySelector("#fifth-year-panel");
   if (fyoPanel) {

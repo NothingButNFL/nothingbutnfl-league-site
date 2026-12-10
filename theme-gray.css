@@ -462,3 +462,5 @@ html[data-theme="gray"] .cs-year-head { border-left-color: #47494f; }
 html[data-theme="gray"] .cs-table.is-multi .cs-year-start { border-left-color: #47494f; }
 html[data-theme="gray"] .cs-table.is-multi #cs-head th:nth-child(2n) { border-left-color: #47494f; }
 html[data-theme="gray"] .dk-suggest { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
+html[data-theme="gray"] .fh-award { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
+html[data-theme="gray"] .fh-winner { border-top-color: #303236; }

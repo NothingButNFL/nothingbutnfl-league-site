@@ -4496,3 +4496,17 @@ html.dk-not-runner .dk-controls, html.dk-not-runner .dk-timer, html.dk-not-runne
 .dk-suggest-btn.is-queued { color: #9be15d; border-color: #9be15d; }
 .dk-pool-actions button[hidden], #dk-own[hidden] { display: none !important; }
 .award-old-team { font-style: italic; }
+/* Team page › Franchise History */
+.fh-totals { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.fh-awards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.fh-award { padding: 12px 14px; border: 1px solid #31527a; background: #0d2d52; }
+.fh-award-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; color: #fff; font-size: 15px; }
+.fh-award-about { margin: 0 0 8px; color: #9fb3cc; font-size: 13px; }
+.fh-winners { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.fh-winner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 4px 0; border-top: 1px solid #1d3a5f; }
+.fh-winner:first-child { border-top: 0; }
+.fh-season { min-width: 40px; color: #8fd0ff; font: 700 12px var(--mono); }
+.fh-name { color: #fff; font-weight: 600; }
+a.fh-name { text-decoration: none; }
+a.fh-name:hover { text-decoration: underline; }
+.fh-meta { color: #9fb3cc; }

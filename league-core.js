@@ -2803,10 +2803,13 @@ const historicTeamNames = {
   "los angeles chargers ": "LAC", "baltimore ravens": "BAL", "cleveland browns": "CLE"
 };
 // Today's franchise for a team name from any era, or null when there isn't one (a defunct team, or a typo).
-function franchiseForTeamText(text) {
+// data.teamNameLinks = { "duluth eskimos": "" | teamId }: links the commissioner set by hand (Awards › Older team names).
+function franchiseForTeamText(text, data = null) {
   const current = lookupTeamId(text);
   if (current) return current;
   const key = String(text || "").trim().toLowerCase().replace(/\s+/g, " ").replace(/\.$/, "");
+  const manual = data?.teamNameLinks?.[key];
+  if (manual && nflTeams.some(({ id }) => id === manual)) return manual;
   return historicTeamNames[key] || historicTeamNames[key.replace(/\./g, "")] || null;
 }
 
