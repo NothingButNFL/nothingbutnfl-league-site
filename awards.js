@@ -49,7 +49,17 @@ function fillSeasons() {
   awardsSeasonSelect.value = String(viewSeason);
 }
 
-function teamTag(teamId) {
+function teamTag(teamId, teamText = "") {
+  // A team from earlier NFL history shows as written (linked to today's franchise when there is one).
+  if (teamText) {
+    if (!teamId) return Object.assign(document.createElement("span"), { className: "txn-team award-old-team", textContent: teamText });
+    const old = document.createElement("a");
+    old.className = "txn-team award-old-team";
+    old.href = `team.html?team=${encodeURIComponent(teamId)}`;
+    old.title = `Now the ${teamName(teamId)}`;
+    old.textContent = teamText;
+    return old;
+  }
   if (!teamId) return document.createTextNode("");
   const link = document.createElement("a");
   link.className = "txn-team";
@@ -110,7 +120,7 @@ function renderAwards() {
     winner.textContent = entry ? entry.winner : "To be announced";
     const meta = document.createElement("span");
     meta.className = "award-meta";
-    meta.textContent = entry ? [entry.position, entry.teamId ? teamName(entry.teamId) : ""].filter(Boolean).join(" · ") : "Click to set the winner";
+    meta.textContent = entry ? [entry.position, entry.teamText || (entry.teamId ? teamName(entry.teamId) : "")].filter(Boolean).join(" · ") : "Click to set the winner";
     card.append(label, winner, meta);
     if (entry && statTiles(entry.line).length) card.append(statTilesNode(entry.line));
     else if (entry?.notes) {
@@ -145,7 +155,7 @@ function renderAwards() {
       pos.textContent = ` ${entry.position}`;
       winner.append(pos);
     }
-    tr.insertCell().append(teamTag(entry.teamId));
+    tr.insertCell().append(teamTag(entry.teamId, entry.teamText));
     const stats = tr.insertCell();
     stats.className = "award-cell-stats";
     if (statTiles(entry.line).length) stats.append(statTilesNode(entry.line));
@@ -334,6 +344,7 @@ awardsForm.addEventListener("submit", (event) => {
   if (!existing && officeData.awards.length >= 2000) { awardsStatus.textContent = "The awards list has reached its limit."; return; }
   const entry = existing || { id: newRecordId("award"), season, award };
   entry.winner = f.winner.value.trim().slice(0, awardTextLimits.winner);
+  if (f.team.value !== (entry.teamId || "")) delete entry.teamText; // a team picked here replaces an imported old name
   entry.teamId = f.team.value;
   const position = f.position.value.trim();
   if (position) entry.position = position.slice(0, awardTextLimits.position); else delete entry.position;
@@ -387,9 +398,12 @@ function parseAwardLines(text) {
     if (!isIntegerInRange(year, 1920, 2100)) { if (rows.length || errors.length || i > 0) errors.push({ line: i + 1, text: line, why: "the first column isn't a season" }); return; }
     if (!award) { errors.push({ line: i + 1, text: line, why: "no award" }); return; }
     if (!winner) { errors.push({ line: i + 1, text: line, why: "no winner" }); return; }
-    const teamId = team ? lookupTeamId(team) : "";
-    if (team && !teamId) { errors.push({ line: i + 1, text: line, why: `"${team}" isn't a team the site knows` }); return; }
-    rows.push({ season: year, award: awardFromText(award), winner: winner.slice(0, awardTextLimits.winner), teamId, position: position.slice(0, awardTextLimits.position) });
+    // Any team name is fine: today's teams match as usual; an older name (Houston Oilers, Baltimore Colts…) is kept as
+    // written and linked to today's franchise when there is one.
+    const current = team ? lookupTeamId(team) : "";
+    const teamId = current || (team ? franchiseForTeamText(team) || "" : "");
+    const teamText = team && !current ? team.slice(0, awardTextLimits.teamText) : "";
+    rows.push({ season: year, award: awardFromText(award), winner: winner.slice(0, awardTextLimits.winner), teamId, teamText, position: position.slice(0, awardTextLimits.position) });
   });
   return { rows, errors };
 }
@@ -410,6 +424,7 @@ document.querySelector("#awards-import-save").addEventListener("click", async ()
     entry.award = r.award;
     entry.winner = r.winner;
     entry.teamId = r.teamId;
+    if (r.teamText) entry.teamText = r.teamText; else delete entry.teamText;
     if (r.position) entry.position = r.position; else delete entry.position;
     if (!existing) officeData.awards.push(entry);
   }

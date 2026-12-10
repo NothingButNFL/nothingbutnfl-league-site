@@ -2764,7 +2764,7 @@ function validMedia(media) {
 }
 
 // ---- Awards ----
-// data.awards = [{ id, season, award, winner, teamId?, position?, line? (stat boxes), notes? (older saves) }]
+// data.awards = [{ id, season, award, winner, teamId?, teamText? (the team as written, for a name from earlier NFL history), position?, line? (stat boxes), notes? (older saves) }]
 // The league's own awards, in display order. short = abbreviation; about = what a named award honors.
 const awardInfo = [
   { name: "Most Valuable Player", short: "MVP" },
@@ -2791,7 +2791,24 @@ function upgradeAwards(data) {
     if (match) entry.award = match;
   }
 }
-const awardTextLimits = { award: 60, winner: 70, position: 10, notes: 200 };
+const awardTextLimits = { award: 60, winner: 70, position: 10, notes: 200, teamText: 60 };
+// Team names from earlier in NFL history → today's franchise (used when importing past award winners).
+const historicTeamNames = {
+  "baltimore colts": "IND", "boston patriots": "NE", "boston yanks": null, "houston oilers": "TEN", "tennessee oilers": "TEN", "oilers": "TEN",
+  "los angeles raiders": "LV", "oakland raiders": "LV", "san diego chargers": "LAC", "st louis rams": "LAR", "st. louis rams": "LAR",
+  "los angeles rams": "LAR", "cleveland rams": "LAR", "st louis cardinals": "ARI", "st. louis cardinals": "ARI", "phoenix cardinals": "ARI",
+  "chicago cardinals": "ARI", "washington redskins": "WAS", "boston redskins": "WAS", "washington football team": "WAS", "redskins": "WAS",
+  "decatur staleys": "CHI", "chicago staleys": "CHI", "portsmouth spartans": "DET", "pittsburgh pirates": "PIT", "phil-pitt": "PIT",
+  "card-pitt": "PIT", "dallas texans": "KC", "new york titans": "NYJ", "titans of new york": "NYJ", "boston patriots ": "NE",
+  "los angeles chargers ": "LAC", "baltimore ravens": "BAL", "cleveland browns": "CLE"
+};
+// Today's franchise for a team name from any era, or null when there isn't one (a defunct team, or a typo).
+function franchiseForTeamText(text) {
+  const current = lookupTeamId(text);
+  if (current) return current;
+  const key = String(text || "").trim().toLowerCase().replace(/\s+/g, " ").replace(/\.$/, "");
+  return historicTeamNames[key] || historicTeamNames[key.replace(/\./g, "")] || null;
+}
 
 // Pasted history (League History › Awards and Super Bowls): one row per line, columns split by tabs (pasted from a
 // spreadsheet) or commas ("quoted, text" keeps its comma).
@@ -2831,7 +2848,7 @@ function validAwards(awards) {
         typeof entry.award !== "string" || !entry.award.trim() || entry.award.length > awardTextLimits.award ||
         typeof entry.winner !== "string" || !entry.winner.trim() || entry.winner.length > awardTextLimits.winner ||
         (entry.teamId !== undefined && entry.teamId !== "" && !nflTeams.some(({ id }) => id === entry.teamId))) return false;
-    for (const field of ["position", "notes"]) {
+    for (const field of ["position", "notes", "teamText"]) {
       if (entry[field] !== undefined && (typeof entry[field] !== "string" || entry[field].length > awardTextLimits[field])) return false;
     }
     if (!validStatLine(entry.line, [...playerStatKeys, ...recordStatKeys])) return false;

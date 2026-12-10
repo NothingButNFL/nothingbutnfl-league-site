@@ -4495,3 +4495,4 @@ html.dk-not-runner .dk-controls, html.dk-not-runner .dk-timer, html.dk-not-runne
 .dk-suggest-tools { margin-left: auto; display: flex; gap: 6px; }
 .dk-suggest-btn.is-queued { color: #9be15d; border-color: #9be15d; }
 .dk-pool-actions button[hidden], #dk-own[hidden] { display: none !important; }
+.award-old-team { font-style: italic; }
