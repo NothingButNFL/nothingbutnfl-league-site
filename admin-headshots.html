@@ -47,6 +47,7 @@
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
     <script src="prospect-headshots.js?v=c95f64ea" defer></script>
     <script src="nfl-experience.js?v=fa36c2d5" defer></script>
+    <script src="player-details-tabs.js?v=054dc4f6" defer></script>
     <script src="admin-ea.js?v=80a88c99" defer></script>
     <script src="admin-headshots.js?v=0b841bf3" defer></script>
   </head>
@@ -157,13 +158,14 @@
             </div>
           </div>
           <nav class="su-tabs" aria-label="Player Details sections">
-            <a href="admin-headshots.html" aria-current="page">Player Details</a>
+            <a href="admin-headshots.html" data-pd-tab="headshots" aria-current="page">Headshots</a>
+            <a href="admin-headshots.html#madden" data-pd-tab="madden">Madden Ratings</a>
             <a href="injury-reviews.html">Injury Reviews <span class="nav-badge" data-badge="admin-injuries" hidden></span></a>
           </nav>
         </div>
       </section>
 
-      <section class="front-office-section admin-section" aria-labelledby="hs-title">
+      <section class="front-office-section admin-section" id="pd-headshots" data-pd-panel="headshots" aria-labelledby="hs-title">
         <div class="section-wrap">
           <div class="section-heading-row front-office-heading">
             <div>
@@ -211,11 +213,11 @@
         </div>
       </section>
 
-      <section class="front-office-section admin-section" aria-labelledby="ea-title">
+      <section class="front-office-section admin-section" id="pd-madden" data-pd-panel="madden" aria-labelledby="ea-title" hidden>
         <div class="section-wrap">
           <div class="section-heading-row front-office-heading">
             <div>
-              <div class="section-kicker"><span>02</span> MADDEN RATINGS</div>
+              <div class="section-kicker"><span>01</span> MADDEN RATINGS</div>
               <h2 id="ea-title">Madden <span>overalls.</span></h2>
               <p class="section-subtitle">Each team's Player Ratings tab (Team Actions) runs off these.</p>
             </div>
