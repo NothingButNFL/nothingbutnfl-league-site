@@ -5546,3 +5546,37 @@ function applyEaRatings(data, ea, season = seasons.includes(currentLeagueYear())
     review: review.slice(0, 400) };
   return { matched, unmatched, ambiguous, releases: releases.map((r) => r.label || ratingWeekLabel(r.week)) };
 }
+
+// Collapsible cards: a .management-panel with data-collapsible="key" gets a Collapse / Expand button in its heading.
+// Collapsed or not is remembered in this browser per key.
+function setupCollapsiblePanels(root = document) {
+  for (const panel of root.querySelectorAll("[data-collapsible]:not([data-collapse-ready])")) {
+    const heading = panel.querySelector(":scope > .panel-heading");
+    if (!heading) continue;
+    panel.dataset.collapseReady = "1";
+    const body = document.createElement("div");
+    body.className = "panel-collapse-body";
+    body.id = `${panel.id || panel.dataset.collapsible}-body`;
+    while (heading.nextSibling) body.append(heading.nextSibling);
+    panel.append(body);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "workspace-button panel-collapse";
+    button.setAttribute("aria-controls", body.id);
+    heading.append(button);
+    const key = `nbnfl-collapse-${panel.dataset.collapsible}`;
+    const set = (open, remember) => {
+      body.hidden = !open;
+      panel.classList.toggle("is-collapsed", !open);
+      button.setAttribute("aria-expanded", String(open));
+      button.textContent = open ? "Collapse" : "Expand";
+      if (remember) try { localStorage.setItem(key, open ? "1" : "0"); } catch { /* fine */ }
+    };
+    let open = true;
+    try { open = localStorage.getItem(key) !== "0"; } catch { /* open */ }
+    set(open, false);
+    button.addEventListener("click", () => set(body.hidden, true));
+    panel.openCollapsible = () => set(true, false);
+  }
+}
+document.addEventListener("DOMContentLoaded", () => setupCollapsiblePanels());
