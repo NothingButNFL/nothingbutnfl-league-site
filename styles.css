@@ -4530,3 +4530,6 @@ a.fh-name:hover { text-decoration: underline; }
 .player-award-head strong { color: #fff; }
 .player-award-team { color: #9fb3cc; text-decoration: none; }
 a.player-award-team:hover { text-decoration: underline; }
+
+/* Section kickers ("01 THE RACE", "02 CONTRACT MOVES" …) are hidden sitewide; the heading under each one names the section. */
+.section-kicker { display: none !important; }
