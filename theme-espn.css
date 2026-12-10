@@ -1241,3 +1241,4 @@ html[data-theme="espn"] .fh-award-head { color: #121213; }
 html[data-theme="espn"] .fh-winner { border-top-color: #eceef0; }
 html[data-theme="espn"] .fh-season { color: #0068d1; }
 html[data-theme="espn"] .fh-name { color: #121213; }
+html[data-theme="espn"] .award-trade-fields textarea { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #edeef0; color: #121213; }

@@ -4510,3 +4510,10 @@ html.dk-not-runner .dk-controls, html.dk-not-runner .dk-timer, html.dk-not-runne
 a.fh-name { text-decoration: none; }
 a.fh-name:hover { text-decoration: underline; }
 .fh-meta { color: #9fb3cc; }
+
+/* Awards › Hershel Walker Award: trade details instead of stats */
+.award-trade-fields { grid-template-columns: 1fr; }
+.award-trade-fields[hidden], .award-stats-fields[hidden] { display: none; }
+.award-trade-fields textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #31527a; background: #071a33; color: #fff; font: 14px/1.5 var(--body); resize: vertical; }
+.award-trade-pick { display: grid; gap: 6px; max-width: 520px; }
+.award-notes, .award-cell-stats { white-space: pre-line; }

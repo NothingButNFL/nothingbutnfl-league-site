@@ -222,6 +222,7 @@ function openForm(award, entry) {
   f.position.value = entry?.position || "";
   showStatBoxes(award);
   writeStatInputs(awardsForm, allStatKeys, entry?.line);
+  f.tradeDetails.value = isTradeAward(award) ? entry?.notes || "" : "";
   document.querySelector("#awards-form-title").textContent = entry ? `Change the ${viewSeason} ${award}` : `Set the ${viewSeason} ${award}`;
   document.querySelector("#awards-editor").scrollIntoView({ behavior: "smooth", block: "center" });
   f.winner.focus({ preventScroll: true });
@@ -292,7 +293,32 @@ const statKeysFor = (award) => isTeamAward(award) ? recordStatKeys : playerStatK
 const statFill = document.querySelector("#award-stats-fill");
 let shownKind = null;
 
+// The Hershel Walker Award (Fleece Of The Year) is for a trade: trade details instead of stat boxes.
+const isTradeAward = (award) => awardDetails(award)?.kind === "trade";
+const tradeFields = document.querySelector("#award-trade-fields");
+const tradePick = document.querySelector("#award-trade-pick");
+function fillTradePicker() {
+  const trades = (officeData.transactions || []).filter((t) => t.type === "trade")
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.tradeNumber || 0) - (a.tradeNumber || 0)).slice(0, 300);
+  tradePick.replaceChildren(new Option(trades.length ? "Choose a trade…" : "No trades logged yet", ""),
+    ...trades.map((t) => new Option(`${t.tradeNumber ? `Trade ${t.tradeNumber}` : "Trade"} · ${t.date} · ${(t.teams || []).join(", ")}`, t.id)));
+  tradePick.disabled = !trades.length || !canSave;
+}
+tradePick.addEventListener("change", () => {
+  const t = (officeData.transactions || []).find((x) => x.id === tradePick.value);
+  if (!t) return;
+  const text = t.sides?.length ? tradeDetailsText(t) : t.details || "";
+  awardsForm.elements.tradeDetails.value = text.slice(0, awardTextLimits.notes);
+  if (!awardsForm.elements.team.value && t.teams?.length === 1) awardsForm.elements.team.value = t.teams[0];
+  awardsStatus.textContent = `Trade details filled from ${t.tradeNumber ? `Trade ${t.tradeNumber}` : "the trade"}. Edit them if you like.`;
+  tradePick.value = "";
+});
+
 function showStatBoxes(award) {
+  const trade = isTradeAward(award);
+  tradeFields.hidden = !trade;
+  document.querySelector(".award-stats-fields:not(.award-trade-fields)").hidden = trade;
+  if (trade) fillTradePicker();
   const kind = isTeamAward(award) ? "team" : "player";
   if (kind !== shownKind) {
     const keep = readStatInputs(awardsForm, allStatKeys);
@@ -349,8 +375,15 @@ awardsForm.addEventListener("submit", (event) => {
   entry.teamId = f.team.value;
   const position = f.position.value.trim();
   if (position) entry.position = position.slice(0, awardTextLimits.position); else delete entry.position;
-  const line = readStatInputs(awardsForm, statKeysFor(award));
-  if (line) { entry.line = line; delete entry.notes; } else delete entry.line;
+  if (isTradeAward(award)) {
+    // A trade award keeps the trade details (in notes), not stats.
+    const details = f.tradeDetails.value.trim().slice(0, awardTextLimits.notes);
+    if (details) entry.notes = details; else delete entry.notes;
+    delete entry.line;
+  } else {
+    const line = readStatInputs(awardsForm, statKeysFor(award));
+    if (line) { entry.line = line; delete entry.notes; } else delete entry.line;
+  }
   if (!existing) officeData.awards.push(entry);
   viewSeason = season;
   save(`${entry.winner} named the ${season} ${entry.award}.`);

@@ -2777,7 +2777,7 @@ const awardInfo = [
   { name: "General Manager Of The Year", short: "GMOY", kind: "team" },
   { name: "Kurt Warner Award", short: "Overachiever", about: "Overachiever Of The Year" },
   { name: "Shaq Barrett Award", short: "Best Value", about: "Best Value Signing" },
-  { name: "Hershel Walker Award", short: "Fleece", about: "Fleece Of The Year" }
+  { name: "Hershel Walker Award", short: "Fleece", about: "Fleece Of The Year", kind: "trade" }
 ];
 const awardPresets = awardInfo.map(({ name }) => name);
 const awardDetails = (name) => awardInfo.find((a) => a.name === name) || null;
@@ -2791,7 +2791,8 @@ function upgradeAwards(data) {
     if (match) entry.award = match;
   }
 }
-const awardTextLimits = { award: 60, winner: 70, position: 10, notes: 200, teamText: 60 };
+// notes: older saves' free text, and the trade details for a trade award (the Hershel Walker Award).
+const awardTextLimits = { award: 60, winner: 70, position: 10, notes: 1200, teamText: 60 };
 // Team names from earlier in NFL history → today's franchise (used when importing past award winners).
 const historicTeamNames = {
   "baltimore colts": "IND", "boston patriots": "NE", "boston yanks": null, "houston oilers": "TEN", "tennessee oilers": "TEN", "oilers": "TEN",
