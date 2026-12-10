@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=f2f29f95">
+    <link rel="stylesheet" href="styles.css?v=66832c9e">
     <link rel="stylesheet" href="theme-light.css?v=5ee91be6">
     <link rel="stylesheet" href="theme-gray.css?v=25388748">
     <link rel="stylesheet" href="theme-espn.css?v=28804053">
-    <link rel="stylesheet" href="theme-team.css?v=3df43755">
+    <link rel="stylesheet" href="theme-team.css?v=3e39de40">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -42,10 +42,10 @@
     </script>
     <script src="teams.js?v=15bdf32a" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=d3709e3f" defer></script>
+    <script src="league-core.js?v=b9f11c69" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
-    <script src="minimum-spending.js?v=acf443ef" defer></script>
+    <script src="minimum-spending.js?v=d8f8d0be" defer></script>
   </head>
   <body class="admin-page cap-summary-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -191,6 +191,22 @@
               </div>
             </div>
           </div>
+          <div class="management-panel msf-apply" id="msf-apply">
+            <div class="panel-heading">
+              <div><span class="panel-index" id="msf-apply-label">SECTIONS 4–7</span><h3>Penalties for this window</h3></div>
+              <p>The picks each team that's short would forfeit, chosen by the rules: the highest pick in the round (6a); if it has none, lesser picks of equal value (Section 7); then the next-highest pick it owns (6c); otherwise the next draft (6c). While a team is under review these picks can't be traded (6b). The commissioner can change the picks before applying, and undo a penalty after.</p>
+              <button class="button button-lime" type="button" id="msf-apply-all" hidden>Apply all penalties</button>
+            </div>
+            <div class="management-table-wrap">
+              <table class="management-table msf-apply-table">
+                <thead><tr><th>Team</th><th>Window avg</th><th>Short</th><th>Owed</th><th>Picks forfeited</th><th>Status</th></tr></thead>
+                <tbody id="msf-apply-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty-state" id="msf-apply-empty" hidden>Every team is at or above the floor in this window.</p>
+            <p class="workspace-status" id="msf-apply-status" role="status" aria-live="polite"></p>
+          </div>
+
           <details class="management-panel msf-setup">
             <summary><span class="panel-index">COMMISSIONER</span><strong>Paste past league years</strong></summary>
             <p class="hs-help">League years before the site's salary sheets (or any year you want to set by hand): paste each team's final spending percentage. Put a header row first with the league years, like <code>Team, 2024-25, 2025-26</code> (or <code>Team, 2024, 2025</code>), then one team per line: <code>ARI, 99.75%, 100.39%</code>. Team names or abbreviations both work. Pasting again replaces those years for those teams.</p>

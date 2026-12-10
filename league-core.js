@@ -675,7 +675,7 @@ function tradeAssetLabel(data, assetKey, teamId, year) {
     const pick = data.picks.find((item) => item.id === id);
     if (!pick || pick.currentOwner !== teamId || pickUsedInDraft(data, pick)) return null;
     const slot = draftSlotForPick(data, pick);
-    return `Pick · ${pick.year} Round ${pickRoundLabel(pick)}${slot ? ` (No. ${slot.pick})` : ""} · ${pick.originalTeam}${pick.condition?.status === "pending" ? " · conditional" : ""}${pick.note ? ` (${pick.note})` : ""}`;
+    return `Pick · ${pick.year} Round ${pickRoundLabel(pick)}${slot ? ` (No. ${slot.pick})` : ""} · ${pick.originalTeam}${pick.condition?.status === "pending" ? " · conditional" : ""}${pick.note ? ` (${pick.note})` : ""}${spendingLockedPicks(data).has(pick.id) ? " · locked (spending floor)" : ""}`;
   }
   return null;
 }
@@ -744,6 +744,8 @@ function validateTradeAssets(data, lines, participants, year = currentLeagueYear
       const pick = data.picks.find((item) => item.id === id && item.currentOwner === line.fromTeamId);
       if (!pick) return { error: `A draft pick sent by ${teamName(line.fromTeamId)} is no longer owned by that team.` };
       if (pickUsedInDraft(data, pick)) return { error: `${teamName(line.fromTeamId)} already used that ${pick.year} pick in the draft.` };
+      const spendingLock = spendingLockedPicks(data).get(pick.id);
+      if (spendingLock) return { error: `${teamName(line.fromTeamId)}'s ${pick.year} ${ordinalRound(pick.round)}-round pick can't be traded right now. ${spendingLock}` };
       if (line.condition !== undefined && !validPickCondition(line.condition)) return { error: `The condition on ${teamName(line.fromTeamId)}'s ${pick.year} pick is incomplete.` };
       if (line.condition && pick.condition?.status === "pending") return { error: `${teamName(line.fromTeamId)}'s ${pick.year} pick already has a condition that hasn't been decided, so it can't get another one.` };
       assets.push({ ...line, kind, id, pick });
@@ -5215,6 +5217,168 @@ const spendingWindowFor = (year) => spendingWindowStart + Math.floor((year - spe
 function spendingPenalty(shortfall) {
   if (!(shortfall > 0)) return null;
   return shortfall <= 2 ? "4th-round pick" : shortfall <= 5 ? "3rd-round pick" : shortfall <= 10 ? "2nd-round pick" : "1st-round pick";
+}
+
+// ---- Article 8 penalties: which picks a team forfeits, applying them, and the trading lock (Sections 4–7) ----
+// data.spendingPenalties = { [windowStart]: { [teamId]: { status: "planned" | "applied", pickIds?: [...] (the
+//   commissioner's own choice of picks, planned), forfeited?: [pick records as they were] (applied), owed?: [...],
+//   shortfall, repeat, notes: [...], appliedAt?, by? } } }
+const spendingDraftYear = (windowStart) => windowStart + spendingWindowYears; // 2024–26 window → 2027 Draft
+const spendingWindowDone = (windowStart) => windowStart + spendingWindowYears - 1 < currentLeagueYear();
+function spendingWindowAverage(data, teamId, windowStart) {
+  const now = currentLeagueYear();
+  const vals = [];
+  for (let y = windowStart; y < windowStart + spendingWindowYears && y <= now; y += 1) {
+    const s = spendingFor(data, teamId, y);
+    if (s) vals.push(s.pct);
+  }
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+}
+// { avg, shortfall, short, repeat, done } for one team and window (repeat: it also missed the window before).
+function spendingWindowResult(data, teamId, windowStart) {
+  const avg = spendingWindowAverage(data, teamId, windowStart);
+  const prev = windowStart - spendingWindowYears >= spendingWindowStart ? spendingWindowAverage(data, teamId, windowStart - spendingWindowYears) : null;
+  const shortfall = avg === null ? 0 : spendingFloorPct - avg;
+  return { avg, shortfall, short: shortfall > 0, repeat: shortfall > 0 && prev !== null && prev < spendingFloorPct, done: spendingWindowDone(windowStart) };
+}
+// What's owed: [{ round, year }] (Section 4, or Section 5 for a repeat).
+function spendingPenaltyOwed(result, windowStart) {
+  if (!result.short) return [];
+  const draft = spendingDraftYear(windowStart);
+  if (result.repeat) return [{ round: 1, year: draft }, { round: 3, year: draft + 1 }];
+  const s = result.shortfall;
+  return [{ round: s <= 2 ? 4 : s <= 5 ? 3 : s <= 10 ? 2 : 1, year: draft }];
+}
+// Earlier picks first: the draft order when it's set, otherwise the original team's record (worst record picks first).
+function spendingPickOrder(data) {
+  const rec = waiverRecords(data);
+  const pct = (id) => { const r = rec[id] || { w: 0, l: 0, t: 0 }; const n = r.w + r.l + r.t; return n ? (r.w + r.t / 2) / n : 0.5; };
+  return (a, b) => {
+    const sa = draftSlotForPick(data, a), sb = draftSlotForPick(data, b);
+    if (sa && sb) return sa.pick - sb.pick;
+    return a.round - b.round || Number(Boolean(a.compensatory)) - Number(Boolean(b.compensatory)) || pct(a.originalTeam) - pct(b.originalTeam) ||
+      teamName(a.originalTeam).localeCompare(teamName(b.originalTeam));
+  };
+}
+const spendingPickFree = (data, pick) => !pickUsedInDraft(data, pick) && pick.condition?.status !== "pending";
+// Section 7: lesser picks that can stand in for a round's pick.
+const spendingEquivalents = { 1: [[2, 2], [2, 3, 3]], 2: [[3, 3], [3, 4, 4]], 3: [[4, 4], [4, 5, 5]], 4: [[5, 5]], 5: [[6, 6]], 6: [[7, 7]], 7: [] };
+// The picks a team forfeits for what it owes. Per item: the highest pick it owns in that round (6a); if it has none,
+// lesser picks worth the same (Section 7); if not, the next-highest pick it owns (6c escalation); if it owns nothing
+// usable in that draft, the next draft (6c, up to three drafts on). Returns { pickIds, notes, unpaid }.
+function spendingForfeitPlan(data, teamId, owed) {
+  const order = spendingPickOrder(data);
+  const taken = new Set();
+  const pickIds = [];
+  const notes = [];
+  const unpaid = [];
+  const owned = (year) => (data.picks || []).filter((p) => p.currentOwner === teamId && p.year === year && !taken.has(p.id) && spendingPickFree(data, p)).sort(order);
+  const take = (list) => { for (const p of list) { taken.add(p.id); pickIds.push(p.id); } };
+  for (const item of owed) {
+    let done = false;
+    for (let year = item.year; year <= item.year + 3 && !done; year += 1) {
+      const own = owned(year);
+      const label = `${ordinalRound(item.round)}-round pick`;
+      const exact = own.find((p) => p.round === item.round);
+      if (exact) {
+        take([exact]);
+        if (year !== item.year) notes.push(`${label} carried over to the ${year} Draft (none owned in ${item.year}, Section 6c).`);
+        done = true;
+        break;
+      }
+      for (const combo of spendingEquivalents[item.round] || []) {
+        const picked = [];
+        const left = [...own];
+        const ok = combo.every((round) => { const at = left.findIndex((p) => p.round === round); if (at < 0) return false; picked.push(left.splice(at, 1)[0]); return true; });
+        if (ok) {
+          take(picked);
+          notes.push(`No ${year} ${label}: ${combo.map((r) => ordinalRound(r)).join(" + ")} instead (Section 7).`);
+          done = true;
+          break;
+        }
+      }
+      if (done) break;
+      if (item.round !== 7) {
+        const higher = own.filter((p) => p.round < item.round).sort((a, b) => b.round - a.round || order(a, b))[0];
+        if (higher) {
+          take([higher]);
+          notes.push(`No ${year} ${label}: escalated to a ${ordinalRound(higher.round)}-round pick (Section 6c).`);
+          done = true;
+          break;
+        }
+      }
+    }
+    if (!done) {
+      unpaid.push(item);
+      notes.push(`No ${ordinalRound(item.round)}-round pick (or substitute) owned in ${item.year}–${item.year + 3}: the league may impose a roster or cap penalty instead (Section 6c).`);
+    }
+  }
+  return { pickIds, notes, unpaid };
+}
+// The plan the site uses for a team and window: the commissioner's own pick choice when he made one, else the rules.
+function spendingTeamPlan(data, teamId, windowStart) {
+  const result = spendingWindowResult(data, teamId, windowStart);
+  const owed = spendingPenaltyOwed(result, windowStart);
+  const saved = data.spendingPenalties?.[windowStart]?.[teamId];
+  if (saved?.status === "applied") return { result, owed, applied: saved, pickIds: [], notes: saved.notes || [], unpaid: saved.unpaid || [] };
+  const auto = spendingForfeitPlan(data, teamId, owed);
+  if (saved?.status === "planned" && Array.isArray(saved.pickIds)) {
+    const ids = saved.pickIds.filter((id) => (data.picks || []).some((p) => p.id === id && p.currentOwner === teamId && spendingPickFree(data, p)));
+    return { result, owed, pickIds: ids, notes: ["Picks chosen by the commissioner."], unpaid: [], manual: true };
+  }
+  return { result, owed, ...auto };
+}
+// Section 6(b): picks a team could lose can't be traded while it's under review (short in the current window, or a
+// finished window whose penalty hasn't been applied).
+const spendingLockCache = new WeakMap(); // data → { at, locked }: worked out at most once a second per league copy
+function spendingLockedPicks(data) {
+  const hit = spendingLockCache.get(data);
+  if (hit && Date.now() - hit.at < 1000) return hit.locked;
+  const locked = new Map();
+  spendingLockCache.set(data, { at: Date.now(), locked });
+  const now = currentLeagueYear();
+  const current = spendingWindowFor(now);
+  for (const w of [current, current - spendingWindowYears]) {
+    if (w < spendingWindowStart) continue;
+    for (const { id } of nflTeams) {
+      const plan = spendingTeamPlan(data, id, w);
+      if (!plan.result.short || plan.applied) continue;
+      for (const pickId of plan.pickIds) locked.set(pickId, `${teamName(id)} is under review for the minimum spending floor (Article 8): this pick could be forfeited.`);
+    }
+  }
+  return locked;
+}
+// Apply a team's plan: the picks leave the Draft Pick Manager (and any unmade spot in that draft's order), and it's
+// logged as a transaction. Undo puts them back.
+function applySpendingPenalty(data, teamId, windowStart, by = "Commissioner") {
+  const plan = spendingTeamPlan(data, teamId, windowStart);
+  if (plan.applied) return { error: `The ${teamName(teamId)} penalty for this window is already applied.` };
+  if (!plan.result.short) return { error: `The ${teamName(teamId)} met the floor in this window.` };
+  const picks = plan.pickIds.map((id) => data.picks.find((p) => p.id === id)).filter(Boolean);
+  for (const pick of picks) {
+    data.picks = data.picks.filter((p) => p.id !== pick.id);
+    const made = new Set((data.draftHistory || []).filter((d) => d.year === pick.year).map((d) => d.pick));
+    data.draftOrder = (data.draftOrder || []).filter((slot) => !(slot.pickId === pick.id && !made.has(slot.pick)));
+  }
+  const what = picks.length ? picks.map((p) => `${p.year} ${ordinalRound(p.round)}-round pick${p.originalTeam !== teamId ? ` (from ${p.originalTeam})` : ""}`).join(", ") : "no picks";
+  const windowLabel = `${windowStart}-${String((windowStart + 1) % 100).padStart(2, "0")} to ${windowStart + spendingWindowYears - 1}-${String((windowStart + spendingWindowYears) % 100).padStart(2, "0")}`;
+  logTransaction(data, { type: "other", teams: [teamId], player: "Minimum spending floor",
+    details: `Article 8 penalty for the ${windowLabel} window (${plan.result.avg.toFixed(2)}% spent, ${plan.result.shortfall.toFixed(2)}% short${plan.result.repeat ? ", repeat" : ""}): forfeits ${what}.${plan.unpaid.length ? ` Still owed: ${plan.unpaid.map((u) => `${ordinalRound(u.round)}-round pick`).join(", ")}.` : ""}` });
+  data.spendingPenalties = data.spendingPenalties || {};
+  data.spendingPenalties[windowStart] = data.spendingPenalties[windowStart] || {};
+  data.spendingPenalties[windowStart][teamId] = { status: "applied", forfeited: JSON.parse(JSON.stringify(picks)), unpaid: plan.unpaid,
+    notes: plan.notes, shortfall: Math.round(plan.result.shortfall * 100) / 100, repeat: plan.result.repeat, appliedAt: new Date().toISOString(), by };
+  return { ok: true, picks };
+}
+function undoSpendingPenalty(data, teamId, windowStart) {
+  const saved = data.spendingPenalties?.[windowStart]?.[teamId];
+  if (saved?.status !== "applied") return { error: "There's nothing applied to undo." };
+  for (const pick of saved.forfeited || []) if (!data.picks.some((p) => p.id === pick.id)) data.picks.push(pick);
+  delete data.spendingPenalties[windowStart][teamId];
+  if (!Object.keys(data.spendingPenalties[windowStart]).length) delete data.spendingPenalties[windowStart];
+  logTransaction(data, { type: "other", teams: [teamId], player: "Minimum spending floor",
+    details: `Article 8 penalty reversed by the commissioner: ${(saved.forfeited || []).length} pick${(saved.forfeited || []).length === 1 ? "" : "s"} returned.` });
+  return { ok: true, count: (saved.forfeited || []).length };
 }
 
 // Home › Latest Stream: the league's YouTube channel. data.youtubeChannel = { id: "UC…" (24 characters) }

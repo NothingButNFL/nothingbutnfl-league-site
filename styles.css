@@ -4533,3 +4533,17 @@ a.player-award-team:hover { text-decoration: underline; }
 
 /* Section kickers ("01 THE RACE", "02 CONTRACT MOVES" …) are hidden sitewide; the heading under each one names the section. */
 .section-kicker { display: none !important; }
+
+/* Minimum Spending › Penalties for this window */
+.msf-apply { margin-top: 18px; }
+.msf-apply-table td { vertical-align: top; }
+.msf-apply-picks-cell { text-align: left !important; min-width: 320px; }
+.msf-apply-picks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 560px; }
+.msf-pick-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid rgba(255,120,120,.6); background: rgba(255,90,90,.12); color: #ffb3b3; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.msf-pick-chip.is-applied { text-decoration: line-through; opacity: .85; }
+.msf-pick-x { border: 0; background: none; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; padding: 0; }
+.msf-apply-note { flex-basis: 100%; color: #9fb3cc; font-size: 12px; }
+.msf-pick-add { max-width: 220px; }
+.msf-apply-status { white-space: nowrap; }
+.msf-apply-table .msf-apply-picks { justify-content: flex-start; margin: 0; width: 100%; }
+.msf-apply-table .msf-apply-note { text-align: left; }

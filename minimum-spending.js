@@ -124,6 +124,7 @@ function msfRender() {
   minCell.colSpan = years.length + 2;
   minRow.append(msfEl("th", "", "Minimum"), minCell);
   foot.replaceChildren(avgRow, minRow);
+  if (typeof msfRenderPenalties === "function") msfRenderPenalties();
 
   // Dead cap: this league year and next.
   const deadYears = [now, now + 1].filter((y) => seasons.includes(y));
@@ -180,6 +181,121 @@ document.querySelector("#msf-clear").addEventListener("click", async () => {
   status.textContent = "Past league years cleared.";
   msfRender();
 });
+// ---- Penalties for the window on screen (Sections 4–7): plan, change, apply, undo ----
+const msfCommish = () => msfCanSave && (typeof siteHosted !== "function" || !siteHosted() || siteIsCommissioner());
+function msfPickText(pick) {
+  const slot = draftSlotForPick(officeData, pick);
+  return `${pick.year} ${ordinalRound(pick.round)}${pick.compensatory ? "*" : ""}${slot ? ` (No. ${slot.pick})` : ""}${pick.originalTeam !== pick.currentOwner ? ` · from ${pick.originalTeam}` : ""}`;
+}
+function msfSavePenalties(change, message) {
+  const status = document.querySelector("#msf-apply-status");
+  const before = JSON.stringify(officeData);
+  const result = change(officeData);
+  if (result?.error) { status.textContent = result.error; return false; }
+  try { writeStoredOffice(officeData); } catch (error) { officeData = JSON.parse(before); status.textContent = `Could not save: ${error.message}.`; return false; }
+  status.textContent = typeof message === "function" ? message(result) : message;
+  msfRender();
+  return true;
+}
+function msfSetPlanned(teamId, pickIds) {
+  officeData.spendingPenalties = officeData.spendingPenalties || {};
+  officeData.spendingPenalties[msfWindow] = officeData.spendingPenalties[msfWindow] || {};
+  officeData.spendingPenalties[msfWindow][teamId] = { status: "planned", pickIds };
+}
+function msfRenderPenalties() {
+  const done = spendingWindowDone(msfWindow);
+  const commish = msfCommish();
+  document.querySelector("#msf-apply-label").textContent = `SECTIONS 4–7 · ${spendingDraftYear(msfWindow)} DRAFT${done ? "" : " · PREVIEW"}`;
+  const plans = nflTeams.map(({ id }) => ({ id, plan: spendingTeamPlan(officeData, id, msfWindow) })).filter(({ plan }) => plan.result.short || plan.applied);
+  document.querySelector("#msf-apply-empty").hidden = plans.length > 0;
+  const pending = plans.filter(({ plan }) => !plan.applied);
+  const all = document.querySelector("#msf-apply-all");
+  all.hidden = !commish || !done || !pending.length;
+  all.textContent = `Apply all penalties (${pending.length})`;
+  document.querySelector("#msf-apply-rows").replaceChildren(...plans.map(({ id, plan }) => {
+    const tr = document.createElement("tr");
+    tr.append(msfTeamCell(id));
+    const r = plan.result;
+    tr.insertCell().textContent = r.avg === null ? "—" : msfPct(r.avg);
+    tr.insertCell().textContent = plan.applied ? `${plan.applied.shortfall.toFixed(2)}%` : `${r.shortfall.toFixed(2)}%`;
+    tr.insertCell().textContent = (plan.applied ? (plan.applied.repeat ? "Repeat: " : "") : (r.repeat ? "Repeat: " : "")) +
+      (plan.owed.length ? plan.owed.map((o) => `${o.year} ${ordinalRound(o.round)}`).join(" + ") : "—");
+    // Picks: applied ones as they were; planned ones as chips the commissioner can remove, plus an Add list.
+    const td = tr.insertCell();
+    td.className = "msf-apply-picks-cell";
+    const cell = msfEl("div", "msf-apply-picks");
+    td.append(cell);
+    const list = plan.applied ? plan.applied.forfeited || [] : plan.pickIds.map((pid) => officeData.picks.find((p) => p.id === pid)).filter(Boolean);
+    for (const pick of list) {
+      const chip = msfEl("span", `msf-pick-chip${plan.applied ? " is-applied" : ""}`, msfPickText(pick));
+      if (commish && !plan.applied) {
+        const x = msfEl("button", "msf-pick-x", "×");
+        x.type = "button";
+        x.title = "Don't forfeit this pick";
+        x.addEventListener("click", () => msfSavePenalties(() => msfSetPlanned(id, plan.pickIds.filter((p) => p !== pick.id)), `${teamName(id)}: ${msfPickText(pick)} taken off the penalty.`));
+        chip.append(x);
+      }
+      cell.append(chip);
+    }
+    if (!list.length) cell.append(msfEl("span", "msf-none", plan.applied ? "No picks" : "No pick available"));
+    for (const n of plan.notes || []) cell.append(msfEl("small", "msf-apply-note", n));
+    if (commish && !plan.applied) {
+      const add = document.createElement("select");
+      add.className = "msf-pick-add";
+      add.setAttribute("aria-label", `Add a pick to ${teamName(id)}'s penalty`);
+      const options = (officeData.picks || []).filter((p) => p.currentOwner === id && !plan.pickIds.includes(p.id) && spendingPickFree(officeData, p)).sort(spendingPickOrder(officeData));
+      add.append(new Option(options.length ? "Add a pick…" : "No other picks", ""), ...options.map((p) => new Option(msfPickText(p), p.id)));
+      add.disabled = !options.length;
+      add.addEventListener("change", () => { if (add.value) msfSavePenalties(() => msfSetPlanned(id, [...plan.pickIds, add.value]), `${teamName(id)}: pick added to the penalty.`); });
+      cell.append(add);
+    }
+    const st = tr.insertCell();
+    st.className = "msf-apply-status";
+    if (plan.applied) {
+      st.append(msfEl("b", "msf-flag is-short", "APPLIED"), ` ${new Date(plan.applied.appliedAt).toLocaleDateString("en-US")}`);
+      if (commish) {
+        const undo = msfEl("button", "workspace-button", "Undo");
+        undo.type = "button";
+        undo.addEventListener("click", async () => {
+          if (!(await confirmAction(`Undo the penalty for the ${teamName(id)}? Their ${(plan.applied.forfeited || []).length} forfeited pick(s) go back to it. If that draft's order is already set, rebuild it from Draft Pick Manager.`, { confirmLabel: "Undo penalty" }))) return;
+          msfSavePenalties((d) => undoSpendingPenalty(d, id, msfWindow), (res) => `Penalty undone for the ${teamName(id)}: ${res.count} pick(s) returned.`);
+        });
+        st.append(" ", undo);
+      }
+    } else {
+      st.append(msfEl("b", "msf-flag is-short", done ? "NOT APPLIED" : "UNDER REVIEW"), plan.manual ? " · picks changed by hand" : "");
+      if (commish) {
+        if (plan.manual) {
+          const reset = msfEl("button", "workspace-button", "Use the rules");
+          reset.type = "button";
+          reset.addEventListener("click", () => msfSavePenalties((d) => { delete d.spendingPenalties[msfWindow][id]; }, `${teamName(id)}: back to the picks the rules choose.`));
+          st.append(" ", reset);
+        }
+        if (done) {
+          const apply = msfEl("button", "button button-lime", "Apply");
+          apply.type = "button";
+          apply.addEventListener("click", async () => {
+            if (!(await confirmAction(`Apply the penalty for the ${teamName(id)}? ${list.length ? `They forfeit: ${list.map(msfPickText).join(", ")}.` : "They have no picks to forfeit."} It's logged as a transaction; you can undo it here.`, { confirmLabel: "Apply penalty", danger: true }))) return;
+            msfSavePenalties((d) => applySpendingPenalty(d, id, msfWindow, siteMe?.().name || "Commissioner"), (res) => `Penalty applied to the ${teamName(id)}: ${res.picks.length} pick(s) forfeited.`);
+          });
+          st.append(" ", apply);
+        }
+      }
+    }
+    return tr;
+  }));
+}
+document.querySelector("#msf-apply-all").addEventListener("click", async () => {
+  const teams = nflTeams.map(({ id }) => id).filter((id) => { const p = spendingTeamPlan(officeData, id, msfWindow); return p.result.short && !p.applied; });
+  if (!teams.length) return;
+  if (!(await confirmAction(`Apply the penalties for ${teams.length} team${teams.length === 1 ? "" : "s"} (${teams.join(", ")})? Each is logged as a transaction; you can undo any of them here.`, { confirmLabel: "Apply all", danger: true }))) return;
+  msfSavePenalties((d) => {
+    let n = 0;
+    for (const id of teams) { const r = applySpendingPenalty(d, id, msfWindow, siteMe?.().name || "Commissioner"); if (r.ok) n += r.picks.length; }
+    return { n };
+  }, (res) => `Penalties applied for ${teams.length} team${teams.length === 1 ? "" : "s"}: ${res.n} pick(s) forfeited.`);
+});
+
 window.addEventListener("storage", (event) => {
   if (event.key !== officeStorageKey) return;
   try { officeData = readStoredOffice() || emptyOfficeData(); msfRender(); } catch { /* keep the last view */ }
