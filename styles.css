@@ -4463,3 +4463,10 @@ a.move-approval-note, .move-approval-note { display: flex; align-items: center; 
 .history-import-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
 .history-import[hidden] { display: none; }
 .ps-panel[hidden] { display: none !important; }
+
+/* Player Contracts: rows entered on this page, and cleanup buttons */
+.contracts-source-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid #5f7fa6; border-radius: 3px; color: #9fb3cc; font-size: 11px; font-weight: 700; white-space: nowrap; vertical-align: middle; }
+.contracts-source-tag.is-duplicate { border-color: rgba(255,140,40,.6); color: #ff9a3c; background: rgba(255,140,40,.12); }
+.contracts-cleanup { display: flex; flex-wrap: wrap; gap: 8px; }
+.contracts-cleanup .danger-button:not(:disabled) { border-color: #ff8f8f; color: #ff8f8f; }
+.contracts-cleanup button:disabled { opacity: .5; cursor: not-allowed; }
