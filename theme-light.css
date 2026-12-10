@@ -1240,3 +1240,5 @@ html[data-theme="light"] .fh-winner { border-top-color: #eceef0; }
 html[data-theme="light"] .fh-season { color: #1a5fc1; }
 html[data-theme="light"] .fh-name { color: #121213; }
 html[data-theme="light"] .award-trade-fields textarea { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #f1f2f4; color: #121213; }
+html[data-theme="light"] .player-award { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
+html[data-theme="light"] .player-award-head strong { color: #121213; }

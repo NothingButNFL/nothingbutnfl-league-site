@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=c4a61516">
-    <link rel="stylesheet" href="theme-light.css?v=51307b95">
-    <link rel="stylesheet" href="theme-gray.css?v=2e6ef35b">
-    <link rel="stylesheet" href="theme-espn.css?v=829be367">
-    <link rel="stylesheet" href="theme-team.css?v=0a77d694">
+    <link rel="stylesheet" href="styles.css?v=03f7666a">
+    <link rel="stylesheet" href="theme-light.css?v=5ee91be6">
+    <link rel="stylesheet" href="theme-gray.css?v=25388748">
+    <link rel="stylesheet" href="theme-espn.css?v=28804053">
+    <link rel="stylesheet" href="theme-team.css?v=3df43755">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -51,7 +51,7 @@
     <script src="career-core.js?v=c46fd854" defer></script>
     <script src="nfl-career-fill.js?v=2ed0a775" defer></script>
     <script src="player-career.js?v=5b2095b3" defer></script>
-    <script src="player.js?v=cba3b956" defer></script>
+    <script src="player.js?v=83ee5fd3" defer></script>
     <script src="player-tabs.js?v=654cf0ee" defer></script>
   </head>
   <body class="admin-page player-page">
@@ -169,6 +169,7 @@
               <button type="button" role="tab" id="ptab-overall" data-tab="overall" aria-selected="false">Overall</button>
               <button type="button" role="tab" id="ptab-stats" data-tab="stats" aria-selected="false">Stats</button>
               <button type="button" role="tab" id="ptab-games" data-tab="games" aria-selected="false">Game Log</button>
+              <button type="button" role="tab" id="ptab-awards" data-tab="awards" aria-selected="false">Awards</button>
               <button type="button" role="tab" id="ptab-history" data-tab="history" aria-selected="false">Transactions</button>
             </nav>
             <div class="management-panel" id="ppanel-bio" data-tab="bio" role="tabpanel" aria-labelledby="ptab-bio">
@@ -251,9 +252,18 @@
               <div id="player-games"></div>
             </div>
 
+            <div class="management-panel" id="ppanel-awards" data-tab="awards" role="tabpanel" aria-labelledby="ptab-awards">
+              <div class="panel-heading">
+                <div><span class="panel-index">09 / AWARDS</span><h3>Awards</h3></div>
+                <p>From <a href="awards.html">League History › Awards</a> and Super Bowl MVPs.</p>
+              </div>
+              <div class="fh-totals" id="player-award-totals"></div>
+              <div id="player-awards"></div>
+            </div>
+
             <div class="management-panel" id="ppanel-history" data-tab="history" role="tabpanel" aria-labelledby="ptab-history">
               <div class="panel-heading">
-                <div><span class="panel-index">09 / HISTORY</span><h3>Transactions</h3></div>
+                <div><span class="panel-index">10 / HISTORY</span><h3>Transactions</h3></div>
                 <p>From the <a href="transactions.html">Transaction Log</a>.</p>
               </div>
               <div id="player-transactions"></div>

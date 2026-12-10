@@ -4522,3 +4522,11 @@ a.fh-name:hover { text-decoration: underline; }
 .panel-collapse { align-self: start; margin-left: auto; white-space: nowrap; }
 .panel-collapse-body[hidden] { display: none; }
 .management-panel.is-collapsed .panel-heading { margin-bottom: 0; }
+
+/* Player profile › Awards */
+#player-awards { display: grid; gap: 8px; }
+.player-award { padding: 10px 14px; border: 1px solid #31527a; background: #0d2d52; display: grid; gap: 8px; }
+.player-award-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.player-award-head strong { color: #fff; }
+.player-award-team { color: #9fb3cc; text-decoration: none; }
+a.player-award-team:hover { text-decoration: underline; }

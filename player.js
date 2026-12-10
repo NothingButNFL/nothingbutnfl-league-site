@@ -731,6 +731,56 @@ function renderGames(entry) {
 }
 
 // ---------- transactions ----------
+// Awards tab: every award this player won (matched by name), plus Super Bowl MVPs, newest first.
+function renderAwardsTab(entry) {
+  const totals = document.querySelector("#player-award-totals");
+  const box = document.querySelector("#player-awards");
+  if (!totals || !box) return;
+  const key = normalizePlayerName(entry.player.name);
+  const won = (officeData.awards || []).filter((a) => normalizePlayerName(a.winner) === key)
+    .map((a) => ({ season: a.season, award: a.award, teamId: a.teamId, teamText: a.teamText, line: a.line, notes: a.notes }));
+  for (const c of officeData.championships || []) {
+    if (c.mvp && normalizePlayerName(c.mvp) === key) won.push({ season: c.season, award: "Super Bowl MVP", teamId: c.champion, teamText: c.championText, line: c.mvpLine });
+  }
+  won.sort((a, b) => b.season - a.season || a.award.localeCompare(b.award));
+  const tab = document.querySelector("#ptab-awards");
+  if (tab) tab.textContent = won.length ? `Awards (${won.length})` : "Awards";
+  const counts = new Map();
+  for (const a of won) counts.set(a.award, (counts.get(a.award) || 0) + 1);
+  totals.replaceChildren(...[...counts.entries()].map(([name, n]) => {
+    const card = document.createElement("article");
+    card.className = "cap-stat fh-total";
+    card.title = name;
+    card.append(Object.assign(document.createElement("span"), { textContent: (awardDetails(name)?.short || name).toUpperCase() }),
+      Object.assign(document.createElement("strong"), { textContent: String(n) }));
+    return card;
+  }));
+  if (!won.length) {
+    box.replaceChildren(Object.assign(document.createElement("p"), { className: "empty-state", textContent: "No awards won yet." }));
+    return;
+  }
+  box.replaceChildren(...won.map((a) => {
+    const row = document.createElement("article");
+    row.className = "player-award";
+    const head = document.createElement("div");
+    head.className = "player-award-head";
+    head.append(Object.assign(document.createElement("span"), { className: "fh-season", textContent: String(a.season) }),
+      Object.assign(document.createElement("strong"), { textContent: a.award }));
+    const teamLabel = a.teamText || (a.teamId ? teamName(a.teamId) : "");
+    if (teamLabel) {
+      const team = document.createElement(a.teamId ? "a" : "span");
+      team.className = `player-award-team${a.teamText ? " award-old-team" : ""}`;
+      if (a.teamId) team.href = `team.html?team=${encodeURIComponent(a.teamId)}`;
+      team.textContent = teamLabel;
+      head.append(team);
+    }
+    row.append(head);
+    if (statTiles(a.line).length) row.append(statTilesNode(a.line));
+    else if (a.notes) row.append(Object.assign(document.createElement("p"), { className: "award-notes", textContent: a.notes }));
+    return row;
+  }));
+}
+
 function renderTransactions(entry) {
   const box = document.querySelector("#player-transactions");
   box.replaceChildren();
@@ -788,6 +838,7 @@ function render() {
   renderStatsPanel(entry);
   renderCareer(entry);
   renderGames(entry);
+  renderAwardsTab(entry);
   renderTransactions(entry);
 }
 

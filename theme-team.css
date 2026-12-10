@@ -635,3 +635,5 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .fh
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .fh-season { color: rgb(var(--tm-8fd0ff)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .fh-meta { color: rgb(var(--tm-9fb3cc)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .award-trade-fields textarea { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-071a33)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .player-award { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-0d2d52)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .player-award-team { color: rgb(var(--tm-9fb3cc)); }
