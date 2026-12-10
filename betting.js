@@ -1,14 +1,31 @@
-// Sidebar › Betting: the week's odds board (spread, moneyline, total from league-core bettingOdds), play-money bets
-// that settle from the box scores, pick'em, and leaderboards. Bettors are the Members (officeData.members); the person
-// betting is picked at the top and remembered in this browser. Uses league-core.js and teams.js.
+// Sidebar › Betting: the week's odds board (spread, moneyline, total from league-core bettingOdds), bets that settle
+// from the box scores, pick'em, and leaderboards. Uses league-core.js and teams.js.
+//
+// On nfl.nbn.today the bets are real NB¥ (window.nbnfl.nby): the signed-in person bets their own nbn.today balance,
+// and the server prices each bet with bettingOdds and settles it with bettingSettle from the saved league, so a bet
+// can't be priced or settled from the page. Anywhere else (GitHub Pages, a local copy) they're play money kept in
+// the league data: bettors are the Members, the person betting is picked at the top and remembered in this browser.
 let officeData = emptyOfficeData();
 let betCanSave = siteMayEditPage();
 try { officeData = readStoredOffice() || emptyOfficeData(); } catch { betCanSave = false; }
 
 const betMemberKey = "nbf-bet-member";
+// NB¥ mode: { name, balance, max_stake, season, bets } from the server, or null until loaded / off nfl.nbn.today.
+const betNbyApi = window.nbnfl?.nby || null;
+let betNby = null;
+let betNbyError = "";
+function betNbyLoad() {
+  return betNbyApi.load().then((r) => { betNby = r; betNbyError = ""; }, (error) => { betNbyError = error.message; }).then(renderAll);
+}
+// NB¥ betting on a week closes once any of its box scores is in, or the league has moved past it (the server's rule).
+const betNbyWeekClosed = (week) => Boolean(betNbyApi) && (week < leagueCurrentWeek(officeData).week ||
+  archivedGames(officeData).some((g) => g.season === betSeason() && g.week === week));
+const betNbyMine = () => (betNby && betNby.name ? betNby.bets.filter((b) => b.member === betNby.name) : []);
+// A server bet's status in the play-money shape ({ status, profit }).
+const betNbyResult = (b) => ({ status: b.status === "cancel" ? "push" : b.status, profit: b.status === "won" ? b.to_win : b.status === "lost" ? -b.stake : 0 });
 const betEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const betStatus = document.querySelector("#bet-status");
-const betMoney = (n) => `${n < 0 ? "−" : ""}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`;
+const betMoney = (n) => `${n < 0 ? "−" : ""}${betNbyApi ? "NB¥" : "$"}${Math.abs(Math.round(n)).toLocaleString("en-US")}`;
 const betPrice = (o) => (o > 0 ? `+${o}` : String(o));
 const betLine = (l) => (l > 0 ? `+${l}` : l === 0 ? "PK" : String(l));
 let betView = "board";
@@ -90,7 +107,7 @@ function renderBoard() {
       const btn = (type, side, line, price, label, top) => {
         const b = betEl("button", "bet-price");
         b.type = "button";
-        b.disabled = Boolean(res);
+        b.disabled = Boolean(res) || betNbyWeekClosed(week);
         b.append(betEl("strong", "", top), betEl("small", "", betPrice(price)));
         const picked = betSlip && betSlip.game === key && betSlip.type === type && betSlip.side === side;
         if (picked) b.classList.add("is-picked");
@@ -104,7 +121,8 @@ function renderBoard() {
       card.append(row);
     });
     // My bets on this game
-    const mine = (officeData.bets || []).filter((b) => b.member === me && b.season === season && b.week === week && b.game === key);
+    const mine = betNbyApi ? betNbyMine().filter((b) => b.season === season && b.week === week && b.game === key && b.status !== "cancel")
+      : (officeData.bets || []).filter((b) => b.member === me && b.season === season && b.week === week && b.game === key);
     if (mine.length) card.append(betEl("p", "bet-game-mine", `Your bets: ${mine.map((b) => `${betDescribe(b)} (${betMoney(b.stake)})`).join(" · ")}`));
     return card;
   }));
@@ -117,6 +135,7 @@ function betDescribe(b) {
   return `${b.side} ${betLine(b.line)}`;
 }
 function renderSlip() {
+  if (betNbyApi) return renderNbySlip();
   const body = document.querySelector("#bet-slip-body");
   const me = betMe();
   const season = betSeason();
@@ -176,6 +195,80 @@ function renderSlip() {
     }
     return li;
   }) : [betEl("li", "bet-none", me ? "No bets this week." : "—")]));
+}
+
+// The bet slip in NB¥ mode: the server places the bet at its own price, from the signed-in person's NB¥.
+function renderNbySlip() {
+  const body = document.querySelector("#bet-slip-body");
+  const name = betNby?.name;
+  if (betNbyError) body.replaceChildren(betEl("p", "empty-state", `Couldn't load NB¥ betting: ${betNbyError}.`));
+  else if (!betNby) body.replaceChildren(betEl("p", "empty-state", "Loading your NB¥…"));
+  else if (!name) {
+    const p = betEl("p", "empty-state", "Bets here are real NB¥, from your nbn.today balance. ");
+    const a = betEl("a", "", "Sign in on nbn.today");
+    a.href = window.nbnfl.signInUrl || "https://nbn.today/";
+    a.target = "_blank";
+    a.rel = "noopener";
+    p.append(a, " to bet.");
+    body.replaceChildren(p);
+  } else if (!betSlip) body.replaceChildren(betEl("p", "empty-state", `Click a spread, moneyline or total to add it here. Up to ${betMoney(betNby.max_stake)} a game.`));
+  else {
+    const wrap = betEl("div", "bet-slip-pick");
+    wrap.append(betEl("strong", "", betSlip.label), betEl("span", "", `${betSlip.type === "ml" ? "Moneyline" : betSlip.type === "spread" ? "Spread" : "Total"} · ${betPrice(betSlip.odds)}`));
+    const form = betEl("form", "bet-slip-form");
+    const input = betEl("input");
+    input.id = "bet-stake";
+    input.inputMode = "numeric";
+    input.placeholder = "NB¥";
+    input.setAttribute("aria-label", "Stake in NB¥");
+    const towin = betEl("span", "bet-towin", "To win —");
+    input.addEventListener("input", () => {
+      const v = Math.floor(Number(input.value.replace(/[$¥,\s]/g, "").replace(/^NB/i, "")));
+      towin.textContent = v > 0 ? `To win ${betMoney(bettingProfit(v, betSlip.odds))}` : "To win —";
+    });
+    const place = betEl("button", "button button-lime", "Place bet");
+    place.type = "submit";
+    const cancel = betEl("button", "workspace-button", "Clear");
+    cancel.type = "button";
+    cancel.addEventListener("click", () => { betSlip = null; renderBoard(); });
+    form.append(input, towin, place, cancel);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const stake = Math.floor(Number(input.value.replace(/[$¥,\s]/g, "").replace(/^NB/i, "")));
+      if (!(stake > 0)) { betStatus.textContent = "Enter how much NB¥ to bet."; return; }
+      if (stake > betNby.balance) { betStatus.textContent = `You only have ${betMoney(betNby.balance)}.`; return; }
+      const slip = betSlip;
+      place.disabled = true;
+      betNbyApi.place({ week: slip.week, game: slip.game, type: slip.type, side: slip.side, stake }).then((bet) => {
+        // The server's price can differ from the page's if the league changed since it loaded.
+        betStatus.textContent = `Bet placed: ${bet.label} for ${betMoney(bet.stake)} at ${betPrice(bet.odds)} (to win ${betMoney(bet.to_win)}).`;
+        betSlip = null;
+        return betNbyLoad();
+      }, (error) => { betStatus.textContent = `Not placed: ${error.message}.`; place.disabled = false; });
+    });
+    body.replaceChildren(wrap, form);
+  }
+  const list = document.querySelector("#bet-mine");
+  const mine = betNbyMine().filter((b) => b.week === betWeek && b.status !== "cancel");
+  list.replaceChildren(...(mine.length ? mine.map((b) => {
+    const s = betNbyResult(b);
+    const li = betEl("li", `is-${s.status}`);
+    li.append(betEl("span", "", b.label || betDescribe(b)), betEl("small", "", `${betMoney(b.stake)} · ${betPrice(b.odds)}`),
+      betEl("b", "", s.status === "open" ? "OPEN" : s.status === "push" ? "PUSH" : `${s.status === "won" ? "WON" : "LOST"} ${betMoney(s.profit)}`));
+    if (s.status === "open") {
+      const x = betEl("button", "bet-cancel", "×");
+      x.type = "button";
+      x.title = "Cancel this bet and get your NB¥ back (only while betting on its week is open)";
+      x.setAttribute("aria-label", x.title);
+      x.addEventListener("click", () => {
+        x.disabled = true;
+        betNbyApi.cancel(b.id).then(() => { betStatus.textContent = "Bet cancelled, NB¥ refunded."; return betNbyLoad(); },
+          (error) => { betStatus.textContent = `Not cancelled: ${error.message}.`; x.disabled = false; });
+      });
+      li.append(x);
+    }
+    return li;
+  }) : [betEl("li", "bet-none", name ? "No bets this week." : "—")]));
 }
 
 // ---------- Pick'em: a weekly lineup (QB, RB, WR, TE, FLEX, D/ST) scored from the box scores ----------
@@ -270,16 +363,38 @@ function renderPickem() {
 }
 
 // ---------- Leaderboards ----------
+// NB¥ mode's bankroll board: everyone who bet NB¥ this season, by what they've won or lost.
+function renderNbyLeaders() {
+  const rows = new Map();
+  for (const b of betNby?.bets || []) {
+    if (b.status === "cancel") continue;
+    const r = rows.get(b.member) || { name: b.member, net: 0, won: 0, lost: 0, pushes: 0, open: 0 };
+    if (b.status === "open") r.open += b.stake;
+    else { r.net += betNbyResult(b).profit; r[b.status === "won" ? "won" : b.status === "lost" ? "lost" : "pushes"] += 1; }
+    rows.set(b.member, r);
+  }
+  const sorted = [...rows.values()].sort((a, b) => b.net - a.net);
+  document.querySelector("#bet-lb-money").replaceChildren(...(sorted.length ? sorted.map((r, i) => {
+    const tr = document.createElement("tr");
+    if (r.name === betNby.name) tr.className = "is-me";
+    for (const v of [String(i + 1), r.name, `${r.net > 0 ? "+" : ""}${betMoney(r.net)}`, `${r.won}-${r.lost}-${r.pushes}`, r.open ? betMoney(r.open) : "—"]) tr.insertCell().textContent = v;
+    tr.cells[2].className = r.net >= 0 ? "bet-up" : "bet-down";
+    return tr;
+  }) : [Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="5" class="empty-state">No NB¥ bets this season yet.</td>' })]));
+}
 function renderLeaders() {
   const season = betSeason();
   const members = betMembers();
-  const money = members.map((m) => ({ m, ...bettingBalance(officeData, m.id, season) })).sort((a, b) => b.balance + b.open - (a.balance + a.open));
-  document.querySelector("#bet-lb-money").replaceChildren(...(money.length ? money.map((r, i) => {
-    const tr = document.createElement("tr");
-    for (const v of [String(i + 1), r.m.name, betMoney(r.settled), `${r.won}-${r.lost}-${r.pushes}`, r.open ? betMoney(r.open) : "—"]) tr.insertCell().textContent = v;
-    tr.cells[2].className = r.settled >= r.start ? "bet-up" : "bet-down";
-    return tr;
-  }) : [Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="5" class="empty-state">No members yet.</td>' })]));
+  if (betNbyApi) renderNbyLeaders();
+  else {
+    const money = members.map((m) => ({ m, ...bettingBalance(officeData, m.id, season) })).sort((a, b) => b.balance + b.open - (a.balance + a.open));
+    document.querySelector("#bet-lb-money").replaceChildren(...(money.length ? money.map((r, i) => {
+      const tr = document.createElement("tr");
+      for (const v of [String(i + 1), r.m.name, betMoney(r.settled), `${r.won}-${r.lost}-${r.pushes}`, r.open ? betMoney(r.open) : "—"]) tr.insertCell().textContent = v;
+      tr.cells[2].className = r.settled >= r.start ? "bet-up" : "bet-down";
+      return tr;
+    }) : [Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="5" class="empty-state">No members yet.</td>' })]));
+  }
   const picks = members.map((m) => {
     let total = 0, weeks = 0, week = 0;
     for (const l of (officeData.lineups || []).filter((x) => x.member === m.id && x.season === season)) {
@@ -305,7 +420,11 @@ function renderAll() {
   sel.replaceChildren(new Option(members.length ? "Choose your name" : "No members yet", ""), ...members.map((m) => new Option(`${m.name}${m.teamId ? ` (${m.teamId})` : ""}`, m.id)));
   sel.value = me;
   const balance = document.querySelector("#bet-balance");
-  if (me) {
+  if (betNbyApi) {
+    const riding = betNbyMine().filter((b) => b.status === "open").reduce((t, b) => t + b.stake, 0);
+    balance.replaceChildren(...(betNby?.name ? [betEl("strong", "", betMoney(betNby.balance)),
+      betEl("small", "", `${betNby.name}'s NB¥${riding ? ` · ${betMoney(riding)} riding` : ""}`)] : []));
+  } else if (me) {
     const b = bettingBalance(officeData, me, betSeason());
     balance.replaceChildren(betEl("strong", "", betMoney(b.balance)), betEl("small", "", `available${b.open ? ` · ${betMoney(b.open)} riding` : ""}`));
   } else balance.replaceChildren();
@@ -344,5 +463,13 @@ document.querySelector("#bet-start-save").addEventListener("click", () => {
 window.addEventListener("storage", (event) => {
   if (event.key !== officeStorageKey) return;
   try { officeData = readStoredOffice() || emptyOfficeData(); renderAll(); } catch { /* keep the last view */ }
+  if (betNbyApi) betNbyLoad(); // a new box score may have settled bets
 });
+if (betNbyApi) {
+  document.querySelector(".bet-setup").hidden = true; // no starting balance: it's everyone's own NB¥
+  document.querySelector("#bet-lb-money").closest(".management-panel").querySelector(".panel-index").textContent = "NB¥";
+  document.querySelector("#bet-lb-money").closest("table").querySelector("th:nth-child(3)").textContent = "WON/LOST";
+  document.querySelector(".section-subtitle").textContent = "Lines for every game this week, worked out from this season's box scores (points scored and allowed per game, plus 1.5 points for home field). Bets are real NB¥ from your nbn.today balance, up to NB¥200 a game, and settle by themselves once the game's box score is entered. A week's betting closes once its first box score is in. Pick'em is separate: set a weekly lineup of 1 QB, 1 RB, 1 WR, 1 TE, 1 FLEX and 1 D/ST, scored from the box scores, for a season leaderboard.";
+  betNbyLoad();
+}
 renderAll();
