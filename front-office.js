@@ -1642,8 +1642,11 @@ function renderDeadCapRows() {
   // (void-year bonus from a free agent deal or restructure lands on the season after the player's last real year).
   const ledgerRecords = selectedTeamData().deadCap[year] || [];
   const tracked = deadCapSeasons.includes(year) || ledgerRecords.length > 0;
-  document.querySelector("#dead-cap-panel").hidden = !tracked;
-  document.querySelector("#dead-cap-card").hidden = !tracked;
+  // The dead-cap table shows only for the current league year and the next one. Any dead cap recorded for another
+  // year still counts against that year's cap (the Dead Cap card on top shows its total).
+  const tableYear = year === currentLeagueYear() || year === currentLeagueYear() + 1;
+  document.querySelector("#dead-cap-panel").hidden = !(tracked && tableYear);
+  document.querySelector("#dead-cap-card").hidden = !(tableYear || ledgerRecords.length > 0);
   const records = tracked ? ledgerRecords : [];
   const body = deadCapRows;
   body.replaceChildren();
