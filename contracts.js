@@ -14,6 +14,19 @@ const positionFilter = document.querySelector("#contracts-position");
 const faFilter = document.querySelector("#contracts-fa");
 // Only players with no Years of Experience, to fix their names or fill it in by hand.
 const sourceFilter = document.querySelector("#contracts-source");
+const bioMissingFilter = document.querySelector("#contracts-bio-missing");
+// What's blank on a player's bio (Madden ID and the draft year, round and pick aren't counted).
+function bioMissing(row) {
+  const profile = playerProfile(row.player);
+  const missing = [];
+  if (!profile.positions && !row.position) missing.push("position");
+  if (!row.player.birthDate) missing.push("date of birth");
+  if (!profile.college) missing.push("college");
+  if (!profile.height) missing.push("height");
+  if (!profile.weight) missing.push("weight");
+  if (!profile.photoUrl && !profile.photoData) missing.push("photo");
+  return missing;
+}
 const blankExpFilter = document.querySelector("#contracts-blank-exp");
 const blankExp = (row) => row.experience === null || row.experience === undefined || row.experience === "";
 const addForm = document.querySelector("#contracts-add-form");
@@ -231,6 +244,12 @@ function appendContractRows(from, to) {
         : "Entered on this page only (not on a team salary sheet).";
       nameCell.append(" ", tag);
     }
+    if (bioMissingFilter.checked && row.bioMissing.length) {
+      const gap = document.createElement("span");
+      gap.className = "contracts-bio-gap";
+      gap.textContent = `Missing: ${row.bioMissing.join(", ")}`;
+      nameCell.append(gap);
+    }
     // Look him up on Spotrac (age, service time, college, draft) in a new tab.
     const spotrac = document.createElement("a");
     spotrac.className = `contracts-spotrac${blankExp(row) ? " is-needed" : ""}`;
@@ -349,7 +368,7 @@ const isDuplicateRow = (row, names) => row.source === "directory" && names.has(n
 function renderContracts() {
   const rows = allPlayers();
   const sheetNames = sheetNameSet();
-  for (const row of rows) row.duplicate = isDuplicateRow(row, sheetNames);
+  for (const row of rows) { row.duplicate = isDuplicateRow(row, sheetNames); row.bioMissing = bioMissing(row); }
   fillFilterOptions(rows);
   renderHeader();
   const query = normalizePlayerName(searchInput.value);
@@ -359,6 +378,7 @@ function renderContracts() {
     (!positionFilter.value || row.position === positionFilter.value) &&
     (!faFilter.value || (faFilter.value === "__none" ? !row.faType : row.faType === faFilter.value)) &&
     (!blankExpFilter.checked || blankExp(row)) &&
+    (!bioMissingFilter.checked || row.bioMissing.length > 0) &&
     (!sourceFilter.value || (sourceFilter.value === "duplicate" ? row.duplicate : row.source === sourceFilter.value))
   ).sort(compareRows);
   const duplicates = rows.filter((row) => row.duplicate).length;
@@ -370,11 +390,12 @@ function renderContracts() {
   shownButton.textContent = `Delete shown players not on team sheets (${shownDirectory.toLocaleString("en-US")})`;
   shownButton.disabled = !canSave || !shownDirectory;
   const blanks = rows.filter(blankExp).length;
+  document.querySelector("#contracts-bio-missing-count").textContent = `(${rows.filter((row) => row.bioMissing.length).length.toLocaleString("en-US")})`;
   document.querySelector("#contracts-blank-exp-count").textContent = `(${blanks.toLocaleString("en-US")})`;
 
   // Only the first rows are built (a full league is ~2,000 players and ~85,000 page elements, which is what made
   // the page slow); more are added as you scroll down. Filters, search and sort still cover every player.
-  const filterKey = JSON.stringify([searchInput.value, teamFilter.value, positionFilter.value, faFilter.value, blankExpFilter.checked, sourceFilter.value, sortState]);
+  const filterKey = JSON.stringify([searchInput.value, teamFilter.value, positionFilter.value, faFilter.value, blankExpFilter.checked, bioMissingFilter.checked, sourceFilter.value, sortState]);
   if (filterKey !== contractsFilterKey) { contractsShown = contractsPage; contractsFilterKey = filterKey; }
   contractsFiltered = filtered;
   contractsRows.replaceChildren();
@@ -565,6 +586,7 @@ for (const control of [teamFilter, positionFilter, faFilter]) control.addEventLi
 searchInput.addEventListener("input", renderContracts);
 blankExpFilter.addEventListener("change", renderContracts);
 sourceFilter.addEventListener("change", renderContracts);
+bioMissingFilter.addEventListener("change", renderContracts);
 
 // ---- Delete players entered on this page (never team salary sheet players) ----
 async function deleteDirectoryPlayers(ids, what) {

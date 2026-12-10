@@ -4482,3 +4482,4 @@ a.move-approval-note, .move-approval-note { display: flex; align-items: center; 
 .cs-table.is-multi .cs-year-start { border-left: 1px solid #31527a; }
 .cs-table.is-multi #cs-head th:nth-child(2n) { border-left: 1px solid #31527a; }
 .cs-table.is-multi tbody td:first-child, .cs-table.is-multi thead th:first-child { position: sticky; left: 0; z-index: 1; background: #0b2645; }
+.contracts-bio-gap { display: block; margin-top: 3px; color: #ffd37a; font-size: 12px; font-weight: 600; white-space: normal; }

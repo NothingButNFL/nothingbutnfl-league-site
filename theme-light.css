@@ -1232,3 +1232,4 @@ html[data-theme="light"] .history-import textarea { border-top-color: #dcdddf; b
 html[data-theme="light"] .cs-year-head { color: #121213; border-left-color: #dcdddf; }
 html[data-theme="light"] .cs-table.is-multi .cs-year-start { border-left-color: #dcdddf; }
 html[data-theme="light"] .cs-table.is-multi #cs-head th:nth-child(2n) { border-left-color: #dcdddf; }
+html[data-theme="light"] .contracts-bio-gap { color: #946100; }
