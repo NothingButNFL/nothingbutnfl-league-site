@@ -13,7 +13,12 @@
     const banner = document.querySelector(".team-banner");
     const colors = typeof teamThemePalettes !== "undefined" ? teamThemePalettes[team] : null;
     if (colors) { banner.style.setProperty("--team-base", colors[0]); banner.style.setProperty("--team-accent", colors[1]); }
-    el("tb-watermark").textContent = info.name.split(" ").pop().toUpperCase();
+    // Watermark: the team's uploaded image (Admin › Banner watermarks), else its nickname.
+    const mark = el("tb-watermark");
+    const icon = data.teamBannerIcons?.[team];
+    mark.classList.toggle("has-image", Boolean(icon));
+    if (icon) mark.replaceChildren(Object.assign(document.createElement("img"), { src: icon, alt: "" }));
+    else mark.textContent = info.name.split(" ").pop().toUpperCase();
 
     // Arrows: the teams before and after this one, alphabetically.
     const sorted = [...nflTeams].sort((a, b) => a.name.localeCompare(b.name));

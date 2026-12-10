@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=c96eb8b4">
-    <link rel="stylesheet" href="theme-light.css?v=2703e221">
-    <link rel="stylesheet" href="theme-gray.css?v=25388748">
-    <link rel="stylesheet" href="theme-espn.css?v=f1e54d6b">
-    <link rel="stylesheet" href="theme-team.css?v=3e39de40">
+    <link rel="stylesheet" href="styles.css?v=6685e90b">
+    <link rel="stylesheet" href="theme-light.css?v=707d4f56">
+    <link rel="stylesheet" href="theme-gray.css?v=6ce33cb5">
+    <link rel="stylesheet" href="theme-espn.css?v=8a54b4e8">
+    <link rel="stylesheet" href="theme-team.css?v=45ef72ea">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -49,6 +49,7 @@
     <script src="insider.js?v=9d0e8824" defer></script>
     <script src="discord.js?v=d9659f7f" defer></script>
     <script src="admin-discord.js?v=8189bfc7" defer></script>
+    <script src="admin-banners.js?v=dd39a4e5" defer></script>
     <script src="admin.js?v=f1d5c45e" defer></script>
   </head>
   <body class="admin-page">
@@ -272,6 +273,16 @@
               <p id="admin-ps-week-note"></p>
             </div>
             <p class="workspace-footnote">Amounts in whole dollars per week, like 14,000. Leave a box blank if it hasn't been set; players then join at $0 until you set it and adjust their base salary.</p>
+          </div>
+
+          <div class="management-panel admin-banner-panel" id="admin-banner-panel" data-collapsible="admin-banners">
+            <div class="panel-heading">
+              <div><span class="panel-index">TEAM PAGES</span><h3>Banner watermarks</h3></div>
+              <p>An image shown faintly in the background of a team's banner, behind the name and record (a logo, wordmark or icon; PNG with a transparent background looks best). Teams without one show their nickname instead. Images are shrunk to 600 pixels wide and saved with the league.</p>
+            </div>
+            <div class="admin-banner-grid" id="admin-banner-grid"></div>
+            <input type="file" id="admin-banner-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>
+            <p class="workspace-status" id="admin-banner-status" role="status" aria-live="polite"></p>
           </div>
 
           <div class="management-panel admin-vmb-panel">

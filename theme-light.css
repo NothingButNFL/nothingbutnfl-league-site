@@ -1262,3 +1262,6 @@ html[data-theme="light"] .tb-next-label { color: rgba(18, 18, 19, 1.000); }
 html[data-theme="light"] .tb-next-match > span { color: rgba(18, 18, 19, 1.000); }
 html[data-theme="light"] .tb-next-match img { background-color: #121213; }
 html[data-theme="light"] .tb-next-when { color: rgba(18, 18, 19, 1.000); }
+html[data-theme="light"] .admin-banner-card { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
+html[data-theme="light"] .admin-banner-card strong { color: #121213; }
+html[data-theme="light"] .admin-banner-preview span { color: rgba(18, 18, 19, 0.350); }
