@@ -297,7 +297,7 @@ if (siteHeader) {
     : me.canEdit === false ? `${me.name} · view only`
     : `${me.name} · ${me.isCommissioner ? "Commissioner" : me.teamId ? `${me.teamId} ${me.role || "GM"}` : me.role || "Member"}`;
   local.title = !siteHosted()
-    ? "Edits are saved in this browser only. This workspace has no league sync or live NFL data. Use Export backup on a team sheet to keep a copy."
+    ? "Edits are saved in this browser only. This workspace has no league sync or live NFL data. Use Export backup in Admin to keep a copy."
     : !me.name ? "Sign in at nbn.today to make changes. Everything here is the shared league."
     : me.canEdit === false ? "You can look at everything, but your account can't make changes. Ask a commissioner to add you on the Members page."
     : me.isCommissioner ? "Commissioner: you can change everything. Changes are saved for the whole league."

@@ -2490,62 +2490,6 @@ salaryRows.addEventListener("click", (event) => {
   saveOfficeData(`${removedPlayer?.name || "Player"} removed from the ${activeSeason} salary sheet.`);
 });
 
-// Backup / restore / reset are commissioner tools (commissioners and co-commissioners only).
-const foDataActions = document.querySelector(".data-actions");
-const foShowDataActions = () => { if (foDataActions) foDataActions.hidden = !siteIsCommissioner(); };
-foShowDataActions();
-window.addEventListener("load", foShowDataActions);
-
-document.querySelector("#export-data").addEventListener("click", () => {
-  if (!siteIsCommissioner()) return;
-  const backup = {
-    ...officeData,
-    selectedTeam: activeTeamId,
-    exportedAt: new Date().toISOString()
-  };
-  const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `nothing-but-football-front-office-${new Date().toISOString().slice(0, 10)}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
-  workspaceStatus.textContent = "Front-office backup exported as JSON.";
-});
-
-document.querySelector("#import-data").addEventListener("change", async (event) => {
-  const file = event.target.files[0];
-  if (!file || !siteIsCommissioner()) { event.target.value = ""; return; }
-  try {
-    officeData = loadStoredOfficeData(JSON.parse(await file.text()));
-    officeData.selectedTeam = activeTeamId;
-    storageIsAvailable = true;
-    storageNotice.textContent = "Edits are saved in this browser only. This workspace has no league sync or live NFL data.";
-    renderFrontOffice();
-    saveOfficeData(`Imported backup with ${officeData.picks.length} picks and ${nflTeams.reduce((sum, { id }) => sum + officeData.teams[id].roster.length, 0)} players.`);
-  } catch (error) {
-    workspaceStatus.textContent = error instanceof SyntaxError
-      ? "Could not read that file as JSON. No changes were made."
-      : error.message;
-  } finally {
-    event.target.value = "";
-  }
-});
-
-document.querySelector("#reset-data").addEventListener("click", async () => {
-  if (!siteIsCommissioner()) return;
-  if (!await confirmAction("Reset all locally saved contracts, league-wide cap settings, and draft picks for all NFL teams? Export a backup first if you want to keep them.", { confirmLabel: "Reset all data", danger: true })) return;
-  try {
-    localStorage.removeItem(officeStorageKey);
-    storageIsAvailable = true;
-    storageNotice.textContent = "Edits are saved in this browser only. This workspace has no league sync or live NFL data.";
-    officeData = emptyOfficeData(activeTeamId);
-    renderFrontOffice();
-    saveOfficeData("Local front-office data reset. All team ledgers are blank.");
-  } catch (error) {
-    storageIsAvailable = false;
-    storageNotice.textContent = `Could not reset browser storage: ${error.message}.`;
-  }
-});
 
 window.addEventListener("storage", (event) => {
   if (event.key !== officeStorageKey) return;

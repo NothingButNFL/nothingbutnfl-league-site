@@ -4696,3 +4696,5 @@ main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-
 .tp-current { color: #d9f45f; font: 600 11px var(--mono); white-space: nowrap; }
 @media (max-width: 700px) { .tp-tables { grid-template-columns: 1fr; } }
 .data-actions[hidden] { display: none !important; }
+.admin-data-panel[hidden] { display: none !important; }
+.admin-data-actions { flex-wrap: wrap; justify-content: flex-start; margin-top: 4px; }
