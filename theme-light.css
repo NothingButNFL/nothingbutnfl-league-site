@@ -1270,3 +1270,10 @@ html[data-theme="light"] tr.is-reversed td:not(:last-child) { text-decoration-co
 html[data-theme="light"] .bx-unlinked { border-bottom-color: rgba(18, 18, 19, 0.560); }
 html[data-theme="light"] .bx-unlinked-list b { color: #121213; }
 html[data-theme="light"] .score-unlinked { border-bottom-color: #eceef0; }
+html[data-theme="light"] .tp-controls label, html[data-theme="light"] .tp-filters label { color: #121213; }
+html[data-theme="light"] .tp-controls select, html[data-theme="light"] .tp-filters select { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #ffffff; color: #121213; }
+html[data-theme="light"] .tp-pick { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #ffffff; color: #121213; }
+html[data-theme="light"] .tp-table-title { color: #121213; }
+html[data-theme="light"] .tp-table { color: #121213; }
+html[data-theme="light"] .tp-table th { border-bottom-color: #dcdddf; }
+html[data-theme="light"] .tp-table td { border-bottom-color: #eceef0; }

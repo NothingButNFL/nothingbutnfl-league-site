@@ -642,3 +642,11 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ms
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .admin-banner-card { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-0d2d52)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .contracts-notfound p { color: rgb(var(--tm-b9c9de)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .score-unlinked { border-bottom-color: rgb(var(--tm-1d3a5f)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-controls select, html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-filters select { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-0c2b50)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-pick { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-0c2b50)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-pick-tag { color: rgb(var(--tm-9fb6d4)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-pick-line, html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-pick-empty { color: rgb(var(--tm-c9d7ea)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-pick-leader { color: rgb(var(--tm-9fb6d4)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-table th { border-bottom-color: rgb(var(--tm-31527a)); color: rgb(var(--tm-9fb6d4)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-table td { border-bottom-color: rgb(var(--tm-1d3a5f)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-table td:nth-child(5) { color: rgb(var(--tm-c9d7ea)); }

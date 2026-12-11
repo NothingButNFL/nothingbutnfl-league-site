@@ -488,7 +488,7 @@ function mdPosition(name, teamId, values, side) {
 // Full comma-separated line, e.g. "25 CAR, 206 RUSH YDS, 8.2 RUSH AVG, 2 RUSH TD, 4 REC, 14 REC YDS".
 const mdFullLine = (v, side) => potwStatLine(v, side); // league-core.js
 
-function mdTopPlayers(weekGames) { return potwPicks(weekGames); } // league-core.js
+function mdTopPlayers(weekGames) { return potwPicks(weekGames, mdData); } // league-core.js
 
 function mdTopCard({ conf, side, player }) {
   const card = mdEl("article", `md-top-card is-${conf.toLowerCase()}`);

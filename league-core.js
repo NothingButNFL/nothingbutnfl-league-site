@@ -187,7 +187,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -3281,16 +3281,55 @@ function potwGamePerformers(game) {
     return found ? { name, team: found.team, values: found.values, playerId } : null;
   }).filter(Boolean);
 }
-// The four picks for one week's games: [{ conf, side, player|null }], AFC/NFC offense then defense.
-function potwPicks(weekGames) {
-  const all = weekGames.flatMap((g) => potwGamePerformers(g));
-  const pick = (conf, side) => {
-    const score = side === "offense" ? potwOffScore : potwDefScore;
-    return all.filter((p) => potwConference(p.team) === conf)
-      .filter((p) => side === "offense" ? potwOffScore(p.values) >= potwDefScore(p.values) : potwDefScore(p.values) > potwOffScore(p.values))
-      .sort((a, b) => score(b.values) - score(a.values))[0] || null;
-  };
-  return [["AFC", "offense"], ["NFC", "offense"], ["AFC", "defense"], ["NFC", "defense"]].map(([conf, side]) => ({ conf, side, player: pick(conf, side) }));
+// Every eligible player for one week's games, ranked: { AFC: { offense: [...], defense: [...] }, NFC: {...} }.
+// Each entry: { name, team, playerId, values, points }. A player counts on the side where his points are higher.
+function potwRanked(weekGames) {
+  const out = { AFC: { offense: [], defense: [] }, NFC: { offense: [], defense: [] } };
+  for (const p of weekGames.flatMap((g) => potwGamePerformers(g))) {
+    const conf = potwConference(p.team);
+    if (!out[conf]) continue;
+    const off = potwOffScore(p.values), def = potwDefScore(p.values);
+    if (off <= 0 && def <= 0) continue; // snaps-only lines (linemen, special teamers) have no points
+    const side = off >= def ? "offense" : "defense";
+    out[conf][side].push({ ...p, points: Math.round((side === "offense" ? off : def) * 100) / 100 });
+  }
+  for (const conf of ["AFC", "NFC"]) for (const side of ["offense", "defense"]) out[conf][side].sort((a, b) => b.points - a.points);
+  return out;
+}
+// data.potwOverrides = [{ season, week, conf: "AFC"|"NFC", side: "offense"|"defense", name, team, playerId? }]:
+// the commissioner's own pick for a Top Players slot (Admin › Top Players), replacing the points leader.
+function potwOverride(data, season, week, conf, side) {
+  return (data?.potwOverrides || []).find((o) => o.season === season && o.week === week && o.conf === conf && o.side === side) || null;
+}
+function validPotwOverrides(list) {
+  if (list === undefined) return true;
+  if (!Array.isArray(list) || list.length > 2000) return false;
+  const keys = new Set();
+  for (const o of list) {
+    if (!o || !isIntegerInRange(o.season, 1920, 2100) || !isIntegerInRange(o.week, 1, 22) || !["AFC", "NFC"].includes(o.conf) ||
+        !["offense", "defense"].includes(o.side) || typeof o.name !== "string" || !o.name.trim() || o.name.length > 80 ||
+        !nflTeams.some(({ id }) => id === o.team) || (o.playerId !== undefined && (typeof o.playerId !== "string" || o.playerId.length > 120))) return false;
+    const key = `${o.season}|${o.week}|${o.conf}|${o.side}`;
+    if (keys.has(key)) return false;
+    keys.add(key);
+  }
+  return true;
+}
+// The four picks for one week's games: [{ conf, side, player|null, manual }], AFC/NFC offense then defense.
+// With data, a commissioner override for that week replaces the points leader.
+function potwPicks(weekGames, data = null) {
+  const ranked = potwRanked(weekGames);
+  const season = data && weekGames.length ? boxSeason(data, weekGames[0]).season : null;
+  const week = weekGames[0]?.week;
+  return [["AFC", "offense"], ["NFC", "offense"], ["AFC", "defense"], ["NFC", "defense"]].map(([conf, side]) => {
+    const o = data ? potwOverride(data, season, week, conf, side) : null;
+    if (o) {
+      const key = normalizePlayerName(o.name);
+      const hit = weekGames.flatMap((g) => potwGamePerformers(g)).find((p) => normalizePlayerName(p.name) === key && p.team === o.team);
+      if (hit) return { conf, side, player: { ...hit, playerId: hit.playerId || o.playerId || "" }, manual: true };
+    }
+    return { conf, side, player: ranked[conf][side][0] || null, manual: false };
+  });
 }
 // Every weekly award ever won: [{ season, week, conf, side, award, name, team, playerId, values, line }].
 // Past seasons count every week; the season in play only counts weeks whose scheduled games are all logged.
@@ -3319,10 +3358,10 @@ function weeklyAwardWinners(data) {
   const out = [];
   for (const { season, week, games: list } of groups.values()) {
     if (season === current && week > lastDone) continue;
-    for (const { conf, side, player } of potwPicks(list)) {
+    for (const { conf, side, player, manual } of potwPicks(list, data)) {
       if (!player) continue;
       out.push({ season, week, conf, side, award: `${conf} ${side === "offense" ? "Offensive" : "Defensive"} Player of the Week`,
-        name: player.name, team: player.team, playerId: player.playerId, values: player.values, line: potwStatLine(player.values, side) });
+        name: player.name, team: player.team, playerId: player.playerId, values: player.values, line: potwStatLine(player.values, side), manual });
     }
   }
   return out.sort((a, b) => b.season - a.season || b.week - a.week);

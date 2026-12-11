@@ -1272,3 +1272,10 @@ html[data-theme="espn"] tr.is-reversed td:not(:last-child) { text-decoration-col
 html[data-theme="espn"] .bx-unlinked { border-bottom-color: rgba(18, 18, 19, 0.560); }
 html[data-theme="espn"] .bx-unlinked-list b { color: #121213; }
 html[data-theme="espn"] .score-unlinked { border-bottom-color: #eceef0; }
+html[data-theme="espn"] .tp-controls label, html[data-theme="espn"] .tp-filters label { color: #121213; }
+html[data-theme="espn"] .tp-controls select, html[data-theme="espn"] .tp-filters select { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #ffffff; color: #121213; }
+html[data-theme="espn"] .tp-pick { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #ffffff; color: #121213; }
+html[data-theme="espn"] .tp-table-title { color: #121213; }
+html[data-theme="espn"] .tp-table { color: #121213; }
+html[data-theme="espn"] .tp-table th { border-bottom-color: #dcdddf; }
+html[data-theme="espn"] .tp-table td { border-bottom-color: #eceef0; }
