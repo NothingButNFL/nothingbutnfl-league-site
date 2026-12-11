@@ -43,7 +43,7 @@ async function recordRosterTransaction(player, transaction, { toPracticeSquad = 
     workspaceStatus.textContent = "The dead-cap table has reached its 5,000-entry limit. No changes were made.";
     return;
   }
-  const claimBack = transaction === "release" && !isVestedVeteran(player) ? (penalties.claimRelief || 0) + (futureIsTrackable ? penalties.futureClaimRelief || 0 : 0) : 0;
+  const claimBack = transaction === "release" && !skipsWaivers(player, year) ? (penalties.claimRelief || 0) + (futureIsTrackable ? penalties.futureClaimRelief || 0 : 0) : 0;
   const summary = `${player.name} will be recorded as ${transaction === "trade" ? "traded" : "released"} with ${formatCurrency(currentAmount)} on the ${year} dead-cap table` +
     (futureIsTrackable ? ` and ${formatCurrency(futureAmount)} on the ${nextYear} dead-cap table` :
       futureAmount > 0 ? `; future dead cap is not tracked because the ledger covers only ${deadCapSeasons.join(" and ")}` : "") +
@@ -59,7 +59,7 @@ async function recordRosterTransaction(player, transaction, { toPracticeSquad = 
       : `Practice squad pay: ${formatCurrency(weekly)} a week × ${weeks} week${weeks === 1 ? "" : "s"} left = ${formatCurrency(weekly * weeks)}.`;
     psNote = verb === "Waive"
       ? ` He goes on the Waiver Wire for ${waiverPeriodHours} hours. If no team claims him, he joins your practice squad. ${pay}`
-      : ` As a vested veteran he skips waivers and signs to your practice squad right away. ${pay}`;
+      : ` ${waiverSkipReason(player, year)} he skips waivers and signs to your practice squad right away. ${pay}`;
   }
   const confirmed = await confirmAction(question + summary.replace(" released ", verb === "Waive" ? " waived " : " released ") + psNote,
     { confirmLabel: `${verb} ${player.name}${toPracticeSquad ? " to PS" : ""}`, danger: true });
@@ -108,14 +108,14 @@ async function recordRosterTransaction(player, transaction, { toPracticeSquad = 
       player: player.name,
       details: `${player.name}${seasonEntry(player, year).position ? ` (${seasonEntry(player, year).position})` : ""} released. Dead cap: ${formatCurrency(currentAmount)} in ${year}` +
         (futureIsTrackable ? ` and ${formatCurrency(futureAmount)} in ${nextYear}.` : ".") +
-        (waiverOutcome?.waived ? ` Placed on waivers${toPracticeSquad ? " (to the practice squad if he clears)" : ""}.` : toPracticeSquad ? " Vested veteran: signed to the practice squad." : " Vested veteran: now a free agent."),
+        (waiverOutcome?.waived ? ` Placed on waivers${toPracticeSquad ? " (to the practice squad if he clears)" : ""}.` : waiverOutcome ? `${waiverOutcome.reason === "As a practice squad player" ? " Practice squad release, no waivers" : " Vested veteran"}: ${toPracticeSquad ? "signed to the practice squad" : "now a free agent"}.` : ""),
       auto: true
     });
   }
   renderFrontOffice();
   saveOfficeData(`${player.name} ${transaction === "trade" ? "traded" : waiverOutcome?.waived ? "waived" : "released"}; dead cap recorded for ${year}${futureIsTrackable ? ` and ${nextYear}` : ""}.` +
     (waiverOutcome ? (waiverOutcome.waived ? ` He's on the Waiver Wire for ${waiverPeriodHours} hours${toPracticeSquad ? " and joins the practice squad if nobody claims him" : ""}.`
-      : toPracticeSquad ? " As a vested veteran he skips waivers and is on the practice squad now." : " As a vested veteran he skips waivers and is now a free agent.") : ""));
+      : ` ${waiverOutcome.reason || "As a vested veteran"} he skips waivers and is ${toPracticeSquad ? "on the practice squad now" : "now a free agent"}.`) : ""));
 }
 
 function selectedTeam() {
@@ -1294,7 +1294,7 @@ function updateComputedCells() {
           (counted === paid.cash ? `It's included in this penalty and follows him if he's traded.`
             : counted ? `Only ${formatCurrency(counted)} of it counts on top of his guaranteed salary: the part of his base salary that isn't guaranteed.`
             : `His base salary is fully guaranteed, so it doesn't add anything on top of the guarantee.`) +
-          (isVestedVeteran(player) ? "" : " If he's waived and claimed, his guaranteed salary and cash paid come off your dead cap.");
+          (skipsWaivers(player, activeSeason) ? "" : " If he's waived and claimed, his guaranteed salary and cash paid come off your dead cap.");
       }
       if (savings) updateSavingsAppearance(cell, sheet[field]);
     }

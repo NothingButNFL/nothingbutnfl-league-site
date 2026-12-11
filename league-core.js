@@ -4575,7 +4575,11 @@ function validWaivers(waivers) {
 
 // "Waive" for players who'd go on waivers (fewer than 4 accrued seasons, or unknown), "Release" for vested veterans.
 const isVestedVeteran = (player) => player?.experience !== null && player?.experience !== undefined && player.experience >= vestedVeteranSeasons;
-const releaseVerb = (player) => (isVestedVeteran(player) ? "Release" : "Waive");
+// Released without waivers: a vested veteran, or a player cut from the practice squad (that season).
+const isPracticeSquadOn = (player, year) => isPlayerOnSeason(player, year) && isPracticeSquad(seasonEntry(player, year));
+const skipsWaivers = (player, year = currentLeagueYear()) => isVestedVeteran(player) || isPracticeSquadOn(player, year);
+const waiverSkipReason = (player, year = currentLeagueYear()) => isPracticeSquadOn(player, year) ? "As a practice squad player" : "As a vested veteran";
+const releaseVerb = (player, year = currentLeagueYear()) => (skipsWaivers(player, year) ? "Release" : "Waive");
 const openWaivers = (data) => (data.waivers || []).filter((w) => w.status === "open");
 const waiverExpired = (entry, now = Date.now()) => Date.parse(entry.clearsAt) <= now;
 
@@ -4588,9 +4592,9 @@ function releaseToWaiversOrFreeAgency(data, player, teamId, year, { practiceSqua
   const entry = seasonEntry(player, year);
   const experience = player.experience ?? null;
   const base = { playerName: player.name, position: entry.position || "", experience };
-  if (isVestedVeteran(player)) {
+  if (skipsWaivers(player, year)) {
     if (!practiceSquad) addFreeAgent(data, { ...base, profile: player.profile, birthDate: player.birthDate });
-    return { waived: false, practiceSquad };
+    return { waived: false, practiceSquad, reason: waiverSkipReason(player, year) };
   }
   const now = new Date();
   const waiver = {
