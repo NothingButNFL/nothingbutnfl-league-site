@@ -139,7 +139,7 @@ function tpRender() {
     if (!list.length) { panel.append(tpEl("p", "empty-state", "No players.")); return panel; }
     const table = tpEl("table", "tp-table");
     const thead = table.createTHead().insertRow();
-    for (const h of ["#", "Player", "Team", "Points", "Stats", ""]) thead.append(tpEl("th", "", h));
+    for (const h of ["#", "Player", "Team", "Base", "Win +10%", "Points", "Stats", ""]) thead.append(tpEl("th", "", h));
     const body = table.createTBody();
     list.slice(0, limit).forEach((p, i) => {
       const row = body.insertRow();
@@ -153,6 +153,8 @@ function tpRender() {
         nameCell.append(a);
       } else nameCell.textContent = p.name;
       row.insertCell().textContent = p.team;
+      row.insertCell().textContent = p.base.toFixed(1);
+      row.insertCell().textContent = p.won ? `+${(p.points - p.base).toFixed(1)}` : "—";
       row.insertCell().textContent = p.points.toFixed(1);
       row.insertCell().textContent = potwStatLine(p.values, side);
       const act = row.insertCell();

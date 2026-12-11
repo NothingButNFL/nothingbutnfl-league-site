@@ -649,4 +649,5 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-pick-leader { color: rgb(var(--tm-9fb6d4)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-table th { border-bottom-color: rgb(var(--tm-31527a)); color: rgb(var(--tm-9fb6d4)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-table td { border-bottom-color: rgb(var(--tm-1d3a5f)); }
-html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-table td:nth-child(5) { color: rgb(var(--tm-c9d7ea)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-table td:nth-child(4), html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-table td:nth-child(5) { color: rgb(var(--tm-9fb6d4)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tp-table td:nth-child(7) { color: rgb(var(--tm-c9d7ea)); }

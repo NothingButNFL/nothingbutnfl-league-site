@@ -3278,9 +3278,14 @@ function potwGamePerformers(game) {
   }
   return [...names.values()].map(({ name, playerId }) => {
     const found = boxScoreStats(game, name);
-    return found ? { name, team: found.team, values: found.values, playerId } : null;
+    if (!found) return null;
+    const mine = game.teams.find((t) => t.team === found.team), other = game.teams.find((t) => t.team !== found.team);
+    const won = !!(mine && other && Number(mine.score) > Number(other.score));
+    return { name, team: found.team, values: found.values, playerId, won };
   }).filter(Boolean);
 }
+// Players whose team won the game get this much extra (10%) on their Top Players points. Ties get nothing.
+const potwWinBonus = 0.1;
 // Every eligible player for one week's games, ranked: { AFC: { offense: [...], defense: [...] }, NFC: {...} }.
 // Each entry: { name, team, playerId, values, points }. A player counts on the side where his points are higher.
 function potwRanked(weekGames) {
@@ -3291,7 +3296,9 @@ function potwRanked(weekGames) {
     const off = potwOffScore(p.values), def = potwDefScore(p.values);
     if (off <= 0 && def <= 0) continue; // snaps-only lines (linemen, special teamers) have no points
     const side = off >= def ? "offense" : "defense";
-    out[conf][side].push({ ...p, points: Math.round((side === "offense" ? off : def) * 100) / 100 });
+    const base = Math.round((side === "offense" ? off : def) * 100) / 100;
+    const points = Math.round(base * (p.won ? 1 + potwWinBonus : 1) * 100) / 100;
+    out[conf][side].push({ ...p, base, points });
   }
   for (const conf of ["AFC", "NFC"]) for (const side of ["offense", "defense"]) out[conf][side].sort((a, b) => b.points - a.points);
   return out;

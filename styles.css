@@ -4687,8 +4687,9 @@ main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-
 .tp-table { width: 100%; border-collapse: collapse; color: #fff; font-size: 12px; }
 .tp-table th { padding: 7px 8px; border-bottom: 1px solid #31527a; color: #9fb6d4; font: 600 10px var(--mono); letter-spacing: .06em; text-align: left; text-transform: uppercase; }
 .tp-table td { padding: 7px 8px; border-bottom: 1px solid #1d3a5f; vertical-align: middle; }
-.tp-table td:nth-child(4) { font-weight: 700; font-variant-numeric: tabular-nums; }
-.tp-table td:nth-child(5) { color: #c9d7ea; }
+.tp-table td:nth-child(4), .tp-table td:nth-child(5) { color: #9fb6d4; font-variant-numeric: tabular-nums; }
+.tp-table td:nth-child(6) { font-weight: 700; font-variant-numeric: tabular-nums; }
+.tp-table td:nth-child(7) { color: #c9d7ea; }
 .tp-table tr.is-pick td { background: rgba(217, 244, 95, .1); }
 .tp-table a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .tp-table .workspace-button { padding: 4px 8px; font-size: 11px; white-space: nowrap; }
