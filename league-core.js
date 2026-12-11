@@ -2684,7 +2684,23 @@ function boxLinePlayer(data, line, teamId = line?.team) {
 // Turns a text box into a player picker: typing shows every player in the league; picking one fills in his name and
 // remembers him (input.dataset.playerId). Typing a different name afterwards drops the link. onChange(entry|null).
 // sameAs(): other boxes for the same name (same team), which a pick also links, so one pick covers every category.
-function attachPlayerPicker(input, data, { onChange, sameAs } = {}) {
+// How many players on a team a box score name fits ("J.Campbell" → Jack and Jihaad Campbell = 2).
+function teamNameFits(data, raw, teamId) {
+  const parts = normalizePlayerName(String(raw || "").replace(/\./g, ". ")).split(" ").filter(Boolean);
+  if (!parts.length || !teamId) return 0;
+  const last = parts[parts.length - 1], first = parts.length > 1 ? parts[0] : "";
+  const names = new Set();
+  const consider = (name) => {
+    const words = normalizePlayerName(name).split(" ");
+    if (words[words.length - 1] !== last) return;
+    if (first && !(first.length === 1 ? words[0].startsWith(first) : words[0] === first)) return;
+    names.add(normalizePlayerName(name));
+  };
+  for (const player of data.teams[teamId]?.roster || []) consider(player.name);
+  for (const player of data.contractPlayers || []) if (player.team === teamId) consider(player.name);
+  return names.size;
+}
+function attachPlayerPicker(input, data, { onChange, sameAs, teamId } = {}) {
   let list = document.querySelector("#nbnfl-player-list");
   if (!list || list._data !== data) {
     list?.remove();
@@ -2707,7 +2723,8 @@ function attachPlayerPicker(input, data, { onChange, sameAs } = {}) {
       input.dataset.playerId = entry.id;
       input.title = `Linked to ${entry.label}`;
       onChange?.(entry);
-      if (before && sameAs) for (const other of sameAs()) {
+      // A short name two players on the team share (J.Campbell: Jack and Jihaad) is linked one line at a time.
+      if (before && sameAs && teamNameFits(data, input._before, teamId) < 2) for (const other of sameAs()) {
         if (other === input || normalizePlayerName(other.value) !== before || other.dataset.playerId) continue;
         other.value = entry.name;
         other.dataset.playerId = entry.id;

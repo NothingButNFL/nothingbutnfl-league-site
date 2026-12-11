@@ -322,7 +322,7 @@ function renderGameReview() {
         linkCell.classList.toggle("is-unlinked", !found);
         linkCell.title = found ? `Counts for ${found.player.name}${where ? ` (${where})` : ""}` : "No player by this name: pick one from the list to link these stats to his profile.";
       };
-      attachPlayerPicker(nameInput, officeData, { onChange: showLink,
+      attachPlayerPicker(nameInput, officeData, { onChange: showLink, teamId: line.team,
         sameAs: () => [...gameReview.querySelectorAll("input.is-name")].filter((other) => other.closest("tr")?.cells[2]?.textContent === line.team) });
       nameInput.addEventListener("change", showLink);
       showLink();

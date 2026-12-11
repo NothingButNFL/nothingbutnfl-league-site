@@ -304,7 +304,7 @@
       name.classList.toggle("is-unlinked", !found);
       name.title = !found ? "Not linked to a player: pick him from the list" : found === true ? "" : `Linked to ${found.player.name}`;
     };
-    attachPlayerPicker(name, data, { onChange: markLink,
+    attachPlayerPicker(name, data, { onChange: markLink, teamId,
       sameAs: () => [...editor.querySelectorAll(".bx-edit-name")].filter((other) => other.closest("tr")?.dataset.team === teamId) });
     name.addEventListener("change", markLink);
     markLink();
