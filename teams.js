@@ -639,6 +639,19 @@ if (mobileMenuToggle && siteNavigation) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
 })();
 
+// The saved league, parsed once per saved version for read-only checks on every page (menu badges, draft ticker), so a
+// page doesn't parse the whole league several times while it loads. Keyed by the saved text, so it is never stale.
+let siteRawOfficeCache = { text: null, data: null };
+function siteStoredOfficeRaw() {
+  const text = localStorage.getItem(officeStorageKey);
+  if (text !== siteRawOfficeCache.text) {
+    let data = null;
+    try { data = JSON.parse(text || "null"); } catch { data = null; }
+    siteRawOfficeCache = { text, data };
+  }
+  return siteRawOfficeCache.data;
+}
+
 function refreshNavNotifications() {
   let trades = 0;
   let stream = 0;
@@ -648,7 +661,7 @@ function refreshNavNotifications() {
   let upgrades = 0;
   let injuries = 0;
   try {
-    const data = JSON.parse(localStorage.getItem(officeStorageKey) || "null");
+    const data = siteStoredOfficeRaw();
     if (Array.isArray(data?.pendingTrades)) trades = data.pendingTrades.filter((trade) => trade?.status === "awaiting-admin").length;
     if (Array.isArray(data?.streamUpdates)) stream = data.streamUpdates.filter((update) => update && !update.done).length;
     if (Array.isArray(data?.faOffers)) fa = data.faOffers.filter((offer) => offer?.status === "pending").length;

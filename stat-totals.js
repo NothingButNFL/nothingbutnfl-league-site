@@ -3,7 +3,12 @@
 // ---------- season totals from the game log ----------
 const sum = (values) => values.reduce((total, value) => total + (value ?? 0), 0);
 const anyValue = (values) => values.some((value) => value !== null && value !== undefined);
-const int = (n) => (n === null ? "" : Math.round(n).toLocaleString("en-US"));
+// Plain comma grouping: toLocaleString is very slow when called thousands of times.
+const int = (n) => {
+  if (n === null || n === undefined || !Number.isFinite(n)) return n === null || n === undefined ? "" : String(n);
+  const r = Math.round(n);
+  return Math.abs(r) < 1000 ? String(r) : String(r).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+};
 const one = (n) => (n === null || !Number.isFinite(n) ? "" : n.toFixed(1));
 const pctText = (made, tries) => (tries ? `${((made / tries) * 100).toFixed(1)}%` : "");
 const toSeconds = (text) => {
@@ -22,7 +27,31 @@ function passerRating(cmp, att, yds, td, ints) {
   return ((a + b + c + d) / 6) * 100;
 }
 
+// Season totals are rebuilt only when the games change: the result is kept per league object and its game list, so
+// switching tabs, sorting and searching reuse it. A signature of the game list catches games added, edited or removed.
+const gameTablesCache = new WeakMap();
+function gameTablesSignature(data) {
+  const games = data.games || [];
+  let sig = `${games.length}|${data.currentSeason ?? ""}|${data.stats?.season ?? ""}`;
+  for (const g of games) {
+    sig += `|${g.id ?? ""}:${g.week ?? ""}:${g.preseason ? 1 : 0}:${g.season ?? ""}:${(g.teams || []).map((t) => `${t.team}${t.score}`).join("")}`;
+    for (const k in g.players || {}) sig += `${k[0]}${g.players[k]?.length || 0}`;
+    if (g.editedAt || g.updatedAt) sig += String(g.editedAt || g.updatedAt);
+  }
+  return sig;
+}
 function gameTables(data = officeData) {
+  if (!data || typeof data !== "object") return gameTablesUncached(data);
+  const sig = gameTablesSignature(data);
+  const hit = gameTablesCache.get(data);
+  if (hit && hit.games === data.games && hit.sig === sig) return hit.tables;
+  const tables = gameTablesUncached(data);
+  gameTablesCache.set(data, { games: data.games, sig, tables });
+  return tables;
+}
+function invalidateGameTables(data = officeData) { if (data && typeof data === "object") gameTablesCache.delete(data); }
+
+function gameTablesUncached(data = officeData) {
   const games = countedGames(data);
   if (!games.length) return {};
   const tables = {};

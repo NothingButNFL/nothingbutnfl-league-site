@@ -849,6 +849,7 @@ function writeStoredOffice(data) {
   }
   try { captureTransactionUndo(data); } catch { /* reversal info is optional; never block a save */ }
   localStorage.setItem(officeStorageKey, JSON.stringify(data));
+  globalThis.invalidateGameTables?.(data); // season totals (stat-totals.js) are rebuilt after any save
   globalThis.refreshNavNotifications?.();
   globalThis.renderDraftTicker?.(); // a save on this page (e.g. approving a trade with a pick in the draft) updates the ticker
 }
@@ -1238,7 +1239,18 @@ function buildTradeCard(data, trade, { showImpact = false, year = currentLeagueY
 }
 
 // ---- NFL experience lookup (data in nfl-experience.js) ----
+const normalizedNameCache = new Map();
 function normalizePlayerName(name) {
+  const key = String(name);
+  let hit = normalizedNameCache.get(key);
+  if (hit === undefined) {
+    hit = normalizePlayerNameUncached(key);
+    if (normalizedNameCache.size > 20000) normalizedNameCache.clear();
+    normalizedNameCache.set(key, hit);
+  }
+  return hit;
+}
+function normalizePlayerNameUncached(name) {
   return String(name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/[.'’`]/g, "").replace(/[^a-z0-9]+/g, " ")
     .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, " ").replace(/\s+/g, " ").trim();
@@ -2644,13 +2656,31 @@ function combineResultsFor(data, name, year = null) {
 }
 
 // Find a player by name (and team when given), for linking stat rows to profiles.
+// The name index is built once per league object and rebuilt when a roster or the directory changes size or a name
+// changes (checked through a cheap signature), instead of scanning every player for every stat row.
+const playerNameIndexCache = new WeakMap();
+function playerNameIndex(data) {
+  const lists = [...nflTeams.map(({ id }) => data.teams[id].roster), data.contractPlayers || []];
+  let sig = "";
+  for (const list of lists) { sig += `${list.length},`; for (const p of list) sig += `${p.name}|${p.team ?? ""};`; }
+  const hit = playerNameIndexCache.get(data);
+  if (hit && hit.sig === sig) return hit.index;
+  const index = new Map();
+  const add = (entry) => {
+    const key = normalizePlayerName(entry.player.name);
+    const list = index.get(key);
+    if (list) list.push(entry); else index.set(key, [entry]);
+  };
+  for (const { id } of nflTeams) for (const player of data.teams[id].roster) add({ player, source: "sheet", teamId: id });
+  for (const player of data.contractPlayers || []) add({ player, source: "directory", teamId: player.team });
+  playerNameIndexCache.set(data, { sig, index });
+  return index;
+}
+
 function findPlayerByName(data, name, teamId) {
   const key = normalizePlayerName(name);
   if (!key) return null;
-  const all = [
-    ...nflTeams.flatMap(({ id }) => data.teams[id].roster.map((player) => ({ player, source: "sheet", teamId: id }))),
-    ...(data.contractPlayers || []).map((player) => ({ player, source: "directory", teamId: player.team }))
-  ].filter(({ player }) => normalizePlayerName(player.name) === key);
+  const all = playerNameIndex(data).get(key) || [];
   if (all.length <= 1) return all[0] || null;
   return all.filter((entry) => entry.teamId === teamId).length === 1 ? all.find((entry) => entry.teamId === teamId) : null;
 }

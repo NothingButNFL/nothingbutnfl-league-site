@@ -13,7 +13,13 @@
 
   // A pick's year in school, from his Draft Pool entry: "(RS) JR".
   const yearOf = (pick) => (typeof draftPickClassYear === "function" ? draftPickClassYear(data, pick) : "");
-  const read = () => { try { return readStoredOffice() || null; } catch { return null; } };
+  // Most of the year no draft is live: check that on the shared quick read before loading the whole league.
+  const read = () => {
+    try {
+      if (typeof siteStoredOfficeRaw === "function" && siteStoredOfficeRaw()?.draftLive !== currentLeagueYear()) return null;
+      return readStoredOffice() || null;
+    } catch { return null; }
+  };
   const year = () => currentLeagueYear();
   const logoUrl = (id) => `https://a.espncdn.com/i/teamlogos/nfl/500/${nflTeams.find((t) => t.id === id)?.logo || id.toLowerCase()}.png`;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
