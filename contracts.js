@@ -787,6 +787,50 @@ function applyContractChanges(player, source, changes) {
   if (Object.keys(contractChanges).length) player.contract = { ...playerContract(player), ...contractChanges };
 }
 
+// Names from a contract-details paste that matched nobody, with the closest players on the site to check spelling.
+function nameDistance(a, b) {
+  const m = a.length, n = b.length;
+  if (Math.abs(m - n) > 6) return 99;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i += 1) {
+    const cur = [i];
+    for (let j = 1; j <= n; j += 1) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+let notFoundList = [];
+function renderNotFound(list, byName) {
+  notFoundList = list;
+  const box = document.querySelector("#contracts-notfound");
+  box.hidden = !list.length;
+  if (!list.length) return;
+  document.querySelector("#contracts-notfound-title").textContent = `${list.length} ${list.length === 1 ? "name" : "names"} not found`;
+  const everyone = [...byName.values()].flat();
+  document.querySelector("#contracts-notfound-rows").replaceChildren(...list.map((row) => {
+    const key = normalizePlayerName(row.name);
+    const last = key.split(" ").pop();
+    const close = everyone.map((entry) => {
+      const other = normalizePlayerName(entry.player.name);
+      let score = nameDistance(key, other);
+      if (other.split(" ").pop() === last) score -= 2; // same last name
+      if (row.team && entry.team === row.team) score -= 1; // same team
+      return { entry, score };
+    }).filter(({ score }) => score <= 3).sort((a, b) => a.score - b.score).slice(0, 3);
+    row.suggestions = close.map(({ entry }) => `${entry.player.name} (${entry.team || "—"})`);
+    const tr = document.createElement("tr");
+    tr.insertCell().textContent = row.name;
+    tr.insertCell().textContent = row.team || "—";
+    tr.insertCell().textContent = row.suggestions.join(" · ") || "No close match";
+    return tr;
+  }));
+}
+document.querySelector("#contracts-notfound-copy").addEventListener("click", async () => {
+  const text = ["Name\tTeam\tClosest on the site", ...notFoundList.map((r) => `${r.name}\t${r.team || ""}\t${(r.suggestions || []).join("; ")}`)].join("\n");
+  try { await navigator.clipboard.writeText(text); contractsStatus.textContent = "Not-found list copied: paste it into your spreadsheet."; }
+  catch { contractsStatus.textContent = "Couldn't copy from this browser. Select the table and copy it instead."; }
+});
+
 const listNames = (names) => `${names.slice(0, 10).join(", ")}${names.length > 10 ? `, and ${names.length - 10} more` : ""}`;
 
 document.querySelector("#contracts-paste-import").addEventListener("click", () => {
@@ -819,6 +863,8 @@ document.querySelector("#contracts-paste-import").addEventListener("click", () =
   for (const { id } of nflTeams) officeData.teams[id].roster.forEach((player) => remember({ source: "sheet", team: id, player }));
   officeData.contractPlayers.forEach((player) => remember({ source: "directory", team: player.team, player }));
 
+  const contractOnly = document.querySelector("#contracts-paste-only").checked;
+  const notFound = [];
   let updated = 0;
   const added = [];
   const unknownTeams = [];
@@ -859,8 +905,7 @@ document.querySelector("#contracts-paste-import").addEventListener("click", () =
         const movable = sameName.filter((entry) => entry.source === "directory");
         if (movable.length === 1 && !sameName.some((entry) => entry.source === "sheet")) {
           match = movable[0];
-          match.player.team = teamId;
-          match.team = teamId;
+          if (!contractOnly) { match.player.team = teamId; match.team = teamId; }
         }
       }
     } else if (sameName.length > 1) {
@@ -870,10 +915,13 @@ document.querySelector("#contracts-paste-import").addEventListener("click", () =
       match = sameName[0];
     }
     if (match) {
-      applyContractChanges(match.player, match.source, parsed.changes);
+      // Contract details only: just the original contract fields; age, experience, FA type and position stay.
+      const changes = contractOnly ? Object.fromEntries(Object.entries(parsed.changes).filter(([field]) => field === "length" || contractMoneyFields.includes(field))) : parsed.changes;
+      applyContractChanges(match.player, match.source, changes);
       updated += 1;
       continue;
     }
+    if (contractOnly) { notFound.push({ name, team: teamId || teamText || "" }); continue; }
     if (officeData.contractPlayers.length >= 10000) {
       badRows.push(`${name}: Player Contracts is full`);
       continue;
@@ -885,15 +933,21 @@ document.querySelector("#contracts-paste-import").addEventListener("click", () =
     added.push(name);
   }
 
-  const merged = mergeDirectoryIntoRosters(officeData);
-  const parts = [`Updated ${updated} and added ${added.length} ${updated + added.length === 1 ? "player" : "players"}.`];
+  const merged = contractOnly ? 0 : mergeDirectoryIntoRosters(officeData);
+  renderNotFound(notFound, byName);
+  const parts = [contractOnly
+    ? `Updated the contract details of ${updated} ${updated === 1 ? "player" : "players"}.${notFound.length ? ` ${notFound.length} ${notFound.length === 1 ? "name wasn't" : "names weren't"} found; they're listed under the box with the closest names on the site.` : ""}`
+    : `Updated ${updated} and added ${added.length} ${updated + added.length === 1 ? "player" : "players"}.`];
   if (merged) parts.push(`${merged} matched players already on their team's salary sheet and were combined with them.`);
   if (unknownTeams.length) parts.push(`Team not recognized, so skipped: ${listNames(unknownTeams)}.`);
   if (ambiguous.length) parts.push(`More than one player has this name, add a Team column: ${listNames(ambiguous)}.`);
   if (badRows.length) parts.push(`Skipped rows with problems: ${listNames(badRows)}.`);
   if (updated || added.length) {
-    document.querySelector("#contracts-paste-input").value = "";
-    document.querySelector("#contracts-import-panel").open = false;
+    // Keep the box (and the panel open) when names weren't found, so they can be fixed and pasted again.
+    if (!notFound.length) {
+      document.querySelector("#contracts-paste-input").value = "";
+      document.querySelector("#contracts-import-panel").open = false;
+    }
     save(parts.join(" "));
   } else {
     contractsStatus.textContent = parts.join(" ");

@@ -639,3 +639,4 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .pl
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .player-award-team { color: rgb(var(--tm-9fb3cc)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .msf-apply-note { color: rgb(var(--tm-9fb3cc)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .admin-banner-card { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-0d2d52)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .contracts-notfound p { color: rgb(var(--tm-b9c9de)); }

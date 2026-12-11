@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=6685e90b">
-    <link rel="stylesheet" href="theme-light.css?v=707d4f56">
+    <link rel="stylesheet" href="styles.css?v=bd542726">
+    <link rel="stylesheet" href="theme-light.css?v=840298d9">
     <link rel="stylesheet" href="theme-gray.css?v=6ce33cb5">
-    <link rel="stylesheet" href="theme-espn.css?v=8a54b4e8">
-    <link rel="stylesheet" href="theme-team.css?v=45ef72ea">
+    <link rel="stylesheet" href="theme-espn.css?v=83ac6ef4">
+    <link rel="stylesheet" href="theme-team.css?v=ad31b13d">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -46,7 +46,7 @@
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
     <script src="nfl-experience.js?v=fa36c2d5" defer></script>
-    <script src="contracts.js?v=91078e01" defer></script>
+    <script src="contracts.js?v=c562cb4e" defer></script>
   </head>
   <body class="admin-page contracts-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -203,11 +203,20 @@
             <p class="contracts-count" id="contracts-count"></p>
 
             <details class="salary-import-panel" id="contracts-import-panel">
-              <summary>Paste contract rows <span>Adds new players and updates existing ones</span></summary>
+              <summary>Paste contract rows <span>Updates contract details from your sheets</span></summary>
               <label for="contracts-paste-input">Copy and paste rows from your spreadsheet, including the header row</label>
               <textarea id="contracts-paste-input" rows="5" spellcheck="false" placeholder="Player Name&#9;Team&#9;Age&#9;Experience&#9;FA Type&#9;Length&#9;Total Value&#9;Total Signing Bonus&#9;Total Guaranteed"></textarea>
               <p>Include your header row. Recognized columns: Player Name (required), Team, Position, Age, Experience, FA Type, Length, Total Value, Total Signing Bonus, Total Guaranteed. Cap-hit and AAV columns are ignored. Players already listed are updated (matched by name, and team when a Team column is included); anyone new is added. Use <strong>FA</strong> as the team for free agents. Rows with a problem are skipped and listed; the rest still import.</p>
+              <label class="contracts-overwrite"><input type="checkbox" id="contracts-paste-only" checked> Contract details only: update Length, Total Value, Total Signing Bonus and Total Guaranteed for players already on the site (AAV follows). Nobody is added, and nothing else about a player changes.</label>
               <button class="button button-lime" id="contracts-paste-import" type="button">Import contract rows</button>
+              <div class="contracts-notfound" id="contracts-notfound" hidden>
+                <div class="contracts-notfound-head"><strong id="contracts-notfound-title">Not found</strong><button class="workspace-button" type="button" id="contracts-notfound-copy">Copy list</button></div>
+                <p>These names from your paste didn't match a player on the site, so nothing was changed for them. Check the spelling against the closest names, fix it on the sheet or in the player's bio, and paste those rows again.</p>
+                <table class="management-table contracts-notfound-table">
+                  <thead><tr><th>Name in your paste</th><th>Team</th><th>Closest players on the site</th></tr></thead>
+                  <tbody id="contracts-notfound-rows"></tbody>
+                </table>
+              </div>
             </details>
 
             <div class="management-table-wrap contracts-table-wrap">

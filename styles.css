@@ -4601,3 +4601,11 @@ a.player-award-team:hover { text-decoration: underline; }
 .admin-banner-preview span { color: rgba(255,255,255,.25); font: 900 22px var(--display); }
 .admin-banner-actions { display: flex; gap: 6px; }
 .admin-banner-actions .workspace-button { min-height: 28px; padding: 4px 10px; font-size: 11px; }
+
+/* Player Contracts › paste: names not found */
+.contracts-notfound { margin-top: 14px; padding: 12px 14px; border: 1px solid rgba(255,211,122,.5); background: rgba(255,211,122,.06); }
+.contracts-notfound[hidden] { display: none; }
+.contracts-notfound-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.contracts-notfound-head strong { color: #ffd37a; }
+.contracts-notfound p { margin: 6px 0 10px; color: #b9c9de; font-size: 13px; }
+.contracts-notfound-table td, .contracts-notfound-table th { text-align: left !important; }
