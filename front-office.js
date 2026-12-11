@@ -2490,7 +2490,14 @@ salaryRows.addEventListener("click", (event) => {
   saveOfficeData(`${removedPlayer?.name || "Player"} removed from the ${activeSeason} salary sheet.`);
 });
 
+// Backup / restore / reset are commissioner tools (commissioners and co-commissioners only).
+const foDataActions = document.querySelector(".data-actions");
+const foShowDataActions = () => { if (foDataActions) foDataActions.hidden = !siteIsCommissioner(); };
+foShowDataActions();
+window.addEventListener("load", foShowDataActions);
+
 document.querySelector("#export-data").addEventListener("click", () => {
+  if (!siteIsCommissioner()) return;
   const backup = {
     ...officeData,
     selectedTeam: activeTeamId,
@@ -2507,7 +2514,7 @@ document.querySelector("#export-data").addEventListener("click", () => {
 
 document.querySelector("#import-data").addEventListener("change", async (event) => {
   const file = event.target.files[0];
-  if (!file) return;
+  if (!file || !siteIsCommissioner()) { event.target.value = ""; return; }
   try {
     officeData = loadStoredOfficeData(JSON.parse(await file.text()));
     officeData.selectedTeam = activeTeamId;
@@ -2525,6 +2532,7 @@ document.querySelector("#import-data").addEventListener("change", async (event) 
 });
 
 document.querySelector("#reset-data").addEventListener("click", async () => {
+  if (!siteIsCommissioner()) return;
   if (!await confirmAction("Reset all locally saved contracts, league-wide cap settings, and draft picks for all NFL teams? Export a backup first if you want to keep them.", { confirmLabel: "Reset all data", danger: true })) return;
   try {
     localStorage.removeItem(officeStorageKey);
