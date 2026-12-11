@@ -486,24 +486,7 @@ function mdPosition(name, teamId, values, side) {
   return mdNum(values.rushYds) > mdNum(values.recYds) ? "HB" : "WR";
 }
 // Full comma-separated line, e.g. "25 CAR, 206 RUSH YDS, 8.2 RUSH AVG, 2 RUSH TD, 4 REC, 14 REC YDS".
-function mdFullLine(v, side) {
-  const out = [];
-  const add = (n, label, always = false) => { if (always || mdNum(n)) out.push(`${mdFmt(mdNum(n))} ${label}`); };
-  const avg = (yds, n) => (Math.round((mdNum(yds) / n) * 10) / 10).toFixed(1);
-  if (side === "defense") {
-    add(v.tackles, "TKL", true); add(v.tfl, "TFL"); add(v.sacks, mdNum(v.sacks) === 1 ? "SACK" : "SACKS"); add(v.defInt, "INT");
-    add(v.ff, "FF"); add(v.fr, "FR"); add(v.pd, "PD"); add(v.defTd, "TD");
-    return out.join(", ");
-  }
-  if (mdNum(v.att)) { out.push(`${mdNum(v.cmp)}-${mdNum(v.att)}`); add(v.passYds, "PASS YDS", true); add(v.passTd, "PASS TD"); add(v.int, "INT"); }
-  if (mdNum(v.rushAtt) || mdNum(v.rushYds)) {
-    add(v.rushAtt, "CAR"); add(v.rushYds, "RUSH YDS", true);
-    if (!mdNum(v.att) && mdNum(v.rushAtt) >= 5) out.push(`${avg(v.rushYds, mdNum(v.rushAtt))} RUSH AVG`);
-    add(v.rushTd, "RUSH TD");
-  }
-  if (mdNum(v.rec)) { add(v.rec, "REC"); add(v.recYds, "REC YDS", true); if (mdNum(v.rec) >= 2) out.push(`${avg(v.recYds, mdNum(v.rec))} REC AVG`); add(v.recTd, "REC TD"); }
-  return out.join(", ");
-}
+const mdFullLine = (v, side) => potwStatLine(v, side); // league-core.js
 
 function mdTopPlayers(weekGames) { return potwPicks(weekGames); } // league-core.js
 

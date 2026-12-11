@@ -3229,7 +3229,7 @@ function boxScoreStats(game, playerName) {
   if (d) {
     team ||= d.team;
     values.tackles = n(d.tackles);
-    for (const [from, to] of [["tfl", "tfl"], ["sacks", "sacks"], ["int", "defInt"], ["ff", "ff"], ["fr", "fr"], ["pd", "pd"], ["td", "defTd"]]) if (n(d[from])) values[to] = n(d[from]);
+    for (const [from, to] of [["tfl", "tfl"], ["sacks", "sacks"], ["int", "defInt"], ["intYds", "intYds"], ["ff", "ff"], ["fr", "fr"], ["frYds", "frYds"], ["pd", "pd"], ["sfty", "sfty"], ["blk", "blk"], ["td", "defTd"]]) if (n(d[from])) values[to] = n(d[from]);
   }
   const k = line("kicking");
   if (k) { team ||= k.team; Object.assign(values, { fgm: n(k.fgm), fga: n(k.fga), xpm: n(k.xpm), xpa: n(k.xpa) }); if (k.long) values.fgLong = n(k.long); }
@@ -3241,7 +3241,8 @@ function boxScoreStats(game, playerName) {
 const potwNum = (v) => Number(v) || 0;
 const potwOffScore = (v) => potwNum(v.passYds) * 0.04 + potwNum(v.passTd) * 6 - potwNum(v.int) * 2 + potwNum(v.rushYds) * 0.1 + potwNum(v.rushTd) * 6 +
   potwNum(v.recYds) * 0.1 + potwNum(v.recTd) * 6 + potwNum(v.rec) * 0.5;
-const potwDefScore = (v) => potwNum(v.tackles) * 0.8 + potwNum(v.tfl) + potwNum(v.sacks) * 4 + potwNum(v.defInt) * 5 + potwNum(v.ff) * 3 + potwNum(v.fr) * 3 + potwNum(v.pd) + potwNum(v.defTd) * 6;
+const potwDefScore = (v) => potwNum(v.tackles) * 0.8 + potwNum(v.tfl) + potwNum(v.sacks) * 4 + potwNum(v.defInt) * 5 + potwNum(v.intYds) * 0.1 +
+  potwNum(v.ff) * 3 + potwNum(v.fr) * 3 + potwNum(v.frYds) * 0.1 + potwNum(v.pd) + potwNum(v.sfty) * 2 + potwNum(v.blk) * 2 + potwNum(v.defTd) * 6;
 const potwConference = (teamId) => nflDivisions.find((d) => d.teams.includes(teamId))?.conference || "";
 const potwWeekName = (week) => ({ 19: "Wild Card", 20: "Divisional", 21: "Conf. Championship", 22: "Super Bowl" })[week] || `Week ${week}`;
 // "25 CAR, 206 RUSH YDS, 8.2 RUSH AVG, 2 RUSH TD, 4 REC, 14 REC YDS"
@@ -3252,7 +3253,9 @@ function potwStatLine(v, side) {
   const avg = (yds, n) => (Math.round((potwNum(yds) / n) * 10) / 10).toFixed(1);
   if (side === "defense") {
     add(v.tackles, "TKL", true); add(v.tfl, "TFL"); add(v.sacks, potwNum(v.sacks) === 1 ? "SACK" : "SACKS"); add(v.defInt, "INT");
-    add(v.ff, "FF"); add(v.fr, "FR"); add(v.pd, "PD"); add(v.defTd, "TD");
+    if (potwNum(v.defInt) && potwNum(v.intYds)) add(v.intYds, "INT YDS");
+    add(v.ff, "FF"); add(v.fr, "FR"); if (potwNum(v.fr) && potwNum(v.frYds)) add(v.frYds, "FR YDS");
+    add(v.pd, "PD"); add(v.sfty, "SFTY"); add(v.blk, "BLK"); add(v.defTd, "TD");
     return out.join(", ");
   }
   if (potwNum(v.att)) { out.push(`${potwNum(v.cmp)}-${potwNum(v.att)}`); add(v.passYds, "PASS YDS", true); add(v.passTd, "PASS TD"); add(v.int, "INT"); }
