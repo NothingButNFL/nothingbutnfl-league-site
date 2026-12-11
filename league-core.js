@@ -3491,15 +3491,56 @@ const statBaselineNumber = (text) => {
   return cleaned !== "" && /^-?\d*\.?\d+$/.test(cleaned) ? Number(cleaned) : null;
 };
 // { throughWeek, lines: [{ player, team, gp, ...box score fields }] } for a category with starting totals, else null.
+// Madden has no General page: downs played (DP) sit on the Passing, Rushing, Receiving and Defense pages. So when General
+// has no starting totals of its own, its snaps come from a DP/Snaps column on those tables, once per player (a QB on both
+// Passing and Rushing shows the same downs played twice).
+const statSnapSources = ["passing", "rushing", "receiving", "defense", "blocking", "kicking", "punting"];
 function statBaselineLines(data, key) {
+  if (key === "general" && !Number.isInteger(data?.stats?.tables?.general?.throughWeek)) return statBaselineSnapsFromPages(data);
+  return statBaselineLinesFromTable(data, key);
+}
+function statBaselineSnapsFromPages(data) {
+  const byPlayer = new Map();
+  let throughWeek = 0;
+  for (const source of statSnapSources) {
+    const table = data?.stats?.tables?.[source];
+    if (!table || !Number.isInteger(table.throughWeek)) continue;
+    const snapsIdx = table.headers.map(statBaselineHeaderKey).findIndex((h) => statBaselineFields.general.snaps.test(h));
+    if (snapsIdx === -1) continue;
+    const headers = table.headers.map(statBaselineHeaderKey);
+    const nameIdx = statBaselineNameIndex(table, source);
+    const teamIdx = headers.findIndex((h) => /^(TEAM|TM|CLUB)$/.test(h));
+    const gpIdx = headers.findIndex((h) => statBaselineFields.general.gp.test(h));
+    throughWeek = Math.max(throughWeek, table.throughWeek);
+    for (const row of table.rows) {
+      const player = String(row[nameIdx] ?? "").trim();
+      const snaps = statBaselineNumber(row[snapsIdx]);
+      if (!player || snaps == null) continue;
+      const teamText = teamIdx === -1 ? "" : String(row[teamIdx] ?? "").trim();
+      const team = lookupTeamId(teamText) || teamText;
+      const gp = (gpIdx === -1 ? null : statBaselineNumber(row[gpIdx])) || 0;
+      const k = `${normalizePlayerName(player)}|${team}`;
+      const had = byPlayer.get(k);
+      if (!had) byPlayer.set(k, { player, team, gp, snaps });
+      else { had.snaps = Math.max(had.snaps, snaps); had.gp = Math.max(had.gp, gp); }
+    }
+  }
+  return byPlayer.size ? { throughWeek, lines: [...byPlayer.values()], fromPages: true } : null;
+}
+function statBaselineNameIndex(table, key) {
+  const headers = table.headers.map(statBaselineHeaderKey);
+  const col = (re) => headers.findIndex((h) => re.test(h));
+  const idx = key === "team" ? col(/^(TEAM|TM|CLUB)$/) : col(/^(PLAYER|NAME|PLAYERNAME|FULLNAME)$/);
+  return idx === -1 ? 0 : idx;
+}
+function statBaselineLinesFromTable(data, key) {
   const table = data?.stats?.tables?.[key];
   const fields = statBaselineFields[key];
   if (!table || !fields || !Number.isInteger(table.throughWeek) || !Array.isArray(table.rows)) return null;
   const headers = table.headers.map(statBaselineHeaderKey);
   const col = (re) => headers.findIndex((h) => re.test(h));
   const teamIdx = col(/^(TEAM|TM|CLUB)$/);
-  let nameIdx = key === "team" ? teamIdx : col(/^(PLAYER|NAME|PLAYERNAME|FULLNAME)$/);
-  if (nameIdx === -1) nameIdx = 0;
+  const nameIdx = statBaselineNameIndex(table, key);
   const idx = Object.fromEntries(Object.entries(fields).map(([field, re]) => [field, col(re)]));
   const lines = [];
   for (const row of table.rows) {
