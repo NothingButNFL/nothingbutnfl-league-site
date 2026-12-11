@@ -4612,6 +4612,8 @@ function releaseToWaiversOrFreeAgency(data, player, teamId, year, { practiceSqua
     claims: [], status: "open"
   };
   if (practiceSquad) { waiver.psTeam = teamId; waiver.playerId = player.id; }
+  // A claiming team takes on his contract, so its totals (Player Contracts' contract columns) go with him.
+  if (player.contract && Object.values(player.contract).some((v) => v !== null && v !== undefined)) waiver.contract = playerContract(player);
   if (player.profile && validPlayerProfile(player.profile)) waiver.profile = player.profile;
   if (typeof player.birthDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(player.birthDate)) waiver.birthDate = player.birthDate;
   if (!Array.isArray(data.waivers)) data.waivers = [];
@@ -4729,6 +4731,7 @@ function processWaiver(data, waiver) {
   if (waiver.experience !== null && waiver.experience !== undefined) player.experience = waiver.experience;
   if (waiver.profile) player.profile = waiver.profile;
   if (waiver.birthDate) player.birthDate = waiver.birthDate;
+  if (waiver.contract) player.contract = { ...waiver.contract };
   data.teams[to].roster.push(player);
   // Claimed: the team that waived him has no dead cap for his guaranteed salary or the base salary already paid (the
   // claiming team takes on his contract). Only his prorated bonus stays with the waiving team.
@@ -4821,6 +4824,8 @@ function signToPracticeSquad(data, teamId, existing, info, year) {
   const weekly = psWeeklySalaryFor(data, year, player.experience ?? info.experience ?? null) || 0;
   const weeks = psWeeksRemaining(data);
   player.seasons[year] = { ...emptySeasonData(info.position || "", practiceSquadRosterType), baseSalary: weekly * weeks, psWeekly: weekly, psWeeks: weeks };
+  // A practice squad deal is its own contract: one season at the weekly pay for the weeks left.
+  player.contract = { length: 1, totalValue: weekly * weeks, signingBonus: null, guaranteed: null };
   if (!player.activeSeasons.includes(year)) player.activeSeasons = [...player.activeSeasons, year].sort((a, b) => a - b);
   if (!team.roster.includes(player)) team.roster.push(player);
   return player;

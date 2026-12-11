@@ -83,7 +83,11 @@ function contractFields(player) {
 function allPlayers() {
   const year = currentLeagueYear();
   // Retired players (Player bio › Status) aren't listed; they're under League History › Retired Players.
-  const sheetRows = nflTeams.flatMap(({ id: teamId }) => officeData.teams[teamId].roster.filter((player) => !isRetiredPlayer(player)).map((player) => {
+  // A player whose contract has run out (no season from this league year on) and who is in the free agent pool is
+  // listed once, as a free agent, not again under his old team.
+  const poolNames = new Set((officeData.contractPlayers || []).filter((p) => p.team === "FA").map((p) => p.name.trim().toLowerCase()));
+  const sheetRows = nflTeams.flatMap(({ id: teamId }) => officeData.teams[teamId].roster.filter((player) => !isRetiredPlayer(player) &&
+    (player.activeSeasons.some((y) => y >= year) || !poolNames.has(player.name.trim().toLowerCase()))).map((player) => {
     const row = {
       source: "sheet",
       sheetTeamId: teamId,
