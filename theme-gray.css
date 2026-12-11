@@ -472,3 +472,12 @@ html[data-theme="gray"] .tp-controls select, html[data-theme="gray"] .tp-filters
 html[data-theme="gray"] .tp-pick { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #242528; }
 html[data-theme="gray"] .tp-table th { border-bottom-color: #47494f; }
 html[data-theme="gray"] .tp-table td { border-bottom-color: #303236; }
+html[data-theme="gray"] .tw-compose { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #242528; }
+html[data-theme="gray"] .tw-compose textarea { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
+html[data-theme="gray"] .tw-compose-row input { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
+html[data-theme="gray"] .tw-filter { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
+html[data-theme="gray"] .tw-team-filter select { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #242528; }
+html[data-theme="gray"] .tw-feed { border-top-color: #303236; }
+html[data-theme="gray"] .tw-card { border-bottom-color: #303236; }
+html[data-theme="gray"] .tw-avatar { color: #18191b; }
+html[data-theme="gray"] .tw-image img { border-top-color: #303236; border-right-color: #303236; border-bottom-color: #303236; border-left-color: #303236; }

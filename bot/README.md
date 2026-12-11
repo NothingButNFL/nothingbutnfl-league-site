@@ -5,7 +5,7 @@ It runs on your PC. It reads the league from **nfl.nbn.today** in a hidden brows
 and reuses the site's own code, so its posts look exactly like the webhook posts from **Admin › Notification Settings**.
 
 **Posts:** the weekly schedule, recent news, Insider Wire, transactions, trades, waivers and claims, box scores,
-Players of the Week and NBNFL records broken. Like the webhooks, the schedule, box scores and Players of the Week
+Players of the Week, NBNFL records broken and NBNFL Twitter posts. Like the webhooks, the schedule, box scores and Players of the Week
 wait for the league week to advance.
 **Commands:** `/standings`, `/schedule [week]`, `/team <team>`, `/picks <team>`, `/playoffs`.
 

@@ -187,7 +187,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -2942,6 +2942,29 @@ function teamManagers(data, teamId) {
 // data.media = [{ id, title, type, date, author?, teams: [], url?, image? (data URI), body?, createdAt }]
 const mediaTypes = { article: "Article", video: "Video", podcast: "Podcast", presser: "Press Conference", rankings: "Power Rankings", mock: "Mock Draft", independent: "Independent Media", graphic: "Graphic", announcement: "Announcement" };
 const mediaTextLimits = { title: 120, author: 60, url: 500, body: 4000 };
+
+// NBNFL Twitter (twitter.html): short posts by GMs and commissioners.
+// data.tweets = [{ id, author, teamId?, text, image?, date (ISO time), likes: [names], replyTo? }]
+const tweetLimits = { text: 280, author: 80, image: 500, count: 3000 };
+function validTweets(list) {
+  if (list === undefined) return true;
+  if (!Array.isArray(list) || list.length > tweetLimits.count) return false;
+  const ids = new Set();
+  for (const t of list) {
+    if (!t || typeof t.id !== "string" || !t.id || t.id.length > 80 || ids.has(t.id) ||
+        typeof t.author !== "string" || !t.author.trim() || t.author.length > tweetLimits.author ||
+        (t.teamId !== undefined && t.teamId !== "" && !nflTeams.some(({ id }) => id === t.teamId)) ||
+        typeof t.text !== "string" || t.text.length > tweetLimits.text || (!t.text.trim() && !t.image) ||
+        (t.image !== undefined && (typeof t.image !== "string" || t.image.length > tweetLimits.image || !/^https:\/\//i.test(t.image))) ||
+        typeof t.date !== "string" || Number.isNaN(Date.parse(t.date)) ||
+        !Array.isArray(t.likes) || t.likes.length > 500 || t.likes.some((n) => typeof n !== "string" || n.length > tweetLimits.author) ||
+        (t.replyTo !== undefined && (typeof t.replyTo !== "string" || t.replyTo.length > 80))) return false;
+    ids.add(t.id);
+  }
+  return true;
+}
+// "@JaneDoe" style handle for a display name.
+const tweetHandle = (name) => String(name || "").replace(/[^A-Za-z0-9_]/g, "");
 
 function validMedia(media) {
   if (media === undefined) return true;

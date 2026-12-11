@@ -15,7 +15,7 @@ const SITE_URL = process.env.SITE_URL || "https://nfl.nbn.today/index.html";
 const POLL_MS = Math.max(1, Number(process.env.POLL_MINUTES) || 3) * 60 * 1000;
 const STATE_FILE = path.join(__dirname, "state.json");
 const CHECK_ONLY = process.argv.includes("--check");
-const TYPES = ["schedule", "news", "insider", "transactions", "trades", "waivers", "boxscores", "potw", "records"];
+const TYPES = ["schedule", "news", "insider", "transactions", "trades", "waivers", "boxscores", "potw", "records", "tweets"];
 const channelFor = (type) => (process.env[`CHANNEL_${type.toUpperCase()}`] || process.env.CHANNEL_DEFAULT || "").trim();
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
@@ -78,7 +78,7 @@ function cleanEmbed(embed, color) {
   if (e.thumbnail && !web(e.thumbnail.url)) delete e.thumbnail;
   return e;
 }
-const typeColors = { schedule: 0x1d4ed8, news: 0xd7ff3f, insider: 0xf59e0b, transactions: 0x64748b, trades: 0x8b5cf6, waivers: 0xef4444, boxscores: 0x10b981, potw: 0xeab308, records: 0xdc2626 };
+const typeColors = { schedule: 0x1d4ed8, news: 0xd7ff3f, insider: 0xf59e0b, transactions: 0x64748b, trades: 0x8b5cf6, waivers: 0xef4444, boxscores: 0x10b981, potw: 0xeab308, records: 0xdc2626, tweets: 0x1d9bf0 };
 
 // ---------- Posting ----------
 async function postNew(client, state) {

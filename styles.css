@@ -4698,3 +4698,48 @@ main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-
 .data-actions[hidden] { display: none !important; }
 .admin-data-panel[hidden] { display: none !important; }
 .admin-data-actions { flex-wrap: wrap; justify-content: flex-start; margin-top: 4px; }
+/* NBNFL Twitter */
+.tw-wrap { max-width: 720px; }
+.tw-compose { display: grid; gap: 8px; padding: 14px; border: 1px solid #31527a; background: #0c2b50; }
+.tw-compose[hidden] { display: none; }
+.tw-compose-who { color: #9fb6d4; font-size: 12px; }
+.tw-compose-who strong { color: #fff; }
+.tw-compose textarea { width: 100%; min-height: 76px; padding: 10px 12px; border: 1px solid #31527a; background: #071f3c; color: #fff; font: 15px/1.4 var(--body); resize: vertical; }
+.tw-compose-row { display: flex; align-items: center; gap: 10px; }
+.tw-compose-row input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #31527a; background: #071f3c; color: #fff; font: 13px var(--body); }
+.tw-count { color: #9fb6d4; font: 600 12px var(--mono); }
+.tw-count.is-low { color: #ff8a7a; }
+.tw-post { background: #1d9bf0; border-color: #1d9bf0; color: #fff; font-weight: 700; }
+.tw-compose-reply { margin: 0; color: #9fd3ff; font-size: 12px; }
+.tw-reply-cancel { margin-left: 6px; border: 0; background: none; color: #ffb4a8; cursor: pointer; font-size: 12px; text-decoration: underline; }
+.tw-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 6px; }
+.tw-filter { padding: 6px 12px; border: 1px solid #31527a; border-radius: 999px; background: transparent; color: #c9d7ea; cursor: pointer; font: 600 12px var(--body); }
+.tw-filter.is-active { border-color: #1d9bf0; background: rgba(29, 155, 240, .18); color: #fff; }
+.tw-team-filter { display: flex; align-items: center; gap: 6px; margin-left: auto; color: #9fb6d4; font-size: 12px; }
+.tw-team-filter select { padding: 6px 8px; border: 1px solid #31527a; background: #0c2b50; color: #fff; }
+.tw-feed { display: grid; border-top: 1px solid #1d3a5f; }
+.tw-card { display: grid; grid-template-columns: 44px 1fr; gap: 12px; padding: 14px 6px; border-bottom: 1px solid #1d3a5f; color: #fff; }
+.tw-card.is-reply { padding-left: 34px; background: rgba(255, 255, 255, .02); }
+.tw-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #0c2b50; font: 700 14px var(--display); overflow: hidden; }
+.tw-avatar img { width: 34px; height: 34px; object-fit: contain; }
+.tw-main { min-width: 0; }
+.tw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 13px; }
+.tw-name { font-size: 14px; }
+.tw-handle, .tw-time, .tw-replying { color: #8ba3c2; }
+.tw-team { padding: 1px 6px; border-radius: 4px; background: #163a66; color: #c9d7ea; font: 600 10px var(--mono); }
+.tw-replying { margin: 2px 0 0; font-size: 12px; }
+.tw-text { margin: 4px 0 0; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tw-tag, .tw-mention, .tw-link { color: #4fb4ff; text-decoration: none; }
+.tw-mention { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
+.tw-tag:hover, .tw-mention:hover, .tw-link:hover { text-decoration: underline; }
+.tw-image { display: block; margin-top: 10px; }
+.tw-image img { display: block; max-width: 100%; max-height: 420px; border: 1px solid #1d3a5f; border-radius: 12px; }
+.tw-image-broken { color: #4fb4ff; font-size: 12px; }
+.tw-actions { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 8px; }
+.tw-action { padding: 2px 0; border: 0; background: none; color: #8ba3c2; cursor: pointer; font: 13px var(--body); }
+.tw-action:hover:not(:disabled) { color: #4fb4ff; }
+.tw-action:disabled { cursor: default; opacity: .7; }
+.tw-like.is-liked, .tw-like:hover:not(:disabled) { color: #f91880; }
+.tw-delete:hover:not(:disabled) { color: #ff8a7a; }
+.tw-more { margin: 14px auto 0; display: block; }
+.tw-more[hidden] { display: none; }

@@ -14,6 +14,7 @@
 //                 games are logged; the Super Bowl right away)
 //   potw          AFC / NFC Offensive and Defensive Players of the Week, once the league week advances past it
 //   records       NBNFL single-game records broken
+//   tweets        NBNFL Twitter posts and replies (twitter.html)
 const discordKey = "nbnfl-discord-v1";
 const discordTypes = [
   ["schedule", "Weekly schedule", 0x1d4ed8],
@@ -24,7 +25,8 @@ const discordTypes = [
   ["waivers", "Waivers and claims", 0xef4444],
   ["boxscores", "Box scores", 0x10b981],
   ["potw", "Players of the Week", 0xeab308],
-  ["records", "NBNFL records broken", 0xdc2626]
+  ["records", "NBNFL records broken", 0xdc2626],
+  ["tweets", "NBNFL Twitter", 0x1d9bf0]
 ];
 const discordTypeLabel = (type) => discordTypes.find(([t]) => t === type)?.[1] || type;
 const discordWebhookPattern = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
@@ -95,6 +97,18 @@ function discordItems(data, type) {
         description: discordClip(m.body || m.url || "", 1500),
         url: m.url && /^https?:\/\//.test(m.url) ? m.url : `${base}media.html#${encodeURIComponent(m.id)}`,
         footer: { text: [m.author, m.date].filter(Boolean).join(" · ") } } }));
+    case "tweets":
+      return (data.tweets || []).map((t) => {
+        const parent = t.replyTo ? (data.tweets || []).find((x) => x.id === t.replyTo) : null;
+        const handle = typeof tweetHandle === "function" ? tweetHandle(t.author) : String(t.author).replace(/\W/g, "");
+        return { key: t.id, embed: {
+          author: { name: discordClip(`${t.author} @${handle}${t.teamId ? ` · ${t.teamId}` : ""}`, 250),
+            ...(t.teamId ? { icon_url: `https://a.espncdn.com/i/teamlogos/nfl/500/${nflTeams.find((x) => x.id === t.teamId)?.logo || t.teamId.toLowerCase()}.png` } : {}) },
+          description: discordClip(`${parent ? `↪ Replying to @${typeof tweetHandle === "function" ? tweetHandle(parent.author) : parent.author}\n` : ""}${t.text || ""}`, 1800),
+          ...(t.image ? { image: { url: t.image } } : {}),
+          url: `${base}twitter.html#tw-${encodeURIComponent(t.id)}`,
+          footer: { text: "NBNFL Twitter" }, timestamp: t.date } };
+      });
     case "insider": {
       const posts = typeof insiderPosts === "function" ? insiderPosts(data, 200)
         : (data.insiderPosts || []).map((p) => ({ id: p.id, text: p.text, date: p.date, reporter: (data.insiderReporters || []).find((r) => r.id === p.reporterId) || { name: "League reporter", handle: "@NBNFL" } }));
@@ -166,43 +180,18 @@ function discordWeekIsOver(data, g) {
 // Offense: fantasy-style points (25 passing yds = 1, passing TD 4, INT −2, 10 rushing/receiving yds = 1, rushing or
 // receiving TD 6, catch 0.5). Defense: tackle 1, TFL 1, sack 4, INT 5, forced or recovered fumble 3, pass defended 1.5, TD 6.
 function discordPlayersOfWeek(data, season) {
+  // The Overview's Top Players (league-core.js weeklyAwardWinners: same points, win bonus and commissioner picks),
+  // once the league week has moved past them.
   const current = leagueCurrentWeek(data).week;
-  const games = allCountedGames(data).filter((g) => boxSeason(data, g).season === season && Number.isInteger(g.week) && g.week >= 1 && g.week <= regularSeasonWeeks);
-  const weeks = [...new Set(games.map((g) => g.week))].sort((a, b) => a - b);
-  const conf = (team) => nflDivisions.find((d) => d.teams.includes(team))?.conference;
-  const out = [];
-  for (const week of weeks) {
-    if (week >= current) continue;
-    const off = new Map(), def = new Map();
-    const add = (map, p, pts, part) => {
-      if (!p?.player || !p.team) return;
-      const k = `${p.player}|${p.team}`;
-      const e = map.get(k) || { player: p.player, team: p.team, pts: 0, parts: [] };
-      e.pts += pts;
-      if (part) e.parts.push(part);
-      map.set(k, e);
-    };
-    for (const g of games.filter((x) => x.week === week)) {
-      const P = g.players || {};
-      for (const p of P.passing || []) add(off, p, (Number(p.yds) || 0) / 25 + (Number(p.td) || 0) * 4 - (Number(p.int) || 0) * 2, `${p.cmp ?? "?"}/${p.att ?? "?"}, ${p.yds || 0} pass yds, ${p.td || 0} TD${Number(p.int) ? `, ${p.int} INT` : ""}`);
-      for (const p of P.rushing || []) add(off, p, (Number(p.yds) || 0) / 10 + (Number(p.td) || 0) * 6, Number(p.yds) || Number(p.td) ? `${p.yds || 0} rush yds${Number(p.td) ? `, ${p.td} TD` : ""}` : "");
-      for (const p of P.receiving || []) add(off, p, (Number(p.yds) || 0) / 10 + (Number(p.td) || 0) * 6 + (Number(p.rec) || 0) * 0.5, Number(p.rec) ? `${p.rec} rec, ${p.yds || 0} yds${Number(p.td) ? `, ${p.td} TD` : ""}` : "");
-      for (const p of P.defense || []) {
-        const n = (k) => Number(p[k]) || 0;
-        add(def, p, n("tackles") + n("tfl") + n("sacks") * 4 + n("int") * 5 + (n("ff") + n("fr")) * 3 + n("pd") * 1.5 + n("td") * 6,
-          [n("tackles") && `${n("tackles")} tkl`, n("sacks") && `${n("sacks")} sacks`, n("int") && `${n("int")} INT`, n("ff") && `${n("ff")} FF`, n("td") && `${n("td")} TD`].filter(Boolean).join(", "));
-      }
-    }
-    const picks = [];
-    for (const c of ["AFC", "NFC"]) {
-      for (const [map, label] of [[off, "Offensive"], [def, "Defensive"]]) {
-        const best = [...map.values()].filter((e) => conf(e.team) === c).sort((a, b) => b.pts - a.pts)[0];
-        if (best && best.pts > 0) picks.push({ label: `${c} ${label}`, player: best.player, team: best.team, line: best.parts.filter(Boolean).join(" · ") });
-      }
-    }
-    if (picks.length) out.push({ week, picks });
+  const byWeek = new Map();
+  for (const a of weeklyAwardWinners(data)) {
+    if (a.season !== season || a.week > regularSeasonWeeks || a.week >= current) continue;
+    if (!byWeek.has(a.week)) byWeek.set(a.week, []);
+    byWeek.get(a.week).push({ label: `${a.conf} ${a.side === "offense" ? "Offensive" : "Defensive"}`, player: a.name, team: a.team, line: a.line });
   }
-  return out;
+  const order = ["AFC Offensive", "NFC Offensive", "AFC Defensive", "NFC Defensive"];
+  return [...byWeek.entries()].sort((x, y) => x[0] - y[0])
+    .map(([week, picks]) => ({ week, picks: picks.sort((x, y) => order.indexOf(x.label) - order.indexOf(y.label)) }));
 }
 
 // Single-game NBNFL records (the Record Book's Game Highs) broken by a box score: each game is compared with every
