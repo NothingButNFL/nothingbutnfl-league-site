@@ -2533,7 +2533,8 @@ function validGames(games) {
         !game.players || typeof game.players !== "object" ||
         Object.entries(game.players).some(([category, lines]) => !boxScoreCategories.includes(category) || !Array.isArray(lines) || lines.length > 200 ||
           lines.some((line) => !line || typeof line.player !== "string" || !line.player || line.player.length > 70 || !teamIds.has(line.team) ||
-            Object.entries(line).some(([key, value]) => !["player", "team", "rawName"].includes(key) && !okNumber(value))))) return false;
+            (line.playerId !== undefined && (typeof line.playerId !== "string" || line.playerId.length > 120)) ||
+            Object.entries(line).some(([key, value]) => !["player", "team", "rawName", "playerId"].includes(key) && !okNumber(value))))) return false;
     ids.add(game.id);
   }
   return true;
@@ -2652,6 +2653,74 @@ function findPlayerByName(data, name, teamId) {
   ].filter(({ player }) => normalizePlayerName(player.name) === key);
   if (all.length <= 1) return all[0] || null;
   return all.filter((entry) => entry.teamId === teamId).length === 1 ? all.find((entry) => entry.teamId === teamId) : null;
+}
+
+// ---- Linking box score lines to player profiles ----
+// A box score line can carry playerId, so a player's stats reach his profile even when he has since left the team he
+// played for (or is a free agent or retired). Every player in the league can be picked: team sheets, then the Player
+// Contracts list. Labels are "Full Name (TEAM, POS)"; a repeated label gets " #2".
+function playerPickList(data) {
+  const pos = (player) => String(player.position || Object.values(player.seasons || {}).map((s) => s?.position).filter(Boolean).pop() || "").toUpperCase().slice(0, 6);
+  const seen = new Set(), labels = new Map(), out = [];
+  const add = (player, teamId) => {
+    if (!player?.id || !player.name || seen.has(player.id)) return;
+    seen.add(player.id);
+    const where = isRetiredPlayer(player) ? "Retired" : teamId === freeAgentTeamId || !teamId ? "FA" : teamId;
+    let label = `${player.name} (${[where, pos(player)].filter(Boolean).join(", ")})`;
+    const n = (labels.get(label) || 0) + 1;
+    labels.set(label, n);
+    if (n > 1) label += ` #${n}`;
+    out.push({ id: player.id, name: player.name, teamId: teamId || "", label });
+  };
+  for (const { id } of nflTeams) for (const player of data.teams[id]?.roster || []) add(player, id);
+  for (const player of data.contractPlayers || []) add(player, player.team);
+  return out;
+}
+// The player a box score line belongs to: the one it was linked to, else the only player by that name (on that team).
+function boxLinePlayer(data, line, teamId = line?.team) {
+  if (line?.playerId) { const found = findPlayerById(data, line.playerId); if (found) return found; }
+  return line?.player ? findPlayerByName(data, line.player, teamId) : null;
+}
+// Turns a text box into a player picker: typing shows every player in the league; picking one fills in his name and
+// remembers him (input.dataset.playerId). Typing a different name afterwards drops the link. onChange(entry|null).
+// sameAs(): other boxes for the same name (same team), which a pick also links, so one pick covers every category.
+function attachPlayerPicker(input, data, { onChange, sameAs } = {}) {
+  let list = document.querySelector("#nbnfl-player-list");
+  if (!list || list._data !== data) {
+    list?.remove();
+    list = document.createElement("datalist");
+    list.id = "nbnfl-player-list";
+    list._data = data;
+    list._entries = new Map(playerPickList(data).map((e) => [e.label, e]));
+    list.append(...[...list._entries.keys()].map((label) => new Option(label)));
+    document.body.append(list);
+  }
+  input.setAttribute("list", list.id);
+  input.autocomplete = "off";
+  const linkedName = () => { const f = input.dataset.playerId ? findPlayerById(data, input.dataset.playerId) : null; return f?.player.name || ""; };
+  input.addEventListener("focus", () => { input._before = input.value; });
+  input.addEventListener("input", () => {
+    const entry = list._entries.get(input.value);
+    if (entry) {
+      const before = normalizePlayerName(input._before ?? "");
+      input.value = entry.name;
+      input.dataset.playerId = entry.id;
+      input.title = `Linked to ${entry.label}`;
+      onChange?.(entry);
+      if (before && sameAs) for (const other of sameAs()) {
+        if (other === input || normalizePlayerName(other.value) !== before || other.dataset.playerId) continue;
+        other.value = entry.name;
+        other.dataset.playerId = entry.id;
+        other.title = `Linked to ${entry.label}`;
+        other.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      input._before = input.value;
+    } else if (input.dataset.playerId && normalizePlayerName(input.value) !== normalizePlayerName(linkedName())) {
+      delete input.dataset.playerId;
+      input.title = "";
+      onChange?.(null);
+    }
+  });
 }
 
 // The league's own drafts (League History › Previous Drafts) set the draft year, round and pick on each drafted

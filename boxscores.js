@@ -115,7 +115,15 @@ function resolvePlayerName(raw, teamId) {
     return words[words.length - 1] === last && (!initial || words[0].startsWith(initial));
   });
   const unique = [...new Set(fits.map(normalizePlayerName))];
-  return unique.length === 1 ? fits[0] : cleaned;
+  if (unique.length === 1) return fits[0];
+  if (fits.length) return cleaned;
+  // Nobody on that team fits (he may have left since): try the whole league, and use him only if exactly one player fits.
+  const everyone = playerPickList(officeData).filter(({ name }) => {
+    const words = normalizePlayerName(name).split(" ");
+    return words[words.length - 1] === last && (!initial || words[0].startsWith(initial)) && parts.length >= 1;
+  });
+  const names = [...new Set(everyone.map(({ name }) => normalizePlayerName(name)))];
+  return names.length === 1 && everyone.length === 1 && initial ? everyone[0].name : cleaned;
 }
 
 function normalizeGame(result) {
@@ -137,6 +145,8 @@ function normalizeGame(result) {
       const team = lookupTeamId(line?.team) || teams.find(({ team: id }) => id)?.team || "";
       if (!line?.player || !team) continue;
       const entry = { player: resolvePlayerName(line.player, team).slice(0, 70), rawName: String(line.player).slice(0, 70), team };
+      const linked = typeof line.playerId === "string" && findPlayerById(officeData, line.playerId) ? findPlayerById(officeData, line.playerId) : boxLinePlayer(officeData, entry, team);
+      if (linked) { entry.playerId = linked.player.id; entry.player = linked.player.name.slice(0, 70); }
       for (const [field] of playerFields[categoryKey]) entry[field] = toNumber(line[field]);
       if (categoryKey === "defense" && entry.tackles == null && (entry.solo != null || entry.ast != null)) entry.tackles = (entry.solo || 0) + (entry.ast || 0);
       clean.push(entry);
@@ -290,7 +300,7 @@ function renderGameReview() {
     heading.textContent = `${boxScoreCategoryTitles[categoryKey] || categoryKey} (${lines.length})`;
     const table = document.createElement("table");
     const headRow = table.createTHead().insertRow();
-    for (const label of ["Player", "Team", ...playerFields[categoryKey].map(([, l]) => l)]) {
+    for (const label of ["Player", "Linked to", "Team", ...playerFields[categoryKey].map(([, l]) => l)]) {
       const th = document.createElement("th");
       th.textContent = label;
       headRow.append(th);
@@ -300,7 +310,22 @@ function renderGameReview() {
       const row = tbody.insertRow();
       const nameInput = cellInput(line.player, `player|${categoryKey}|${index}|player`, { name: true });
       if (line.rawName && line.rawName !== line.player) nameInput.title = `Shown as "${line.rawName}" in the screenshot`;
+      if (line.playerId) nameInput.dataset.playerId = line.playerId;
       row.insertCell().append(nameInput);
+      // Who the line will count for: type or pick any player in the league (he needn't be on this team now).
+      const linkCell = row.insertCell();
+      linkCell.className = "game-review-link";
+      const showLink = () => {
+        const found = nameInput.dataset.playerId ? findPlayerById(officeData, nameInput.dataset.playerId) : findPlayerByName(officeData, nameInput.value, line.team);
+        const where = found ? (isRetiredPlayer(found.player) ? "Retired" : found.teamId === freeAgentTeamId ? "FA" : found.teamId) : "";
+        linkCell.textContent = found ? `✓ ${where}` : "Not linked";
+        linkCell.classList.toggle("is-unlinked", !found);
+        linkCell.title = found ? `Counts for ${found.player.name}${where ? ` (${where})` : ""}` : "No player by this name: pick one from the list to link these stats to his profile.";
+      };
+      attachPlayerPicker(nameInput, officeData, { onChange: showLink,
+        sameAs: () => [...gameReview.querySelectorAll("input.is-name")].filter((other) => other.closest("tr")?.cells[2]?.textContent === line.team) });
+      nameInput.addEventListener("change", showLink);
+      showLink();
       row.insertCell().textContent = line.team;
       for (const [field] of playerFields[categoryKey]) row.insertCell().append(cellInput(line[field], `player|${categoryKey}|${index}|${field}`));
     });
@@ -367,6 +392,11 @@ function collectReview() {
     } else if (kind === "player") {
       const line = pendingGame.players[a][Number(b)];
       line[c] = c === "player" ? raw.slice(0, 70) : toNumber(raw);
+      if (c === "player") {
+        const picked = input.dataset.playerId && findPlayerById(officeData, input.dataset.playerId);
+        const found = picked || findPlayerByName(officeData, line.player, line.team);
+        if (found) line.playerId = found.player.id; else delete line.playerId;
+      }
     }
   }
 }

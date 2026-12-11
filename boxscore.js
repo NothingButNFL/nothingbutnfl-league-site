@@ -19,14 +19,55 @@
     box.append(img);
     return box;
   }
-  function playerLink(name, teamId) {
-    const found = typeof findPlayerByName === "function" ? findPlayerByName(data, name, teamId) : null;
-    if (!found) return el("span", "", name);
+  function playerLink(name, teamId, line = null) {
+    const found = typeof boxLinePlayer === "function" ? boxLinePlayer(data, line || { player: name }, teamId) : null;
+    if (!found) {
+      const span = el("span", "bx-unlinked", name);
+      span.title = "Not linked to a player profile. Edit the box score and pick him from the list to link these stats.";
+      return span;
+    }
     const a = el("a", "bx-player", name);
     a.href = profileUrl(found.player.id);
     return a;
   }
   const num = (v) => (v === undefined || v === null || v === "" ? "—" : String(v));
+
+  // Players in this box score whose stats aren't tied to anyone in the league (so they reach no profile).
+  function unlinkedPlayers(game) {
+    const out = new Map();
+    for (const cat of boxScoreCategories) for (const line of game.players?.[cat] || []) {
+      if (boxLinePlayer(data, line, line.team)) continue;
+      const key = `${normalizePlayerName(line.player)}|${line.team}`;
+      if (!out.has(key)) out.set(key, { name: line.player, team: line.team, cats: [] });
+      const title = catTitles[cat] || cat;
+      if (!out.get(key).cats.includes(title)) out.get(key).cats.push(title);
+    }
+    return [...out.values()];
+  }
+  function unlinkedNotice(list) {
+    const box = el("div", "bx-unlinked-notice");
+    box.setAttribute("role", "status");
+    const head = el("p", "bx-unlinked-head");
+    head.append(el("strong", "", `${list.length} player${list.length === 1 ? "" : "s"} not linked`),
+      ` · ${list.length === 1 ? "These stats don't" : "Their stats don't"} reach a player profile. Edit the box score and pick each one from the player list (any team, free agent or retired).`);
+    const chips = el("ul", "bx-unlinked-list");
+    for (const u of list) {
+      const li = el("li");
+      li.append(el("b", "", u.name), ` ${u.team} · ${u.cats.join(", ")}`);
+      chips.append(li);
+    }
+    box.append(head, chips);
+    if (!editBtn.hidden) {
+      const fix = el("button", "workspace-button", "Link them");
+      fix.type = "button";
+      fix.addEventListener("click", () => {
+        openEditor();
+        editor.querySelector(".bx-edit-name.is-unlinked")?.focus();
+      });
+      box.append(fix);
+    }
+    return box;
+  }
 
   function render() {
     const game = (data.games || []).find((g) => g.id === gameId);
@@ -53,6 +94,8 @@
     mid.append(el("strong", "", "FINAL"), el("small", "", [gameWeekLabel(game), game.date ? new Date(`${game.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""].filter(Boolean).join(" · ")));
     strip.append(side(away, 0), mid, side(home, 1));
     hero.replaceChildren(strip, el("p", "bx-title", `${teamName(away.team)} @ ${teamName(home.team)}`));
+    const unlinked = unlinkedPlayers(game);
+    if (unlinked.length) hero.append(unlinkedNotice(unlinked));
 
     // ---- player stats: one section per category, the two teams side by side, each with a TEAM row ----
     const sum = (lines, k) => lines.reduce((t, l) => t + (Number(l[k]) || 0), 0);
@@ -127,7 +170,7 @@
             const tr = tb.insertRow();
             const name = tr.insertCell();
             name.className = "bx-name";
-            name.append(playerLink(line.player, t.team));
+            name.append(playerLink(line.player, t.team, line));
             for (const [, get] of cols) tr.insertCell().textContent = num(get(line));
           }
           const totals = total ? total(mine) : null;
@@ -253,8 +296,18 @@
     tr._line = line;
     const name = el("input", "bx-edit-name");
     name.type = "text"; name.maxLength = 70; name.value = line.player || ""; name.placeholder = "Player name";
-    name.setAttribute("list", rosterList(teamId));
     name.setAttribute("aria-label", `${catTitles[cat]} player`);
+    // Any player in the league can be picked (he may have left this team since); the line keeps who was picked.
+    if (line.playerId) name.dataset.playerId = line.playerId;
+    const markLink = () => {
+      const found = name.dataset.playerId ? findPlayerById(data, name.dataset.playerId) : name.value.trim() ? findPlayerByName(data, name.value, teamId) : true;
+      name.classList.toggle("is-unlinked", !found);
+      name.title = !found ? "Not linked to a player: pick him from the list" : found === true ? "" : `Linked to ${found.player.name}`;
+    };
+    attachPlayerPicker(name, data, { onChange: markLink,
+      sameAs: () => [...editor.querySelectorAll(".bx-edit-name")].filter((other) => other.closest("tr")?.dataset.team === teamId) });
+    name.addEventListener("change", markLink);
+    markLink();
     tr.insertCell().append(name);
     for (const [key, label] of editFields[cat]) tr.insertCell().append(numberInput(line[key], `${label} for ${line.player || "new player"}`, key === "sacks" || key === "tfl" ? "0.5" : "1"));
     const rm = el("button", "row-delete", "×");
@@ -398,6 +451,9 @@
         if (bad) { status.textContent = `${name}: ${bad[0]} isn't a number.`; return; }
         const line = { ...(tr._line || {}), player: name, team: table.dataset.team };
         if (tr._line?.player && normalizePlayerName(tr._line.player) !== normalizePlayerName(name)) delete line.rawName;
+        const picked = inputs[0].dataset.playerId && findPlayerById(fresh, inputs[0].dataset.playerId);
+        const found = picked || findPlayerByName(fresh, name, table.dataset.team);
+        if (found) line.playerId = found.player.id; else delete line.playerId;
         for (const [key, v] of values) { if (v === undefined) delete line[key]; else line[key] = v; }
         if (cat === "defense" && line.tackles === undefined && (line.solo !== undefined || line.ast !== undefined)) line.tackles = (line.solo || 0) + (line.ast || 0); // TAK = solo + assists when left blank
         (players[cat] ||= []).push(line);

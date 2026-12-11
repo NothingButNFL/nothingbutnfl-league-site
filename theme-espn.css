@@ -1269,3 +1269,5 @@ html[data-theme="espn"] .admin-banner-card strong { color: #121213; }
 html[data-theme="espn"] .admin-banner-preview span { color: rgba(18, 18, 19, 0.350); }
 html[data-theme="espn"] .contracts-notfound-head strong { color: #d00; }
 html[data-theme="espn"] tr.is-reversed td:not(:last-child) { text-decoration-color: rgba(18, 18, 19, 0.490); }
+html[data-theme="espn"] .bx-unlinked { border-bottom-color: rgba(18, 18, 19, 0.560); }
+html[data-theme="espn"] .bx-unlinked-list b { color: #121213; }

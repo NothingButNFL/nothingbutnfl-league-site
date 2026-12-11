@@ -4650,3 +4650,15 @@ main .bx-table.bx-team-table th .bx-th-team span:last-child { font-size: 18px !i
 .bx-editor-form .bx-pair.bx-pair-kicking { grid-template-columns: 1fr; }
 main .bx-table.bx-cat-kickingDetail th, main .bx-table.bx-cat-punting th { white-space: nowrap; }
 main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-left: 5px !important; padding-right: 5px !important; }
+
+/* Box scores: which player a line counts for. */
+.game-review-link { white-space: nowrap; font-size: 12px; color: #9fe870; }
+.game-review-link.is-unlinked { color: #ffb15c; }
+.bx-unlinked { border-bottom: 1px dotted rgba(255,255,255,.4); cursor: help; }
+.bx-unlinked-notice { margin: 14px auto 0; max-width: 1100px; padding: 12px 16px; border: 1px solid rgba(255,177,92,.55); border-left-width: 4px; border-radius: 6px; background: rgba(255,140,40,.10); color: #f3e3d0; text-align: left; font-size: 14px; }
+.bx-unlinked-head { margin: 0 0 8px; }
+.bx-unlinked-head strong { color: #ffb15c; }
+.bx-unlinked-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+.bx-unlinked-list li { padding: 3px 8px; border: 1px solid rgba(255,177,92,.35); border-radius: 4px; font-size: 12.5px; color: #d9cbbb; }
+.bx-unlinked-list b { color: #fff; }
+.bx-edit-name.is-unlinked { border-color: #ffb15c !important; box-shadow: inset 3px 0 0 #ffb15c; }

@@ -513,12 +513,22 @@ function renderCombine(entry) {
 }
 
 // ---------- stats ----------
+// Teams a player has box score lines linked to him for (by playerId), so a season row on a team he has since left
+// is still his.
+function linkedStatTeams(player) {
+  const teams = new Set();
+  for (const game of officeData.games || []) for (const lines of Object.values(game.players || {}))
+    for (const line of lines || []) if (line?.playerId === player.id) teams.add(line.team);
+  return teams;
+}
 function rowsForPlayer(table, player, teamId) {
   const nameIndex = statNameColumn(table);
   const teamIndex = statTeamColumn(table);
   const key = normalizePlayerName(player.name);
+  const linked = linkedStatTeams(player);
   return table.rows.filter((row) => normalizePlayerName(row[nameIndex] || "") === key &&
     (teamIndex === -1 || !teamId || teamId === freeAgentTeamId || !lookupTeamId(row[teamIndex] || "") || lookupTeamId(row[teamIndex] || "") === teamId ||
+      linked.has(lookupTeamId(row[teamIndex] || "")) ||
       // A player traded mid-season can have rows for other teams too; keep them when the name is unique.
       !table.rows.some((other) => other !== row && normalizePlayerName(other[nameIndex] || "") === key && lookupTeamId(other[teamIndex] || "") === teamId)));
 }
