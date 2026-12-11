@@ -3241,7 +3241,7 @@ function boxScoreStats(game, playerName) {
 const potwNum = (v) => Number(v) || 0;
 const potwOffScore = (v) => potwNum(v.passYds) * 0.04 + potwNum(v.passTd) * 6 - potwNum(v.int) * 2 + potwNum(v.rushYds) * 0.1 + potwNum(v.rushTd) * 6 +
   potwNum(v.recYds) * 0.1 + potwNum(v.recTd) * 6 + potwNum(v.rec) * 0.5;
-const potwDefScore = (v) => potwNum(v.tackles) * 0.8 + potwNum(v.tfl) + potwNum(v.sacks) * 4 + potwNum(v.defInt) * 5 + potwNum(v.intYds) * 0.1 +
+const potwDefScore = (v) => potwNum(v.tackles) * 0.8 + potwNum(v.tfl) + potwNum(v.sacks) * 5 + potwNum(v.defInt) * 4 + potwNum(v.intYds) * 0.1 +
   potwNum(v.ff) * 3 + potwNum(v.fr) * 3 + potwNum(v.frYds) * 0.1 + potwNum(v.pd) + potwNum(v.sfty) * 2 + potwNum(v.blk) * 2 + potwNum(v.defTd) * 6;
 const potwConference = (teamId) => nflDivisions.find((d) => d.teams.includes(teamId))?.conference || "";
 const potwWeekName = (week) => ({ 19: "Wild Card", 20: "Divisional", 21: "Conf. Championship", 22: "Super Bowl" })[week] || `Week ${week}`;
