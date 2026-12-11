@@ -15,6 +15,7 @@ const faFilter = document.querySelector("#contracts-fa");
 // Only players with no Years of Experience, to fix their names or fill it in by hand.
 const sourceFilter = document.querySelector("#contracts-source");
 const bioMissingFilter = document.querySelector("#contracts-bio-missing");
+const dupOnlyFilter = document.querySelector("#contracts-dup-only");
 // What's blank on a player's bio (Madden ID and the draft year, round and pick aren't counted).
 function bioMissing(row) {
   const profile = playerProfile(row.player);
@@ -239,14 +240,30 @@ function appendContractRows(from, to) {
       link.title = `Open ${row.name}'s profile`;
       nameCell.append(link);
     }
-    if (directory) {
+    if (directory && !row.dupFlag) {
       const tag = document.createElement("span");
-      tag.className = `contracts-source-tag${row.duplicate ? " is-duplicate" : ""}`;
-      tag.textContent = row.duplicate ? "Duplicate" : "Not on a team sheet";
-      tag.title = row.duplicate
-        ? "Entered on this page, and a player with this name is also on a team salary sheet. Deleting this row leaves the team sheet player alone."
-        : "Entered on this page only (not on a team salary sheet).";
+      tag.className = "contracts-source-tag";
+      tag.textContent = "Not on a team sheet";
+      tag.title = "Entered on this page only (not on a team salary sheet).";
       nameCell.append(" ", tag);
+    }
+    if (row.dupFlag) {
+      const others = contractsAllRows.filter((o) => o !== row && normalizePlayerName(o.name) === normalizePlayerName(row.name));
+      const where = others.map((o) => o.source === "sheet" ? `${o.sheetTeamId} salary sheet` : `entered here${o.team ? ` (${o.team})` : ""}`);
+      const tag = document.createElement("span");
+      tag.className = "contracts-source-tag is-duplicate";
+      tag.textContent = "Duplicate";
+      tag.title = `Also listed: ${where.join("; ")}.${row.duplicate ? " Deleting this row (entered on this page) leaves the team sheet player alone." : ""}`;
+      nameCell.append(" ", tag);
+      if (canSave) {
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.className = "contracts-not-dup";
+        clear.dataset.action = "not-duplicate";
+        clear.textContent = "Not a duplicate";
+        clear.title = `These are different players: stop flagging ${row.name}`;
+        nameCell.append(" ", clear);
+      }
     }
     if (bioMissingFilter.checked && row.bioMissing.length) {
       const gap = document.createElement("span");
@@ -369,10 +386,29 @@ function sheetNameSet() {
 }
 const isDuplicateRow = (row, names) => row.source === "directory" && names.has(normalizePlayerName(row.name));
 
+// Same-name rows are flagged as duplicates unless they were marked "Not a duplicate" together:
+// data.notDuplicates = [[playerId, …], …], each the players sharing a name when one of them was marked.
+function flagDuplicates(rows) {
+  const cleared = (officeData.notDuplicates || []).map((ids) => new Set(ids));
+  const byName = new Map();
+  for (const row of rows) {
+    const key = normalizePlayerName(row.name);
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key).push(row);
+  }
+  for (const group of byName.values()) for (const row of group) {
+    row.dupFlag = group.some((o) => o !== row && o.player.id !== row.player.id && !cleared.some((set) => set.has(row.player.id) && set.has(o.player.id)));
+    row.dupGroup = group.map((o) => o.player.id);
+  }
+}
+
+let contractsAllRows = [];
 function renderContracts() {
   const rows = allPlayers();
+  contractsAllRows = rows;
   const sheetNames = sheetNameSet();
-  for (const row of rows) { row.duplicate = isDuplicateRow(row, sheetNames); row.bioMissing = bioMissing(row); }
+  flagDuplicates(rows);
+  for (const row of rows) { row.duplicate = row.dupFlag && isDuplicateRow(row, sheetNames); row.bioMissing = bioMissing(row); }
   fillFilterOptions(rows);
   renderHeader();
   const query = normalizePlayerName(searchInput.value);
@@ -383,6 +419,7 @@ function renderContracts() {
     (!faFilter.value || (faFilter.value === "__none" ? !row.faType : row.faType === faFilter.value)) &&
     (!blankExpFilter.checked || blankExp(row)) &&
     (!bioMissingFilter.checked || row.bioMissing.length > 0) &&
+    (!dupOnlyFilter.checked || row.dupFlag) &&
     (!sourceFilter.value || (sourceFilter.value === "duplicate" ? row.duplicate : row.source === sourceFilter.value))
   ).sort(compareRows);
   const duplicates = rows.filter((row) => row.duplicate).length;
@@ -395,11 +432,12 @@ function renderContracts() {
   shownButton.disabled = !canSave || !shownDirectory;
   const blanks = rows.filter(blankExp).length;
   document.querySelector("#contracts-bio-missing-count").textContent = `(${rows.filter((row) => row.bioMissing.length).length.toLocaleString("en-US")})`;
+  document.querySelector("#contracts-dup-count").textContent = `(${rows.filter((row) => row.dupFlag).length.toLocaleString("en-US")})`;
   document.querySelector("#contracts-blank-exp-count").textContent = `(${blanks.toLocaleString("en-US")})`;
 
   // Only the first rows are built (a full league is ~2,000 players and ~85,000 page elements, which is what made
   // the page slow); more are added as you scroll down. Filters, search and sort still cover every player.
-  const filterKey = JSON.stringify([searchInput.value, teamFilter.value, positionFilter.value, faFilter.value, blankExpFilter.checked, bioMissingFilter.checked, sourceFilter.value, sortState]);
+  const filterKey = JSON.stringify([searchInput.value, teamFilter.value, positionFilter.value, faFilter.value, blankExpFilter.checked, bioMissingFilter.checked, dupOnlyFilter.checked, sourceFilter.value, sortState]);
   if (filterKey !== contractsFilterKey) { contractsShown = contractsPage; contractsFilterKey = filterKey; }
   contractsFiltered = filtered;
   contractsRows.replaceChildren();
@@ -547,6 +585,19 @@ contractsRows.addEventListener("change", (event) => {
 });
 
 contractsRows.addEventListener("click", (event) => {
+  const notDup = event.target.closest('[data-action="not-duplicate"]');
+  if (notDup && canSave) {
+    const id = notDup.closest("tr")?.dataset.playerId;
+    const row = contractsAllRows.find((r) => r.player.id === id);
+    if (!row) return;
+    const ids = [...new Set(row.dupGroup)];
+    officeData.notDuplicates = [...(officeData.notDuplicates || []).filter((g) => !g.every((x) => ids.includes(x))), ids];
+    save(`${row.name}: marked as different players. The duplicate flag is cleared.`);
+    renderContracts();
+    return;
+  }
+});
+contractsRows.addEventListener("click", (event) => {
   const button = event.target.closest('[data-action="delete"]');
   const tr = button?.closest("tr");
   if (!tr || !canSave) return;
@@ -591,6 +642,7 @@ searchInput.addEventListener("input", renderContracts);
 blankExpFilter.addEventListener("change", renderContracts);
 sourceFilter.addEventListener("change", renderContracts);
 bioMissingFilter.addEventListener("change", renderContracts);
+dupOnlyFilter.addEventListener("change", renderContracts);
 
 // ---- Delete players entered on this page (never team salary sheet players) ----
 async function deleteDirectoryPlayers(ids, what) {
