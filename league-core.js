@@ -2419,6 +2419,64 @@ const teamNameAliases = {
 };
 
 // Abbreviation, nickname or full name (and aliases above) → team id, or null.
+// ---- Type-to-pick team boxes and a remembered entry week (score entry) ----
+// A team from what was typed: "Kansas City Chiefs (KC)" (a picked suggestion), "KC", "Chiefs", "Kansas City", "NY Jets".
+function teamIdFromTyped(text) {
+  const t = String(text || "").trim();
+  const code = t.match(/\(([A-Za-z]{2,3})\)\s*$/);
+  if (code && nflTeams.some(({ id }) => id === code[1].toUpperCase())) return code[1].toUpperCase();
+  return lookupTeamId(t);
+}
+const teamTypeaheadLabel = (id) => { const team = nflTeams.find((x) => x.id === id); return team ? `${team.name} (${team.id})` : ""; };
+// A text box that suggests teams as you type (shared <datalist>). Its .teamId is the team picked, or "" if none.
+// On leaving the box, what was typed is matched to a team and shown in full; anything else is flagged invalid.
+function teamTypeahead(name, { required = false, value = "", placeholder = "Type a team" } = {}) {
+  let list = document.querySelector("#nbnfl-team-list");
+  if (!list) {
+    list = document.createElement("datalist");
+    list.id = "nbnfl-team-list";
+    list.append(...nflTeams.map(({ id }) => new Option(teamTypeaheadLabel(id))));
+    document.body.append(list);
+  }
+  const input = document.createElement("input");
+  input.type = "text";
+  input.name = name;
+  input.className = "team-typeahead";
+  input.setAttribute("list", list.id);
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.placeholder = placeholder;
+  input.required = required;
+  input.value = teamTypeaheadLabel(value);
+  const check = (final) => {
+    const id = teamIdFromTyped(input.value) || "";
+    input.dataset.teamId = id;
+    if (final && id) input.value = teamTypeaheadLabel(id);
+    input.setCustomValidity(input.value.trim() && !id ? "Pick a team from the list (a name, city, nickname or abbreviation)." : "");
+  };
+  input.addEventListener("input", () => check(false));
+  input.addEventListener("change", () => check(true));
+  input.addEventListener("blur", () => check(true));
+  check(false);
+  Object.defineProperty(input, "teamId", { get: () => teamIdFromTyped(input.value) || "" });
+  return input;
+}
+// The week last used when entering a score, so it doesn't have to be typed for every game. Falls back to the
+// league's current week. { week, preseason }
+const entryWeekKey = "nbnfl-entry-week-v1";
+function rememberedEntryWeek(data) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(entryWeekKey) || "null");
+    if (saved && Number.isInteger(saved.week) && Date.now() - (saved.at || 0) < 21 * 864e5) return { week: saved.week, preseason: saved.preseason === true };
+  } catch { /* not stored */ }
+  const week = data ? leagueCurrentWeek(data).week : null;
+  return { week: Number.isInteger(week) && week <= regularSeasonWeeks ? week : null, preseason: false };
+}
+function rememberEntryWeek(week, preseason = false) {
+  if (!Number.isInteger(week)) return;
+  try { localStorage.setItem(entryWeekKey, JSON.stringify({ week, preseason: preseason === true, at: Date.now() })); } catch { /* fine */ }
+}
+
 function lookupTeamId(text) {
   let value = String(text || "").trim().toLowerCase().replace(/\s+/g, " ").replace(/\.$/, "");
   if (!value) return null;

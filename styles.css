@@ -944,7 +944,9 @@ a.txn-team:hover { background: #174477; text-decoration: underline; }
 /* Game Scores tab */
 .scores-view { margin-top: 22px; }
 .scores-view[hidden], .stats-filters[hidden], .stats-table-wrap[hidden] { display: none !important; }
-.scores-form { grid-template-columns: 80px minmax(170px, 1fr) 80px minmax(170px, 1fr) 80px 150px auto; margin-top: 0; padding-top: 0; border-top: 0; }
+.scores-form { grid-template-columns: 80px auto minmax(190px, 1fr) 80px minmax(190px, 1fr) 80px 150px auto; margin-top: 0; padding-top: 0; border-top: 0; }
+.scores-form .preseason-toggle { align-self: end; padding-bottom: 12px; }
+.team-typeahead { width: 100%; min-width: 0; }
 .scores-form input[type="date"] { color-scheme: dark; }
 .scores-hint { margin: 8px 0 0; color: #ffffff; font-size: 11px; }
 .scores-filter { margin-top: 18px; }

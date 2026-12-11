@@ -170,7 +170,7 @@ async function readGameShots(files, addToPending) {
     const result = await gameSample.json(boxScorePrompt(batch.length), { images: batch, signal: gameController.signal });
     const game = normalizeGame(result);
     if (game.teams.length !== 2 || game.teams.some(({ team }) => !team)) throw { code: "invalid_json" };
-    pendingGame = addToPending && pendingGame ? mergeGames(pendingGame, game) : { ...game, week: null, date: localDateString() };
+    pendingGame = addToPending && pendingGame ? mergeGames(pendingGame, game) : { ...game, week: rememberedEntryWeek(officeData).week, date: localDateString() };
     const skipped = images.length - batch.length;
     gameShotNote.textContent = skipped
       ? `Read ${batch.length} screenshots. ${skipped} more didn't fit in one read: use "Add more screenshots" below for them.`
@@ -218,11 +218,9 @@ function renderGameReview() {
   const meta = document.createElement("div");
   meta.className = "game-meta";
   const teamPicker = (index) => {
-    const select = document.createElement("select");
-    select.dataset.path = `side|${index}|team`;
-    for (const { id } of nflTeams) select.add(new Option(id, id));
-    select.value = pendingGame.teams[index].team;
-    return select;
+    const input = teamTypeahead(`team${index}`, { value: pendingGame.teams[index].team });
+    input.dataset.path = `side|${index}|team`;
+    return input;
   };
   const labelled = (text, control) => {
     const label = document.createElement("label");
@@ -352,7 +350,7 @@ function collectReview() {
     const [kind, a, b, c] = input.dataset.path.split("|");
     const raw = input.value.trim();
     if (kind === "meta") pendingGame[a] = a === "week" ? (raw === "" ? null : Math.round(Number(raw))) : raw;
-    else if (kind === "side") pendingGame.teams[Number(a)][b] = b === "score" ? (toNumber(raw) ?? 0) : raw;
+    else if (kind === "side") pendingGame.teams[Number(a)][b] = b === "score" ? (toNumber(raw) ?? 0) : (teamIdFromTyped(raw) || raw);
     else if (kind === "team") {
       pendingGame.teamStats[a] = pendingGame.teamStats[a] || {};
       pendingGame.teamStats[a][b] = b === "possession" ? (raw || null) : toNumber(raw);
@@ -374,7 +372,7 @@ function gamesFromJson(parsed) {
   return list.filter((g) => g && typeof g === "object").map((raw) => {
     const game = normalizeGame(raw);
     const week = toNumber(raw.week);
-    game.week = Number.isInteger(week) && week >= 0 && week <= 30 ? week : null;
+    game.week = Number.isInteger(week) && week >= 0 && week <= 30 ? week : rememberedEntryWeek(officeData).week;
     game.date = typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : localDateString();
     if (raw.preseason === true) game.preseason = true;
     return game;
@@ -490,6 +488,7 @@ function addGame() {
   lockPlayoffSeedsBeforeGame(officeData, record);
   applyGameToStandings(record);
   officeData.games.push(record);
+  rememberEntryWeek(record.week, record.preseason === true);
   pendingGame = null;
   gameShotNote.textContent = gameShotDefault;
   const [a, b] = record.teams;
@@ -604,14 +603,7 @@ function renderScoresView() {
       wrap.append(label, control);
       return wrap;
     };
-    const teamSelect = (name) => {
-      const select = document.createElement("select");
-      select.name = name;
-      select.required = true;
-      select.add(new Option("Team", ""));
-      for (const { id, name: full } of nflTeams) select.add(new Option(`${full} (${id})`, id));
-      return select;
-    };
+    const teamSelect = (name) => teamTypeahead(name, { required: true });
     const number = (name, min, max, placeholder = "") => {
       const input = document.createElement("input");
       input.type = "number";
@@ -640,7 +632,12 @@ function renderScoresView() {
     preLabel.className = "preseason-toggle";
     preLabel.title = "Preseason games don't count toward standings, stats or records.";
     preLabel.append(pre, "Preseason");
-    form.append(field("Week", number("week", 0, 30)), preLabel, field("Team", teamSelect("teamA")), field("Score", scoreA),
+    const weekBox = number("week", 0, 30);
+    const lastWeek = rememberedEntryWeek(officeData);
+    if (lastWeek.week !== null) weekBox.value = String(lastWeek.week);
+    pre.checked = lastWeek.preseason;
+    weekBox.title = "Stays on the week you last used, so you only change it when the week changes.";
+    form.append(field("Week", weekBox), preLabel, field("Team", teamSelect("teamA")), field("Score", scoreA),
       field("Team", teamSelect("teamB")), field("Score", scoreB), field("Date", date), submit);
     const hint = document.createElement("p");
     hint.className = "scores-hint";
@@ -746,8 +743,9 @@ document.querySelector("#scores-view").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.target;
   if (!form.reportValidity()) return;
-  const teamA = form.elements.teamA.value;
-  const teamB = form.elements.teamB.value;
+  const teamA = form.elements.teamA.teamId;
+  const teamB = form.elements.teamB.teamId;
+  if (!teamA || !teamB) { statsStatus.textContent = "Pick both teams from the list."; (teamA ? form.elements.teamB : form.elements.teamA).focus(); return; }
   if (teamA === teamB) {
     statsStatus.textContent = "Pick two different teams.";
     form.elements.teamB.focus();
@@ -769,6 +767,7 @@ document.querySelector("#scores-view").addEventListener("submit", (event) => {
     statsStatus.textContent = "That matchup and score is already logged for this week. It wasn't added again.";
     return;
   }
+  rememberEntryWeek(game.week, game.preseason === true);
   officeData.games = officeData.games || [];
   lockPlayoffSeedsBeforeGame(officeData, game);
   applyGameToStandings(game);
@@ -779,6 +778,7 @@ document.querySelector("#scores-view").addEventListener("submit", (event) => {
     : `Added ${teamName(a.team)} ${a.score} – ${teamName(b.team)} ${b.score}${game.week != null ? ` (week ${game.week})` : ""}. Standings were updated.`);
   renderGameLog();
   renderStats();
+  document.querySelector("#scores-form")?.elements.teamA?.focus(); // ready for the next game: same week
 });
 
 gameShotInput.addEventListener("change", () => readGameShots(gameShotInput.files, false));

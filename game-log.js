@@ -219,7 +219,8 @@ glRows.addEventListener("click", async (event) => {
 // ---- Adding games ----
 const f = glForm.elements;
 f.week.append(new Option("Choose a week", ""), ...weeks.map((w) => new Option(weekLabel(w), String(w))));
-for (const name of ["away", "home"]) f[name].append(new Option("Choose a team", ""), ...nflTeams.map(({ id, name: n }) => new Option(`${n} (${id})`, id)));
+// Team boxes: type a name, city, nickname or abbreviation and pick from the suggestions.
+for (const name of ["away", "home"]) f[name].replaceWith(teamTypeahead(name, { required: true }));
 f.season.value = String(currentLeagueYear() - 1);
 
 function addGame(game) {
@@ -234,8 +235,9 @@ function addGame(game) {
 glForm.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!canSave || !glForm.reportValidity()) return;
-  if (f.away.value === f.home.value) { glStatus.textContent = "The away and home teams must be different."; return; }
-  const game = { season: Number(f.season.value), week: Number(f.week.value), away: f.away.value, home: f.home.value,
+  if (!f.away.teamId || !f.home.teamId) { glStatus.textContent = "Pick both teams from the list."; return; }
+  if (f.away.teamId === f.home.teamId) { glStatus.textContent = "The away and home teams must be different."; return; }
+  const game = { season: Number(f.season.value), week: Number(f.week.value), away: f.away.teamId, home: f.home.teamId,
     awayScore: Number(f.awayScore.value), homeScore: Number(f.homeScore.value) };
   if (f.date.value) game.date = f.date.value;
   if (f.note.value.trim()) game.note = f.note.value.trim().slice(0, 80);
