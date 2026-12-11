@@ -4613,3 +4613,5 @@ a.player-award-team:hover { text-decoration: underline; }
 /* The logo and its fallback share the one cell, so the logo sits in the middle of the circle. */
 .team-banner .tb-logo > * { grid-area: 1 / 1; }
 .team-banner .tb-logo [hidden] { display: none !important; }
+/* The banner already names the team, so the "<Team> Rosters & Salaries" heading stays only for screen readers. */
+.team-page .front-office-heading :is(#front-office-title, .help-head:has(#front-office-title)) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
