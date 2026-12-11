@@ -4589,15 +4589,16 @@ a.player-award-team:hover { text-decoration: underline; }
   .team-banner .tb-logo .team-page-logo { width: 46px; height: 46px; }
   .tb-season { gap: 8px 20px; }
 }
-.team-banner .tb-watermark.has-image { transform: translate(-50%, -50%); left: 58%; width: min(46%, 520px); height: 150%; display: grid; place-items: center; opacity: .14; }
-.team-banner .tb-watermark.has-image img { max-width: 100%; max-height: 100%; object-fit: contain; filter: grayscale(1) brightness(2.2); }
+.team-banner .tb-watermark.has-image { transform: translate(-50%, -50%); left: 58%; width: min(46%, 520px); height: 150%; display: grid; place-items: center; opacity: .1; }
+/* Any uploaded image becomes a flat white silhouette (its own colors would clash with the team color), shown faintly. */
+.team-banner .tb-watermark.has-image img { max-width: 100%; max-height: 100%; object-fit: contain; filter: brightness(0) invert(1); }
 /* Admin › Banner watermarks */
 .admin-banner-panel { margin-top: 18px; }
 .admin-banner-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .admin-banner-card { display: grid; gap: 6px; padding: 8px; border: 1px solid #31527a; background: #0d2d52; }
 .admin-banner-card strong { color: #fff; font-size: 13px; }
 .admin-banner-preview { height: 70px; display: grid; place-items: center; overflow: hidden; border-radius: 3px; }
-.admin-banner-preview img { max-width: 90%; max-height: 62px; object-fit: contain; opacity: .5; }
+.admin-banner-preview img { max-width: 90%; max-height: 62px; object-fit: contain; opacity: .35; filter: brightness(0) invert(1); }
 .admin-banner-preview span { color: rgba(255,255,255,.25); font: 900 22px var(--display); }
 .admin-banner-actions { display: flex; gap: 6px; }
 .admin-banner-actions .workspace-button { min-height: 28px; padding: 4px 10px; font-size: 11px; }
