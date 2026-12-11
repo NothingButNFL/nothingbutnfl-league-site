@@ -84,12 +84,26 @@
           blk: sumIf(ls, "blk"), sfty: sumIf(ls, "sfty"), td: sumIf(ls, "td") })],
       ["kicking", "Kicking", [["FG", (l) => `${num(l.fgm)}/${num(l.fga)}`], ["PCT", (l) => (l.fga ? ((l.fgm / l.fga) * 100).toFixed(1) : "0.0")], ["LONG", (l) => l.long], ["XP", (l) => `${num(l.xpm)}/${num(l.xpa)}`], ["PTS", (l) => (Number(l.fgm) || 0) * 3 + (Number(l.xpm) || 0)]],
         (ls) => ({ fgm: sum(ls, "fgm"), fga: sum(ls, "fga"), xpm: sum(ls, "xpm"), xpa: sum(ls, "xpa"), long: maxOf(ls, "long") })],
+      ["kickingDetail", "Field Goals by Distance", [["0-29", (l) => fgSplit(l, "29")], ["30-39", (l) => fgSplit(l, "39")], ["40-49", (l) => fgSplit(l, "49")], ["50+", (l) => fgSplit(l, "50")],
+        ["FG BLK", (l) => l.fgBlk], ["XP BLK", (l) => l.xpBlk], ["KO", (l) => l.kickoffs], ["TB", (l) => l.touchbacks]],
+        (ls) => ({ fgm29: sumIf(ls, "fgm29"), fga29: sumIf(ls, "fga29"), fgm39: sumIf(ls, "fgm39"), fga39: sumIf(ls, "fga39"), fgm49: sumIf(ls, "fgm49"), fga49: sumIf(ls, "fga49"),
+          fgm50: sumIf(ls, "fgm50"), fga50: sumIf(ls, "fga50"), fgBlk: sumIf(ls, "fgBlk"), xpBlk: sumIf(ls, "xpBlk"), kickoffs: sumIf(ls, "kickoffs"), touchbacks: sumIf(ls, "touchbacks") }), "kicking"],
+      ["punting", "Punting", [["PUNTS", (l) => l.punts], ["YARDS", (l) => l.yds], ["AVG", (l) => avg(l.yds, l.punts)], ["NET YDS", (l) => l.netYds],
+        ["NET AVG", (l) => (l.netYds == null ? undefined : avg(l.netYds, l.punts))], ["IN 20", (l) => l.in20], ["TB", (l) => l.tb], ["BLOCK", (l) => l.blk], ["LONG", (l) => l.long]],
+        (ls) => ({ punts: sum(ls, "punts"), yds: sum(ls, "yds"), netYds: sumIf(ls, "netYds"), in20: sumIf(ls, "in20"), tb: sumIf(ls, "tb"), blk: sumIf(ls, "blk"), long: maxOf(ls, "long") })],
+      ["kickReturn", "Kick Return", [["KR", (l) => l.ret], ["YARDS", (l) => l.yds], ["AVG", (l) => avg(l.yds, l.ret)], ["TD", (l) => l.td], ["LONG", (l) => l.long]],
+        (ls) => ({ ret: sum(ls, "ret"), yds: sum(ls, "yds"), td: sum(ls, "td"), long: maxOf(ls, "long") })],
+      ["puntReturn", "Punt Return", [["PR", (l) => l.ret], ["YARDS", (l) => l.yds], ["AVG", (l) => avg(l.yds, l.ret)], ["TD", (l) => l.td], ["LONG", (l) => l.long]],
+        (ls) => ({ ret: sum(ls, "ret"), yds: sum(ls, "yds"), td: sum(ls, "td"), long: maxOf(ls, "long") })],
+      ["general", "Snaps", [["SNAPS", (l) => l.snaps]], null],
     ];
     const players = document.querySelector("#bx-players");
     const parts = [];
     const place = (id) => teamName(id).replace(/\s+\S+$/, ""); // "Las Vegas Raiders" → "Las Vegas"
-    for (const [key, title, cols, total] of cats) {
-      const lines = game.players?.[key] || [];
+    // "15/16" made/attempted at one distance; blank when that split wasn't entered.
+    function fgSplit(l, d) { const m = l[`fgm${d}`], a = l[`fga${d}`]; return m == null && a == null ? undefined : `${num(m)}/${num(a)}`; }
+    for (const [key, title, cols, total, source] of cats) {
+      const lines = (game.players?.[source || key] || []).filter((l) => !source || ["fgm29", "fga29", "fgm39", "fga39", "fgm49", "fga49", "fgm50", "fga50", "fgBlk", "xpBlk", "kickoffs", "touchbacks"].some((f) => l[f] != null));
       if (!lines.length) continue;
       const pair = el("div", `bx-pair bx-pair-${key}`);
       for (const t of [away, home]) {
@@ -109,20 +123,20 @@
           td.className = "bx-none";
           td.textContent = `No ${place(t.team)} ${title}`;
         } else {
-          for (const line of mine) {
+          for (const line of key === "general" ? [...mine].sort((x, y) => (y.snaps ?? 0) - (x.snaps ?? 0)) : mine) {
             const tr = tb.insertRow();
             const name = tr.insertCell();
             name.className = "bx-name";
             name.append(playerLink(line.player, t.team));
             for (const [, get] of cols) tr.insertCell().textContent = num(get(line));
           }
-          const totals = total(mine);
-          const tr = tb.insertRow();
+          const totals = total ? total(mine) : null;
+          const tr = totals ? tb.insertRow() : el("tr");
           tr.className = "bx-total";
           const name = tr.insertCell();
           name.className = "bx-name";
           name.textContent = "TEAM";
-          for (const [h, get] of cols) tr.insertCell().textContent = h === "RATING" ? "" : num(get(totals));
+          if (totals) for (const [h, get] of cols) tr.insertCell().textContent = h === "RATING" ? "" : num(get(totals));
         }
         block.append(table);
         pair.append(block);
@@ -201,9 +215,15 @@
     blocking: [["pancakes", "PANCAKES"], ["sacks", "SACKS"]],
     defense: [["solo", "SOLO"], ["ast", "ASSISTS"], ["tackles", "TAK"], ["tfl", "TFL"], ["sacks", "SACK"], ["int", "INT"], ["intYds", "INT YDS"], ["intLong", "INT LG"],
       ["pd", "DEFL"], ["ff", "FFUMB"], ["fr", "FUMB REC"], ["frYds", "FUMB YDS"], ["blk", "BLOCK"], ["sfty", "SFTY"], ["td", "TD"]],
-    kicking: [["fgm", "FGM"], ["fga", "FGA"], ["xpm", "XPM"], ["xpa", "XPA"], ["long", "LONG"]],
+    kicking: [["fgm", "FGM"], ["fga", "FGA"], ["xpm", "XPM"], ["xpa", "XPA"], ["long", "LONG"], ["fgBlk", "FG BLK"], ["xpBlk", "XP BLK"],
+      ["fgm29", "FGM 0-29"], ["fga29", "FGA 0-29"], ["fgm39", "FGM 30-39"], ["fga39", "FGA 30-39"], ["fgm49", "FGM 40-49"], ["fga49", "FGA 40-49"],
+      ["fgm50", "FGM 50+"], ["fga50", "FGA 50+"], ["kickoffs", "KO"], ["touchbacks", "TB"]],
+    punting: [["punts", "PUNTS"], ["yds", "YARDS"], ["netYds", "NET YDS"], ["blk", "BLOCK"], ["in20", "IN 20"], ["tb", "TB"], ["long", "LONG"]],
+    kickReturn: [["ret", "KR"], ["yds", "YARDS"], ["td", "TD"], ["long", "LONG"]],
+    puntReturn: [["ret", "PR"], ["yds", "YARDS"], ["td", "TD"], ["long", "LONG"]],
+    general: [["snaps", "SNAPS"]],
   };
-  const catTitles = { passing: "Passing", rushing: "Rushing", receiving: "Receiving", blocking: "Blocking", defense: "Defense", kicking: "Kicking" };
+  const catTitles = boxScoreCategoryTitles;
   // Same order as the Team Stats table.
   const teamFields = [["totalOffense", "Off Yards Gained"], ["rushYds", "Off Rush Yards"], ["passYds", "Off Pass Yards"], ["firstDowns", "Off First Downs"],
     ["puntReturnYds", "Punt Return Yards"], ["kickReturnYds", "Kick Return Yards"], ["totalYds", "Total Yards Gained"], ["turnovers", "Turnovers"],

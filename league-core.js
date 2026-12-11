@@ -2508,7 +2508,9 @@ function validStats(stats) {
 }
 
 // ---- Game log (box scores read on the Stats page) ----
-const boxScoreCategories = ["passing", "rushing", "receiving", "blocking", "defense", "kicking"];
+const boxScoreCategories = ["passing", "rushing", "receiving", "blocking", "defense", "kicking", "punting", "kickReturn", "puntReturn", "general"];
+const boxScoreCategoryTitles = { passing: "Passing", rushing: "Rushing", receiving: "Receiving", blocking: "Blocking", defense: "Defense", kicking: "Kicking",
+  punting: "Punting", kickReturn: "Kick Return", puntReturn: "Punt Return", general: "General" };
 
 function validGames(games) {
   if (games === undefined) return true;

@@ -4647,3 +4647,6 @@ main .bx-table.bx-team-table th .bx-th-team span:last-child { font-size: 18px !i
   main .bx-table.bx-team-table th .bx-th-team span:last-child { font-size: 14px !important; line-height: 1.2; }
   main .bx-table.bx-team-table :is(th, td).bx-ts-label { white-space: normal; }
 }
+.bx-editor-form .bx-pair.bx-pair-kicking { grid-template-columns: 1fr; }
+main .bx-table.bx-cat-kickingDetail th, main .bx-table.bx-cat-punting th { white-space: nowrap; }
+main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-left: 5px !important; padding-right: 5px !important; }
