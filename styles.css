@@ -4610,3 +4610,6 @@ a.player-award-team:hover { text-decoration: underline; }
 .contracts-notfound-head strong { color: #ffd37a; }
 .contracts-notfound p { margin: 6px 0 10px; color: #b9c9de; font-size: 13px; }
 .contracts-notfound-table td, .contracts-notfound-table th { text-align: left !important; }
+/* The logo and its fallback share the one cell, so the logo sits in the middle of the circle. */
+.team-banner .tb-logo > * { grid-area: 1 / 1; }
+.team-banner .tb-logo [hidden] { display: none !important; }
