@@ -4635,3 +4635,15 @@ a.player-award-team:hover { text-decoration: underline; }
 .txn-reverse { min-height: 26px; padding: 3px 9px; font-size: 11px; margin-right: 6px; white-space: nowrap; }
 .txn-reversed { display: inline-block; margin-right: 6px; padding: 2px 7px; border: 1px solid rgba(255,143,143,.6); color: #ff8f8f; font-size: 11px; font-weight: 700; white-space: nowrap; }
 tr.is-reversed td:not(:last-child) { opacity: .55; text-decoration: line-through; text-decoration-color: rgba(255,255,255,.35); }
+/* Box score › Team: bigger team names and logos over the two columns. */
+main .bx-team-table thead th { padding-top: 14px !important; padding-bottom: 14px !important; }
+main .bx-team-table .bx-th-team { gap: 10px; }
+main .bx-team-table .bx-th-team .bx-logo { width: 40px; height: 40px; font-size: 13px !important; }
+main .bx-table.bx-team-table th .bx-th-team span:last-child { font-size: 18px !important; font-weight: 800; }
+@media (max-width: 560px) {
+  main .bx-team-table thead th { white-space: normal; }
+  main .bx-team-table .bx-th-team { gap: 6px; }
+  main .bx-team-table .bx-th-team .bx-logo { width: 28px; height: 28px; font-size: 10px !important; }
+  main .bx-table.bx-team-table th .bx-th-team span:last-child { font-size: 14px !important; line-height: 1.2; }
+  main .bx-table.bx-team-table :is(th, td).bx-ts-label { white-space: normal; }
+}
