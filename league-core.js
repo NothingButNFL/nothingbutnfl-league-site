@@ -4808,6 +4808,39 @@ function leagueCurrentWeek(data) {
 }
 const psWeeksRemaining = (data) => Math.max(0, regularSeasonWeeks - leagueCurrentWeek(data).week + 1);
 
+// Signing a player from the free agent pool straight to a practice squad: his weekly rate (League Cap Directory, by
+// years of experience) times the regular-season weeks left. Returns { year, weekly, weeks, total } or { error }.
+function psSigningQuote(data, entry, teamId) {
+  if (!entry || entry.team !== freeAgentTeamId || isRetiredPlayer(entry)) return { error: "He's no longer a free agent." };
+  if (!data.teams[teamId]) return { error: "Choose a team." };
+  if (entry.restricted && entry.restricted.teamId !== teamId)
+    return { error: `${entry.name} is a restricted free agent: only the ${entry.restricted.teamId} can put him on their practice squad.` };
+  const year = faSigningYear(data);
+  const weekly = psWeeklySalaryFor(data, year, entry.experience ?? null);
+  if (weekly === null) return { error: `No ${year} practice squad weekly salary is set for his experience. The commissioner sets them in the League Cap Directory.` };
+  const weeks = psWeeksRemaining(data);
+  if (!weeks) return { error: "The regular season is over: there are no weeks left to pay a practice squad player for." };
+  const count = rosterCounts(teamId, year, data).practiceSquad;
+  if (count >= practiceSquadLimit + 1) return { error: `The ${teamId} practice squad is full (${count}).` };
+  return { year, weekly, weeks, total: weekly * weeks, count };
+}
+function signFreeAgentToPracticeSquad(data, playerId, teamId, date = localDateString()) {
+  const entry = (data.contractPlayers || []).find((p) => p.id === playerId && p.team === freeAgentTeamId);
+  const quote = psSigningQuote(data, entry, teamId);
+  if (quote.error) return quote;
+  const position = String(entry.position || "").trim().toUpperCase().slice(0, 8);
+  const { team: _team, position: _position, faType: _faType, restricted: _restricted, contract: _contract, ...details } = entry;
+  const player = { ...details, activeSeasons: [], seasons: Object.fromEntries(seasons.map((y) => [y, emptySeasonData()])) };
+  signToPracticeSquad(data, teamId, player, { playerName: entry.name, position, experience: entry.experience ?? null }, quote.year);
+  stampJoinedWeek(data, player.seasons[quote.year]);
+  data.contractPlayers = data.contractPlayers.filter((p) => p !== entry);
+  for (const o of pendingFaOffers(data).filter((x) => x.playerId === playerId))
+    Object.assign(o, { status: "declined", decidedAt: new Date().toISOString(), decisionNote: `${entry.name} signed to the ${teamId} practice squad` });
+  logTransaction(data, { date, type: "signing", teams: [freeAgentTeamId, teamId], player: entry.name,
+    details: `The ${teamName(teamId)} signed ${position ? `${position} ` : ""}${entry.name} to their practice squad: ${formatCurrency(quote.weekly)} a week for ${quote.weeks} week${quote.weeks === 1 ? "" : "s"} (${formatCurrency(quote.total)}).\nOn the ${teamId} salary sheet ${quote.year} (practice squad).` });
+  return { ...quote, name: entry.name, player };
+}
+
 // Puts a player on a team's practice squad for one season at the practice squad rate. Reuses his roster record when
 // he still has one (e.g. earlier seasons on the sheet). Returns the player.
 function signToPracticeSquad(data, teamId, existing, info, year) {

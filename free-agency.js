@@ -178,6 +178,8 @@ faRows.addEventListener("click", (event) => {
   applyContractType(signForm, officeData, player, faEditor);
   const home = new URLSearchParams(location.search).get("team");
   if (nflTeams.some(({ id }) => id === home)) signForm.elements.team.value = home;
+  if (!signForm.elements.team.value && signForm.elements.team.options.length === 2) signForm.elements.team.selectedIndex = 1;
+  updatePsQuote();
   if (player.restricted) faStatus.textContent = player.restricted.kind === "erfa"
     ? `${player.name} is an exclusive-rights free agent: only the ${teamName(player.restricted.teamId)} can make him an offer. If he doesn't sign one, he plays ${player.restricted.year} on his tender (${formatCurrency(player.restricted.amount)}).`
     : `${player.name} is a restricted free agent (${restrictedLabel(player.restricted)}, ${formatCurrency(player.restricted.amount)}). If the commissioner accepts another team's offer, it's an offer sheet: the ${player.restricted.teamId} can match it, or let him go and get ${rfaCompensationText(player)} from that team.`;
@@ -190,6 +192,38 @@ signForm.elements.contractType.addEventListener("change", () => {
   const player = freeAgents().find((p) => p.id === signingId);
   const result = applyContractType(signForm, officeData, player, faEditor);
   if (result?.error) faStatus.textContent = result.error;
+});
+
+// Practice squad: no offer to the commissioner, he signs at the practice squad rate (experience tier × weeks left).
+function updatePsQuote() {
+  const note = document.querySelector("#fa-ps-quote");
+  const player = freeAgents().find((p) => p.id === signingId);
+  const teamId = signForm.elements.team.value;
+  if (!player || !teamId) { note.textContent = player ? "Or choose a team to sign him straight to its practice squad." : ""; return; }
+  const q = psSigningQuote(officeData, player, teamId);
+  note.textContent = q.error ? `Practice squad: ${q.error}` : `Practice squad: ${formatCurrency(q.weekly)} a week × ${q.weeks} week${q.weeks === 1 ? "" : "s"} left = ${formatCurrency(q.total)} (${q.year}). No commissioner approval needed.`;
+  document.querySelector("#fa-sign-ps").disabled = Boolean(q.error);
+}
+signForm.elements.team.addEventListener("change", updatePsQuote);
+document.querySelector("#fa-sign-ps").addEventListener("click", async () => {
+  if (!canSave) return;
+  try { officeData = readStoredOffice() || officeData; } catch { /* keep the copy we have */ }
+  const player = freeAgents().find((p) => p.id === signingId);
+  const teamId = signForm.elements.team.value;
+  if (!player) { faStatus.textContent = "That player is no longer a free agent."; signPanel.hidden = true; renderFreeAgents(); return; }
+  if (!teamId) { faStatus.textContent = "Choose a team first."; signForm.elements.team.focus(); return; }
+  const q = psSigningQuote(officeData, player, teamId);
+  if (q.error) { faStatus.textContent = q.error; return; }
+  const ok = await confirmAction(`Sign ${player.name} to the ${teamName(teamId)} practice squad for ${formatCurrency(q.total)} (${formatCurrency(q.weekly)} a week × ${q.weeks} weeks)?`, { confirmLabel: "Sign to practice squad" });
+  if (!ok) return;
+  const before = JSON.stringify(officeData);
+  const result = signFreeAgentToPracticeSquad(officeData, player.id, teamId);
+  if (result.error) { faStatus.textContent = result.error; return; }
+  if (!save(`${player.name} signed to the ${teamName(teamId)} practice squad: ${formatCurrency(result.total)}.`)) { officeData = JSON.parse(before); return; }
+  refreshNavNotifications();
+  signPanel.hidden = true;
+  signingId = null;
+  renderFreeAgents();
 });
 
 document.querySelector("#fa-sign-cancel").addEventListener("click", () => { signPanel.hidden = true; signingId = null; });

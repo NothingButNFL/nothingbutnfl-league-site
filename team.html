@@ -42,7 +42,7 @@
     </script>
     <script src="teams.js?v=0b3624cc" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=41362787" defer></script>
+    <script src="league-core.js?v=81e34700" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
     <script src="front-office.js?v=74698df4" defer></script>
@@ -52,7 +52,7 @@
     <script src="depth-chart.js?v=c1cf65ba" defer></script>
     <script src="multi-year.js?v=b303cbd4" defer></script>
     <script src="contract-editor.js?v=c3454436" defer></script>
-    <script src="team-fa.js?v=dacc7c7c" defer></script>
+    <script src="team-fa.js?v=d80d4fd7" defer></script>
     <script src="restructure.js?v=99aafb19" defer></script>
     <script src="ratings.js?v=04f81a04" defer></script>
     <script src="team-banner.js?v=9f1f5c79" defer></script>
@@ -541,8 +541,10 @@
                 <label class="fa-offer-notes">Message to the commissioner<input name="notes" maxlength="300" placeholder="Optional"></label>
                 <p class="minimum-note" aria-live="polite"></p>
                 <p class="team-fa-preview" id="team-fa-preview" aria-live="polite"></p>
+                <p class="fa-ps-quote" id="team-fa-ps-quote" aria-live="polite"></p>
                 <div class="fa-sign-actions">
                   <button class="button button-lime" type="submit">Send offer <span aria-hidden="true">→</span></button>
+                  <button class="workspace-button" type="button" id="team-fa-ps">Sign to Practice Squad</button>
                   <button class="workspace-button" type="button" id="team-fa-cancel">Cancel</button>
                 </div>
               </form>

@@ -42,11 +42,11 @@
     </script>
     <script src="teams.js?v=0b3624cc" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=41362787" defer></script>
+    <script src="league-core.js?v=81e34700" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=dabde0a3" defer></script>
     <script src="contract-editor.js?v=c3454436" defer></script>
-    <script src="free-agency.js?v=a50d2e75" defer></script>
+    <script src="free-agency.js?v=0514050d" defer></script>
     <script src="free-agency-ps.js?v=c2718efe" defer></script>
   </head>
   <body class="admin-page free-agency-page">
@@ -199,8 +199,10 @@
               <div class="contract-editor-slot" id="fa-contract"></div>
               <label class="fa-offer-notes">Message to the commissioner<input name="notes" maxlength="300" placeholder="Optional, e.g. incentives or a deadline"></label>
               <p class="minimum-note" aria-live="polite"></p>
+              <p class="fa-ps-quote" id="fa-ps-quote" aria-live="polite"></p>
               <div class="fa-sign-actions">
                 <button class="button button-lime" type="submit">Send offer <span aria-hidden="true">→</span></button>
+                <button class="workspace-button" type="button" id="fa-sign-ps">Sign to Practice Squad</button>
                 <button class="workspace-button" type="button" id="fa-sign-cancel">Cancel</button>
               </div>
             </form>

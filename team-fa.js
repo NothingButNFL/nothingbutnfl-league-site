@@ -219,9 +219,35 @@ teamFaRows.addEventListener("click", (event) => {
     else if (existing.minimum) { f.contractType.value = "minimum"; applyContractType(teamFaForm, officeData, player, teamFaEditor); }
   }
   updateTeamFaPreview();
+  updateTeamPsQuote(player);
   teamFaFormPanel.hidden = false;
   teamFaFormPanel.scrollIntoView({ behavior: "smooth", block: "center" });
   teamFaForm.querySelector(".ce-years input, [data-ce]")?.focus({ preventScroll: true });
+});
+
+function updateTeamPsQuote(player) {
+  const note = document.querySelector("#team-fa-ps-quote");
+  const q = player ? psSigningQuote(officeData, player, activeTeamId) : { error: "" };
+  note.textContent = !player ? "" : q.error ? `Practice squad: ${q.error}`
+    : `Practice squad: ${formatCurrency(q.weekly)} a week × ${q.weeks} week${q.weeks === 1 ? "" : "s"} left = ${formatCurrency(q.total)} (${q.year}). No commissioner approval needed.`;
+  document.querySelector("#team-fa-ps").disabled = !player || Boolean(q.error);
+}
+document.querySelector("#team-fa-ps").addEventListener("click", async () => {
+  if (!storageIsAvailable) return;
+  const player = currentFreeAgents().find((p) => p.id === teamFaPlayerId);
+  if (!player) { workspaceStatus.textContent = "That player is no longer a free agent."; teamFaFormPanel.hidden = true; renderTeamFreeAgents(); return; }
+  const q = psSigningQuote(officeData, player, activeTeamId);
+  if (q.error) { workspaceStatus.textContent = q.error; return; }
+  const ok = await confirmAction(`Sign ${player.name} to the practice squad for ${formatCurrency(q.total)} (${formatCurrency(q.weekly)} a week × ${q.weeks} weeks)?`, { confirmLabel: "Sign to practice squad" });
+  if (!ok) return;
+  const result = signFreeAgentToPracticeSquad(officeData, player.id, activeTeamId);
+  if (result.error) { workspaceStatus.textContent = result.error; return; }
+  saveOfficeData(`${player.name} signed to the practice squad: ${formatCurrency(result.total)}.`);
+  refreshNavNotifications();
+  teamFaFormPanel.hidden = true;
+  teamFaPlayerId = null;
+  renderFrontOffice();
+  renderTeamFreeAgents();
 });
 
 document.querySelector("#team-fa-cancel").addEventListener("click", () => { teamFaFormPanel.hidden = true; teamFaPlayerId = null; });
