@@ -752,16 +752,20 @@ function renderAwardsTab(entry) {
   for (const c of officeData.championships || []) {
     if (c.mvp && normalizePlayerName(c.mvp) === key) won.push({ season: c.season, award: "Super Bowl MVP", teamId: c.champion, teamText: c.championText, line: c.mvpLine });
   }
-  won.sort((a, b) => b.season - a.season || a.award.localeCompare(b.award));
+  // Weekly awards (the Overview's Top Players), worked out from the box scores.
+  for (const w of playerWeeklyAwards(officeData, entry.player)) {
+    won.push({ season: w.season, week: w.week, award: w.award, teamId: w.team, notes: w.line, countAs: "Player of the Week", weekly: true });
+  }
+  won.sort((a, b) => b.season - a.season || (b.week || 99) - (a.week || 99) || a.award.localeCompare(b.award));
   const tab = document.querySelector("#ptab-awards");
   if (tab) tab.textContent = won.length ? `Awards (${won.length})` : "Awards";
   const counts = new Map();
-  for (const a of won) counts.set(a.award, (counts.get(a.award) || 0) + 1);
+  for (const a of won) counts.set(a.countAs || a.award, (counts.get(a.countAs || a.award) || 0) + 1);
   totals.replaceChildren(...[...counts.entries()].map(([name, n]) => {
     const card = document.createElement("article");
     card.className = "cap-stat fh-total";
     card.title = name;
-    card.append(Object.assign(document.createElement("span"), { textContent: (awardDetails(name)?.short || name).toUpperCase() }),
+    card.append(Object.assign(document.createElement("span"), { textContent: (name === "Player of the Week" ? "POTW" : awardDetails(name)?.short || name).toUpperCase() }),
       Object.assign(document.createElement("strong"), { textContent: String(n) }));
     return card;
   }));
@@ -774,7 +778,8 @@ function renderAwardsTab(entry) {
     row.className = "player-award";
     const head = document.createElement("div");
     head.className = "player-award-head";
-    head.append(Object.assign(document.createElement("span"), { className: "fh-season", textContent: String(a.season) }),
+    if (a.weekly) row.classList.add("is-weekly");
+    head.append(Object.assign(document.createElement("span"), { className: "fh-season", textContent: a.weekly ? `${a.season} · ${potwWeekName(a.week)}` : String(a.season) }),
       Object.assign(document.createElement("strong"), { textContent: a.award }));
     const teamLabel = a.teamText || (a.teamId ? teamName(a.teamId) : "");
     if (teamLabel) {

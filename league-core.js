@@ -3236,6 +3236,103 @@ function boxScoreStats(game, playerName) {
   return Object.keys(values).length ? { values, team, position: p ? "QB" : k ? "K" : "" } : null;
 }
 
+// ---- Weekly awards (Top Players / Player of the Week) ----
+// One shared formula for the Overview's Top Players and the Awards tab on player profiles.
+const potwNum = (v) => Number(v) || 0;
+const potwOffScore = (v) => potwNum(v.passYds) * 0.04 + potwNum(v.passTd) * 6 - potwNum(v.int) * 2 + potwNum(v.rushYds) * 0.1 + potwNum(v.rushTd) * 6 +
+  potwNum(v.recYds) * 0.1 + potwNum(v.recTd) * 6 + potwNum(v.rec) * 0.5;
+const potwDefScore = (v) => potwNum(v.tackles) * 0.8 + potwNum(v.tfl) + potwNum(v.sacks) * 4 + potwNum(v.defInt) * 5 + potwNum(v.ff) * 3 + potwNum(v.fr) * 3 + potwNum(v.pd) + potwNum(v.defTd) * 6;
+const potwConference = (teamId) => nflDivisions.find((d) => d.teams.includes(teamId))?.conference || "";
+const potwWeekName = (week) => ({ 19: "Wild Card", 20: "Divisional", 21: "Conf. Championship", 22: "Super Bowl" })[week] || `Week ${week}`;
+// "25 CAR, 206 RUSH YDS, 8.2 RUSH AVG, 2 RUSH TD, 4 REC, 14 REC YDS"
+function potwStatLine(v, side) {
+  const out = [];
+  const fmt = (x) => (Number.isInteger(x) ? x.toLocaleString("en-US") : x.toFixed(1));
+  const add = (n, label, always = false) => { if (always || potwNum(n)) out.push(`${fmt(potwNum(n))} ${label}`); };
+  const avg = (yds, n) => (Math.round((potwNum(yds) / n) * 10) / 10).toFixed(1);
+  if (side === "defense") {
+    add(v.tackles, "TKL", true); add(v.tfl, "TFL"); add(v.sacks, potwNum(v.sacks) === 1 ? "SACK" : "SACKS"); add(v.defInt, "INT");
+    add(v.ff, "FF"); add(v.fr, "FR"); add(v.pd, "PD"); add(v.defTd, "TD");
+    return out.join(", ");
+  }
+  if (potwNum(v.att)) { out.push(`${potwNum(v.cmp)}-${potwNum(v.att)}`); add(v.passYds, "PASS YDS", true); add(v.passTd, "PASS TD"); add(v.int, "INT"); }
+  if (potwNum(v.rushAtt) || potwNum(v.rushYds)) {
+    add(v.rushAtt, "CAR"); add(v.rushYds, "RUSH YDS", true);
+    if (!potwNum(v.att) && potwNum(v.rushAtt) >= 5) out.push(`${avg(v.rushYds, potwNum(v.rushAtt))} RUSH AVG`);
+    add(v.rushTd, "RUSH TD");
+  }
+  if (potwNum(v.rec)) { add(v.rec, "REC"); add(v.recYds, "REC YDS", true); if (potwNum(v.rec) >= 2) out.push(`${avg(v.recYds, potwNum(v.rec))} REC AVG`); add(v.recTd, "REC TD"); }
+  return out.join(", ");
+}
+// Every player's combined line in one game: [{ name, team, values, playerId }]
+function potwGamePerformers(game) {
+  const names = new Map();
+  for (const lines of Object.values(game.players || {})) for (const l of lines || []) {
+    if (!l.player) continue;
+    const key = normalizePlayerName(l.player);
+    if (!names.has(key)) names.set(key, { name: l.player, playerId: "" });
+    if (l.playerId && !names.get(key).playerId) names.get(key).playerId = l.playerId;
+  }
+  return [...names.values()].map(({ name, playerId }) => {
+    const found = boxScoreStats(game, name);
+    return found ? { name, team: found.team, values: found.values, playerId } : null;
+  }).filter(Boolean);
+}
+// The four picks for one week's games: [{ conf, side, player|null }], AFC/NFC offense then defense.
+function potwPicks(weekGames) {
+  const all = weekGames.flatMap((g) => potwGamePerformers(g));
+  const pick = (conf, side) => {
+    const score = side === "offense" ? potwOffScore : potwDefScore;
+    return all.filter((p) => potwConference(p.team) === conf)
+      .filter((p) => side === "offense" ? potwOffScore(p.values) >= potwDefScore(p.values) : potwDefScore(p.values) > potwOffScore(p.values))
+      .sort((a, b) => score(b.values) - score(a.values))[0] || null;
+  };
+  return [["AFC", "offense"], ["NFC", "offense"], ["AFC", "defense"], ["NFC", "defense"]].map(([conf, side]) => ({ conf, side, player: pick(conf, side) }));
+}
+// Every weekly award ever won: [{ season, week, conf, side, award, name, team, playerId, values, line }].
+// Past seasons count every week; the season in play only counts weeks whose scheduled games are all logged.
+function weeklyAwardWinners(data) {
+  const games = allCountedGames(data).filter((g) => g.teams?.length === 2 && Number.isInteger(g.week) && g.week >= 1 && g.week <= 22);
+  const groups = new Map();
+  for (const g of games) {
+    const season = boxSeason(data, g).season;
+    const key = `${season}|${g.week}`;
+    if (!groups.has(key)) groups.set(key, { season, week: g.week, games: [] });
+    groups.get(key).games.push(g);
+  }
+  const current = seasonInPlay(data);
+  let lastDone = Infinity;
+  if (current !== null) {
+    const now = games.filter((g) => boxSeason(data, g).season === current);
+    const sched = regularSchedule(data).filter((s) => !s.season || s.season === current);
+    let week = now.length ? Math.max(...now.map((g) => g.week)) : 0;
+    const unplayed = (w) => {
+      const played = new Set(now.filter((g) => g.week === w).flatMap((g) => g.teams.map((t) => t.team)));
+      return sched.some((s) => s.week === w && !played.has(s.away) && !played.has(s.home));
+    };
+    while (week >= 1 && unplayed(week)) week -= 1;
+    lastDone = week;
+  }
+  const out = [];
+  for (const { season, week, games: list } of groups.values()) {
+    if (season === current && week > lastDone) continue;
+    for (const { conf, side, player } of potwPicks(list)) {
+      if (!player) continue;
+      out.push({ season, week, conf, side, award: `${conf} ${side === "offense" ? "Offensive" : "Defensive"} Player of the Week`,
+        name: player.name, team: player.team, playerId: player.playerId, values: player.values, line: potwStatLine(player.values, side) });
+    }
+  }
+  return out.sort((a, b) => b.season - a.season || b.week - a.week);
+}
+// Weekly awards won by one profile player (linked lines first, else the name on that team).
+function playerWeeklyAwards(data, player) {
+  return weeklyAwardWinners(data).filter((a) => {
+    if (a.playerId) return a.playerId === player.id;
+    const found = findPlayerByName(data, a.name, a.team);
+    return found ? found.player.id === player.id : false;
+  });
+}
+
 // Preseason box scores (game.preseason === true) are kept and shown, but never count toward standings, season or career
 // stats, the record book, leaders or the current week.
 const isPreseasonGame = (game) => game?.preseason === true;

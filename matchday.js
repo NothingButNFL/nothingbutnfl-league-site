@@ -469,9 +469,8 @@ function renderScoreboard(data, pick, games, records) {
 // ---------- Top Players: one tab per week; AFC / NFC offense and defense player of the week ----------
 const mdConference = (teamId) => nflDivisions.find((d) => d.teams.includes(teamId))?.conference || "";
 const mdWeekName = (week) => ({ 19: "WILD CARD", 20: "DIVISIONAL", 21: "CONF. CHAMPIONSHIP", 22: "SUPER BOWL" })[week] || `WEEK ${week}`;
-const mdOffImpact = (v) => mdNum(v.passYds) * 0.04 + mdNum(v.passTd) * 6 - mdNum(v.int) * 2 + mdNum(v.rushYds) * 0.1 + mdNum(v.rushTd) * 6 +
-  mdNum(v.recYds) * 0.1 + mdNum(v.recTd) * 6 + mdNum(v.rec) * 0.5;
-const mdDefImpact = (v) => mdNum(v.tackles) * 0.8 + mdNum(v.tfl) + mdNum(v.sacks) * 4 + mdNum(v.defInt) * 5 + mdNum(v.ff) * 3 + mdNum(v.fr) * 3 + mdNum(v.pd) + mdNum(v.defTd) * 6;
+const mdOffImpact = potwOffScore; // league-core.js: one formula for Top Players and profile awards
+const mdDefImpact = potwDefScore;
 
 // "J.COOK III"
 function mdShortName(name) {
@@ -506,16 +505,7 @@ function mdFullLine(v, side) {
   return out.join(", ");
 }
 
-function mdTopPlayers(weekGames) {
-  const all = weekGames.flatMap((g) => mdGamePerformers(g));
-  const pick = (conf, side) => {
-    const score = side === "offense" ? mdOffImpact : mdDefImpact;
-    return all.filter((p) => mdConference(p.team) === conf)
-      .filter((p) => side === "offense" ? mdOffImpact(p.values) >= mdDefImpact(p.values) : mdDefImpact(p.values) > mdOffImpact(p.values))
-      .sort((a, b) => score(b.values) - score(a.values))[0] || null;
-  };
-  return [["AFC", "offense"], ["NFC", "offense"], ["AFC", "defense"], ["NFC", "defense"]].map(([conf, side]) => ({ conf, side, player: pick(conf, side) }));
-}
+function mdTopPlayers(weekGames) { return potwPicks(weekGames); } // league-core.js
 
 function mdTopCard({ conf, side, player }) {
   const card = mdEl("article", `md-top-card is-${conf.toLowerCase()}`);
