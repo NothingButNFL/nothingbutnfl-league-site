@@ -842,10 +842,12 @@ function writeStoredOffice(data) {
   try { syncGameArchive(data); } catch { /* the archive copy is a convenience; never block a save */ }
   try { syncAllVoidCapHits(data); } catch { /* never block a save */ }
   mergeMoveRequests(data);
+  mergeTransactionUndo(data);
   if (typeof siteNeedsMoveApproval === "function" && siteNeedsMoveApproval()) {
     const held = holdRosterMoves(data);
     if (held) return held;
   }
+  try { captureTransactionUndo(data); } catch { /* reversal info is optional; never block a save */ }
   localStorage.setItem(officeStorageKey, JSON.stringify(data));
   globalThis.refreshNavNotifications?.();
   globalThis.renderDraftTicker?.(); // a save on this page (e.g. approving a trade with a pick in the draft) updates the ticker
@@ -988,6 +990,54 @@ function mergeMoveRequests(data) {
   }
   data.teamMoveRequests = [...byId.values()].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 }
+// ---- Reversing a transaction (commissioner) ----
+// When a save logs new transactions, the exact roster changes that save made (players, contracts, dead cap, picks,
+// offers, waivers, tenders, options…) are kept in data.transactionUndo as the way back:
+// [{ id, txnIds: [...], ops: [{ path, before, after }], at, reversedAt?, reversedBy? }] (the newest 300).
+// Reversing applies them; anything changed again since (a later move on the same player, pick or offer) stops it.
+const transactionUndoLimit = 300;
+function captureTransactionUndo(data) {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(officeStorageKey) || "null"); } catch { return; }
+  if (!saved || !Array.isArray(data.transactions)) return;
+  const oldIds = new Set((saved.transactions || []).map((t) => t.id));
+  const added = data.transactions.filter((t) => !oldIds.has(t.id));
+  if (!added.length || added.length > 25) return; // nothing new, or a bulk import
+  const strip = (league) => { const copy = { ...league }; for (const k of ["teamMoveRequests", "transactionUndo", "transactions", "tradeNumberNext"]) delete copy[k]; return copy; };
+  const ops = officeDiff(strip(saved), JSON.parse(JSON.stringify(strip(data)))).filter(isRosterMoveOp);
+  if (!ops.length) return;
+  const back = ops.map((op) => { const o = { path: op.path }; if (op.after !== undefined) o.before = op.after; if (op.before !== undefined) o.after = op.before; return o; });
+  if (JSON.stringify(back).length > 400000) return; // too big to keep
+  data.transactionUndo = [...(Array.isArray(data.transactionUndo) ? data.transactionUndo : []),
+    { id: newRecordId("undo"), txnIds: added.map((t) => t.id), ops: back, at: new Date().toISOString() }].slice(-transactionUndoLimit);
+}
+function mergeTransactionUndo(data) {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(officeStorageKey) || "null")?.transactionUndo; } catch { /* nothing saved */ }
+  if (!Array.isArray(saved) || !saved.length) return;
+  const byId = new Map(saved.map((u) => [u.id, u]));
+  for (const u of Array.isArray(data.transactionUndo) ? data.transactionUndo : []) {
+    const other = byId.get(u.id);
+    if (!other || (u.reversedAt && !other.reversedAt)) byId.set(u.id, u);
+  }
+  data.transactionUndo = [...byId.values()].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-transactionUndoLimit);
+}
+const transactionUndoFor = (data, txnId) => (Array.isArray(data.transactionUndo) ? data.transactionUndo : []).find((u) => u.txnIds?.includes(txnId)) || null;
+function reverseTransaction(data, txnId, by = "Commissioner") {
+  const undo = transactionUndoFor(data, txnId);
+  if (!undo) return { error: "This transaction was logged before reversing was possible (or by a bulk import), so the site doesn't know exactly what it changed. Undo it by hand." };
+  if (undo.reversedAt) return { error: "This transaction was already reversed." };
+  const result = applyOfficeOps(data, undo.ops);
+  if (!result.ok) return { error: `Can't reverse it: ${result.conflicts.length} of the things it changed ${result.conflicts.length === 1 ? "has" : "have"} changed again since (a later move on the same player, pick or offer). Reverse the later transactions first, newest first.` };
+  undo.reversedAt = new Date().toISOString();
+  undo.reversedBy = by;
+  const originals = data.transactions.filter((t) => undo.txnIds.includes(t.id));
+  const teams = [...new Set(originals.flatMap((t) => t.teams))].slice(0, 3);
+  logTransaction(data, { type: "other", teams, player: originals[0]?.player || "",
+    details: `Reversed by the commissioner: ${originals.map((t) => `${transactionTypes[t.type] || t.type}${t.tradeNumber ? ` ${t.tradeNumber}` : ""} (${t.date}) ${t.details}`).join(" / ")}`.slice(0, 1000) });
+  return { ok: true, count: originals.length };
+}
+
 // One request per page visit: several saves in a row (or a save that continues a move) update the same request.
 const moveRequestPageId = `move-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 function holdRosterMoves(data) {

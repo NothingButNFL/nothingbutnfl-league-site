@@ -1268,3 +1268,4 @@ html[data-theme="espn"] .admin-banner-card { border-top-color: #dcdddf; border-r
 html[data-theme="espn"] .admin-banner-card strong { color: #121213; }
 html[data-theme="espn"] .admin-banner-preview span { color: rgba(18, 18, 19, 0.350); }
 html[data-theme="espn"] .contracts-notfound-head strong { color: #d00; }
+html[data-theme="espn"] tr.is-reversed td:not(:last-child) { text-decoration-color: rgba(18, 18, 19, 0.490); }

@@ -183,6 +183,24 @@ function renderLog() {
     remove.textContent = "×";
     remove.setAttribute("aria-label", "Remove this transaction from the log");
     if (!canSave) remove.disabled = true;
+    // Commissioners can reverse a transaction: its roster changes are undone and a "Reversed" entry is logged.
+    const undo = transactionUndoFor(officeData, entry.id);
+    if (undo?.reversedAt) {
+      const done = document.createElement("span");
+      done.className = "txn-reversed";
+      done.textContent = "Reversed";
+      done.title = `Reversed ${new Date(undo.reversedAt).toLocaleDateString("en-US")}${undo.reversedBy ? ` by ${undo.reversedBy}` : ""}`;
+      actionCell.append(done);
+      tr.classList.add("is-reversed");
+    } else if (undo && canSave && (typeof siteHosted !== "function" || !siteHosted() || siteIsCommissioner())) {
+      const rev = document.createElement("button");
+      rev.type = "button";
+      rev.className = "workspace-button txn-reverse";
+      rev.dataset.action = "reverse";
+      rev.textContent = "Reverse";
+      rev.title = "Undo what this transaction changed (players, contracts, dead cap, picks, offers)";
+      actionCell.append(rev);
+    }
     actionCell.append(remove);
     fragment.append(tr);
   }
@@ -214,6 +232,20 @@ txnSummary.addEventListener("click", (event) => {
   const chip = event.target.closest("[data-type]");
   if (!chip) return;
   filterType.value = filterType.value === chip.dataset.type ? "" : chip.dataset.type;
+  renderLog();
+});
+
+txnRows.addEventListener("click", async (event) => {
+  const button = event.target.closest('[data-action="reverse"]');
+  const tr = button?.closest("tr");
+  const entry = tr && officeData.transactions.find(({ id }) => id === tr.dataset.txnId);
+  if (!entry || !canSave) return;
+  const undo = transactionUndoFor(officeData, entry.id);
+  const others = (undo?.txnIds.length || 1) - 1;
+  if (!(await confirmAction(`Reverse this ${transactionTypes[entry.type] || "transaction"}${entry.player ? ` (${entry.player})` : ""}? Everything it changed goes back the way it was${others ? `, along with the ${others} other entr${others === 1 ? "y" : "ies"} logged with it` : ""}. A "Reversed" entry is added to the log.`, { confirmLabel: "Reverse it", danger: true }))) return;
+  const result = reverseTransaction(officeData, entry.id, siteMe?.().name || "Commissioner");
+  if (result.error) { txnStatus.textContent = result.error; return; }
+  save(`Reversed${result.count > 1 ? ` (${result.count} entries)` : ""}. The original entry stays in the log, marked Reversed.`);
   renderLog();
 });
 

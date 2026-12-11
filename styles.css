@@ -4626,3 +4626,8 @@ a.player-award-team:hover { text-decoration: underline; }
   body > .site-header .sidebar-login { margin-left: auto; }
   body > .site-header .sidebar-login ~ .theme-picker { margin-left: 8px; }
 }
+
+/* Transaction Log › Reverse */
+.txn-reverse { min-height: 26px; padding: 3px 9px; font-size: 11px; margin-right: 6px; white-space: nowrap; }
+.txn-reversed { display: inline-block; margin-right: 6px; padding: 2px 7px; border: 1px solid rgba(255,143,143,.6); color: #ff8f8f; font-size: 11px; font-weight: 700; white-space: nowrap; }
+tr.is-reversed td:not(:last-child) { opacity: .55; text-decoration: line-through; text-decoration-color: rgba(255,255,255,.35); }
