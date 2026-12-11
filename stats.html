@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=1e106a06">
-    <link rel="stylesheet" href="theme-light.css?v=88d2afc3">
-    <link rel="stylesheet" href="theme-gray.css?v=efba2915">
-    <link rel="stylesheet" href="theme-espn.css?v=1ebe1350">
-    <link rel="stylesheet" href="theme-team.css?v=fdc93685">
+    <link rel="stylesheet" href="styles.css?v=08fb271e">
+    <link rel="stylesheet" href="theme-light.css?v=30e05a92">
+    <link rel="stylesheet" href="theme-gray.css?v=5dc1d549">
+    <link rel="stylesheet" href="theme-espn.css?v=d2cd1fbe">
+    <link rel="stylesheet" href="theme-team.css?v=f815756a">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,14 +40,14 @@
         });
       })();
     </script>
-    <script src="teams.js?v=9175ff15" defer></script>
+    <script src="teams.js?v=a7556455" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=d5c1bf4a" defer></script>
+    <script src="league-core.js?v=a183d287" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
     <script src="nfl-experience.js?v=fa36c2d5" defer></script>
-    <script src="stat-totals.js?v=c1d42b40" defer></script>
-    <script src="stats.js?v=1da0af23" defer></script>
+    <script src="stat-totals.js?v=907172be" defer></script>
+    <script src="stats.js?v=225200b1" defer></script>
     <script src="boxscores.js?v=afdb108a" defer></script>
   </head>
   <body class="stats-page">
@@ -199,6 +199,10 @@
               <textarea id="stats-paste-input" rows="6" spellcheck="false" placeholder="Player&#9;Team&#9;Pos&#9;GP&#9;Cmp&#9;Att&#9;Yds&#9;TD&#9;Int&#9;Rate"></textarea>
               <p>Any columns work: the page keeps your headers as they are. Include a Player column (or Team for team stats) and, if you can, a Team column so players link to their team. Each paste or screenshot updates the rows it contains: a team (or player) already in the table is replaced with the new numbers, new ones are added, and everyone else is kept. So you can add 11 teams from one screenshot, then the next 11 from another.</p>
               <label class="stats-replace"><input type="checkbox" id="stats-replace-all"> Clear this category first (start a fresh table, e.g. for a new season)</label>
+              <div class="stats-through">
+                <label>Season totals through week <input id="stats-through-week" type="number" min="1" max="22" step="1" placeholder="—"></label>
+                <p>Starting partway through the season? Paste each player's season totals so far and enter the last week they cover. Box scores for later weeks then add to them, and box scores for that week or earlier are left out of the totals (they still show in Scores and game logs). Leave it blank for a table that stands on its own; a table without a week isn't shown once box scores are logged.</p>
+              </div>
               <button class="button button-lime" id="stats-paste-import" type="button">Import stats</button>
             </details>
           </div>

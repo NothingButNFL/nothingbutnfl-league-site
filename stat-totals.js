@@ -38,6 +38,7 @@ function gameTablesSignature(data) {
     for (const k in g.players || {}) sig += `${k[0]}${g.players[k]?.length || 0}`;
     if (g.editedAt || g.updatedAt) sig += String(g.editedAt || g.updatedAt);
   }
+  for (const [k, t] of Object.entries(data.stats?.tables || {})) sig += `|${k}:${t?.throughWeek ?? ""}:${t?.updatedAt ?? ""}:${t?.rows?.length ?? 0}`;
   return sig;
 }
 function gameTables(data = officeData) {
@@ -53,12 +54,27 @@ function invalidateGameTables(data = officeData) { if (data && typeof data === "
 
 function gameTablesUncached(data = officeData) {
   const games = countedGames(data);
-  if (!games.length) return {};
+  // Starting totals per category (a pasted table marked "through week N"; see statBaselineLines in league-core.js).
+  const bases = {};
+  for (const k of [...boxScoreCategories, "team"]) { const b = statBaselineLines(data, k); if (b) bases[k] = b; }
+  if (!games.length && !Object.keys(bases).length) return {};
   const tables = {};
+  const gamesFor = (k) => games.filter((game) => gameAfterBaseline(game, bases[k]));
+  const usedGames = {};
 
   // Team totals.
   const byTeam = new Map();
-  for (const game of games) {
+  for (const line of bases.team?.lines || []) {
+    if (!line.team) continue;
+    const entry = byTeam.get(line.team) || { gp: 0, w: 0, l: 0, t: 0, pf: 0, pa: 0, stats: [] };
+    entry.gp += line.gp || 0;
+    for (const k of ["w", "l", "t", "pf", "pa"]) entry[k] += line[k] || 0;
+    entry.stats.push(line);
+    byTeam.set(line.team, entry);
+  }
+  const teamGames = gamesFor("team");
+  usedGames.team = teamGames.length;
+  for (const game of teamGames) {
     game.teams.forEach((side, index) => {
       const other = game.teams[1 - index];
       const entry = byTeam.get(side.team) || { gp: 0, w: 0, l: 0, t: 0, pf: 0, pa: 0, stats: [] };
@@ -93,17 +109,23 @@ function gameTablesUncached(data = officeData) {
     })
   };
 
-  // Player totals per category.
+  // Player totals per category: starting totals first, then the box scores after them. A player is matched by his
+  // linked profile when there is one (so "Josh Allen" from a pasted table and "J.Allen" from a box score add up), else by name.
+  const idFor = (line) => line.playerId || (typeof findPlayerByName === "function" ? findPlayerByName(data, line.player, line.team)?.player?.id : null);
   for (const categoryKey of boxScoreCategories) {
     const players = new Map();
-    for (const game of games) {
-      for (const line of game.players?.[categoryKey] || []) {
-        const key = `${normalizePlayerName(line.player)}|${line.team}`;
-        const entry = players.get(key) || { player: line.player, team: line.team, gp: 0, lines: [] };
-        entry.gp += 1;
-        entry.lines.push(line);
-        players.set(key, entry);
-      }
+    const add = (line, gp) => {
+      const key = `${idFor(line) || normalizePlayerName(line.player)}|${line.team}`;
+      const entry = players.get(key) || { player: line.player, team: line.team, gp: 0, lines: [] };
+      entry.gp += gp;
+      entry.lines.push(line);
+      players.set(key, entry);
+    };
+    for (const line of bases[categoryKey]?.lines || []) add(line, line.gp || 0);
+    const categoryGames = gamesFor(categoryKey);
+    usedGames[categoryKey] = categoryGames.length;
+    for (const game of categoryGames) {
+      for (const line of game.players?.[categoryKey] || []) add(line, 1);
     }
     if (!players.size) continue;
     const total = (entry, key) => sum(entry.lines.map((line) => line[key]));
@@ -157,7 +179,10 @@ function gameTablesUncached(data = officeData) {
       }) };
     }
   }
-  for (const table of Object.values(tables)) table.fromGames = games.length;
+  for (const [k, table] of Object.entries(tables)) {
+    table.fromGames = usedGames[k] ?? games.length;
+    if (bases[k]) table.throughWeek = bases[k].throughWeek;
+  }
   return tables;
 }
 

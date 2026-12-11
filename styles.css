@@ -905,6 +905,10 @@ a.txn-team:hover { background: #174477; text-decoration: underline; }
 #stats-shot-stop[hidden], .stats-shot-button[hidden] { display: none; }
 .stats-replace { display: flex !important; align-items: center; gap: 8px; margin: 0 13px 12px !important; color: #ffffff !important; font: 11px var(--body) !important; cursor: pointer; }
 .stats-replace input { width: 15px; height: 15px; accent-color: #fff; }
+.stats-through { margin: 0 13px 12px; padding: 10px 12px; border: 1px solid #54749b; background: #0c2b50; }
+.stats-through label { display: flex !important; align-items: center; gap: 8px; margin: 0 !important; color: #fff !important; font: 700 11px var(--body) !important; }
+.stats-through input { width: 70px !important; min-height: 32px; }
+.stats-through p { margin: 6px 0 0 !important; color: #dbe6f3; font-size: 11px; line-height: 1.5; }
 .stats-table-wrap.is-compact { max-height: none; overflow-x: hidden; overflow-y: visible; }
 .stats-table-wrap.is-compact .stats-table { table-layout: auto; font-size: 11px; }
 .stats-table-wrap.is-compact .stats-table thead th { position: static; }

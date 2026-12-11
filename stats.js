@@ -11,6 +11,7 @@ const statsTeamFilter = document.querySelector("#stats-team");
 const statsEditor = document.querySelector("#stats-editor");
 const statsEditToggle = document.querySelector("#stats-edit");
 const statsSeasonInput = document.querySelector("#stats-season-input");
+const statsThroughWeek = document.querySelector("#stats-through-week");
 
 let officeData = emptyOfficeData();
 let statsCanSave = siteMayEditPage();
@@ -181,6 +182,8 @@ function renderStats() {
     return;
   }
   document.querySelector("#stats-import-category").textContent = statCategories[category];
+  const pastedThrough = officeData.stats?.tables?.[category]?.throughWeek;
+  if (document.activeElement !== statsThroughWeek) statsThroughWeek.value = pastedThrough ? String(pastedThrough) : "";
   renderTabs();
   const table = currentTable();
 
@@ -269,7 +272,9 @@ function renderStats() {
   }
   statsTable.replaceChildren(head, body);
   statsCount.textContent = rows.length.toLocaleString("en-US");
-  document.querySelector("#stats-note").textContent = table.fromGames
+  document.querySelector("#stats-note").textContent = table.throughWeek
+    ? `${table.rows.length} ${table.rows.length === 1 ? "row" : "rows"} · season totals through week ${table.throughWeek}${table.fromGames ? ` + ${table.fromGames} ${table.fromGames === 1 ? "box score" : "box scores"} after it` : ""}`
+    : table.fromGames
     ? `${table.rows.length} ${table.rows.length === 1 ? "row" : "rows"} · season totals from ${table.fromGames} ${table.fromGames === 1 ? "box score" : "box scores"}`
     : `${table.rows.length} ${table.rows.length === 1 ? "row" : "rows"}${table.updatedAt ? ` · updated ${new Date(table.updatedAt).toLocaleDateString("en-US")}` : ""}`;
 }
@@ -420,9 +425,16 @@ document.querySelector("#stats-paste-import").addEventListener("click", () => {
   const incoming = { headers: headers.map((header, index) => header || `Col ${index + 1}`), rows };
   const replaceAll = document.querySelector("#stats-replace-all").checked;
   const existing = officeData.stats?.tables?.[category] || null; // pasted table (box-score totals are built separately)
+  // "Season totals through week N": starting totals that later box scores add to. Blank keeps what the table had.
+  const throughText = statsThroughWeek.value.trim();
+  const throughWeek = throughText === "" ? (replaceAll ? undefined : existing?.throughWeek) : Number(throughText);
+  if (throughWeek !== undefined && !(Number.isInteger(throughWeek) && throughWeek >= 1 && throughWeek <= 22)) {
+    statsStatus.textContent = "Season totals through week must be a whole number from 1 to 22. No changes were made.";
+    return;
+  }
   let message;
   if (replaceAll || !existing || !existing.rows.length) {
-    ensureStats().tables[category] = { ...incoming, updatedAt: new Date().toISOString() };
+    ensureStats().tables[category] = { ...incoming, updatedAt: new Date().toISOString(), ...(throughWeek ? { throughWeek } : {}) };
     message = `${statCategories[category]} stats ${replaceAll && existing ? "replaced" : "added"}: ${rows.length} ${rows.length === 1 ? "row" : "rows"}, ${headers.length} columns.`;
   } else {
     const merged = mergeStatTables(existing, incoming);
@@ -430,9 +442,11 @@ document.querySelector("#stats-paste-import").addEventListener("click", () => {
       statsStatus.textContent = "That would put more than 5,000 rows in this category. No changes were made.";
       return;
     }
-    ensureStats().tables[category] = { ...merged.table, updatedAt: new Date().toISOString() };
+    const { throughWeek: _old, ...table } = merged.table;
+    ensureStats().tables[category] = { ...table, updatedAt: new Date().toISOString(), ...(throughWeek ? { throughWeek } : {}) };
     message = `${statCategories[category]} stats updated: ${merged.updated} ${merged.updated === 1 ? "row" : "rows"} replaced, ${merged.added} added, ${merged.table.rows.length - merged.updated - merged.added} kept as they were.`;
   }
+  if (throughWeek) message += ` These are season totals through week ${throughWeek}; box scores after it add to them.`;
   document.querySelector("#stats-paste-input").value = "";
   document.querySelector("#stats-replace-all").checked = false;
   sortState = null;

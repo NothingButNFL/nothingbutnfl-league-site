@@ -2517,7 +2517,8 @@ function validStats(stats) {
     Object.hasOwn(statCategories, key) && table && Array.isArray(table.headers) && table.headers.length <= 60 &&
     table.headers.every((h) => typeof h === "string" && h.length <= 40) &&
     Array.isArray(table.rows) && table.rows.length <= 5000 &&
-    table.rows.every((row) => Array.isArray(row) && row.length <= 60 && row.every((cell) => typeof cell === "string" && cell.length <= 80)));
+    table.rows.every((row) => Array.isArray(row) && row.length <= 60 && row.every((cell) => typeof cell === "string" && cell.length <= 80)) &&
+    (table.throughWeek === undefined || isIntegerInRange(table.throughWeek, 1, 22)));
 }
 
 // ---- Game log (box scores read on the Stats page) ----
@@ -3452,15 +3453,96 @@ const countedGames = (data) => {
 // Every season's non-preseason box scores (record book, game history, schedule results).
 const allCountedGames = (data) => (data?.games || []).filter((game) => !isPreseasonGame(game));
 
-// A player's regular-season totals from every logged box score (weeks 1–18).
+// ---- Starting totals (season to date) ----
+// A pasted Season Stats table can be marked "season totals through week N" (table.throughWeek). Its numbers become each
+// player's starting totals, and only box scores after week N add to them, so a league can start logging box scores
+// partway through a season. Columns are matched by header; anything else in the table (averages, ratings) is recomputed.
+const statBaselineFields = (() => {
+  const GP = /^(GP|G|GMS|GAMES|GAMESPLAYED)$/, LONG = /^(LNG|LONG|LG)$/, TD = /^(TD|TDS|TOUCHDOWNS)$/, YDS = /^(YDS|YARDS)$/;
+  return {
+    passing: { gp: GP, cmp: /^(CMP|COMP|COMPLETIONS|PASSCMP)$/, att: /^(ATT|ATTEMPTS|PASSATT)$/, yds: /^(YDS|YARDS|PASSYDS|PASSINGYARDS)$/,
+      td: /^(TD|TDS|PASSTD|PASSTDS)$/, int: /^(INT|INTS|INTERCEPTIONS)$/, long: LONG, sacks: /^(SACKS|SACKED|SCK|SK|TIMESSACKED)$/ },
+    rushing: { gp: GP, att: /^(ATT|CAR|CARRIES|RUSH|RUSHES|RUSHATT|ATTEMPTS)$/, yds: /^(YDS|YARDS|RUSHYDS|RUSHINGYARDS)$/, td: /^(TD|TDS|RUSHTD|RUSHTDS)$/,
+      fumb: /^(FUM|FUMB|FUMBLES)$/, btk: /^(BTK|BRKTKL|BROKENTACKLES)$/, yac: /^(YAC|YCO|YARDSAFTERCONTACT)$/, long: LONG },
+    receiving: { gp: GP, rec: /^(REC|RECEPTIONS|CATCHES)$/, yds: /^(YDS|YARDS|RECYDS|RECEIVINGYARDS)$/, td: /^(TD|TDS|RECTD|RECTDS)$/,
+      rac: /^(RAC|YAC|YARDSAFTERCATCH)$/, long: LONG },
+    blocking: { gp: GP, pancakes: /^(PANCAKES?|PNK|PAN)$/, sacks: /^(SACKSALLOWED|SACKALLOWED|SA|SACKS?)$/ },
+    defense: { gp: GP, solo: /^(SOLO)$/, ast: /^(AST|ASST|ASSISTS?)$/, tackles: /^(TKL|TACKLES|TAK|TOT|TOTAL|COMB|TOTALTACKLES)$/, tfl: /^(TFL)$/,
+      sacks: /^(SACKS?|SCK|SK)$/, int: /^(INT|INTS|INTERCEPTIONS)$/, intYds: /^(INTYDS|INTYARDS)$/, pd: /^(PD|DEFL|PDEF|PASSDEF|PASSESDEFENDED)$/,
+      ff: /^(FF|FFUMB|FORCEDFUMBLES?)$/, fr: /^(FR|FMREC|FUMREC|FUMBLERECOVERIES?)$/, frYds: /^(FRYDS|FMYDS|FUMYDS)$/,
+      blk: /^(BLK|BLOCK|BLOCKS|BLOCKEDKICKS)$/, sfty: /^(SFTY|SAF|SAFETY|SAFETIES)$/, td: /^(TD|TDS|DEFTD)$/ },
+    kicking: { gp: GP, fgm: /^(FGM|FG)$/, fga: /^(FGA)$/, xpm: /^(XPM|XP)$/, xpa: /^(XPA)$/, long: /^(LNG|LONG|LG|FGLNG|FGLONG)$/ },
+    punting: { gp: GP, punts: /^(PUNTS?|NO)$/, yds: /^(YDS|YARDS|PUNTYDS)$/, netYds: /^(NETYDS|NET)$/, in20: /^(IN20|INSIDE20|I20)$/,
+      tb: /^(TB|TOUCHBACKS)$/, blk: /^(BLK|BLOCK|BLOCKED)$/, long: LONG },
+    kickReturn: { gp: GP, ret: /^(KR|RET|RETURNS|ATT|NO)$/, yds: YDS, td: TD, long: LONG },
+    puntReturn: { gp: GP, ret: /^(PR|RET|RETURNS|ATT|NO)$/, yds: YDS, td: TD, long: LONG },
+    general: { gp: GP, snaps: /^(SNAPS|DP|DOWNSPLAYED)$/ },
+    team: { gp: GP, w: /^(W|WINS)$/, l: /^(L|LOSSES)$/, t: /^(T|TIES)$/, pf: /^(PF|PTS|POINTS|PTSFOR|POINTSFOR)$/,
+      pa: /^(PA|PTSAGAINST|POINTSAGAINST|POINTSALLOWED)$/, firstDowns: /^(1STD|1STDOWNS|FIRSTDOWNS|FD)$/,
+      totalOffense: /^(TOTYDS|OFFYDS|TOTALYARDS|TOTALOFFENSE|YDS)$/, totalPlays: /^(PLAYS|TOTALPLAYS)$/, rushAtt: /^(RUSH|RUSHATT|RUSHES)$/,
+      rushYds: /^(RUSHYDS)$/, rushTd: /^(RUSHTD)$/, cmp: /^(CMP|COMP)$/, att: /^(ATT|PASSATT)$/, passYds: /^(PASSYDS)$/, passTd: /^(PASSTD)$/,
+      redZoneTd: /^(RZTD)$/, redZoneFg: /^(RZFG)$/, turnovers: /^(TO|TURNOVERS)$/, fumblesLost: /^(FUMLOST|FUMBLESLOST)$/,
+      interceptions: /^(INT|INTS)$/, puntReturnYds: /^(PRYDS)$/, kickReturnYds: /^(KRYDS)$/, penalties: /^(PEN|PENALTIES)$/, penaltyYds: /^(PENYDS)$/ }
+  };
+})();
+const statBaselineHeaderKey = (header) => String(header).toUpperCase().replace(/[^A-Z0-9]/g, "");
+const statBaselineNumber = (text) => {
+  const cleaned = String(text ?? "").trim().replace(/[,+]/g, "");
+  return cleaned !== "" && /^-?\d*\.?\d+$/.test(cleaned) ? Number(cleaned) : null;
+};
+// { throughWeek, lines: [{ player, team, gp, ...box score fields }] } for a category with starting totals, else null.
+function statBaselineLines(data, key) {
+  const table = data?.stats?.tables?.[key];
+  const fields = statBaselineFields[key];
+  if (!table || !fields || !Number.isInteger(table.throughWeek) || !Array.isArray(table.rows)) return null;
+  const headers = table.headers.map(statBaselineHeaderKey);
+  const col = (re) => headers.findIndex((h) => re.test(h));
+  const teamIdx = col(/^(TEAM|TM|CLUB)$/);
+  let nameIdx = key === "team" ? teamIdx : col(/^(PLAYER|NAME|PLAYERNAME|FULLNAME)$/);
+  if (nameIdx === -1) nameIdx = 0;
+  const idx = Object.fromEntries(Object.entries(fields).map(([field, re]) => [field, col(re)]));
+  const lines = [];
+  for (const row of table.rows) {
+    const name = String(row[nameIdx] ?? "").trim();
+    if (!name) continue;
+    const teamText = String(row[teamIdx] ?? "").trim();
+    const team = key === "team" ? lookupTeamId(name) || name : teamIdx === -1 ? "" : lookupTeamId(teamText) || teamText;
+    const line = { player: name, team };
+    for (const [field, i] of Object.entries(idx)) if (i !== -1) line[field] = statBaselineNumber(row[i]);
+    if (key === "defense" && line.tackles == null && (line.solo != null || line.ast != null)) line.tackles = (line.solo || 0) + (line.ast || 0);
+    line.gp = Number.isFinite(line.gp) ? line.gp : key === "team" ? (line.w || 0) + (line.l || 0) + (line.t || 0) : 0;
+    lines.push(line);
+  }
+  return { throughWeek: table.throughWeek, lines };
+}
+// A box score counts toward a category unless that category's starting totals already cover its week.
+const gameAfterBaseline = (game, baseline) => !baseline || !(Number.isInteger(game.week) && game.week >= 1 && game.week <= baseline.throughWeek);
+
+// A player's regular-season totals: starting totals (if any) plus every logged box score after them (weeks 1–18).
 function seasonBoxScoreStats(data, playerName) {
   let total = null;
+  const bases = {};
+  for (const k of boxScoreCategories) { const b = statBaselineLines(data, k); if (b) bases[k] = b; }
+  const sources = [];
+  let coveredWeek = 0; // his games up to this week are already in his starting totals' GP
+  if (Object.keys(bases).length) {
+    const key = normalizePlayerName(playerName);
+    const players = Object.fromEntries(Object.entries(bases).map(([k, b]) => [k, b.lines]));
+    const mine = Object.values(bases).flatMap((b) => b.lines.filter((l) => normalizePlayerName(l.player) === key).map((l) => ({ gp: l.gp || 0, week: b.throughWeek })));
+    sources.push({ game: { players }, games: Math.max(0, ...mine.map((m) => m.gp)) });
+    coveredWeek = Math.max(0, ...mine.map((m) => m.week));
+  }
   for (const game of countedGames(data)) {
     if (game.week != null && (game.week < 1 || game.week > 18)) continue;
-    const found = boxScoreStats(game, playerName);
+    const players = {};
+    for (const [k, lines] of Object.entries(game.players || {})) if (gameAfterBaseline(game, bases[k])) players[k] = lines;
+    sources.push({ game: { ...game, players }, games: coveredWeek && Number.isInteger(game.week) && game.week <= coveredWeek ? 0 : 1 });
+  }
+  for (const source of sources) {
+    const found = boxScoreStats(source.game, playerName);
     if (!found) continue;
     if (!total) total = { values: {}, team: found.team, position: found.position, games: 0 };
-    total.games += 1;
+    total.games += source.games;
     for (const [key, value] of Object.entries(found.values)) {
       total.values[key] = key === "fgLong" ? Math.max(total.values[key] || 0, value) : Math.round(((total.values[key] || 0) + value) * 10) / 10;
     }

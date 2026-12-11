@@ -107,6 +107,7 @@ html[data-theme="gray"] .stats-table td { border-top-color: #303236; color: #e2e
 html[data-theme="gray"] .stats-table td a { text-decoration-color: #8a8d94; }
 html[data-theme="gray"] .stats-table tbody tr:hover td { background-color: #3a3c41; }
 html[data-theme="gray"] .stats-shot { background-color: #242528; }
+html[data-theme="gray"] .stats-through { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; background-color: #242528; }
 html[data-theme="gray"] .game-review { background-color: #18191b; }
 html[data-theme="gray"] .game-review .game-meta input, html[data-theme="gray"] .game-review .game-meta select { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; background-color: #242528; }
 html[data-theme="gray"] .game-review th, html[data-theme="gray"] .game-review td { border-top-color: #303236; color: #e2e3e6; }
