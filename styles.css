@@ -4615,3 +4615,14 @@ a.player-award-team:hover { text-decoration: underline; }
 .team-banner .tb-logo [hidden] { display: none !important; }
 /* The banner already names the team, so the "<Team> Rosters & Salaries" heading stays only for screen readers. */
 .team-page .front-office-heading :is(#front-office-title, .help-head:has(#front-office-title)) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Phones and narrow screens: the menu button sits at the top left, before the logo. */
+@media (max-width: 1180px) {
+  body > .site-header .menu-toggle { order: -1; margin: 0 10px 0 0; }
+}
+@media (max-width: 430px) {
+  body > .site-header .brand-copy, body > .site-header .brand .brand-copy { display: none !important; } /* the logo alone, so the menu, Log in and theme buttons all fit */
+}
+@media (max-width: 1180px) {
+  body > .site-header .sidebar-login { margin-left: auto; }
+  body > .site-header .sidebar-login ~ .theme-picker { margin-left: 8px; }
+}
