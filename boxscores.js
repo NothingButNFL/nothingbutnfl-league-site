@@ -719,6 +719,30 @@ function renderScoresView() {
     if (!weeks.has(key)) weeks.set(key, []);
     weeks.get(key).push(game);
   }
+  // Fast lookup for "does this box score line reach a player profile?" (same rules as boxLinePlayer).
+  const linkIndex = (() => {
+    const ids = new Set((officeData.draftPool || []).map((p) => p.id)), byName = new Map();
+    const add = (player, teamId) => {
+      if (player?.id) ids.add(player.id);
+      const key = normalizePlayerName(player?.name);
+      if (!key) return;
+      if (!byName.has(key)) byName.set(key, []);
+      byName.get(key).push(teamId);
+    };
+    for (const { id } of nflTeams) for (const player of officeData.teams[id]?.roster || []) add(player, id);
+    for (const player of officeData.contractPlayers || []) add(player, player.team);
+    return { ids, byName };
+  })();
+  const unlinkedInGame = (game) => {
+    const missing = new Set();
+    for (const cat of boxScoreCategories) for (const line of game.players?.[cat] || []) {
+      if (line.playerId && linkIndex.ids.has(line.playerId)) continue;
+      const hits = linkIndex.byName.get(normalizePlayerName(line.player)) || [];
+      if (hits.length === 1 || hits.filter((t) => t === line.team).length === 1) continue;
+      missing.add(`${normalizePlayerName(line.player)}|${line.team}`);
+    }
+    return missing.size;
+  };
   for (const [week, list] of weeks) {
     const heading = document.createElement("h3");
     heading.className = "scores-week";
@@ -759,6 +783,16 @@ function renderScoresView() {
       open.textContent = "Box score →";
       foot.append(info, open, remove);
       card.append(foot);
+      const unlinked = hasBox ? unlinkedInGame(game) : 0;
+      if (unlinked) {
+        card.classList.add("has-unlinked");
+        const flag = document.createElement("a");
+        flag.className = "score-unlinked";
+        flag.href = open.getAttribute("href");
+        flag.textContent = `⚠ ${unlinked} player${unlinked === 1 ? "" : "s"} not linked`;
+        flag.title = "Open the box score and use “Link them” to connect these stat lines to player profiles";
+        card.insertBefore(flag, foot);
+      }
       grid.append(card);
     }
     view.append(heading, grid);

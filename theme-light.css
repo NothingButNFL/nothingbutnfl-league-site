@@ -1269,3 +1269,4 @@ html[data-theme="light"] .contracts-notfound-head strong { color: #946100; }
 html[data-theme="light"] tr.is-reversed td:not(:last-child) { text-decoration-color: rgba(18, 18, 19, 0.490); }
 html[data-theme="light"] .bx-unlinked { border-bottom-color: rgba(18, 18, 19, 0.560); }
 html[data-theme="light"] .bx-unlinked-list b { color: #121213; }
+html[data-theme="light"] .score-unlinked { border-bottom-color: #eceef0; }
