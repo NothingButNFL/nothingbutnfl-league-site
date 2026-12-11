@@ -2493,7 +2493,8 @@ function lookupTeamId(text) {
 
 // ---- Stats (pasted tables, one per category) ----
 const statCategories = {
-  passing: "Passing", rushing: "Rushing", receiving: "Receiving", blocking: "Blocking", defense: "Defense", kicking: "Kicking", team: "Team"
+  passing: "Passing", rushing: "Rushing", receiving: "Receiving", blocking: "Blocking", defense: "Defense", kicking: "Kicking",
+  punting: "Punting", kickReturn: "Kick Return", puntReturn: "Punt Return", general: "General", team: "Team"
 };
 
 function validStats(stats) {

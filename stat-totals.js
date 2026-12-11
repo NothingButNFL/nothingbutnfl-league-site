@@ -106,6 +106,26 @@ function gameTables(data = officeData) {
         const [fgm, fga, xpm, xpa] = ["fgm", "fga", "xpm", "xpa"].map((k) => total(e, k));
         return [e.player, e.team, int(e.gp), int(fgm), int(fga), pctText(fgm, fga), int(xpm), int(xpa), int(longest(e)), int(fgm * 3 + xpm)];
       }) };
+    } else if (categoryKey === "punting") {
+      const rows = list.filter((e) => total(e, "punts") > 0);
+      if (rows.length) tables.punting = { headers: ["Player", "Team", "GP", "Punts", "Yds", "Avg", "Net Yds", "Net Avg", "In20", "TB", "Blk", "Lng"], rows: rows.map((e) => {
+        const [punts, yds, net] = ["punts", "yds", "netYds"].map((k) => total(e, k));
+        const hasNet = anyValue(e.lines.map((line) => line.netYds));
+        return [e.player, e.team, int(e.gp), int(punts), int(yds), punts ? one(yds / punts) : "", hasNet ? int(net) : "", hasNet && punts ? one(net / punts) : "",
+          int(total(e, "in20")), int(total(e, "tb")), int(total(e, "blk")), int(longest(e))];
+      }) };
+    } else if (categoryKey === "kickReturn" || categoryKey === "puntReturn") {
+      const rows = list.filter((e) => total(e, "ret") > 0);
+      if (rows.length) tables[categoryKey] = { headers: ["Player", "Team", "GP", categoryKey === "kickReturn" ? "KR" : "PR", "Yds", "Avg", "TD", "Lng"], rows: rows.map((e) => {
+        const [ret, yds] = [total(e, "ret"), total(e, "yds")];
+        return [e.player, e.team, int(e.gp), int(ret), int(yds), ret ? one(yds / ret) : "", int(total(e, "td")), int(longest(e))];
+      }) };
+    } else if (categoryKey === "general") {
+      const rows = list.filter((e) => total(e, "snaps") > 0);
+      if (rows.length) tables.general = { headers: ["Player", "Team", "GP", "Snaps", "Snaps Per Game"], rows: rows.map((e) => {
+        const snaps = total(e, "snaps");
+        return [e.player, e.team, int(e.gp), int(snaps), e.gp ? one(snaps / e.gp) : ""];
+      }) };
     }
   }
   for (const table of Object.values(tables)) table.fromGames = games.length;

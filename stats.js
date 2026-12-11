@@ -32,6 +32,10 @@ const leaderSpecs = {
   blocking: [[/^(PANCAKES?|PNK)$/, "Pancakes"], [/^(SACKSALLOWED|SACKS?ALLOWED|SA)$/, "Fewest sacks allowed", true]],
   defense: [[/^(TKL|TACKLES|COMB|TOT|TOTAL|TOTALTACKLES)$/, "Tackles"], [/^(SACKS?|SCK|SK)$/, "Sacks"], [/^(INT|INTS|INTERCEPTIONS)$/, "Interceptions"]],
   kicking: [[/^(FGM|FG)$/, "Field goals made"], [/^(PTS|POINTS)$/, "Points"], [/^(LNG|LONG)$/, "Longest kick"]],
+  punting: [[/^(YDS|YARDS)$/, "Punting yards"], [/^(AVG|AVERAGE)$/, "Punting average"], [/^(IN20|INSIDE20)$/, "Inside the 20"]],
+  kickReturn: [[/^(YDS|YARDS)$/, "Kick return yards"], [/^(AVG|AVERAGE)$/, "Kick return average"], [/^TDS?$/, "Kick return touchdowns"]],
+  puntReturn: [[/^(YDS|YARDS)$/, "Punt return yards"], [/^(AVG|AVERAGE)$/, "Punt return average"], [/^TDS?$/, "Punt return touchdowns"]],
+  general: [[/^(SNAPS|DP)$/, "Snaps"], [/^(SNAPSPERGAME|PERGAME)$/, "Snaps per game"]],
   team: [[/^(PF|PTS|POINTS|PTSFOR|POINTSFOR)$/, "Points scored"], [/^(YDS|TOTYDS|YARDS|TOTALYARDS|TOTALYDS)$/, "Total yards"], [/^(PA|PTSAGAINST|POINTSAGAINST|POINTSALLOWED)$/, "Fewest points allowed", true]]
 };
 const normalizeHeader = (header) => header.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -452,7 +456,7 @@ clearButton.addEventListener("click", () => {
   clearButton.textContent = "Clear this category";
   // Keep this season's table in the Career Stats record book before it goes.
   const cleared = ensureStats().tables[category];
-  if (cleared?.rows?.length && category !== "team") {
+  if (cleared?.rows?.length && ["passing", "rushing", "receiving", "defense", "kicking"].includes(category)) { // the record book's categories
     const year = String(officeData.stats.season || currentLeagueYear());
     const book = { ...(officeData.careerSeasons || {}) };
     if (!book[year]?.tables?.[category]) book[year] = { tables: { ...(book[year]?.tables || {}), [category]: { headers: [...cleared.headers], rows: cleared.rows.map((r) => [...r]) } } };
