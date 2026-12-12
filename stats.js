@@ -615,15 +615,24 @@ function linkPanelRows() {
   const nameIdx = statBaselineNameIndex(table, category);
   const teamIdx = headers.findIndex((h) => /^(TEAM|TM|CLUB)$/.test(h));
   const resolve = statRowResolver(officeData);
+  const occs = statRowOccurrences(table, nameIdx, teamIdx);
+  // A few of the row's numbers, so two rows with the same name (two J.Campbells) can be told apart.
+  const statCols = table.headers.map((h, i) => i).filter((i) => i !== nameIdx && i !== teamIdx && !/^(POS|POSITION)$/.test(headers[i])).slice(0, 5);
   const seen = new Map();
-  for (const row of table.rows) {
+  table.rows.forEach((row, rowIndex) => {
     const name = String(row[nameIdx] ?? "").trim();
-    if (!name) continue;
+    if (!name) return;
     const teamText = teamIdx === -1 ? "" : String(row[teamIdx] ?? "").trim();
     const team = lookupTeamId(teamText) || teamText;
-    const key = statLinkKey(name, team);
-    if (!seen.has(key)) seen.set(key, { name, team, ...resolve(category, name, team) });
-  }
+    const occ = occs[rowIndex];
+    const key = statLinkKey(name, team) + (occ ? `#${occ}` : "");
+    if (seen.has(key)) return;
+    const stats = statCols.map((i) => `${table.headers[i]} ${row[i] ?? ""}`.trim()).join(" · ");
+    seen.set(key, { name, team, occ, stats, ...resolve(category, name, team, occ) });
+  });
+  const total = new Map();
+  for (const r of seen.values()) if (r.occ) total.set(`${r.name}|${r.team}`, (total.get(`${r.name}|${r.team}`) || 0) + 1);
+  for (const r of seen.values()) if (r.occ) r.of = total.get(`${r.name}|${r.team}`);
   return [...seen.values()];
 }
 function syncLinkPanel(force = false) {
@@ -654,12 +663,23 @@ function renderLinkTable(rows = linkPanelRows()) {
   const head = table.createTHead();
   head.replaceChildren();
   const hr = head.insertRow();
-  for (const label of ["Pasted as", "Team", "Counts for", ""]) { const th = document.createElement("th"); th.textContent = label; hr.append(th); }
+  for (const label of ["Pasted as", "Team", "Stats", "Counts for", ""]) { const th = document.createElement("th"); th.textContent = label; hr.append(th); }
   const body = document.createElement("tbody");
   for (const r of shown.slice(0, limit)) {
     const tr = body.insertRow();
-    tr.insertCell().textContent = r.name;
+    const nameCell = tr.insertCell();
+    nameCell.textContent = r.name;
+    if (r.occ) {
+      const note = document.createElement("small");
+      note.className = "stats-link-dup";
+      note.textContent = ` ${r.occ} of ${r.of}`;
+      note.title = `${r.of} rows in this table are ${r.name} on ${r.team}: link each one to its player`;
+      nameCell.append(note);
+    }
     tr.insertCell().textContent = r.team;
+    const statsCell = tr.insertCell();
+    statsCell.className = "stats-link-stats";
+    statsCell.textContent = r.stats;
     const input = document.createElement("input");
     input.type = "text";
     input.className = "stats-link-input";
@@ -681,13 +701,13 @@ function renderLinkTable(rows = linkPanelRows()) {
     attachPlayerPicker(input, officeData, { teamId: r.team, onChange: (entry) => {
       if (!entry) return;
       saveStatLink(r, entry.id);
-      const now = statRowPlayer(officeData, category, r.name, r.team);
+      const now = statRowPlayer(officeData, category, r.name, r.team, r.occ);
       showStatus(now.how, now.entry);
     } });
     input.addEventListener("change", () => {
       if (input.value.trim()) return;
       saveStatLink(r, null);
-      const now = statRowPlayer(officeData, category, r.name, r.team);
+      const now = statRowPlayer(officeData, category, r.name, r.team, r.occ);
       input.value = now.entry?.player.name || "";
       if (now.entry) input.dataset.playerId = now.entry.player.id; else delete input.dataset.playerId;
       showStatus(now.how, now.entry);
@@ -704,16 +724,16 @@ function renderLinkTable(rows = linkPanelRows()) {
 function saveStatLink(row, playerId) {
   const stats = ensureStats();
   const links = { ...(stats.links || {}) };
-  const key = statLinkKey(row.name, row.team);
+  const key = statLinkKey(row.name, row.team) + (row.occ ? `#${row.occ}` : "");
   const own = `${category}:${key}`;
-  // A short name two players on the team share is linked in this category only.
-  const shared = typeof teamNameFits === "function" && teamNameFits(officeData, row.name, row.team) >= 2;
+  // A short name two players on the team share, or a name on two rows of this table, is linked in this category only.
+  const shared = Boolean(row.occ) || (typeof teamNameFits === "function" && teamNameFits(officeData, row.name, row.team) >= 2);
   delete links[own];
   if (!shared || !playerId) delete links[key];
   if (playerId) links[shared ? own : key] = playerId;
   if (Object.keys(links).length) stats.links = links; else delete stats.links;
   const who = playerId ? findPlayerById(officeData, playerId)?.player.name : "";
-  saveStats(playerId ? `${row.name} (${row.team}) now counts for ${who}${shared ? ` in ${statCategories[category]}` : ""}.` : `${row.name} (${row.team}) is back to the automatic match.`);
+  saveStats(playerId ? `${row.name}${row.occ ? ` (row ${row.occ} of ${row.of})` : ""} (${row.team}) now counts for ${who}${shared ? ` in ${statCategories[category]}` : ""}.` : `${row.name} (${row.team}) is back to the automatic match.`);
   renderStats();
 }
 document.querySelector("#stats-link-panel").addEventListener("toggle", () => syncLinkPanel(true));

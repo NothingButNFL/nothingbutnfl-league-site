@@ -116,7 +116,7 @@ function gameTablesUncached(data = officeData) {
     const players = new Map();
     const add = (line, gp) => {
       const id = idFor(line);
-      const key = `${id || normalizePlayerName(line.player)}|${line.team}`;
+      const key = `${id || normalizePlayerName(line.player)}|${line.team}${!id && line.dup ? `#${line.dup}` : ""}`;
       const entry = players.get(key) || { player: line.player, team: line.team, id, gp: 0, lines: [] };
       entry.gp += gp;
       entry.lines.push(line);

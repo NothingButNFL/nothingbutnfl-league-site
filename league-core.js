@@ -3521,15 +3521,18 @@ function statBaselineSnapsFromPages(data) {
     const gpIdx = headers.findIndex((h) => statBaselineFields.general.gp.test(h));
     throughWeek = Math.max(throughWeek, table.throughWeek);
     const resolve = statRowResolver(data);
-    for (const row of table.rows) {
+    const occs = statRowOccurrences(table, nameIdx, teamIdx);
+    for (const [rowIndex, row] of table.rows.entries()) {
       const raw = String(row[nameIdx] ?? "").trim();
+      const occ = occs[rowIndex];
       const snaps = statBaselineNumber(row[snapsIdx]);
       if (!raw || snaps == null) continue;
       const teamText = teamIdx === -1 ? "" : String(row[teamIdx] ?? "").trim();
       const team = lookupTeamId(teamText) || teamText;
       const gp = (gpIdx === -1 ? null : statBaselineNumber(row[gpIdx])) || 0;
-      const found = resolve(source, raw, team).entry;
+      const found = resolve(source, raw, team, occ).entry;
       const player = found ? found.player.name : raw;
+      // Unlinked repeats of one name can't be told apart across pages, so they share a key (as before).
       const k = `${found ? found.player.id : normalizePlayerName(raw)}|${team}`;
       const had = byPlayer.get(k);
       if (!had) byPlayer.set(k, { player, team, gp, snaps, ...(found ? { playerId: found.player.id, rawName: raw } : {}) });
@@ -3554,15 +3557,18 @@ function statBaselineLinesFromTable(data, key) {
   const nameIdx = statBaselineNameIndex(table, key);
   const idx = Object.fromEntries(Object.entries(fields).map(([field, re]) => [field, col(re)]));
   const resolve = statRowResolver(data);
+  const occs = statRowOccurrences(table, nameIdx, teamIdx);
   const lines = [];
-  for (const row of table.rows) {
+  for (const [rowIndex, row] of table.rows.entries()) {
     const name = String(row[nameIdx] ?? "").trim();
     if (!name) continue;
+    const occ = occs[rowIndex];
     const teamText = String(row[teamIdx] ?? "").trim();
     const team = key === "team" ? lookupTeamId(name) || name : teamIdx === -1 ? "" : lookupTeamId(teamText) || teamText;
     const line = { player: name, team };
-    const found = key === "team" ? null : resolve(key, name, team).entry;
+    const found = key === "team" ? null : resolve(key, name, team, occ).entry;
     if (found) Object.assign(line, { player: found.player.name, playerId: found.player.id, rawName: name });
+    else if (occ) line.dup = occ; // kept apart from the other row with this name
     for (const [field, i] of Object.entries(idx)) if (i !== -1) line[field] = statBaselineNumber(row[i]);
     if (key === "defense" && line.tackles == null && (line.solo != null || line.ast != null)) line.tackles = (line.solo || 0) + (line.ast || 0);
     line.gp = Number.isFinite(line.gp) ? line.gp : key === "team" ? (line.w || 0) + (line.l || 0) + (line.t || 0) : 0;
@@ -3604,13 +3610,16 @@ function statRowResolver(data) {
   };
   const memo = new Map();
   // → { entry: { player, teamId } | null, how: "linked" | "auto" | null }
-  const resolve = (category, name, team) => {
-    const key = statLinkKey(name, team);
-    const id = links?.[`${category}:${key}`] ?? links?.[key];
+  // occ: for a name and team that appear on more than one row of a table (two J.Campbells on DET), which row this is
+  // (1, 2, ...). Each such row is linked on its own, in its own category, and is never matched automatically.
+  const resolve = (category, name, team, occ = 0) => {
+    const key = statLinkKey(name, team) + (occ ? `#${occ}` : "");
+    const id = links?.[`${category}:${key}`] ?? (occ ? undefined : links?.[key]);
     if (id) {
       const linked = byId.get(id) || findPlayerById(data, id);
       if (linked) return { entry: linked, how: "linked" };
     }
+    if (occ) return { entry: null, how: null };
     if (!memo.has(key)) memo.set(key, auto(name, team));
     const entry = memo.get(key);
     return { entry, how: entry ? "auto" : null };
@@ -3618,7 +3627,21 @@ function statRowResolver(data) {
   statRowResolverCache.set(data, { index, links, resolve });
   return resolve;
 }
-function statRowPlayer(data, category, name, team) { return statRowResolver(data)(category, name, team); }
+function statRowPlayer(data, category, name, team, occ = 0) { return statRowResolver(data)(category, name, team, occ); }
+// For each row of a pasted table: 0 when its name and team appear once, else which of the repeats it is (1, 2, ...).
+function statRowOccurrences(table, nameIdx, teamIdx) {
+  const keyOf = (row) => statLinkKey(String(row[nameIdx] ?? "").trim(), teamIdx === -1 ? "" : lookupTeamId(String(row[teamIdx] ?? "").trim()) || String(row[teamIdx] ?? "").trim());
+  const counts = new Map();
+  for (const row of table.rows) { const k = keyOf(row); counts.set(k, (counts.get(k) || 0) + 1); }
+  const seen = new Map();
+  return table.rows.map((row) => {
+    const k = keyOf(row);
+    if (counts.get(k) < 2) return 0;
+    const n = (seen.get(k) || 0) + 1;
+    seen.set(k, n);
+    return n;
+  });
+}
 
 // A box score counts toward a category unless that category's starting totals already cover its week.
 const gameAfterBaseline = (game, baseline) => !baseline || !(Number.isInteger(game.week) && game.week >= 1 && game.week <= baseline.throughWeek);
