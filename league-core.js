@@ -2518,7 +2518,15 @@ function validStats(stats) {
     table.headers.every((h) => typeof h === "string" && h.length <= 40) &&
     Array.isArray(table.rows) && table.rows.length <= 5000 &&
     table.rows.every((row) => Array.isArray(row) && row.length <= 60 && row.every((cell) => typeof cell === "string" && cell.length <= 80)) &&
-    (table.throughWeek === undefined || isIntegerInRange(table.throughWeek, 1, 22)));
+    (table.throughWeek === undefined || isIntegerInRange(table.throughWeek, 1, 22))) && validStatLinks(stats.links);
+}
+// data.stats.links: which player a pasted stat row counts for. Keys are "<normalized name>|<TEAM>" (every category) or
+// "<category>:<normalized name>|<TEAM>" (one category, for a short name two players on a team share); values are player ids.
+function validStatLinks(links) {
+  if (links === undefined) return true;
+  if (!links || typeof links !== "object" || Array.isArray(links)) return false;
+  const entries = Object.entries(links);
+  return entries.length <= 20000 && entries.every(([k, v]) => k.length <= 140 && typeof v === "string" && v.length > 0 && v.length <= 100);
 }
 
 // ---- Game log (box scores read on the Stats page) ----
@@ -3512,16 +3520,19 @@ function statBaselineSnapsFromPages(data) {
     const teamIdx = headers.findIndex((h) => /^(TEAM|TM|CLUB)$/.test(h));
     const gpIdx = headers.findIndex((h) => statBaselineFields.general.gp.test(h));
     throughWeek = Math.max(throughWeek, table.throughWeek);
+    const resolve = statRowResolver(data);
     for (const row of table.rows) {
-      const player = String(row[nameIdx] ?? "").trim();
+      const raw = String(row[nameIdx] ?? "").trim();
       const snaps = statBaselineNumber(row[snapsIdx]);
-      if (!player || snaps == null) continue;
+      if (!raw || snaps == null) continue;
       const teamText = teamIdx === -1 ? "" : String(row[teamIdx] ?? "").trim();
       const team = lookupTeamId(teamText) || teamText;
       const gp = (gpIdx === -1 ? null : statBaselineNumber(row[gpIdx])) || 0;
-      const k = `${normalizePlayerName(player)}|${team}`;
+      const found = resolve(source, raw, team).entry;
+      const player = found ? found.player.name : raw;
+      const k = `${found ? found.player.id : normalizePlayerName(raw)}|${team}`;
       const had = byPlayer.get(k);
-      if (!had) byPlayer.set(k, { player, team, gp, snaps });
+      if (!had) byPlayer.set(k, { player, team, gp, snaps, ...(found ? { playerId: found.player.id, rawName: raw } : {}) });
       else { had.snaps = Math.max(had.snaps, snaps); had.gp = Math.max(had.gp, gp); }
     }
   }
@@ -3542,6 +3553,7 @@ function statBaselineLinesFromTable(data, key) {
   const teamIdx = col(/^(TEAM|TM|CLUB)$/);
   const nameIdx = statBaselineNameIndex(table, key);
   const idx = Object.fromEntries(Object.entries(fields).map(([field, re]) => [field, col(re)]));
+  const resolve = statRowResolver(data);
   const lines = [];
   for (const row of table.rows) {
     const name = String(row[nameIdx] ?? "").trim();
@@ -3549,6 +3561,8 @@ function statBaselineLinesFromTable(data, key) {
     const teamText = String(row[teamIdx] ?? "").trim();
     const team = key === "team" ? lookupTeamId(name) || name : teamIdx === -1 ? "" : lookupTeamId(teamText) || teamText;
     const line = { player: name, team };
+    const found = key === "team" ? null : resolve(key, name, team).entry;
+    if (found) Object.assign(line, { player: found.player.name, playerId: found.player.id, rawName: name });
     for (const [field, i] of Object.entries(idx)) if (i !== -1) line[field] = statBaselineNumber(row[i]);
     if (key === "defense" && line.tackles == null && (line.solo != null || line.ast != null)) line.tackles = (line.solo || 0) + (line.ast || 0);
     line.gp = Number.isFinite(line.gp) ? line.gp : key === "team" ? (line.w || 0) + (line.l || 0) + (line.t || 0) : 0;
@@ -3556,6 +3570,56 @@ function statBaselineLinesFromTable(data, key) {
   }
   return { throughWeek: table.throughWeek, lines };
 }
+// ---- Linking pasted stat rows to players ----
+// A pasted row ("J.Allen", BUF) counts for the player the commissioner linked it to, else the one player it fits:
+// the exact name, else first initial + last name on that team, else the only such player in the league.
+const statLinkKey = (name, team) => `${normalizePlayerName(name)}|${team || ""}`;
+const statRowResolverCache = new WeakMap();
+function statRowResolver(data) {
+  const index = playerNameIndex(data);
+  const links = data?.stats?.links || null;
+  const hit = statRowResolverCache.get(data);
+  if (hit && hit.index === index && hit.links === links) return hit.resolve;
+  const byLast = new Map(), byId = new Map();
+  for (const list of index.values()) for (const entry of list) {
+    if (!byId.has(entry.player.id)) byId.set(entry.player.id, entry);
+    const words = normalizePlayerName(entry.player.name).split(" ");
+    const last = words[words.length - 1];
+    if (!byLast.has(last)) byLast.set(last, []);
+    byLast.get(last).push({ entry, first: words[0] });
+  }
+  const auto = (name, team) => {
+    const exact = index.get(normalizePlayerName(name)) || [];
+    const pick = (list) => {
+      const people = [...new Map(list.map((e) => [e.player.id, e])).values()];
+      const onTeam = people.filter((e) => e.teamId === team);
+      if (onTeam.length) return onTeam.length === 1 ? onTeam[0] : null;
+      return people.length === 1 ? people[0] : null;
+    };
+    if (exact.length) return pick(exact);
+    const parts = normalizePlayerName(String(name).replace(/\./g, ". ")).split(" ").filter(Boolean);
+    if (parts.length < 2) return null;
+    const first = parts[0], last = parts[parts.length - 1];
+    return pick((byLast.get(last) || []).filter((c) => (first.length === 1 ? c.first.startsWith(first) : c.first === first)).map((c) => c.entry));
+  };
+  const memo = new Map();
+  // → { entry: { player, teamId } | null, how: "linked" | "auto" | null }
+  const resolve = (category, name, team) => {
+    const key = statLinkKey(name, team);
+    const id = links?.[`${category}:${key}`] ?? links?.[key];
+    if (id) {
+      const linked = byId.get(id) || findPlayerById(data, id);
+      if (linked) return { entry: linked, how: "linked" };
+    }
+    if (!memo.has(key)) memo.set(key, auto(name, team));
+    const entry = memo.get(key);
+    return { entry, how: entry ? "auto" : null };
+  };
+  statRowResolverCache.set(data, { index, links, resolve });
+  return resolve;
+}
+function statRowPlayer(data, category, name, team) { return statRowResolver(data)(category, name, team); }
+
 // A box score counts toward a category unless that category's starting totals already cover its week.
 const gameAfterBaseline = (game, baseline) => !baseline || !(Number.isInteger(game.week) && game.week >= 1 && game.week <= baseline.throughWeek);
 

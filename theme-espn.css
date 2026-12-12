@@ -1294,3 +1294,4 @@ html[data-theme="espn"] .tw-card { border-bottom-color: #eceef0; color: #121213;
 html[data-theme="espn"] .tw-card.is-reply { background-color: rgba(18, 18, 19, 0.028); }
 html[data-theme="espn"] .tw-avatar { background-color: #121213; color: #ffffff; }
 html[data-theme="espn"] .tw-image img { border-top-color: #eceef0; border-right-color: #eceef0; border-bottom-color: #eceef0; border-left-color: #eceef0; }
+html[data-theme="espn"] .stats-link-table td { color: #121213; }

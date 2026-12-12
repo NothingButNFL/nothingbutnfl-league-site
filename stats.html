@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=08fb271e">
-    <link rel="stylesheet" href="theme-light.css?v=30e05a92">
+    <link rel="stylesheet" href="styles.css?v=bd4899e0">
+    <link rel="stylesheet" href="theme-light.css?v=f1150b34">
     <link rel="stylesheet" href="theme-gray.css?v=5dc1d549">
-    <link rel="stylesheet" href="theme-espn.css?v=d2cd1fbe">
-    <link rel="stylesheet" href="theme-team.css?v=f815756a">
+    <link rel="stylesheet" href="theme-espn.css?v=7a8c3bc1">
+    <link rel="stylesheet" href="theme-team.css?v=43b56850">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,14 +40,14 @@
         });
       })();
     </script>
-    <script src="teams.js?v=a7556455" defer></script>
+    <script src="teams.js?v=f7fbb8de" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=e8dee08f" defer></script>
+    <script src="league-core.js?v=018c9db8" defer></script>
     <script src="sample-admin.js?v=0078610e" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
     <script src="nfl-experience.js?v=fa36c2d5" defer></script>
-    <script src="stat-totals.js?v=907172be" defer></script>
-    <script src="stats.js?v=225200b1" defer></script>
+    <script src="stat-totals.js?v=4cf9395a" defer></script>
+    <script src="stats.js?v=7dd5b594" defer></script>
     <script src="boxscores.js?v=afdb108a" defer></script>
   </head>
   <body class="stats-page">
@@ -204,6 +204,19 @@
                 <p>Starting partway through the season? Paste each player's season totals so far and enter the last week they cover. Box scores for later weeks then add to them, and box scores for that week or earlier are left out of the totals (they still show in Scores and game logs). Leave it blank for a table that stands on its own; a table without a week isn't shown once box scores are logged. A DP (downs played) or Snaps column on Passing, Rushing, Receiving or Defense fills in each player's snaps under General, so there's no General table to paste.</p>
               </div>
               <button class="button button-lime" id="stats-paste-import" type="button">Import stats</button>
+            </details>
+            <details class="salary-import-panel" id="stats-link-panel" hidden>
+              <summary><b>Link <b id="stats-link-category">Passing</b> players</b> <span id="stats-link-summary"></span></summary>
+              <div class="stats-link-body">
+                <p>Each pasted row counts for the player it's linked to, so his season totals, box scores and profile add up. Rows are matched automatically when only one player fits the name (J.Allen on BUF → Josh Allen). Pick a player for any row that isn't linked or is linked to the wrong player; start typing a name to see every player in the league. A link covers the same name and team in every category, except a short name two players on that team share (two J.Reeds), which is linked one category at a time. Clear the box to go back to the automatic match.</p>
+                <div class="stats-link-filters">
+                  <label>Search<input id="stats-link-search" type="search" placeholder="Name or team" maxlength="60"></label>
+                  <label>Team<select id="stats-link-team"></select></label>
+                  <label class="stats-replace"><input type="checkbox" id="stats-link-unlinked" checked> Only rows that aren't linked</label>
+                </div>
+                <div class="stats-link-scroll"><table class="stats-link-table" id="stats-link-table"></table></div>
+                <p class="stats-link-more" id="stats-link-more" hidden></p>
+              </div>
             </details>
           </div>
 

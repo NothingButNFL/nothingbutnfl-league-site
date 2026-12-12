@@ -179,6 +179,7 @@ function renderStats() {
     document.querySelector("#stats-note").textContent = `${(officeData.games || []).length} ${(officeData.games || []).length === 1 ? "game" : "games"}`;
     renderTabs();
     if (typeof renderScoresView === "function") renderScoresView();
+    if (typeof syncLinkPanel === "function") syncLinkPanel();
     return;
   }
   document.querySelector("#stats-import-category").textContent = statCategories[category];
@@ -203,6 +204,7 @@ function renderStats() {
     statsEmpty.hidden = false;
     statsEmpty.textContent = `No ${statCategories[category].toLowerCase()} stats yet. Click Update stats and paste the table from your sim or spreadsheet.`;
     document.querySelector("#stats-note").textContent = "";
+    if (typeof syncLinkPanel === "function") syncLinkPanel();
     return;
   }
   statsEmpty.hidden = true;
@@ -258,7 +260,9 @@ function renderStats() {
       }
       if (index === nameIndex) {
         td.className = "stats-name";
-        const found = typeof findPlayerByName === "function" ? findPlayerByName(officeData, value, lookupTeamId(row[teamIndex] || "")) : null;
+        const rowTeam = lookupTeamId(row[teamIndex] || "");
+        const linkedId = table.playerIds?.[`${value}|${rowTeam || row[teamIndex] || ""}`];
+        const found = (linkedId && findPlayerById(officeData, linkedId)) || (typeof findPlayerByName === "function" ? findPlayerByName(officeData, value, rowTeam) : null);
         if (found && category !== "team") {
           td.replaceChildren();
           const link = document.createElement("a");
@@ -277,6 +281,7 @@ function renderStats() {
     : table.fromGames
     ? `${table.rows.length} ${table.rows.length === 1 ? "row" : "rows"} · season totals from ${table.fromGames} ${table.fromGames === 1 ? "box score" : "box scores"}`
     : `${table.rows.length} ${table.rows.length === 1 ? "row" : "rows"}${table.updatedAt ? ` · updated ${new Date(table.updatedAt).toLocaleDateString("en-US")}` : ""}`;
+  if (typeof syncLinkPanel === "function") syncLinkPanel();
 }
 
 statsTabs.addEventListener("click", (event) => {
@@ -598,3 +603,121 @@ window.addEventListener("storage", (event) => {
 });
 
 renderStats();
+
+// ---- Link pasted rows to players ----
+// Lists the pasted table's players (one row per name and team) with who each counts for; picking a player saves a link
+// in officeData.stats.links (see statRowResolver in league-core.js).
+var linkPanelShown = null; // var: renderStats can run before this line
+function linkPanelRows() {
+  const table = officeData.stats?.tables?.[category];
+  if (!table?.rows?.length || category === "team" || category === "scores" || typeof statRowResolver !== "function") return null;
+  const headers = table.headers.map(statBaselineHeaderKey);
+  const nameIdx = statBaselineNameIndex(table, category);
+  const teamIdx = headers.findIndex((h) => /^(TEAM|TM|CLUB)$/.test(h));
+  const resolve = statRowResolver(officeData);
+  const seen = new Map();
+  for (const row of table.rows) {
+    const name = String(row[nameIdx] ?? "").trim();
+    if (!name) continue;
+    const teamText = teamIdx === -1 ? "" : String(row[teamIdx] ?? "").trim();
+    const team = lookupTeamId(teamText) || teamText;
+    const key = statLinkKey(name, team);
+    if (!seen.has(key)) seen.set(key, { name, team, ...resolve(category, name, team) });
+  }
+  return [...seen.values()];
+}
+function syncLinkPanel(force = false) {
+  const panel = document.querySelector("#stats-link-panel");
+  const rows = statsCanSave ? linkPanelRows() : null;
+  panel.hidden = !rows;
+  if (!rows) { linkPanelShown = null; return; }
+  document.querySelector("#stats-link-category").textContent = statCategories[category];
+  const linked = rows.filter((r) => r.entry).length;
+  document.querySelector("#stats-link-summary").textContent = linked === rows.length
+    ? `All ${rows.length} players linked`
+    : `${rows.length - linked} of ${rows.length} not linked`;
+  if (panel.open && (force || linkPanelShown !== category)) renderLinkTable(rows);
+}
+function renderLinkTable(rows = linkPanelRows()) {
+  linkPanelShown = category;
+  const table = document.querySelector("#stats-link-table");
+  const teamSelect = document.querySelector("#stats-link-team");
+  const keepTeam = teamSelect.value;
+  const teams = [...new Set(rows.map((r) => r.team).filter(Boolean))].sort();
+  teamSelect.replaceChildren(new Option("All teams", ""), ...teams.map((t) => new Option(t, t)));
+  teamSelect.value = teams.includes(keepTeam) ? keepTeam : "";
+  const query = normalizePlayerName(document.querySelector("#stats-link-search").value);
+  const onlyUnlinked = document.querySelector("#stats-link-unlinked").checked;
+  const shown = rows.filter((r) => (!onlyUnlinked || !r.entry) && (!teamSelect.value || r.team === teamSelect.value) &&
+    (!query || normalizePlayerName(`${r.name} ${r.team} ${r.entry?.player.name || ""}`).includes(query)));
+  const limit = 150;
+  const head = table.createTHead();
+  head.replaceChildren();
+  const hr = head.insertRow();
+  for (const label of ["Pasted as", "Team", "Counts for", ""]) { const th = document.createElement("th"); th.textContent = label; hr.append(th); }
+  const body = document.createElement("tbody");
+  for (const r of shown.slice(0, limit)) {
+    const tr = body.insertRow();
+    tr.insertCell().textContent = r.name;
+    tr.insertCell().textContent = r.team;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "stats-link-input";
+    input.placeholder = "Pick a player";
+    input.maxLength = 80;
+    input.setAttribute("aria-label", `Player for ${r.name} (${r.team})`);
+    input.value = r.entry?.player.name || "";
+    if (r.entry) input.dataset.playerId = r.entry.player.id;
+    tr.insertCell().append(input);
+    const status = tr.insertCell();
+    status.className = "game-review-link";
+    const showStatus = (how, entry) => {
+      const where = entry ? (isRetiredPlayer(entry.player) ? "Retired" : entry.teamId === freeAgentTeamId || !entry.teamId ? "FA" : entry.teamId) : "";
+      status.textContent = how === "linked" ? `✓ Linked (${where})` : how === "auto" ? `✓ Matched (${where})` : "Not linked";
+      status.classList.toggle("is-unlinked", !how);
+      input.classList.toggle("is-unlinked", !how);
+    };
+    showStatus(r.how, r.entry);
+    attachPlayerPicker(input, officeData, { teamId: r.team, onChange: (entry) => {
+      if (!entry) return;
+      saveStatLink(r, entry.id);
+      const now = statRowPlayer(officeData, category, r.name, r.team);
+      showStatus(now.how, now.entry);
+    } });
+    input.addEventListener("change", () => {
+      if (input.value.trim()) return;
+      saveStatLink(r, null);
+      const now = statRowPlayer(officeData, category, r.name, r.team);
+      input.value = now.entry?.player.name || "";
+      if (now.entry) input.dataset.playerId = now.entry.player.id; else delete input.dataset.playerId;
+      showStatus(now.how, now.entry);
+    });
+  }
+  table.replaceChildren(head, body);
+  const more = document.querySelector("#stats-link-more");
+  more.hidden = shown.length <= limit && shown.length > 0;
+  more.textContent = !shown.length
+    ? (onlyUnlinked ? "Every player in this table is linked." : "No players match.")
+    : `Showing ${limit} of ${shown.length}. Search or pick a team to find the rest.`;
+}
+// Saves (or, with playerId null, removes) the link for a pasted name on a team.
+function saveStatLink(row, playerId) {
+  const stats = ensureStats();
+  const links = { ...(stats.links || {}) };
+  const key = statLinkKey(row.name, row.team);
+  const own = `${category}:${key}`;
+  // A short name two players on the team share is linked in this category only.
+  const shared = typeof teamNameFits === "function" && teamNameFits(officeData, row.name, row.team) >= 2;
+  delete links[own];
+  if (!shared || !playerId) delete links[key];
+  if (playerId) links[shared ? own : key] = playerId;
+  if (Object.keys(links).length) stats.links = links; else delete stats.links;
+  const who = playerId ? findPlayerById(officeData, playerId)?.player.name : "";
+  saveStats(playerId ? `${row.name} (${row.team}) now counts for ${who}${shared ? ` in ${statCategories[category]}` : ""}.` : `${row.name} (${row.team}) is back to the automatic match.`);
+  renderStats();
+}
+document.querySelector("#stats-link-panel").addEventListener("toggle", () => syncLinkPanel(true));
+for (const [selector, type] of [["#stats-link-search", "input"], ["#stats-link-team", "change"], ["#stats-link-unlinked", "change"]]) {
+  document.querySelector(selector).addEventListener(type, () => { if (document.querySelector("#stats-link-panel").open) renderLinkTable(); });
+}
+syncLinkPanel();

@@ -4747,3 +4747,18 @@ main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-
 .tw-delete:hover:not(:disabled) { color: #ff8a7a; }
 .tw-more { margin: 14px auto 0; display: block; }
 .tw-more[hidden] { display: none; }
+
+/* Season Stats › Link players */
+.stats-link-body { padding: 0 13px 13px; }
+.stats-link-body > p { margin: 0 0 10px; color: #c9d6e8; font-size: 13px; line-height: 1.5; }
+.stats-link-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin-bottom: 10px; }
+.stats-link-filters label:not(.stats-replace) { display: grid; gap: 4px; color: #c9d6e8; font-size: 12px; font-weight: 700; }
+.stats-link-filters input[type="search"] { width: 200px; }
+.stats-link-scroll { max-height: 460px; overflow: auto; border: 1px solid #2f507c; }
+.stats-link-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.stats-link-table th { position: sticky; text-align: left !important; top: 0; z-index: 1; padding: 7px 9px; background: #0b2447; color: #9fb4d0; font-size: 11px; text-align: left; text-transform: uppercase; }
+.stats-link-table td { padding: 5px 9px; text-align: left; border-top: 1px solid #1d3d68; color: #fff; }
+.stats-link-input { width: min(260px, 100%); min-height: 32px; padding: 4px 8px; }
+.stats-link-input.is-unlinked { border-color: #ffb15c; box-shadow: inset 3px 0 0 #ffb15c; }
+.stats-link-more { margin: 8px 0 0; color: #9fb4d0; font-size: 12px; }
+#stats-link-summary { color: #ffb15c; font-weight: 600; }

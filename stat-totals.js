@@ -45,9 +45,9 @@ function gameTables(data = officeData) {
   if (!data || typeof data !== "object") return gameTablesUncached(data);
   const sig = gameTablesSignature(data);
   const hit = gameTablesCache.get(data);
-  if (hit && hit.games === data.games && hit.sig === sig) return hit.tables;
+  if (hit && hit.games === data.games && hit.links === data.stats?.links && hit.sig === sig) return hit.tables;
   const tables = gameTablesUncached(data);
-  gameTablesCache.set(data, { games: data.games, sig, tables });
+  gameTablesCache.set(data, { games: data.games, links: data.stats?.links, sig, tables });
   return tables;
 }
 function invalidateGameTables(data = officeData) { if (data && typeof data === "object") gameTablesCache.delete(data); }
@@ -115,8 +115,9 @@ function gameTablesUncached(data = officeData) {
   for (const categoryKey of boxScoreCategories) {
     const players = new Map();
     const add = (line, gp) => {
-      const key = `${idFor(line) || normalizePlayerName(line.player)}|${line.team}`;
-      const entry = players.get(key) || { player: line.player, team: line.team, gp: 0, lines: [] };
+      const id = idFor(line);
+      const key = `${id || normalizePlayerName(line.player)}|${line.team}`;
+      const entry = players.get(key) || { player: line.player, team: line.team, id, gp: 0, lines: [] };
       entry.gp += gp;
       entry.lines.push(line);
       players.set(key, entry);
@@ -178,6 +179,8 @@ function gameTablesUncached(data = officeData) {
         return [e.player, e.team, int(e.gp), int(snaps), e.gp ? one(snaps / e.gp) : ""];
       }) };
     }
+    // Which profile each row is (the name column alone can't tell two same-named players apart).
+    if (tables[categoryKey]) tables[categoryKey].playerIds = Object.fromEntries(list.filter((e) => e.id).map((e) => [`${e.player}|${e.team}`, e.id]));
   }
   for (const [k, table] of Object.entries(tables)) {
     table.fromGames = usedGames[k] ?? games.length;
