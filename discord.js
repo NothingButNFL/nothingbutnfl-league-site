@@ -77,7 +77,8 @@ function discordItems(data, type) {
   });
   switch (type) {
     case "transactions":
-      return (data.transactions || []).filter((t) => t.type !== "trade" && t.type !== "waiver").map((t) => ({ key: t.id, embed: txEmbed(t) }));
+      // kind: the transaction's type (signing, release, extension, restructure, other), for per-type channels.
+      return (data.transactions || []).filter((t) => t.type !== "trade" && t.type !== "waiver").map((t) => ({ key: t.id, kind: t.type || "other", embed: txEmbed(t) }));
     case "trades":
       return (data.transactions || []).filter((t) => t.type === "trade").map((t) => ({ key: t.id, embed: { ...txEmbed(t), title: t.tradeNumber ? `Trade ${t.tradeNumber}` : "Trade",
         // The log's details already start with "Trade 12:"; it's the title now.
@@ -228,6 +229,90 @@ function discordPending(data, cfg, type) {
 // Marks everything that exists now as already posted (so turning a type on doesn't flood the channel with the backlog).
 function discordMarkAllSent(data, cfg, types = discordTypes.map(([t]) => t)) {
   for (const type of types) cfg.sent[type] = [...new Set([...(cfg.sent[type] || []), ...discordItems(data, type).map((i) => i.key)])];
+}
+
+// ---------- Alerts (the Discord bot): a front office's own news, and work waiting on an admin page ----------
+// Each alert: { key, scope, embed }. scope "team:KC" goes to that front office's private channel; "admin:trades" (or
+// fa, extensions, restructures, stream, upgrades, injuries) to that admin page's channel. A key includes the state it
+// describes, so the same trade posts again when it moves on (offer received → accepted by everyone → approved).
+const discordAlertScopes = [["admin:trades", "Trade approvals"], ["admin:fa", "Free agent offers"], ["admin:extensions", "Extensions"],
+  ["admin:restructures", "Restructures"], ["admin:stream", "Stream updates (depth charts)"], ["admin:upgrades", "Player upgrade lock-ins"], ["admin:injuries", "Injury returns"]];
+function discordAlerts(data) {
+  const base = discordSiteBase();
+  const out = [];
+  const real = (id) => id && id !== freeAgentTeamId && nflTeams.some((t) => t.id === id);
+  const add = (key, scope, teamIds, title, description, url, color) => out.push({ key, scope, embed: {
+    ...discordTeamsHeader(teamIds.filter(real)), title: discordClip(title, 250), description: discordClip(description || "", 1800), url, ...(color ? { color } : {}) } });
+  const toTeam = (teamId, key, title, description, url, otherTeams = [], color) => { if (real(teamId)) add(key, `team:${teamId}`, [teamId, ...otherTeams], title, description, url, color); };
+  const green = 0x22c55e, red = 0xef4444, amber = 0xf59e0b;
+  // Trades
+  const tradeText = (trade) => {
+    const year = (() => { try { return currentLeagueYear(); } catch { return undefined; } })();
+    const byDest = new Map();
+    for (const line of trade.lines || []) {
+      let label = "";
+      try { label = tradeAssetLabel(data, line.assetKey, line.fromTeamId, year) || ""; } catch { /* asset moved */ }
+      label = (label || line.assetKey).replace(/^(Player|Pick) · /, "");
+      if (!byDest.has(line.destinationId)) byDest.set(line.destinationId, []);
+      byDest.get(line.destinationId).push(`• ${label}${line.condition ? ` (${line.condition})` : ""}`);
+    }
+    return [...byDest].map(([dest, items]) => `**${discordTeam(dest)} get:**\n${items.join("\n")}`).join("\n\n") + (trade.note ? `\n\n_${discordClip(trade.note, 300)}_` : "");
+  };
+  for (const trade of data.pendingTrades || []) {
+    const others = (id) => trade.participants.filter((x) => x !== id);
+    if (trade.status === "awaiting-teams") {
+      for (const id of trade.participants) if (id !== trade.proposedBy && !trade.acceptedBy.includes(id)) {
+        toTeam(id, `trade-${trade.id}-offer-${id}`, `Trade offer from the ${discordTeam(trade.proposedBy)}`, `${tradeText(trade)}\n\nAccept or decline it under Front Office › Trades.`, `${base}team.html#trade`, others(id), amber);
+      }
+    } else if (trade.status === "awaiting-admin") {
+      for (const id of trade.participants) toTeam(id, `trade-${trade.id}-accepted-${id}`, "Trade accepted by every team", `${tradeText(trade)}\n\nNow waiting on the commissioner.`, `${base}team.html#trade`, others(id), green);
+      add(`admin-trade-${trade.id}`, "admin:trades", trade.participants, `Trade waiting for approval: ${trade.participants.map(discordTeam).join(" ↔ ")}`, tradeText(trade), `${base}admin-trades.html`, amber);
+    } else if (["approved", "rejected", "declined", "withdrawn"].includes(trade.status)) {
+      const word = { approved: "approved by the commissioner", rejected: "rejected by the commissioner", declined: "declined", withdrawn: "withdrawn" }[trade.status];
+      for (const id of trade.participants) {
+        if (trade.status === "withdrawn" && id === trade.proposedBy) continue;
+        if (trade.status === "declined" && !trade.acceptedBy.includes(id) && id !== trade.proposedBy) continue; // the team that declined knows
+        toTeam(id, `trade-${trade.id}-${trade.status}-${id}`, `Trade ${word}`, tradeText(trade), `${base}team.html#trade`, others(id), trade.status === "approved" ? green : red);
+      }
+    }
+  }
+  // Free agent offers
+  for (const o of data.faOffers || []) {
+    const terms = (() => { try { return faOfferTerms(o); } catch { return ""; } })();
+    if (o.status === "pending") add(`admin-fa-${o.id}`, "admin:fa", [o.teamId], `Free agent offer: ${o.playerName} to the ${discordTeam(o.teamId)}`, terms, `${base}admin-fa-offers.html`, amber);
+    else if (o.status === "matching" && real(o.matchTeam)) toTeam(o.matchTeam, `fa-${o.id}-matching`, `Right to match: ${o.playerName}`, `The ${discordTeam(o.teamId)} made an offer sheet (${terms}). You can match it.`, `${base}team.html?team=${o.matchTeam}#free-agents`, [o.teamId], amber);
+    else if (["accepted", "declined", "matched"].includes(o.status)) {
+      const word = { accepted: "accepted", declined: "declined", matched: "matched by the original team" }[o.status];
+      toTeam(o.teamId, `fa-${o.id}-${o.status}`, `Free agent offer ${word}: ${o.playerName}`, [terms, o.decisionNote].filter(Boolean).join("\n"), `${base}team.html?team=${o.teamId}#free-agents`, [], o.status === "accepted" ? green : red);
+    }
+  }
+  // Extensions and restructures
+  for (const o of data.extensionOffers || []) {
+    if (o.status === "pending") add(`admin-ext-${o.id}`, "admin:extensions", [o.teamId], `Extension waiting: ${o.playerName} (${discordTeam(o.teamId)})`, `${o.years} year${o.years === 1 ? "" : "s"}${o.voidYears ? ` + ${o.voidYears} void` : ""}`, `${base}admin-extensions.html`, amber);
+    else if (o.status === "approved" || o.status === "declined") {
+      const word = o.status === "approved" ? "approved" : o.returned ? "sent back to you" : "declined";
+      toTeam(o.teamId, `ext-${o.id}-${o.status}${o.returned ? "-returned" : ""}`, `Extension ${word}: ${o.playerName}`, o.decisionNote || "", `${base}team.html?team=${o.teamId}#extend`, [], o.status === "approved" ? green : red);
+    }
+  }
+  for (const r of data.restructureRequests || []) {
+    if (r.status === "pending") add(`admin-rs-${r.id}`, "admin:restructures", [r.teamId], `Restructure waiting: ${r.playerName} (${discordTeam(r.teamId)})`, r.amount ? `${formatCurrency(r.amount)} converted, ${r.year}` : "", `${base}admin-restructures.html`, amber);
+    else if (r.status === "approved" || r.status === "declined") toTeam(r.teamId, `rs-${r.id}-${r.status}`, `Restructure ${r.status}: ${r.playerName}`, r.decisionNote || (r.amount ? `${formatCurrency(r.amount)} converted, ${r.year}` : ""), `${base}team.html?team=${r.teamId}#restructure`, [], r.status === "approved" ? green : red);
+  }
+  // Waivers: a claim won, and a player you waived who was claimed
+  for (const w of data.waivers || []) {
+    if (w.status !== "claimed" || !real(w.awardedTo)) continue;
+    toTeam(w.awardedTo, `waiver-${w.id}-won`, `Waiver claim won: ${w.playerName}`, `You claimed ${w.playerName}${w.position ? ` (${w.position})` : ""} off waivers from the ${discordTeam(w.fromTeam)}.`, `${base}waiver-wire.html`, [w.fromTeam], green);
+    toTeam(w.fromTeam, `waiver-${w.id}-lost`, `${w.playerName} was claimed`, `The ${discordTeam(w.awardedTo)} claimed ${w.playerName} off waivers.`, `${base}waiver-wire.html`, [w.awardedTo]);
+  }
+  // Admin queues without a team decision
+  for (const u of data.streamUpdates || []) if (u && !u.done) add(`admin-stream-${u.id}`, "admin:stream", [u.teamId], `Depth chart update: ${discordTeam(u.teamId)}`, `${(u.changes || []).length} change${(u.changes || []).length === 1 ? "" : "s"} to make before the stream.`, `${base}stream-updates.html`);
+  for (const u of data.upgradeLocks || []) if (u && !u.done) add(`admin-upgrade-${u.id}`, "admin:upgrades", [u.teamId], `Player upgrades locked in: ${discordTeam(u.teamId)}`, `Week ${u.week}: ${(u.players || []).length} player${(u.players || []).length === 1 ? "" : "s"}.`, `${base}upgrade-updates.html`);
+  for (const e of data.injuries || []) {
+    let left = null;
+    try { left = injuryWeeksLeft(data, e); } catch { /* no clock */ }
+    if (left !== null && left <= 0) add(`admin-injury-${e.id}-${e.clockWeek || 0}-${e.weeks}`, "admin:injuries", [e.teamId], `Ready to return: ${e.player || e.playerName || "player"} (${discordTeam(e.teamId)})`, "His injury weeks have run out; approve his return.", `${base}injury-reviews.html`);
+  }
+  return out;
 }
 
 // ---------- Posting ----------

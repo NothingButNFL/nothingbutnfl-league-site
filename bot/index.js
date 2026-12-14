@@ -12,11 +12,19 @@ const path = require("path");
 const { chromium } = require("playwright");
 
 const SITE_URL = process.env.SITE_URL || "https://nfl.nbn.today/index.html";
-const POLL_MS = Math.max(1, Number(process.env.POLL_MINUTES) || 3) * 60 * 1000;
+const POLL_MS = Math.max(1, Number(process.env.POLL_MINUTES) || 1) * 60 * 1000;
 const STATE_FILE = path.join(__dirname, "state.json");
 const CHECK_ONLY = process.argv.includes("--check");
 const TYPES = ["schedule", "news", "insider", "transactions", "trades", "waivers", "boxscores", "potw", "records", "tweets"];
-const channelFor = (type) => (process.env[`CHANNEL_${type.toUpperCase()}`] || process.env.CHANNEL_DEFAULT || "").trim();
+const env = (name) => (process.env[name] || "").trim();
+const channelFor = (type) => env(`CHANNEL_${type.toUpperCase()}`) || env("CHANNEL_DEFAULT");
+// Transactions by kind (CHANNEL_TX_SIGNING, _RELEASE, _EXTENSION, _RESTRUCTURE, _OTHER), else CHANNEL_TRANSACTIONS.
+const txChannelFor = (kind) => env(`CHANNEL_TX_${String(kind || "other").toUpperCase()}`) || channelFor("transactions");
+// Alerts: "team:KC" → CHANNEL_TEAM_KC (that front office's private channel); "admin:trades" → CHANNEL_ADMIN_TRADES, else CHANNEL_ADMIN.
+const alertChannelFor = (scope) => {
+  const [kind, which] = scope.split(":");
+  return kind === "team" ? env(`CHANNEL_TEAM_${which}`) : env(`CHANNEL_ADMIN_${which.toUpperCase()}`) || env("CHANNEL_ADMIN");
+};
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
 // ---------- What's been posted (kept next to this file) ----------
@@ -24,7 +32,7 @@ function loadState() {
   try { return JSON.parse(fs.readFileSync(STATE_FILE, "utf8")); } catch { return { sent: {}, initialized: false }; }
 }
 function saveState(state) {
-  for (const t of Object.keys(state.sent)) state.sent[t] = state.sent[t].slice(-2000);
+  for (const t of Object.keys(state.sent)) state.sent[t] = state.sent[t].slice(t === "alerts" ? -20000 : -2000);
   fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 1));
 }
 
@@ -66,6 +74,7 @@ async function readItems() {
     const data = readStoredOffice();
     const out = {};
     for (const t of types) { try { out[t] = discordItems(data, t); } catch (e) { out[t] = []; } }
+    try { out.alerts = typeof discordAlerts === "function" ? discordAlerts(data) : []; } catch (e) { out.alerts = []; }
     return out;
   }, TYPES);
 }
@@ -78,7 +87,7 @@ function cleanEmbed(embed, color) {
   if (e.thumbnail && !web(e.thumbnail.url)) delete e.thumbnail;
   return e;
 }
-const typeColors = { schedule: 0x1d4ed8, news: 0xd7ff3f, insider: 0xf59e0b, transactions: 0x64748b, trades: 0x8b5cf6, waivers: 0xef4444, boxscores: 0x10b981, potw: 0xeab308, records: 0xdc2626, tweets: 0x1d9bf0 };
+const typeColors = { alerts: 0x64748b, schedule: 0x1d4ed8, news: 0xd7ff3f, insider: 0xf59e0b, transactions: 0x64748b, trades: 0x8b5cf6, waivers: 0xef4444, boxscores: 0x10b981, potw: 0xeab308, records: 0xdc2626, tweets: 0x1d9bf0 };
 
 // ---------- Posting ----------
 async function postNew(client, state) {
@@ -86,30 +95,41 @@ async function postNew(client, state) {
   const items = await readItems();
   // First run: everything that exists now counts as posted, so the channels aren't flooded with the league's history.
   if (!state.initialized) {
-    for (const t of TYPES) state.sent[t] = items[t].map((i) => i.key);
+    for (const t of [...TYPES, "alerts"]) state.sent[t] = items[t].map((i) => i.key);
     state.initialized = true;
     saveState(state);
     log("First run: the league's existing items count as already posted. New ones post from now on.");
     return;
   }
-  for (const type of TYPES) {
+  // An alerts state written by an older bot version: count today's alerts as posted rather than flooding the channels.
+  if (!state.sent.alerts) { state.sent.alerts = items.alerts.map((i) => i.key); saveState(state); }
+  for (const type of [...TYPES, "alerts"]) {
     const sent = new Set(state.sent[type] || []);
     const fresh = items[type].filter((i) => !sent.has(i.key));
     if (!fresh.length) continue;
-    const channelId = channelFor(type);
-    if (!channelId) { state.sent[type] = [...sent, ...fresh.map((i) => i.key)]; continue; } // not posting this type
-    const channel = await client.channels.fetch(channelId).catch(() => null);
-    if (!channel?.isTextBased()) { log(`Can't post ${type}: channel ${channelId} not found or the bot can't see it.`); continue; }
-    for (let i = 0; i < fresh.length; i += 10) {
-      const batch = fresh.slice(i, i + 10);
-      try {
-        await channel.send({ embeds: batch.map((b) => cleanEmbed(b.embed, typeColors[type])), allowedMentions: { parse: [] } });
-        state.sent[type] = [...(state.sent[type] || []), ...batch.map((b) => b.key)];
-        saveState(state);
-        log(`Posted ${batch.length} ${type}`);
-      } catch (error) {
-        log(`Couldn't post ${type}: ${error.message}`);
-        break;
+    // Each item goes to its own channel: transactions by kind, alerts by front office / admin page.
+    const groups = new Map();
+    for (const item of fresh) {
+      const channelId = type === "transactions" ? txChannelFor(item.kind) : type === "alerts" ? alertChannelFor(item.scope) : channelFor(type);
+      if (!groups.has(channelId)) groups.set(channelId, []);
+      groups.get(channelId).push(item);
+    }
+    for (const [channelId, list] of groups) {
+      const label = type === "alerts" ? `alerts (${[...new Set(list.map((i) => i.scope))].join(", ")})` : type;
+      if (!channelId) { state.sent[type] = [...(state.sent[type] || []), ...list.map((i) => i.key)]; saveState(state); continue; } // not posting these
+      const channel = await client.channels.fetch(channelId).catch(() => null);
+      if (!channel?.isTextBased()) { log(`Can't post ${label}: channel ${channelId} not found or the bot can't see it.`); continue; }
+      for (let i = 0; i < list.length; i += 10) {
+        const batch = list.slice(i, i + 10);
+        try {
+          await channel.send({ embeds: batch.map((b) => cleanEmbed(b.embed, typeColors[type])), allowedMentions: { parse: [] } });
+          state.sent[type] = [...(state.sent[type] || []), ...batch.map((b) => b.key)];
+          saveState(state);
+          log(`Posted ${batch.length} ${label}`);
+        } catch (error) {
+          log(`Couldn't post ${label}: ${error.message}`);
+          break;
+        }
       }
     }
   }
@@ -209,6 +229,14 @@ async function answer(name, opts) {
     await openSite();
     const items = await readItems();
     for (const t of TYPES) console.log(`${t}: ${items[t].length} item(s)${items[t].length ? ` · newest: ${items[t].at(-1).embed.title || items[t].at(-1).embed.author?.name || ""}` : ""}`);
+    const kinds = {};
+    for (const i of items.transactions) kinds[i.kind] = (kinds[i.kind] || 0) + 1;
+    console.log("transactions by kind:", Object.entries(kinds).map(([k, n]) => `${k} ${n} → ${txChannelFor(k) || "(not posted)"}`).join(" · ") || "none");
+    const scopes = {};
+    for (const i of items.alerts) scopes[i.scope] = (scopes[i.scope] || 0) + 1;
+    console.log(`alerts: ${items.alerts.length} open right now`);
+    for (const [scope, n] of Object.entries(scopes)) console.log(`  ${scope}: ${n} → ${alertChannelFor(scope) || "(no channel set)"}`);
+    if (items.alerts.length) console.log("  e.g.", JSON.stringify(items.alerts[0].embed).slice(0, 300));
     for (const [name, opts] of [["standings", {}], ["schedule", {}], ["team", { team: "chiefs" }], ["picks", { team: "BUF" }], ["playoffs", { conference: "AFC" }], ["team", { team: "zzz" }]]) console.log(`/${name}:`, JSON.stringify(await answer(name, opts)).slice(0, 220));
     await browser.close();
     return;

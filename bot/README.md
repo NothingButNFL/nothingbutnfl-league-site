@@ -5,7 +5,15 @@ It runs on your PC. It reads the league from **nfl.nbn.today** in a hidden brows
 and reuses the site's own code, so its posts look exactly like the webhook posts from **Admin › Notification Settings**.
 
 **Posts:** the weekly schedule, recent news, Insider Wire, transactions, trades, waivers and claims, box scores,
-Players of the Week, NBNFL records broken and NBNFL Twitter posts. Like the webhooks, the schedule, box scores and Players of the Week
+Players of the Week, NBNFL records broken and NBNFL Twitter posts.
+**Transactions by type:** signings, releases, extensions, restructures and other moves can each go to their own channel
+(`CHANNEL_TX_…`); trades and waivers have theirs.
+**Front office alerts** (to each team's private channel, `CHANNEL_TEAM_KC` etc.): a trade offer received; a trade accepted by
+every team, approved, rejected, declined or withdrawn; a free agent offer accepted, declined or matched, or an offer sheet
+you can match; an extension or restructure approved, declined or sent back; a waiver claim won, or your waived player claimed.
+**Admin alerts** (`CHANNEL_ADMIN_…`, one per admin page or all in `CHANNEL_ADMIN`): a trade waiting for approval, a free
+agent offer, an extension, a restructure, a depth chart update or player upgrade lock-in for the stream, and an injured
+player ready to return. Like the webhooks, the schedule, box scores and Players of the Week
 wait for the league week to advance.
 **Commands:** `/standings`, `/schedule [week]`, `/team <team>`, `/picks <team>`, `/playoffs`.
 
@@ -32,6 +40,10 @@ wait for the league week to advance.
    - `GUILD_ID` and the `CHANNEL_…` IDs: in Discord turn on **User Settings › Advanced › Developer Mode**, then
      right-click your server icon › **Copy Server ID**, and right-click each channel › **Copy Channel ID**.
      Put a channel ID next to each kind of post you want. Blank = not posted. `CHANNEL_DEFAULT` catches any you leave blank.
+     For each team's private front office channel, fill in `CHANNEL_TEAM_<abbreviation>`; for admin channels,
+     `CHANNEL_ADMIN_<page>` (or just `CHANNEL_ADMIN`).
+   - **Private channels:** the bot has to be allowed in each one. In Discord: channel › Edit Channel › Permissions ›
+     add the bot (or its role) with View Channel, Send Messages and Embed Links.
    - Keep `.env` private: the token controls your bot. It's never uploaded (it's in `.gitignore`).
 5. **Invite the bot** to your server if you haven't (Developer Portal › **OAuth2**, scopes `bot` and
    `applications.commands`; permissions Send Messages, Embed Links, Attach Files). Make sure it can see and post in
@@ -40,13 +52,15 @@ wait for the league week to advance.
    ```powershell
    npm run check
    ```
-   You should see counts like `boxscores: 120 item(s)` and a `/standings` answer.
+   You should see counts like `boxscores: 120 item(s)`, which channel each transaction type and alert goes to, and a
+   `/standings` answer. If `alerts: 0` while there are trade offers or free agent offers waiting, the site isn't showing
+   those to signed-out visitors, so the bot can't see them: tell Claude.
 7. **Start it:**
    ```powershell
    npm start
    ```
    Leave the window open. The bot shows as online in Discord. The first time it runs, everything already in the league
-   counts as posted (so the channels aren't flooded); new items post from then on, checked every 3 minutes
+   counts as posted (so the channels aren't flooded); new items post from then on, checked every minute
    (`POLL_MINUTES` in `.env`).
 
 **Turn off the browser webhooks** once the bot is posting: on **Admin › Notification Settings**, untick Auto (or remove the links),
@@ -75,3 +89,8 @@ Then close the bot window and start it again. Run `npm run setup` again only if 
 - **Commands don't appear:** check `GUILD_ID`, and that the bot was invited with `applications.commands`.
 - **Start over on what's been posted:** stop the bot and delete `state.json` (the next start counts everything as
   posted again).
+
+## Already running the bot?
+
+After `git pull`, open `.env` next to `.env.example` and copy in the new lines (`CHANNEL_TX_…`, `CHANNEL_ADMIN…`,
+`CHANNEL_TEAM_…`), then restart the bot. Alerts that are already open when it restarts count as posted; new ones post.
