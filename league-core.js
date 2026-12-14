@@ -3486,12 +3486,19 @@ const statBaselineFields = (() => {
     kickReturn: { gp: GP, ret: /^(KR|RET|RETURNS|ATT|NO)$/, yds: YDS, td: TD, long: LONG, dp: DP },
     puntReturn: { gp: GP, ret: /^(PR|RET|RETURNS|ATT|NO)$/, yds: YDS, td: TD, long: LONG, dp: DP },
     general: { gp: GP, snaps: /^(SNAPS|DP|DOWNSPLAYED)$/ },
-    team: { gp: GP, w: /^(W|WINS)$/, l: /^(L|LOSSES)$/, t: /^(T|TIES)$/, pf: /^(PF|PTS|POINTS|PTSFOR|POINTSFOR)$/,
-      pa: /^(PA|PTSAGAINST|POINTSAGAINST|POINTSALLOWED)$/, firstDowns: /^(1STD|1STDOWNS|FIRSTDOWNS|FD)$/,
-      totalOffense: /^(TOTYDS|OFFYDS|TOTALYARDS|TOTALOFFENSE|YDS)$/, totalPlays: /^(PLAYS|TOTALPLAYS)$/, rushAtt: /^(RUSH|RUSHATT|RUSHES)$/,
-      rushYds: /^(RUSHYDS)$/, rushTd: /^(RUSHTD)$/, cmp: /^(CMP|COMP)$/, att: /^(ATT|PASSATT)$/, passYds: /^(PASSYDS)$/, passTd: /^(PASSTD)$/,
-      redZoneTd: /^(RZTD)$/, redZoneFg: /^(RZFG)$/, turnovers: /^(TO|TURNOVERS)$/, fumblesLost: /^(FUMLOST|FUMBLESLOST)$/,
-      interceptions: /^(INT|INTS)$/, puntReturnYds: /^(PRYDS)$/, kickReturnYds: /^(KRYDS)$/, penalties: /^(PEN|PENALTIES)$/, penaltyYds: /^(PENYDS)$/ }
+    // Team stats, as on Madden's Team Stats pages (Offense, Defense, Conversions, Red Zone, Penalties, Turnovers).
+    // Wins, losses and points come from the games themselves (see gameTables); these are the stat columns.
+    team: { gp: GP, w: /^(W|WINS)$/, l: /^(L|LOSSES)$/, t: /^(T|TIES)$/, pf: /^(PF|PTSFOR|POINTSFOR)$/,
+      pa: /^(PA|PTSAGAINST|POINTSAGAINST|POINTSALLOWED|PTSALLOWED)$/, firstDowns: /^(1STD|1STDOWNS|FIRSTDOWNS|FD)$/,
+      totalYds: /^(TOTALYDS|TOTAL)$/, totalOffense: /^(TOTYDS|OFFYDS|OFF|TOTALOFFENSE|YDS)$/, totalPlays: /^(PLAYS|TOTALPLAYS)$/, rushAtt: /^(RUSHATT|RUSHES)$/,
+      rushYds: /^(RUSHYDS|RUSH)$/, rushTd: /^(RUSHTD|RTD)$/, cmp: /^(CMP|COMP)$/, att: /^(ATT|PASSATT)$/, passYds: /^(PASSYDS|PASS)$/, passTd: /^(PASSTD|PTD)$/,
+      dTotal: /^(DEFTOTAL|DEFYDS|YDSALLOWED)$/, dPass: /^(DEFPASS|PASSALLOWED)$/, dRush: /^(DEFRUSH|RUSHALLOWED)$/, dSack: /^(SACKS|SACK|DEFSACKS)$/,
+      dFum: /^(DEFFUM)$/, dInt: /^(DEFINT)$/,
+      thirdConv: /^(3DC)$/, thirdAtt: /^(3DA)$/, fourthConv: /^(4DC)$/, fourthAtt: /^(4DA)$/, twoPtConv: /^(2PC)$/, twoPtAtt: /^(2PA)$/,
+      rzAtt: /^(RZATT)$/, redZoneTd: /^(RZTD)$/, redZoneFg: /^(RZFG)$/, dRzAtt: /^(DEFRZATT)$/, dRzTd: /^(DEFRZTD)$/, dRzFg: /^(DEFRZFG)$/,
+      give: /^(GIVE|GIVEAWAYS|TO|TURNOVERS)$/, interceptions: /^(INTTHROWN|INT|INTS)$/, fumblesLost: /^(FUMLOST|FUMBLESLOST)$/,
+      take: /^(TAKE|TAKEAWAYS)$/, takeInt: /^(TAKEINT|DINT)$/, fumRec: /^(FUMREC)$/,
+      puntReturnYds: /^(PRYDS)$/, kickReturnYds: /^(KRYDS)$/, penalties: /^(PEN|PENALTIES)$/, penaltyYds: /^(PENYDS)$/ }
   };
 })();
 const statKickSplits = { 29: /^(029|FG029|0TO29|U30|129|FG129)$/, 39: /^(3039|FG3039|30TO39)$/, 49: /^(4049|FG4049|40TO49)$/, 50: /^(50|FG50|50PLUS|50UP)$/ };

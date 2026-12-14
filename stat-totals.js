@@ -62,52 +62,74 @@ function gameTablesUncached(data = officeData) {
   const gamesFor = (k) => games.filter((game) => gameAfterBaseline(game, bases[k]));
   const usedGames = {};
 
-  // Team totals.
+  // Team totals, laid out like Madden's Team Stats pages (stats.js shows one page at a time: Offense, Defense,
+  // Conversions, Red Zone, Penalties, Turnovers). Games played, wins, losses and points come from every game played;
+  // the stat columns from pasted starting totals plus the box scores after them.
   const byTeam = new Map();
-  for (const line of bases.team?.lines || []) {
-    if (!line.team) continue;
-    const entry = byTeam.get(line.team) || { gp: 0, w: 0, l: 0, t: 0, pf: 0, pa: 0, stats: [] };
-    entry.gp += line.gp || 0;
-    for (const k of ["w", "l", "t", "pf", "pa"]) entry[k] += line[k] || 0;
-    entry.stats.push(line);
-    byTeam.set(line.team, entry);
-  }
-  const teamGames = gamesFor("team");
-  usedGames.team = teamGames.length;
-  for (const game of teamGames) {
+  const teamEntry = (id) => { if (!byTeam.has(id)) byTeam.set(id, { gp: 0, w: 0, l: 0, t: 0, pf: 0, pa: 0, stats: [] }); return byTeam.get(id); };
+  for (const game of games) {
     game.teams.forEach((side, index) => {
       const other = game.teams[1 - index];
-      const entry = byTeam.get(side.team) || { gp: 0, w: 0, l: 0, t: 0, pf: 0, pa: 0, stats: [] };
-      entry.gp += 1;
-      entry[side.score > other.score ? "w" : side.score < other.score ? "l" : "t"] += 1;
-      entry.pf += side.score;
-      entry.pa += other.score;
-      entry.stats.push(game.teamStats[side.team] || {});
-      byTeam.set(side.team, entry);
+      if (!side?.team || !other) return;
+      const e = teamEntry(side.team);
+      e.gp += 1;
+      e[side.score > other.score ? "w" : side.score < other.score ? "l" : "t"] += 1;
+      e.pf += side.score;
+      e.pa += other.score;
     });
   }
-  const field = (entry, key) => (anyValue(entry.stats.map((s) => s[key])) ? sum(entry.stats.map((s) => s[key])) : null);
+  for (const line of bases.team?.lines || []) if (line.team) teamEntry(line.team).stats.push(line);
+  const teamGames = gamesFor("team");
+  usedGames.team = teamGames.length;
+  const n = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  // Red zone trips aren't in a box score: work them out from touchdowns and the TD rate (else TDs + field goals).
+  const rzTrips = (s) => (n(s.redZoneTd) === null ? null : n(s.redZonePct) ? Math.round((s.redZoneTd * 100) / s.redZonePct) : s.redZoneTd + (n(s.redZoneFg) || 0));
+  for (const game of teamGames) {
+    if (!game.teamStats) continue;
+    game.teams.forEach((side, index) => {
+      const other = game.teams[1 - index];
+      const own = game.teamStats[side.team] || {}, opp = game.teamStats[other?.team] || {};
+      if (!Object.keys(own).length && !Object.keys(opp).length) return;
+      const sacked = (game.players?.passing || []).filter((r) => r.team === other?.team).map((r) => n(r.sacks)).filter((v) => v !== null);
+      const give = n(own.turnovers) ?? (n(own.interceptions) !== null || n(own.fumblesLost) !== null ? (own.interceptions || 0) + (own.fumblesLost || 0) : null);
+      const take = n(opp.turnovers) ?? (n(opp.interceptions) !== null || n(opp.fumblesLost) !== null ? (opp.interceptions || 0) + (opp.fumblesLost || 0) : null);
+      teamEntry(side.team).stats.push({
+        totalYds: n(own.totalYds), totalOffense: n(own.totalOffense) ?? (n(own.passYds) !== null ? own.passYds + (own.rushYds || 0) : null),
+        passYds: n(own.passYds), rushYds: n(own.rushYds), passTd: n(own.passTd), rushTd: n(own.rushTd), firstDowns: n(own.firstDowns),
+        dTotal: n(opp.totalOffense) ?? (n(opp.passYds) !== null ? opp.passYds + (opp.rushYds || 0) : null), dPass: n(opp.passYds), dRush: n(opp.rushYds),
+        dSack: sacked.length ? sum(sacked) : null, dFum: n(opp.fumblesLost), dInt: n(opp.interceptions),
+        thirdConv: n(own.thirdConv), thirdAtt: n(own.thirdAtt), fourthConv: n(own.fourthConv), fourthAtt: n(own.fourthAtt), twoPtConv: n(own.twoPtConv), twoPtAtt: n(own.twoPtAtt),
+        rzAtt: rzTrips(own), redZoneTd: n(own.redZoneTd), redZoneFg: n(own.redZoneFg), dRzAtt: rzTrips(opp), dRzTd: n(opp.redZoneTd), dRzFg: n(opp.redZoneFg),
+        penalties: n(own.penalties), penaltyYds: n(own.penaltyYds),
+        give, interceptions: n(own.interceptions), fumblesLost: n(own.fumblesLost), take, takeInt: n(opp.interceptions), fumRec: n(opp.fumblesLost)
+      });
+    });
+  }
+  const field = (entry, key) => (anyValue(entry.stats.map((s) => s[key])) ? sum(entry.stats.map((s) => s[key] ?? 0)) : null);
+  const pctOf = (a, b) => (a === null || !b ? "" : `${Math.floor((a / b) * 100)}%`); // Madden rounds percentages down
   tables.team = {
-    headers: ["Team", "GP", "W", "L", "T", "PF", "PA", "1st D", "Tot Yds", "Plays", "Yds/Play", "Rush", "Rush Yds", "Rush TD", "Yds/Rush",
-      "Cmp", "Att", "Pass Yds", "Pass TD", "3rd Down", "3rd %", "4th Down", "RZ TD", "RZ FG", "TO", "Fum Lost", "Int", "PR Yds", "KR Yds", "Pen", "Pen Yds", "TOP"],
-    rows: [...byTeam.entries()].sort((x, y) => teamName(x[0]).localeCompare(teamName(y[0]))).map(([team, e]) => {
-      const offense = field(e, "totalOffense");
-      const plays = field(e, "totalPlays");
-      const rush = field(e, "rushAtt");
-      const rushYds = field(e, "rushYds");
-      const third = [field(e, "thirdConv"), field(e, "thirdAtt")];
-      const fourth = [field(e, "fourthConv"), field(e, "fourthAtt")];
-      const top = e.stats.map((s) => toSeconds(s.possession)).filter((s) => s !== null);
-      return [teamName(team), e.gp, e.w, e.l, e.t, e.pf, e.pa, field(e, "firstDowns"), offense, plays,
-        plays ? one(offense / plays) : "", rush, rushYds, field(e, "rushTd"), rush ? one(rushYds / rush) : "",
-        field(e, "cmp"), field(e, "att"), field(e, "passYds"), field(e, "passTd"),
-        third[1] !== null ? `${third[0] ?? 0}/${third[1]}` : "", pctText(third[0] ?? 0, third[1]),
-        fourth[1] !== null ? `${fourth[0] ?? 0}/${fourth[1]}` : "", field(e, "redZoneTd"), field(e, "redZoneFg"),
-        field(e, "turnovers"), field(e, "fumblesLost"), field(e, "interceptions"), field(e, "puntReturnYds"), field(e, "kickReturnYds"),
-        field(e, "penalties"), field(e, "penaltyYds"), top.length ? clock(sum(top)) : ""
+    headers: ["Team", "GP", "W", "L", "T", "PF", "PA", "Diff",
+      "Total Yds", "Off Yds", "Pass Yds", "Rush Yds", "PPG", "Pass TD", "Rush TD", "1st Downs",
+      "Def Total", "Def Pass", "Def Rush", "Pts Allowed", "Sacks", "Def Fum", "Def Int",
+      "3DC", "3DA", "3D%", "4DC", "4DA", "4D%", "2PC", "2PA", "2P%",
+      "RZ Att", "RZ TD", "RZ FG", "RZ Off%", "Def RZ Att", "Def RZ TD", "Def RZ FG", "RZ Def%",
+      "Pen", "Pen Yds",
+      "TO Diff", "Give", "Int Thrown", "Fum Lost", "Take", "Take Int", "Fum Rec"],
+    rows: [...byTeam.entries()].filter(([team]) => nflTeams.some((t) => t.id === team)).sort((x, y) => teamName(x[0]).localeCompare(teamName(y[0]))).map(([team, e]) => {
+      const f = (k) => field(e, k);
+      const give = f("give"), take = f("take");
+      return [teamName(team), e.gp, e.w, e.l, e.t, e.pf, e.pa, e.gp ? `${e.pf - e.pa > 0 ? "+" : ""}${e.pf - e.pa}` : "",
+        f("totalYds"), f("totalOffense"), f("passYds"), f("rushYds"), e.gp ? one(e.pf / e.gp) : "", f("passTd"), f("rushTd"), f("firstDowns"),
+        f("dTotal"), f("dPass"), f("dRush"), e.pa, f("dSack"), f("dFum"), f("dInt"),
+        f("thirdConv"), f("thirdAtt"), pctOf(f("thirdConv"), f("thirdAtt")), f("fourthConv"), f("fourthAtt"), pctOf(f("fourthConv"), f("fourthAtt")),
+        f("twoPtConv"), f("twoPtAtt"), pctOf(f("twoPtConv"), f("twoPtAtt")),
+        f("rzAtt"), f("redZoneTd"), f("redZoneFg"), pctOf(f("redZoneTd"), f("rzAtt")), f("dRzAtt"), f("dRzTd"), f("dRzFg"), pctOf(f("dRzTd"), f("dRzAtt")),
+        f("penalties"), f("penaltyYds"),
+        give !== null && take !== null ? `${take - give > 0 ? "+" : ""}${take - give}` : "", give, f("interceptions"), f("fumblesLost"), take, f("takeInt"), f("fumRec")
       ].map((value) => (typeof value === "number" ? int(value) : String(value ?? "")));
     })
   };
+  if (!tables.team.rows.length) delete tables.team;
 
   // Player totals per category: starting totals first, then the box scores after them. A player is matched by his
   // linked profile when there is one (so "Josh Allen" from a pasted table and "J.Allen" from a box score add up), else by name.

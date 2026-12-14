@@ -53,8 +53,23 @@ function tableFor(key) {
   return built || officeData.stats?.tables?.[key] || null;
 }
 
+// Team stats come one Madden page at a time: [id, label, [[column in the full table, heading shown], ...]].
+const teamStatViews = [
+  ["offense", "Offense", [["GP"], ["Total Yds", "Total"], ["Off Yds", "Off"], ["Pass Yds", "Pass"], ["Rush Yds", "Rush"], ["PPG"], ["Pass TD", "PTD"], ["Rush TD", "RTD"], ["1st Downs"]]],
+  ["defense", "Defense", [["GP"], ["Def Total", "Total"], ["Def Pass", "Pass"], ["Def Rush", "Rush"], ["Pts Allowed", "Pts"], ["Sacks", "Sack"], ["Def Fum", "Fum"], ["Def Int", "Int"]]],
+  ["conversions", "Conversions", [["GP"], ["3DC"], ["3DA"], ["3D%"], ["4DC"], ["4DA"], ["4D%"], ["2PC"], ["2PA"], ["2P%"]]],
+  ["redzone", "Red Zone Efficiency", [["GP"], ["RZ Att", "Att"], ["RZ TD", "TD"], ["RZ FG", "FG"], ["RZ Off%", "Off%"], ["Def RZ Att", "DAtt"], ["Def RZ TD", "DTD"], ["Def RZ FG", "DFG"], ["RZ Def%", "Def%"]]],
+  ["penalties", "Penalties", [["GP"], ["Pen"], ["Pen Yds", "Yards"]]],
+  ["turnovers", "Turnovers", [["GP"], ["TO Diff", "Diff"], ["Give"], ["Int Thrown", "Int"], ["Fum Lost"], ["Take"], ["Take Int", "DInt"], ["Fum Rec"]]],
+  ["record", "Record", [["GP"], ["W"], ["L"], ["T"], ["PF"], ["PA"], ["Diff"]]]
+];
+let teamStatView = "offense";
 function currentTable() {
-  return tableFor(category);
+  const table = tableFor(category);
+  if (category !== "team" || !table?.headers.includes("Off Yds")) return table;
+  const view = teamStatViews.find(([id]) => id === teamStatView) || teamStatViews[0];
+  const cols = [[0, "Team"], ...view[2].map(([name, label]) => [table.headers.indexOf(name), label || name]).filter(([i]) => i !== -1)];
+  return { ...table, headers: cols.map(([, label]) => label), rows: table.rows.map((row) => cols.map(([i]) => row[i])) };
 }
 
 function saveStats(message) {
@@ -186,6 +201,12 @@ function renderStats() {
   const pastedThrough = officeData.stats?.tables?.[category]?.throughWeek;
   if (document.activeElement !== statsThroughWeek) statsThroughWeek.value = pastedThrough ? String(pastedThrough) : "";
   renderTabs();
+  // Team stats: which Madden page to show.
+  const viewSelect = document.querySelector("#stats-team-view");
+  const teamViews = category === "team" && tableFor("team")?.headers.includes("Off Yds");
+  document.querySelector("#stats-team-view-wrap").hidden = !teamViews;
+  if (teamViews && !viewSelect.options.length) viewSelect.replaceChildren(...teamStatViews.map(([id, label]) => new Option(label, id)));
+  viewSelect.value = teamStatView;
   const table = currentTable();
 
   // Team filter from the teams that appear in this table.
@@ -208,7 +229,7 @@ function renderStats() {
     return;
   }
   statsEmpty.hidden = true;
-  statsLeaders.replaceChildren(...leaderCards(table));
+  statsLeaders.replaceChildren(...leaderCards(category === "team" ? tableFor("team") : table));
 
   const query = statsSearch.value.trim().toLowerCase();
   let rows = table.rows.filter((row) =>
@@ -741,3 +762,9 @@ for (const [selector, type] of [["#stats-link-search", "input"], ["#stats-link-t
   document.querySelector(selector).addEventListener(type, () => { if (document.querySelector("#stats-link-panel").open) renderLinkTable(); });
 }
 syncLinkPanel();
+
+document.querySelector("#stats-team-view").addEventListener("change", (event) => {
+  teamStatView = event.target.value;
+  sortState = null;
+  renderStats();
+});
