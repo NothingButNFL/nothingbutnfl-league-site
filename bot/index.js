@@ -89,6 +89,36 @@ function cleanEmbed(embed, color) {
 }
 const typeColors = { alerts: 0x64748b, schedule: 0x1d4ed8, news: 0xd7ff3f, insider: 0xf59e0b, transactions: 0x64748b, trades: 0x8b5cf6, waivers: 0xef4444, boxscores: 0x10b981, potw: 0xeab308, records: 0xdc2626, tweets: 0x1d9bf0 };
 
+// ---------- Team logo emojis ----------
+// The bot keeps each team's logo as one of its own (application) emojis, named nbnfl_KC etc., so posts can show logos
+// beside team names. Made once from the logos the site uses; teamIcons maps "KC" → "<:nbnfl_KC:123…>".
+let teamIcons = {};
+async function setupTeamEmojis() {
+  try {
+    const { REST } = require("discord.js");
+    const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
+    const appId = process.env.CLIENT_ID;
+    const have = (await rest.get(`/applications/${appId}/emojis`))?.items || [];
+    const teams = await page.evaluate(() => nflTeams.map((t) => [t.id, t.logo]));
+    const icons = {};
+    for (const [id, logo] of teams) {
+      const name = `nbnfl_${id}`;
+      let emoji = have.find((e) => e.name === name);
+      if (!emoji) {
+        const res = await fetch(`https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/${logo}.png&w=128&h=128`);
+        if (!res.ok) throw new Error(`couldn't download the ${id} logo (${res.status})`);
+        const image = `data:image/png;base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
+        emoji = await rest.post(`/applications/${appId}/emojis`, { body: { name, image } });
+        log(`Added the ${id} logo emoji`);
+      }
+      icons[id] = `<:${emoji.name}:${emoji.id}>`;
+    }
+    teamIcons = icons;
+  } catch (error) {
+    log(`Team logos won't show in posts: ${error.message}`);
+  }
+}
+
 // ---------- Posting ----------
 async function postNew(client, state) {
   await refreshSite();
@@ -119,13 +149,15 @@ async function postNew(client, state) {
       if (!channelId) { state.sent[type] = [...(state.sent[type] || []), ...list.map((i) => i.key)]; saveState(state); continue; } // not posting these
       const channel = await client.channels.fetch(channelId).catch(() => null);
       if (!channel?.isTextBased()) { log(`Can't post ${label}: channel ${channelId} not found or the bot can't see it.`); continue; }
-      for (let i = 0; i < list.length; i += 10) {
-        const batch = list.slice(i, i + 10);
+      // The site's discordMessages lays them out (a week's box scores in one card, the schedule as text) and puts in the logos.
+      const messages = await page.evaluate(([t, items, icons]) => (typeof discordMessages === "function" ? discordMessages(t, items, icons)
+        : items.map((i) => ({ embeds: [i.embed], keys: [i.key] }))), [type, list, teamIcons]);
+      for (const message of messages) {
         try {
-          await channel.send({ embeds: batch.map((b) => cleanEmbed(b.embed, typeColors[type])), allowedMentions: { parse: [] } });
-          state.sent[type] = [...(state.sent[type] || []), ...batch.map((b) => b.key)];
+          await channel.send({ content: message.content || undefined, embeds: message.embeds.map((e) => cleanEmbed(e, typeColors[type])), allowedMentions: { parse: [] } });
+          state.sent[type] = [...(state.sent[type] || []), ...message.keys];
           saveState(state);
-          log(`Posted ${batch.length} ${label}`);
+          log(`Posted ${message.keys.length} ${label}`);
         } catch (error) {
           log(`Couldn't post ${label}: ${error.message}`);
           break;
@@ -166,15 +198,18 @@ async function answer(name, opts) {
       const week = opts.week || leagueCurrentWeek(data).week;
       const games = (data.schedule || []).filter((g) => !isPreseasonScheduled(g) && g.season === season && g.week === week);
       if (!games.length) return { error: `No ${season} Week ${week} games on the schedule.` };
+      // Same look as the schedule post: headings (bigger type) with team logos.
+      const icon = (id) => `{{team:${id}}}`;
+      const nick = (id) => teamName(id).split(" ").pop();
       const lines = games.map((g) => {
         const r = resultForScheduled(data, g);
         if (r) {
           const a = r.teams.find((t) => t.team === g.away), h = r.teams.find((t) => t.team === g.home);
-          return `${teamName(g.away)} **${a?.score ?? "?"}** @ ${teamName(g.home)} **${h?.score ?? "?"}** · Final`;
+          return `### ${icon(g.away)}${nick(g.away)} ${a?.score ?? "?"}  @  ${icon(g.home)}${nick(g.home)} ${h?.score ?? "?"} · Final`;
         }
-        return `**${teamName(g.away)}** (${rec(g.away)}) @ **${teamName(g.home)}** (${rec(g.home)})`;
+        return `### ${icon(g.away)}${nick(g.away)} (${rec(g.away)})  @  ${icon(g.home)}${nick(g.home)} (${rec(g.home)})`;
       });
-      return { title: `🏈 ${season} ${scheduleWeekName(week)}`, description: lines.join("\n\n").slice(0, 4000), url: `${base}schedule.html` };
+      return { content: [`## 🏈 ${season} ${scheduleWeekName(week)}`, ...lines, `-# [Full schedule ›](${base}schedule.html)`].join("\n") };
     }
     if (name === "team") {
       const id = team();
@@ -256,6 +291,7 @@ async function answer(name, opts) {
         .put(Routes.applicationGuildCommands(process.env.CLIENT_ID, process.env.GUILD_ID), { body: commandDefs });
       log("Commands ready: /standings /schedule /team /picks /playoffs");
     } catch (error) { log(`Couldn't register commands: ${error.message}`); }
+    await setupTeamEmojis();
     let busy = false;
     const tick = async () => {
       if (busy) return;
@@ -274,6 +310,7 @@ async function answer(name, opts) {
       const opts = Object.fromEntries(interaction.options.data.map((o) => [o.name, o.value]));
       const result = await answer(interaction.commandName, opts);
       if (result.error) await interaction.editReply(result.error);
+      else if (result.content) await interaction.editReply({ content: result.content.replace(/\{\{team:([A-Z]{2,3})\}\}/g, (m, id) => (teamIcons[id] ? `${teamIcons[id]} ` : "")).slice(0, 2000), allowedMentions: { parse: [] } });
       else await interaction.editReply({ embeds: [cleanEmbed(result, 0x1d4ed8)] });
     } catch (error) {
       await interaction.editReply(`Something went wrong reading the league: ${error.message}`).catch(() => {});

@@ -118,30 +118,29 @@ function discordItems(data, type) {
         description: discordClip(p.text, 1800), url: `${base}media.html?view=insider-wire`, footer: { text: p.date || "" } } }));
     }
     case "boxscores":
+      // One field per game ("FINAL", both teams with the winner in bold, the player of the game and his line, a link);
+      // discordMessages() puts a week's games together in one "Week 14 finals" card, three across.
       return allCountedGames(data).concat((data.games || []).filter(isPreseasonGame)).filter((g) => g.teams?.length === 2 && discordWeekIsOver(data, g)).map((g) => {
         const [a, h] = g.teams;
-        const top = (cat, field, label) => {
-          const best = (g.players?.[cat] || []).filter((p) => Number(p[field]) > 0).sort((x, y) => Number(y[field]) - Number(x[field]))[0];
-          return best ? `${label}: ${best.player} (${best.team}) ${best[field]} yds${Number(best.td) ? `, ${best.td} TD` : ""}` : "";
-        };
-        return { key: g.id, embed: {
-          title: discordClip(`${isPreseasonGame(g) ? "Preseason " : ""}${typeof gameWeekLabel === "function" ? gameWeekLabel(g) : `Week ${g.week}`}: ${a.team} ${a.score}, ${h.team} ${h.score}`, 250),
-          description: [`**${teamName(a.score >= h.score ? a.team : h.team)}** ${a.score === h.score ? "tie" : "win"} ${Math.max(a.score, h.score)}–${Math.min(a.score, h.score)}`,
-            top("passing", "yds", "Passing"), top("rushing", "yds", "Rushing"), top("receiving", "yds", "Receiving")].filter(Boolean).join("\n"),
-          url: `${base}boxscore.html?id=${encodeURIComponent(g.id)}`,
-          footer: { text: g.date || "" } } };
+        const week = `${isPreseasonGame(g) ? "Preseason " : ""}${typeof gameWeekLabel === "function" ? gameWeekLabel(g) : `Week ${g.week}`}`.replace(/^Preseason Preseason/, "Preseason");
+        const side = (t, other) => { const line = `${discordNick(t.team)} ${t.score}`; return `${discordIcon(t.team)}${t.score > other.score ? `**${line}**` : line}`; };
+        const star = discordPlayerOfGame(g);
+        const url = `${base}boxscore.html?id=${encodeURIComponent(g.id)}`;
+        const value = [side(a, h), side(h, a), star ? `⭐ ${star.name}` : "", star?.line ? `\`${star.line}\`` : "", `[Box score ›](${url})`].filter(Boolean).join("\n");
+        return { key: g.id, group: `${week} finals`, field: { name: "FINAL", value: discordClip(value, 1000), inline: true },
+          embed: { title: discordClip(`${week} final: ${a.team} ${a.score}, ${h.team} ${h.score}`, 250), description: value, url, footer: { text: g.date || "" } } };
       });
     case "schedule": {
       const week = leagueCurrentWeek(data).week;
       const games = (data.schedule || []).filter((g) => !isPreseasonScheduled(g) && g.season === season && g.week === week)
         .sort((x, y) => String(x.date || "").localeCompare(String(y.date || "")) || String(x.time || "").localeCompare(String(y.time || "")) || teamName(x.away).localeCompare(teamName(y.away)));
       if (!games.length || week > regularSeasonWeeks + 4) return [];
-      // One line per game: "Detroit Lions (1-0) @ Buffalo Bills (1-0)".
+      // Posted as message text, not an embed, so it can use headings (bigger type): one line per game with logos.
       const record = (id) => { const r = teamRecord(data, id); return `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}`; };
-      const lines = games.map((g) => `**${teamName(g.away)}** (${record(g.away)}) @ **${teamName(g.home)}** (${record(g.home)})`);
-      return [{ key: `${season}-w${week}`, embed: {
-        title: `🏈 ${season} ${typeof scheduleWeekName === "function" ? scheduleWeekName(week) : `Week ${week}`} Schedule`,
-        description: discordClip(lines.join("\n\n"), 4000), url: `${base}schedule.html` } }];
+      const title = `${season} ${typeof scheduleWeekName === "function" ? scheduleWeekName(week) : `Week ${week}`} Schedule`;
+      const lines = games.map((g) => `### ${discordIcon(g.away)}${discordNick(g.away)} (${record(g.away)})  @  ${discordIcon(g.home)}${discordNick(g.home)} (${record(g.home)})`);
+      return [{ key: `${season}-w${week}`, content: [`## 🏈 ${title}`, ...lines, `-# [Full schedule ›](${base}schedule.html)`].join("\n"),
+        embed: { title: `🏈 ${title}`, description: discordClip(lines.map((l) => l.replace(/^### /, "")).join("\n\n"), 4000), url: `${base}schedule.html` } }];
     }
     case "potw":
       return discordPlayersOfWeek(data, season).map(({ week, picks }) => ({ key: `${season}-w${week}`, embed: {
@@ -180,6 +179,98 @@ function discordWeekIsOver(data, g) {
 // A week is announced once the league week has advanced past it.
 // Offense: fantasy-style points (25 passing yds = 1, passing TD 4, INT −2, 10 rushing/receiving yds = 1, rushing or
 // receiving TD 6, catch 0.5). Defense: tackle 1, TFL 1, sack 4, INT 5, forced or recovered fumble 3, pass defended 1.5, TD 6.
+// Team logos: "{{team:KC}}" in a post's text stands for that team's logo. The Discord bot swaps it for the logo emoji
+// it keeps; webhooks can't show those, so discordFillIcons drops it there.
+const discordIcon = (id) => (id && nflTeams.some((t) => t.id === id) ? `{{team:${id}}}` : "");
+const discordNick = (id) => { const name = teamName(id); return name.split(" ").pop() || name; };
+function discordFillIcons(value, icons = {}) {
+  if (typeof value === "string") return value.replace(/\{\{team:([A-Z]{2,3})\}\}/g, (m, id) => (icons[id] ? `${icons[id]} ` : ""));
+  if (Array.isArray(value)) return value.map((v) => discordFillIcons(v, icons));
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, discordFillIcons(v, icons)]));
+  return value;
+}
+// A game's best player, by the same points as the Top Players (Players of the Week): offense or defense, whichever is
+// higher, with the winners' bonus. { name: "J. Price", line: "237 RUSH YDS | 28 CAR | 1 TD" } or null.
+function discordPlayerOfGame(g) {
+  let best = null;
+  try {
+    for (const p of potwGamePerformers(g)) {
+      const off = potwOffScore(p.values), def = potwDefScore(p.values);
+      if (off <= 0 && def <= 0) continue;
+      const side = off >= def ? "offense" : "defense";
+      const points = (side === "offense" ? off : def) * (p.won ? 1 + potwWinBonus : 1);
+      if (!best || points > best.points) best = { ...p, side, points };
+    }
+  } catch { return null; }
+  if (!best) return null;
+  const parts = String(best.name).replace(/\./g, ". ").replace(/\s+/g, " ").trim().split(" ");
+  const name = parts.length > 1 && parts[0].replace(".", "").length > 1 ? `${parts[0][0]}. ${parts.slice(1).join(" ")}` : parts.join(" ");
+  // A short line, as on a scoreboard: his main stat (passing, rushing or receiving yards; tackles on defense) and the
+  // next two that matter.
+  const v = best.values || {};
+  const n = (x) => (typeof potwNum === "function" ? potwNum(x) : Number(x) || 0);
+  const fmt = (x) => (Number.isInteger(x) ? x.toLocaleString("en-US") : x.toFixed(1));
+  const parts2 = [];
+  const add = (x, label, always = false) => { if (always || n(x)) parts2.push(`${fmt(n(x))} ${label}`); };
+  if (best.side === "defense") {
+    add(v.tackles, "TKL", true); add(v.sacks, n(v.sacks) === 1 ? "SACK" : "SACKS"); add(v.defInt, "INT"); add(v.ff, "FF"); add(v.defTd, "TD"); add(v.tfl, "TFL"); add(v.pd, "PD");
+  } else {
+    const main = [["pass", n(v.passYds)], ["rush", n(v.rushYds)], ["rec", n(v.recYds)]].sort((x, y) => y[1] - x[1])[0][0];
+    if (main === "pass") { add(v.passYds, "PASS YDS", true); add(v.passTd, "TD"); if (n(v.att)) parts2.push(`${n(v.cmp)}/${n(v.att)}`); add(v.int, "INT"); }
+    else if (main === "rush") { add(v.rushYds, "RUSH YDS", true); add(v.rushAtt, "CAR"); add(v.rushTd, "TD"); add(v.recYds, "REC YDS"); }
+    else { add(v.recYds, "REC YDS", true); add(v.rec, "REC"); add(v.recTd, "TD"); add(v.rushYds, "RUSH YDS"); }
+  }
+  return { name, line: parts2.slice(0, 3).join(" | ") };
+}
+// Turns pending items into Discord messages [{ content?, embeds, keys }]: a week's box scores share one card (up to
+// 12 games, three across), the schedule is text with headings, everything else is up to 10 embeds per message.
+function discordMessages(type, items, icons = {}, color) {
+  const out = [];
+  const fill = (v) => discordFillIcons(v, icons);
+  const withColor = (e) => (color !== undefined && e.color === undefined ? { color, ...e } : e);
+  if (type === "boxscores") {
+    const groups = [];
+    for (const item of items) {
+      if (!item.field) { groups.push({ single: item }); continue; }
+      // A card holds up to 12 games, and stays under Discord's 6,000 characters per card.
+      const size = JSON.stringify(fill(item.field)).length;
+      let g = groups.find((x) => x.group === item.group && x.items.length < 12 && x.size + size < 5400);
+      if (!g) { g = { group: item.group, items: [], size: 200 }; groups.push(g); }
+      g.items.push(item);
+      g.size += size;
+    }
+    for (const g of groups) {
+      if (g.single) { out.push({ embeds: [withColor(fill(g.single.embed))], keys: [g.single.key] }); continue; }
+      const fields = g.items.map((i) => fill(i.field));
+      // Three per row: pad the last row so the games keep their columns.
+      while (fields.length % 3) fields.push({ name: "\u200b", value: "\u200b", inline: true });
+      const part = groups.filter((x) => x.group === g.group);
+      const title = g.group.replace(/^./, (c) => c.toUpperCase()) + (part.length > 1 ? ` (${part.indexOf(g) + 1} of ${part.length})` : "");
+      out.push({ embeds: [withColor({ title, fields,
+        footer: { text: `${g.items.length} game${g.items.length === 1 ? "" : "s"}` } })], keys: g.items.map((i) => i.key) });
+    }
+    return out;
+  }
+  const plain = [];
+  for (const item of items) {
+    if (item.content) {
+      // Discord allows 2000 characters per message: split at line breaks when a schedule runs long.
+      const text = fill(item.content);
+      const chunks = [];
+      for (const line of text.split("\n")) {
+        if (chunks.length && (chunks[chunks.length - 1] + "\n" + line).length <= 1950) chunks[chunks.length - 1] += `\n${line}`;
+        else chunks.push(line);
+      }
+      chunks.forEach((c, i) => out.push({ content: c, embeds: [], keys: i === chunks.length - 1 ? [item.key] : [] }));
+    } else plain.push(item);
+  }
+  for (let i = 0; i < plain.length; i += 10) {
+    const batch = plain.slice(i, i + 10);
+    out.push({ embeds: batch.map((b) => withColor(fill(b.embed))), keys: batch.map((b) => b.key) });
+  }
+  return out;
+}
+
 function discordPlayersOfWeek(data, season) {
   // The Overview's Top Players (league-core.js weeklyAwardWinners: same points, win bonus and commissioner picks),
   // once the league week has moved past them.
@@ -355,23 +446,22 @@ async function discordPost(data, types, { limit = 30 } = {}) {
     if (!url || !discordWebhookPattern.test(url)) continue;
     const color = discordTypes.find(([t]) => t === type)?.[2];
     const items = discordPending(data, cfg, type).slice(0, limit);
-    for (let i = 0; i < items.length; i += 10) {
-      const batch = items.slice(i, i + 10);
+    for (const message of discordMessages(type, items, {}, color)) {
       try {
         // Discord only accepts http(s) links in an embed (a copy opened from a file has none).
-        await discordSend(url, batch.map((item) => {
-          const e = { color, ...item.embed };
+        await discordSend(url, message.embeds.map((embed) => {
+          const e = { ...embed };
           const web = (u) => /^https?:\/\//.test(u || "");
           if (!web(e.url)) delete e.url;
           if (e.author && !web(e.author.icon_url)) delete e.author.icon_url;
           if (e.thumbnail && !web(e.thumbnail.url)) delete e.thumbnail;
           return e;
-        }));
+        }), message.content || "");
         const fresh = discordConfig() || cfg;
-        fresh.sent[type] = [...(fresh.sent[type] || []), ...batch.map((b) => b.key)];
+        fresh.sent[type] = [...(fresh.sent[type] || []), ...message.keys];
         discordSaveConfig(fresh);
         Object.assign(cfg, fresh);
-        result.sent[type] = (result.sent[type] || 0) + batch.length;
+        result.sent[type] = (result.sent[type] || 0) + message.keys.length;
         await discordSleep(700);
       } catch (error) {
         result.errors.push(`${discordTypeLabel(type)}: ${error.message || error}`);
