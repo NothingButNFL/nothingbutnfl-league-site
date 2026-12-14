@@ -134,8 +134,8 @@ function dcOverall(id) {
 // A card per starter, placed in formation, with that spot's backups listed under it. A slot with several starters
 // (DT in a 4-3, MIKE in a 3-4, CB, WR) splits its depth: card 1 gets spots 1, k+1, 2k+1…, card 2 gets 2, k+2… (k = cards).
 // The defense's front follows the team's Defensive Scheme: 3-4 schemes show three DTs with the edges at linebacker.
-let dcTab = "offense";
-const dcTabs = [["offense", "Offense"], ["defense", "Defense"], ["special", "Special Teams"], ["specialist", "Specialist"]];
+let dcTab = "overview";
+const dcTabs = [["overview", "Overview"], ["offense", "Offense"], ["defense", "Defense"], ["special", "Special Teams"], ["specialist", "Specialist"]];
 const isThreeFour = (scheme) => /3-4/.test(scheme || "");
 // [label, slot, card #, cards for this slot, column, row] on a 16-column grid (each card spans 2 columns), laid out
 // like Madden's Lineup screens. headers: [text, column, row, span] group titles (Specialist tab).
@@ -280,6 +280,7 @@ function formationView(chart, roster) {
     tabs.append(b);
   }
   wrap.append(tabs);
+  if (dcTab === "overview") { wrap.append(dcOverviewField(chart)); return wrap; }
   if (dcTab === "defense") {
     const note = document.createElement("p");
     note.className = "dc-scheme-note";
@@ -344,6 +345,97 @@ function formationView(chart, roster) {
   }
   wrap.append(field);
   if (dcTab === "specialist" || dcTab === "special") wrap.append(dcSpecialistTable(cards.map((c) => c[1])));
+  return wrap;
+}
+
+// ---- Overview: both starting units on one field (display only) ----
+// The defense (nickel: 4 down, 2 linebackers, 5 DBs) faces the offense (11 personnel: 1 back, 1 TE, 3 WRs) across the
+// line of scrimmage, like Madden's matchup screen. Each spot: [label, slot, depth index, column 0-8, row, fallback].
+// Rows 0-2 are the defense from the deep safeties down to the line; rows 3-5 the offense from the line back.
+const dcOverviewSpots = [
+  ["FS", "FS", 0, 2.4, 0], ["SS", "SS", 0, 5.6, 0],
+  ["SLCB", "SLCB", 0, 1, 1, ["CB", 2]], ["LB1", "MIKE", 0, 3, 1], ["LB2", "WILL", 0, 5, 1],
+  ["CB2", "CB", 1, 0, 2], ["RE", "RE", 0, 2, 2], ["DT2", "DT", 1, 3, 2], ["DT1", "DT", 0, 5, 2], ["LE", "LE", 0, 6, 2], ["CB1", "CB", 0, 8, 2],
+  ["WR1", "WR", 0, 0, 3], ["LT", "LT", 0, 2, 3], ["LG", "LG", 0, 3, 3], ["C", "C", 0, 4, 3], ["RG", "RG", 0, 5, 3], ["RT", "RT", 0, 6, 3], ["TE", "TE", 0, 7, 3], ["WR2", "WR", 1, 8, 3],
+  ["SLWR", "SLWR", 0, 1, 4, ["WR", 2]], ["QB", "QB", 0, 4, 4],
+  ["HB", "HB", 0, 4, 5]
+];
+function dcOverviewField(chart) {
+  const team = nflTeams.find(({ id }) => id === activeTeamId);
+  const field = document.createElement("div");
+  field.className = "dc-ov";
+  field.setAttribute("role", "img");
+  const named = [];
+  // Field markings: yard numbers down each sideline, the team logo at midfield, the ball on the line of scrimmage.
+  for (const [num, top] of [["40", 15], ["50", 50], ["40", 85]]) for (const side of ["left", "right"]) {
+    const n = document.createElement("span");
+    n.className = `dc-ov-num is-${side}`;
+    n.textContent = num;
+    n.style.top = `${top}%`;
+    field.append(n);
+  }
+  if (team?.logo) {
+    const logo = document.createElement("img");
+    logo.className = "dc-ov-logo";
+    logo.src = `https://a.espncdn.com/i/teamlogos/nfl/500/${team.logo}.png`;
+    logo.alt = "";
+    logo.addEventListener("error", () => logo.remove());
+    field.append(logo);
+  }
+  for (const side of ["left", "right"]) field.append(Object.assign(document.createElement("span"), { className: `dc-ov-hash is-${side}` }));
+  field.append(Object.assign(document.createElement("span"), { className: "dc-ov-los" }), Object.assign(document.createElement("span"), { className: "dc-ov-ball", textContent: "🏈" }));
+  const unit = (side, title, playbook, scheme) => {
+    const box = document.createElement("div");
+    box.className = `dc-ov-unit is-${side}`;
+    const eyebrow = document.createElement("span");
+    eyebrow.className = "dc-ov-eyebrow";
+    eyebrow.textContent = side === "defense" ? "Defense" : "Offense";
+    const h = document.createElement("strong");
+    h.textContent = title;
+    const sub = document.createElement("span");
+    sub.textContent = [playbook, scheme].filter(Boolean).join(" · ") || "No scheme set";
+    box.append(eyebrow, h, sub);
+    return box;
+  };
+  field.append(unit("defense", "Nickel", chart.schemes.defPlaybook, chart.schemes.defense), unit("offense", "11 personnel", chart.schemes.offPlaybook, chart.schemes.offense));
+  // Rows in pixels (the line of scrimmage sits between rows 2 and 3); the field is as tall as its rows.
+  const rowTop = [18, 140, 262, 404, 526, 648];
+  // The slot corner / slot receiver is the first on SLCB / SLWR who isn't already on the field, else the next CB / WR.
+  const used = new Set(dcOverviewSpots.filter((s) => !s[5]).map(([, slot, index]) => (chart.slots[slot] || [])[index]).filter(Boolean));
+  for (const [label, slot, index, col, row, fallback] of dcOverviewSpots) {
+    let useSlot = slot, id = (chart.slots[slot] || [])[index] || "";
+    if (fallback) {
+      const pool = [...(chart.slots[slot] || []).map((x) => [slot, x]), ...(chart.slots[fallback[0]] || []).slice(fallback[1]).map((x) => [fallback[0], x])];
+      [useSlot, id] = pool.find(([, x]) => x && !used.has(x)) || [slot, ""];
+      if (id) used.add(id);
+    }
+    const found = id ? findPlayerById(officeData, id) : null;
+    const ovr = found ? slotOvr(useSlot, id) : null;
+    const spot = document.createElement("div");
+    spot.className = `dc-ov-spot ${row < 3 ? "is-defense" : "is-offense"}${found ? "" : " is-empty"}`;
+    spot.style.left = `${((col + 0.5) / 9) * 100}%`;
+    spot.style.top = `${rowTop[row]}px`;
+    const photo = dcPhoto(id);
+    photo.className = "dc-ov-photo";
+    const badge = document.createElement("span");
+    badge.className = "dc-ov-badge";
+    badge.append(Object.assign(document.createElement("b"), { textContent: label }),
+      Object.assign(document.createElement("i"), { className: ovr === null ? "is-none" : "", textContent: ovr === null ? "XX" : String(ovr), title: "League overall" }));
+    const name = document.createElement(found ? "a" : "span");
+    name.className = "dc-ov-name";
+    name.textContent = found ? found.player.name : "Empty";
+    if (found) name.href = profileUrl(id);
+    spot.append(photo, badge, name);
+    field.append(spot);
+    named.push(`${label} ${found ? found.player.name : "empty"}${ovr !== null ? ` ${ovr}` : ""}`);
+  }
+  field.setAttribute("aria-label", `${team?.name || ""} starters. ${named.join(", ")}`);
+  const wrap = document.createElement("div");
+  wrap.className = "dc-ov-wrap";
+  const note = document.createElement("p");
+  note.className = "dc-scheme-note";
+  note.textContent = "Starters from the Offense, Defense and Specialist tabs: nickel defense (slot corner from SLCB) against 11 personnel (slot receiver from SLWR). Change who starts on those tabs.";
+  wrap.append(field, note);
   return wrap;
 }
 

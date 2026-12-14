@@ -681,3 +681,7 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .st
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .stats-link-table td { border-top-color: rgb(var(--tm-1d3d68)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .stats-link-more { color: rgb(var(--tm-9fb4d0)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .stats-link-stats { color: rgb(var(--tm-9fb4d0)) !important; }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .dc-ov-unit.is-defense .dc-ov-eyebrow { color: rgb(var(--tm-6aa8ff)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .dc-ov-photo { border-top-color: rgb(var(--tm-4f8fe6)); border-right-color: rgb(var(--tm-4f8fe6)); border-bottom-color: rgb(var(--tm-4f8fe6)); border-left-color: rgb(var(--tm-4f8fe6)); background-image: radial-gradient(circle at 50% 35%, rgb(var(--tm-4d8ee8)), rgb(var(--tm-1d4f9b))); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .dc-ov-badge b { background-color: rgb(var(--tm-0d1a2b)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .dc-ov-badge i { background-color: rgb(var(--tm-6aa8ff)); color: rgb(var(--tm-0b1a33)); }
