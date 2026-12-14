@@ -280,7 +280,7 @@ function formationView(chart, roster) {
     tabs.append(b);
   }
   wrap.append(tabs);
-  if (dcTab === "overview") { wrap.append(dcOverviewField(chart)); return wrap; }
+  if (dcTab === "overview") { wrap.append(dcOverviewField(chart, roster)); return wrap; }
   if (dcTab === "defense") {
     const note = document.createElement("p");
     note.className = "dc-scheme-note";
@@ -348,18 +348,10 @@ function formationView(chart, roster) {
   return wrap;
 }
 
-// ---- Overview: both starting units on one field (display only) ----
-// The defense (nickel: 4 down, 2 linebackers, 5 DBs) faces the offense (11 personnel: 1 back, 1 TE, 3 WRs) across the
-// line of scrimmage, like Madden's matchup screen. Each spot: [label, slot, depth index, column 0-8, row, fallback].
-// Rows 0-2 are the defense from the deep safeties down to the line; rows 3-5 the offense from the line back.
-const dcOverviewSpots = [
-  ["FS", "FS", 0, 2.4, 0], ["SS", "SS", 0, 5.6, 0],
-  ["SLCB", "SLCB", 0, 1, 1, ["CB", 2]], ["LB1", "MIKE", 0, 3, 1], ["LB2", "WILL", 0, 5, 1],
-  ["CB2", "CB", 1, 0, 2], ["RE", "RE", 0, 2, 2], ["DT2", "DT", 1, 3, 2], ["DT1", "DT", 0, 5, 2], ["LE", "LE", 0, 6, 2], ["CB1", "CB", 0, 8, 2],
-  ["WR1", "WR", 0, 0, 3], ["LT", "LT", 0, 2, 3], ["LG", "LG", 0, 3, 3], ["C", "C", 0, 4, 3], ["RG", "RG", 0, 5, 3], ["RT", "RT", 0, 6, 3], ["TE", "TE", 0, 7, 3], ["WR2", "WR", 1, 8, 3],
-  ["SLWR", "SLWR", 0, 1, 4, ["WR", 2]], ["QB", "QB", 0, 4, 4],
-  ["HB", "HB", 0, 4, 5]
-];
+// ---- Overview: both starting units on one field ----
+// The defense (laid out as on the Defense tab, so it follows the Defensive Scheme: 3-4 or 4-3 front) faces the offense
+// (as on the Offense tab) across the line of scrimmage, like Madden's matchup screen. Each spot is that card's starter;
+// picking a name in a spot changes the starter there, the same as on the Offense and Defense tabs.
 // The team's colors for one unit (defense: primary, offense: secondary), tuned so they read on the green field:
 // near-black is lifted to a charcoal, rings and labels are lightened (or darkened for white/silver), and badge text
 // is dark or light by contrast.
@@ -381,7 +373,7 @@ function dcUnitColors(hex) {
     label: L < 0.2 ? mix(hex, "#ffffff", 0.6) : hex
   };
 }
-function dcOverviewField(chart) {
+function dcOverviewField(chart, roster) {
   const team = nflTeams.find(({ id }) => id === activeTeamId);
   const field = document.createElement("div");
   field.className = "dc-ov";
@@ -390,14 +382,13 @@ function dcOverviewField(chart) {
   for (const [unit, hex] of [["def", primary], ["off", secondary]]) {
     for (const [k, v] of Object.entries(dcUnitColors(hex))) field.style.setProperty(`--${unit}-${k}`, v);
   }
-  field.setAttribute("role", "img");
-  const named = [];
+  field.setAttribute("role", "group");
   // Field markings: yard numbers down each sideline, the team logo at midfield, the ball on the line of scrimmage.
-  for (const [num, top] of [["40", 15], ["50", 50], ["40", 85]]) for (const side of ["left", "right"]) {
+  for (const [num, top] of [["50", 344]]) for (const side of ["left", "right"]) {
     const n = document.createElement("span");
     n.className = `dc-ov-num is-${side}`;
     n.textContent = num;
-    n.style.top = `${top}%`;
+    n.style.top = `${top}px`;
     field.append(n);
   }
   if (team?.logo) {
@@ -410,7 +401,7 @@ function dcOverviewField(chart) {
   }
   for (const side of ["left", "right"]) field.append(Object.assign(document.createElement("span"), { className: `dc-ov-hash is-${side}` }));
   field.append(Object.assign(document.createElement("span"), { className: "dc-ov-los" }), Object.assign(document.createElement("span"), { className: "dc-ov-ball", textContent: "🏈" }));
-  const unit = (side, title, playbook, scheme) => {
+  const unit = (side, title, sub) => {
     const box = document.createElement("div");
     box.className = `dc-ov-unit is-${side}`;
     const eyebrow = document.createElement("span");
@@ -418,49 +409,55 @@ function dcOverviewField(chart) {
     eyebrow.textContent = side === "defense" ? "Defense" : "Offense";
     const h = document.createElement("strong");
     h.textContent = title;
-    const sub = document.createElement("span");
-    sub.textContent = [playbook, scheme].filter(Boolean).join(" · ") || "No scheme set";
-    box.append(eyebrow, h, sub);
+    const small = document.createElement("span");
+    small.textContent = sub;
+    box.append(eyebrow, h, small);
     return box;
   };
-  field.append(unit("defense", "Nickel", chart.schemes.defPlaybook, chart.schemes.defense), unit("offense", "11 personnel", chart.schemes.offPlaybook, chart.schemes.offense));
-  // Rows in pixels (the line of scrimmage sits between rows 2 and 3); the field is as tall as its rows.
-  const rowTop = [18, 140, 262, 404, 526, 648];
-  // The slot corner / slot receiver is the first on SLCB / SLWR who isn't already on the field, else the next CB / WR.
-  const used = new Set(dcOverviewSpots.filter((s) => !s[5]).map(([, slot, index]) => (chart.slots[slot] || [])[index]).filter(Boolean));
-  for (const [label, slot, index, col, row, fallback] of dcOverviewSpots) {
-    let useSlot = slot, id = (chart.slots[slot] || [])[index] || "";
-    if (fallback) {
-      const pool = [...(chart.slots[slot] || []).map((x) => [slot, x]), ...(chart.slots[fallback[0]] || []).slice(fallback[1]).map((x) => [fallback[0], x])];
-      [useSlot, id] = pool.find(([, x]) => x && !used.has(x)) || [slot, ""];
-      if (id) used.add(id);
+  const threeFour = isThreeFour(chart.schemes.defense);
+  field.append(
+    unit("defense", chart.schemes.defense || "4-3 front", [chart.schemes.defPlaybook, chart.schemes.defense ? (threeFour ? "3-4 front" : "4-3 front") : "No scheme chosen"].filter(Boolean).join(" · ")),
+    unit("offense", chart.schemes.offense || "Offense", chart.schemes.offPlaybook || (chart.schemes.offense ? "" : "No scheme chosen")));
+  // The Offense and Defense tabs' cards, at the same spacing (a 16-column grid, a card centered every 2 columns).
+  // Their row 1 is the back row and row 2 the line, so the defense is drawn top-down and the offense line-first.
+  const rowTop = { defense: [96, 220], offense: [360, 484] };
+  const startingAt = dcStartersById(chart);
+  const starterSpots = dcStarterSpots(chart);
+  const named = [];
+  for (const side of ["defense", "offense"]) {
+    for (const [label, slot, card, , col, row] of dcFormation(side, chart).cards) {
+      const id = (chart.slots[slot] || [])[card] || "";
+      const found = id ? findPlayerById(officeData, id) : null;
+      const ovr = found ? slotOvr(slot, id) : null;
+      const spot = document.createElement("label");
+      spot.className = `dc-ov-spot is-${side}${found ? "" : " is-empty"}`;
+      spot.style.left = `${(col / 16) * 100}%`;
+      spot.style.top = `${side === "defense" ? rowTop.defense[row - 1] : rowTop.offense[row - 1]}px`;
+      const photo = dcPhoto(id);
+      photo.className = "dc-ov-photo";
+      const badge = document.createElement("span");
+      badge.className = "dc-ov-badge";
+      badge.append(Object.assign(document.createElement("b"), { textContent: label }),
+        Object.assign(document.createElement("i"), { className: ovr === null ? "is-none" : "", textContent: ovr === null ? "XX" : String(ovr), title: "League overall" }));
+      const name = document.createElement("span");
+      name.className = "dc-ov-name";
+      name.textContent = found ? found.player.name : id ? "Removed player" : "Pick a starter";
+      // The whole spot is the dropdown (invisible, on top), as on the lineup cards.
+      const taken = starterSpots.has(`${slot}:${card}`) ? new Map([...startingAt].filter(([pid]) => pid !== id)) : null;
+      const select = slotSelect(slot, card, id, roster, false, taken);
+      select.setAttribute("aria-label", `${label} starter`);
+      if (select.classList.contains("is-stale")) spot.classList.add("is-stale");
+      spot.append(photo, badge, name, select);
+      field.append(spot);
+      named.push(`${label} ${found ? found.player.name : "empty"}${ovr !== null ? ` ${ovr}` : ""}`);
     }
-    const found = id ? findPlayerById(officeData, id) : null;
-    const ovr = found ? slotOvr(useSlot, id) : null;
-    const spot = document.createElement("div");
-    spot.className = `dc-ov-spot ${row < 3 ? "is-defense" : "is-offense"}${found ? "" : " is-empty"}`;
-    spot.style.left = `${((col + 0.5) / 9) * 100}%`;
-    spot.style.top = `${rowTop[row]}px`;
-    const photo = dcPhoto(id);
-    photo.className = "dc-ov-photo";
-    const badge = document.createElement("span");
-    badge.className = "dc-ov-badge";
-    badge.append(Object.assign(document.createElement("b"), { textContent: label }),
-      Object.assign(document.createElement("i"), { className: ovr === null ? "is-none" : "", textContent: ovr === null ? "XX" : String(ovr), title: "League overall" }));
-    const name = document.createElement(found ? "a" : "span");
-    name.className = "dc-ov-name";
-    name.textContent = found ? found.player.name : "Empty";
-    if (found) name.href = profileUrl(id);
-    spot.append(photo, badge, name);
-    field.append(spot);
-    named.push(`${label} ${found ? found.player.name : "empty"}${ovr !== null ? ` ${ovr}` : ""}`);
   }
   field.setAttribute("aria-label", `${team?.name || ""} starters. ${named.join(", ")}`);
   const wrap = document.createElement("div");
   wrap.className = "dc-ov-wrap";
   const note = document.createElement("p");
   note.className = "dc-scheme-note";
-  note.textContent = "Starters from the Offense, Defense and Specialist tabs: nickel defense (slot corner from SLCB) against 11 personnel (slot receiver from SLWR). Change who starts on those tabs.";
+  note.textContent = `Click a player to change who starts there. The defense follows the Defensive Scheme (${threeFour ? "3-4: three DTs on the line, the edges standing up at linebacker" : "4-3: four down linemen, three linebackers"}); backups are set on the Offense and Defense tabs.`;
   wrap.append(field, note);
   return wrap;
 }
@@ -743,7 +740,7 @@ depthPanel?.addEventListener("change", (event) => {
     input.classList.toggle("is-empty", !value);
     if (previous !== value) queueStream([{ slot: `scheme:${input.dataset.scheme}`, index: -1, from: previous, to: value }]);
     saveOfficeData("Team schemes saved. Sent to the commissioner's stream updates.");
-    if (input.dataset.scheme === "defense") { if (value !== previous) dcTab = "defense"; renderDepthChart(); } // the front follows the scheme
+    if (input.dataset.scheme === "defense") { if (value !== previous && dcTab !== "overview") dcTab = "defense"; renderDepthChart(); } // the front follows the scheme
   }
 });
 

@@ -682,3 +682,5 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .st
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .stats-link-more { color: rgb(var(--tm-9fb4d0)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .stats-link-stats { color: rgb(var(--tm-9fb4d0)) !important; }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .dc-ov-badge b { background-color: rgb(var(--tm-0d1a2b)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .dc-ov-spot .depth-select option { background-color: rgb(var(--tm-071a33)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .dc-ov-spot:focus-within { outline-color: rgb(var(--tm-8fd0ff)); }

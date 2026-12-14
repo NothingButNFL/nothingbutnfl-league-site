@@ -482,3 +482,4 @@ html[data-theme="gray"] .tw-feed { border-top-color: #303236; }
 html[data-theme="gray"] .tw-card { border-bottom-color: #303236; }
 html[data-theme="gray"] .tw-avatar { color: #18191b; }
 html[data-theme="gray"] .tw-image img { border-top-color: #303236; border-right-color: #303236; border-bottom-color: #303236; border-left-color: #303236; }
+html[data-theme="gray"] .dc-ov-spot .depth-select option { background-color: #18191b; }

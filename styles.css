@@ -4768,7 +4768,7 @@ main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-
 
 /* Depth Chart › Overview: both starting units on one field */
 .dc-ov-wrap { overflow-x: auto; }
-.dc-ov { position: relative; min-width: 940px; height: 770px; border-radius: 8px; overflow: hidden; isolation: isolate;
+.dc-ov { position: relative; min-width: 940px; height: 690px; border-radius: 8px; overflow: hidden; isolation: isolate;
   background:
     repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 64px, transparent 64px 128px),
     repeating-linear-gradient(180deg, transparent 0 127px, rgba(255,255,255,.13) 127px 128px),
@@ -4780,18 +4780,18 @@ main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-
   background: repeating-linear-gradient(180deg, transparent 0 14px, rgba(255,255,255,.28) 14px 16px); }
 .dc-ov::before { left: 2%; } .dc-ov::after { right: 2%; }
 .dc-ov-num { position: absolute; z-index: 0; transform: translateY(-50%) rotate(90deg); color: rgba(255,255,255,.2); font: 900 44px/1 var(--display, var(--body)); letter-spacing: .08em; }
-.dc-ov-num.is-left { left: 12.5%; transform: translateY(-50%) rotate(90deg); }
-.dc-ov-num.is-right { right: 12.5%; transform: translateY(-50%) rotate(-90deg); }
-.dc-ov-logo { position: absolute; z-index: 0; left: 50%; top: 387px; width: min(32%, 420px); transform: translate(-50%, -50%); opacity: .16; filter: saturate(.6); pointer-events: none; }
-.dc-ov-los { position: absolute; z-index: 1; left: 0; right: 0; top: 386px; height: 2px; background: rgba(255,255,255,.55); }
-.dc-ov-ball { position: absolute; z-index: 2; left: 50%; top: 387px; transform: translate(-50%, -50%) rotate(90deg); font-size: 22px; line-height: 1; }
+.dc-ov-num.is-left { left: 1.2%; transform: translateY(-50%) rotate(90deg); }
+.dc-ov-num.is-right { right: 1.2%; transform: translateY(-50%) rotate(-90deg); }
+.dc-ov-logo { position: absolute; z-index: 0; left: 50%; top: 345px; width: min(32%, 420px); transform: translate(-50%, -50%); opacity: .16; filter: saturate(.6); pointer-events: none; }
+.dc-ov-los { position: absolute; z-index: 1; left: 0; right: 0; top: 344px; height: 2px; background: rgba(255,255,255,.55); }
+.dc-ov-ball { position: absolute; z-index: 2; left: 50%; top: 345px; transform: translate(-50%, -50%) rotate(90deg); font-size: 22px; line-height: 1; }
 .dc-ov-unit { position: absolute; z-index: 1; left: 3.2%; display: grid; gap: 2px; color: rgba(255,255,255,.75); font: 500 13px var(--body); }
 .dc-ov-unit.is-defense { top: 3%; } .dc-ov-unit.is-offense { bottom: 4%; }
 .dc-ov-unit strong { color: #fff; font: 800 clamp(18px, 1.9vw, 28px)/1.1 var(--display, var(--body)); letter-spacing: -.01em; }
 .dc-ov-eyebrow { font: 800 11px var(--body); letter-spacing: .16em; text-transform: uppercase; }
 .dc-ov-eyebrow::before { content: "///"; margin-right: 6px; font-style: italic; }
 .dc-ov-unit.is-defense .dc-ov-eyebrow { color: var(--def-label, #6aa8ff); } .dc-ov-unit.is-offense .dc-ov-eyebrow { color: var(--off-label, #f5c542); }
-.dc-ov-spot { position: absolute; z-index: 3; width: 10.5%; display: grid; justify-items: center; transform: translateX(-50%); text-align: center; }
+.dc-ov-spot { position: absolute; z-index: 3; width: 11.5%; cursor: pointer; border-radius: 10px; padding: 4px 0 6px; display: grid; justify-items: center; transform: translateX(-50%); text-align: center; }
 .dc-ov-photo { position: relative; width: 72px; aspect-ratio: 1; border-radius: 50%; overflow: hidden; display: flex; align-items: flex-end; justify-content: center;
   border: 3px solid var(--def-ring, #4f8fe6); background: radial-gradient(circle at 50% 30%, var(--def-hi, #4d8ee8), var(--def-base, #1d4f9b) 62%, var(--def-low, #123366));
   box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 -6px 12px rgba(0,0,0,.18); }
@@ -4804,8 +4804,13 @@ main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-
 .dc-ov-badge i { padding: 5px 7px; font-style: normal; font-size: 14px; background: var(--def-badge, #6aa8ff); color: var(--def-ink, #0b1a33); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
 .dc-ov-spot.is-offense .dc-ov-badge i { background: var(--off-badge, #f5c542); color: var(--off-ink, #2a1e00); }
 .dc-ov-badge i.is-none { background: #5b6474 !important; color: #d8dde6 !important; }
-.dc-ov-name { margin-top: 5px; color: #fff; font: 700 clamp(12px, 1.05vw, 15px)/1.15 var(--body); text-shadow: 0 1px 3px rgba(0,0,0,.7); text-decoration: none; white-space: nowrap; }
-a.dc-ov-name:hover { text-decoration: underline; }
+.dc-ov-name { margin-top: 5px; max-width: 100%; color: #fff; font: 700 clamp(12px, 1.05vw, 15px)/1.15 var(--body); text-shadow: 0 1px 3px rgba(0,0,0,.7); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dc-ov-spot .depth-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.dc-ov-spot .depth-select option { background: #071a33; color: #fff; }
+.dc-ov-spot:hover { background: rgba(255,255,255,.07); }
+.dc-ov-spot:hover .dc-ov-name { text-decoration: underline; }
+.dc-ov-spot:focus-within { outline: 2px solid #8fd0ff; outline-offset: 2px; }
+.dc-ov-spot.is-stale .dc-ov-name { color: #f2b950; }
 .dc-ov-spot.is-empty .dc-ov-name { color: rgba(255,255,255,.55); font-weight: 600; }
 .dc-ov-spot.is-defense .dc-initials { color: var(--def-ink, #fff); opacity: .9; }
 .dc-ov-spot.is-offense .dc-initials { color: var(--off-ink, #fff); opacity: .9; }
