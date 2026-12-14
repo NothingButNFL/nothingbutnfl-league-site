@@ -62,6 +62,7 @@ function gameTablesUncached(data = officeData) {
   const gamesFor = (k) => games.filter((game) => gameAfterBaseline(game, bases[k]));
   const usedGames = {};
 
+  // Only stats a box score carries are kept (red zone trips aren't in one, so there are no red zone attempts or rates).
   // Team totals, laid out like Madden's Team Stats pages (stats.js shows one page at a time: Offense, Defense,
   // Conversions, Red Zone, Penalties, Turnovers). Games played, wins, losses and points come from every game played;
   // the stat columns from pasted starting totals plus the box scores after them.
@@ -82,8 +83,6 @@ function gameTablesUncached(data = officeData) {
   const teamGames = gamesFor("team");
   usedGames.team = teamGames.length;
   const n = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-  // Red zone trips aren't in a box score: work them out from touchdowns and the TD rate (else TDs + field goals).
-  const rzTrips = (s) => (n(s.redZoneTd) === null ? null : n(s.redZonePct) ? Math.round((s.redZoneTd * 100) / s.redZonePct) : s.redZoneTd + (n(s.redZoneFg) || 0));
   for (const game of teamGames) {
     if (!game.teamStats) continue;
     game.teams.forEach((side, index) => {
@@ -99,7 +98,7 @@ function gameTablesUncached(data = officeData) {
         dTotal: n(opp.totalOffense) ?? (n(opp.passYds) !== null ? opp.passYds + (opp.rushYds || 0) : null), dPass: n(opp.passYds), dRush: n(opp.rushYds),
         dSack: sacked.length ? sum(sacked) : null, dFum: n(opp.fumblesLost), dInt: n(opp.interceptions),
         thirdConv: n(own.thirdConv), thirdAtt: n(own.thirdAtt), fourthConv: n(own.fourthConv), fourthAtt: n(own.fourthAtt), twoPtConv: n(own.twoPtConv), twoPtAtt: n(own.twoPtAtt),
-        rzAtt: rzTrips(own), redZoneTd: n(own.redZoneTd), redZoneFg: n(own.redZoneFg), dRzAtt: rzTrips(opp), dRzTd: n(opp.redZoneTd), dRzFg: n(opp.redZoneFg),
+        redZoneTd: n(own.redZoneTd), redZoneFg: n(own.redZoneFg), dRzTd: n(opp.redZoneTd), dRzFg: n(opp.redZoneFg),
         penalties: n(own.penalties), penaltyYds: n(own.penaltyYds),
         give, interceptions: n(own.interceptions), fumblesLost: n(own.fumblesLost), take, takeInt: n(opp.interceptions), fumRec: n(opp.fumblesLost)
       });
@@ -112,7 +111,7 @@ function gameTablesUncached(data = officeData) {
       "Total Yds", "Off Yds", "Pass Yds", "Rush Yds", "PPG", "Pass TD", "Rush TD", "1st Downs",
       "Def Total", "Def Pass", "Def Rush", "Pts Allowed", "Sacks", "Def Fum", "Def Int",
       "3DC", "3DA", "3D%", "4DC", "4DA", "4D%", "2PC", "2PA", "2P%",
-      "RZ Att", "RZ TD", "RZ FG", "RZ Off%", "Def RZ Att", "Def RZ TD", "Def RZ FG", "RZ Def%",
+      "RZ TD", "RZ FG", "Def RZ TD", "Def RZ FG",
       "Pen", "Pen Yds",
       "TO Diff", "Give", "Int Thrown", "Fum Lost", "Take", "Take Int", "Fum Rec"],
     rows: [...byTeam.entries()].filter(([team]) => nflTeams.some((t) => t.id === team)).sort((x, y) => teamName(x[0]).localeCompare(teamName(y[0]))).map(([team, e]) => {
@@ -123,7 +122,7 @@ function gameTablesUncached(data = officeData) {
         f("dTotal"), f("dPass"), f("dRush"), e.pa, f("dSack"), f("dFum"), f("dInt"),
         f("thirdConv"), f("thirdAtt"), pctOf(f("thirdConv"), f("thirdAtt")), f("fourthConv"), f("fourthAtt"), pctOf(f("fourthConv"), f("fourthAtt")),
         f("twoPtConv"), f("twoPtAtt"), pctOf(f("twoPtConv"), f("twoPtAtt")),
-        f("rzAtt"), f("redZoneTd"), f("redZoneFg"), pctOf(f("redZoneTd"), f("rzAtt")), f("dRzAtt"), f("dRzTd"), f("dRzFg"), pctOf(f("dRzTd"), f("dRzAtt")),
+        f("redZoneTd"), f("redZoneFg"), f("dRzTd"), f("dRzFg"),
         f("penalties"), f("penaltyYds"),
         give !== null && take !== null ? `${take - give > 0 ? "+" : ""}${take - give}` : "", give, f("interceptions"), f("fumblesLost"), take, f("takeInt"), f("fumRec")
       ].map((value) => (typeof value === "number" ? int(value) : String(value ?? "")));

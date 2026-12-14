@@ -58,7 +58,7 @@ const teamStatViews = [
   ["offense", "Offense", [["GP"], ["Total Yds", "Total"], ["Off Yds", "Off"], ["Pass Yds", "Pass"], ["Rush Yds", "Rush"], ["PPG"], ["Pass TD", "PTD"], ["Rush TD", "RTD"], ["1st Downs"]]],
   ["defense", "Defense", [["GP"], ["Def Total", "Total"], ["Def Pass", "Pass"], ["Def Rush", "Rush"], ["Pts Allowed", "Pts"], ["Sacks", "Sack"], ["Def Fum", "Fum"], ["Def Int", "Int"]]],
   ["conversions", "Conversions", [["GP"], ["3DC"], ["3DA"], ["3D%"], ["4DC"], ["4DA"], ["4D%"], ["2PC"], ["2PA"], ["2P%"]]],
-  ["redzone", "Red Zone Efficiency", [["GP"], ["RZ Att", "Att"], ["RZ TD", "TD"], ["RZ FG", "FG"], ["RZ Off%", "Off%"], ["Def RZ Att", "DAtt"], ["Def RZ TD", "DTD"], ["Def RZ FG", "DFG"], ["RZ Def%", "Def%"]]],
+  ["redzone", "Red Zone", [["GP"], ["RZ TD", "TD"], ["RZ FG", "FG"], ["Def RZ TD", "DTD"], ["Def RZ FG", "DFG"]]],
   ["penalties", "Penalties", [["GP"], ["Pen"], ["Pen Yds", "Yards"]]],
   ["turnovers", "Turnovers", [["GP"], ["TO Diff", "Diff"], ["Give"], ["Int Thrown", "Int"], ["Fum Lost"], ["Take"], ["Take Int", "DInt"], ["Fum Rec"]]],
   ["record", "Record", [["GP"], ["W"], ["L"], ["T"], ["PF"], ["PA"], ["Diff"]]]

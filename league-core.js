@@ -3495,7 +3495,7 @@ const statBaselineFields = (() => {
       dTotal: /^(DEFTOTAL|DEFYDS|YDSALLOWED)$/, dPass: /^(DEFPASS|PASSALLOWED)$/, dRush: /^(DEFRUSH|RUSHALLOWED)$/, dSack: /^(SACKS|SACK|DEFSACKS)$/,
       dFum: /^(DEFFUM)$/, dInt: /^(DEFINT)$/,
       thirdConv: /^(3DC)$/, thirdAtt: /^(3DA)$/, fourthConv: /^(4DC)$/, fourthAtt: /^(4DA)$/, twoPtConv: /^(2PC)$/, twoPtAtt: /^(2PA)$/,
-      rzAtt: /^(RZATT)$/, redZoneTd: /^(RZTD)$/, redZoneFg: /^(RZFG)$/, dRzAtt: /^(DEFRZATT)$/, dRzTd: /^(DEFRZTD)$/, dRzFg: /^(DEFRZFG)$/,
+      redZoneTd: /^(RZTD)$/, redZoneFg: /^(RZFG)$/, dRzTd: /^(DEFRZTD)$/, dRzFg: /^(DEFRZFG)$/,
       give: /^(GIVE|GIVEAWAYS|TO|TURNOVERS)$/, interceptions: /^(INTTHROWN|INT|INTS)$/, fumblesLost: /^(FUMLOST|FUMBLESLOST)$/,
       take: /^(TAKE|TAKEAWAYS)$/, takeInt: /^(TAKEINT|DINT)$/, fumRec: /^(FUMREC)$/,
       puntReturnYds: /^(PRYDS)$/, kickReturnYds: /^(KRYDS)$/, penalties: /^(PEN|PENALTIES)$/, penaltyYds: /^(PENYDS)$/ }
