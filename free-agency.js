@@ -73,6 +73,7 @@ function renderFreeAgents() {
     .filter(() => !psOnly);
   const shownPs = faFilterType.value ? [] : psPlayers.filter(({ player, entry }) => (!faFilterPos.value || positionGroupFor(entry.position) === faFilterPos.value) &&
     (!query || player.name.toLowerCase().includes(query)));
+  const ovr = currentOveralls(officeData, [...shown.map((p) => p.id), ...shownPs.map(({ player }) => player.id)]);
   faRows.replaceChildren(...shown.map((p) => {
     const tr = document.createElement("tr");
     tr.dataset.playerId = p.id;
@@ -85,6 +86,9 @@ function renderFreeAgents() {
     link.textContent = p.name;
     name.append(link);
     tr.insertCell().textContent = p.position || "—";
+    const ovrCell = tr.insertCell();
+    ovrCell.className = "fa-ovr";
+    ovrCell.textContent = ovr[p.id] ?? "—";
     const age = playerAge(p);
     tr.insertCell().textContent = age === null ? "—" : String(age);
     tr.insertCell().textContent = p.experience == null ? "—" : String(p.experience);

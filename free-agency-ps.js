@@ -42,6 +42,9 @@ function psMarketRow({ player, teamId, entry, year }) {
   badge.title = `On the ${teamName(teamId)} practice squad${isPsElevated(entry) ? " (elevated for game day)" : ""}`;
   name.append(link, badge);
   tr.insertCell().textContent = entry.position || "—";
+  const ovrCell = tr.insertCell();
+  ovrCell.className = "fa-ovr";
+  ovrCell.textContent = (typeof currentOveralls === "function" ? currentOveralls(officeData, [player.id])[player.id] : null) ?? "—";
   const age = typeof playerAge === "function" ? playerAge(player) : null;
   tr.insertCell().textContent = age === null || age === undefined ? "—" : String(age);
   tr.insertCell().textContent = player.experience == null ? "—" : String(player.experience);

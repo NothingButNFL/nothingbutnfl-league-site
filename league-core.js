@@ -6222,6 +6222,12 @@ function ratingTimeline(data, season, playerId) {
 function ratingCurrent(data, season, playerId, week = ratingLatestWeek(data, season)) {
   return ratingTimeline(data, season, playerId)[Math.max(0, Math.min(ratingWeeks, week))].overall;
 }
+// League overall for a list of players this season ({ id → overall or null }), working out the latest week once.
+function currentOveralls(data, playerIds) {
+  const season = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
+  const week = ratingLatestWeek(data, season);
+  return Object.fromEntries(playerIds.map((id) => { try { return [id, ratingCurrent(data, season, id, week)]; } catch { return [id, null]; } }));
+}
 // The latest week with a change or an update entered for anyone (0 before Week 1).
 function ratingLatestWeek(data, season) {
   const s = ratingsSeason(data, season);
@@ -6314,6 +6320,27 @@ function applyEaRatings(data, ea, season = seasons.includes(currentLeagueYear())
   const weeksCovered = new Set(releases.filter((r) => r.week > 0).map((r) => r.week));
   let matched = 0;
   const unmatched = [], ambiguous = [];
+  const written = new Set();
+  // A player's season overall from EA: the launch rating, then each weekly release as a change.
+  const writeRatings = (playerId, eaId) => {
+    written.add(playerId);
+    const r = (s.players[playerId] ||= {});
+    let prev = null;
+    for (const release of releases) {
+      const row = release.ratings[eaId];
+      if (!row) continue;
+      const [overall, note] = row;
+      if (release.week === 0) { r.base = overall; prev = overall; continue; }
+      if (prev === null) { prev = overall; continue; }
+      const change = overall - prev;
+      prev = overall;
+      r.d ||= {}; r.n ||= {};
+      if (change) { r.d[release.week] = change; if (note) r.n[release.week] = String(note).slice(0, 300); else delete r.n[release.week]; }
+      else { delete r.d[release.week]; delete r.n[release.week]; }
+    }
+    // A week EA has a release for but this player wasn't in keeps no stale change.
+    for (const w of weeksCovered) if (!releases.some((rel) => rel.week === w && rel.ratings[eaId])) { delete r.d?.[w]; delete r.n?.[w]; }
+  };
   for (const [teamId, team] of Object.entries(data.teams || {})) {
     for (const player of team.roster) {
       if (!isPlayerOnSeason(player, season) || isRetiredPlayer(player)) continue;
@@ -6335,30 +6362,19 @@ function applyEaRatings(data, ea, season = seasons.includes(currentLeagueYear())
       const eaId = options[0].id;
       if (player.profile?.maddenId !== eaId) player.profile = { ...(player.profile || {}), maddenId: eaId };
       if (s.links[player.id]) delete s.links[player.id]; // now kept on his profile
-      const r = (s.players[player.id] ||= {});
-      let prev = null;
-      for (const release of releases) {
-        const row = release.ratings[eaId];
-        if (!row) continue;
-        const [overall, note] = row;
-        if (release.week === 0) { r.base = overall; prev = overall; continue; }
-        if (prev === null) { prev = overall; continue; }
-        const change = overall - prev;
-        prev = overall;
-        r.d ||= {}; r.n ||= {};
-        if (change) { r.d[release.week] = change; if (note) r.n[release.week] = String(note).slice(0, 300); else delete r.n[release.week]; }
-        else { delete r.d[release.week]; delete r.n[release.week]; }
-      }
-      // A week EA has a release for but this player wasn't in keeps no stale change.
-      for (const w of weeksCovered) if (!releases.some((rel) => rel.week === w && rel.ratings[eaId])) { delete r.d?.[w]; delete r.n?.[w]; }
+      writeRatings(player.id, eaId);
       matched += 1;
     }
   }
-  // Player Contracts (players not on a salary sheet) get their Madden ID too, when the name is a clear match.
+  // Player Contracts (free agents and others not on a salary sheet) get their Madden ID too, when the name is a clear
+  // match, and their ratings, so free agent lists can show an overall.
   for (const player of data.contractPlayers || []) {
-    if (player.profile?.maddenId && ea.players[player.profile.maddenId]) continue;
-    const options = pick(player, byName.get(eaNormalizeName(player.name)) || []);
-    if (options.length === 1) player.profile = { ...(player.profile || {}), maddenId: options[0].id };
+    if (!(player.profile?.maddenId && ea.players[player.profile.maddenId])) {
+      const options = pick(player, byName.get(eaNormalizeName(player.name)) || []);
+      if (options.length === 1) player.profile = { ...(player.profile || {}), maddenId: options[0].id };
+    }
+    const eaId = player.profile?.maddenId;
+    if (eaId && ea.players[eaId] && !written.has(player.id) && !isRetiredPlayer(player)) writeRatings(player.id, eaId);
   }
   s.ea = { updatedAt: new Date().toISOString(), edition: String(ea.edition || "").slice(0, 8),
     labels: releases.map((r) => String(r.label || ratingWeekLabel(r.week)).slice(0, 40)).slice(0, 30), matched,

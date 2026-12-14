@@ -102,6 +102,7 @@ function renderTeamFreeAgents() {
   const mine = new Map(pendingFaOffers(officeData).filter((o) => o.teamId === activeTeamId).map((o) => [o.playerId, o]));
   const shown = all.filter((p) => (!teamFaPos.value || positionGroupFor(p.position) === teamFaPos.value) && (!query || p.name.toLowerCase().includes(query)))
     .sort((a, b) => (mine.has(b.id) ? 1 : 0) - (mine.has(a.id) ? 1 : 0) || (contractAav(playerContract(b)) ?? -1) - (contractAav(playerContract(a)) ?? -1) || a.name.localeCompare(b.name));
+  const ovr = currentOveralls(officeData, shown.map((p) => p.id));
   teamFaRows.replaceChildren(...shown.map((p) => {
     const tr = document.createElement("tr");
     tr.dataset.playerId = p.id;
@@ -112,6 +113,9 @@ function renderTeamFreeAgents() {
     link.textContent = p.name;
     name.append(playerPortrait(p), link);
     tr.insertCell().textContent = p.position || "—";
+    const ovrCell = tr.insertCell();
+    ovrCell.className = "fa-ovr";
+    ovrCell.textContent = ovr[p.id] ?? "—";
     const age = playerAge(p);
     tr.insertCell().textContent = age === null ? "—" : String(age);
     tr.insertCell().textContent = p.experience == null ? "—" : String(p.experience);
