@@ -360,10 +360,36 @@ const dcOverviewSpots = [
   ["SLWR", "SLWR", 0, 1, 4, ["WR", 2]], ["QB", "QB", 0, 4, 4],
   ["HB", "HB", 0, 4, 5]
 ];
+// The team's colors for one unit (defense: primary, offense: secondary), tuned so they read on the green field:
+// near-black is lifted to a charcoal, rings and labels are lightened (or darkened for white/silver), and badge text
+// is dark or light by contrast.
+function dcUnitColors(hex) {
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const toHex = (c) => `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("")}`;
+  const mix = (h, to, t) => toHex(rgb(h).map((v, i) => v + (rgb(to)[i] - v) * t));
+  const lum = (h) => { const [r, g, b] = rgb(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const L = lum(hex);
+  const base = L < 0.02 ? mix(hex, "#ffffff", 0.1) : hex;
+  const badge = L < 0.02 ? mix(hex, "#ffffff", 0.16) : hex;
+  return {
+    base,
+    hi: L > 0.55 ? mix(hex, "#ffffff", 0.5) : mix(base, "#ffffff", 0.3),
+    low: L > 0.55 ? mix(hex, "#000000", 0.22) : mix(base, "#000000", 0.35),
+    ring: L > 0.55 ? mix(hex, "#000000", 0.28) : mix(base, "#ffffff", L < 0.06 ? 0.5 : 0.4),
+    badge,
+    ink: lum(badge) > 0.4 ? "#141414" : "#ffffff",
+    label: L < 0.2 ? mix(hex, "#ffffff", 0.6) : hex
+  };
+}
 function dcOverviewField(chart) {
   const team = nflTeams.find(({ id }) => id === activeTeamId);
   const field = document.createElement("div");
   field.className = "dc-ov";
+  // Defense in the team's primary color, offense in its secondary (theme palettes in teams.js).
+  const [primary, secondary] = (typeof teamThemePalettes !== "undefined" && teamThemePalettes[activeTeamId]) || ["#1d4f9b", "#f5c542"];
+  for (const [unit, hex] of [["def", primary], ["off", secondary]]) {
+    for (const [k, v] of Object.entries(dcUnitColors(hex))) field.style.setProperty(`--${unit}-${k}`, v);
+  }
   field.setAttribute("role", "img");
   const named = [];
   // Field markings: yard numbers down each sideline, the team logo at midfield, the ball on the line of scrimmage.
