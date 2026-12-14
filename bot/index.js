@@ -75,6 +75,7 @@ async function readItems() {
     const out = {};
     for (const t of types) { try { out[t] = discordItems(data, t); } catch (e) { out[t] = []; } }
     try { out.alerts = typeof discordAlerts === "function" ? discordAlerts(data) : []; } catch (e) { out.alerts = []; }
+    try { out.upgrades = typeof discordUpgradeItems === "function" ? discordUpgradeItems(data) : []; } catch (e) { out.upgrades = []; }
     return out;
   }, TYPES);
 }
@@ -131,6 +132,7 @@ async function postNew(client, state) {
     log("First run: the league's existing items count as already posted. New ones post from now on.");
     return;
   }
+  await postUpgrades(client, state, items.upgrades);
   // An alerts state written by an older bot version: count today's alerts as posted rather than flooding the channels.
   if (!state.sent.alerts) { state.sent.alerts = items.alerts.map((i) => i.key); saveState(state); }
   for (const type of [...TYPES, "alerts"]) {
@@ -163,6 +165,39 @@ async function postNew(client, state) {
           break;
         }
       }
+    }
+  }
+}
+
+// Player upgrades: one message per week in CHANNEL_UPGRADES, edited as more teams lock in (it grows). Past weeks
+// that existed before the bot started aren't posted; the newest week is, then kept up to date.
+async function postUpgrades(client, state, items) {
+  const channelId = env("CHANNEL_UPGRADES");
+  state.msgs ||= {};
+  if (!state.sent.upgrades) { state.sent.upgrades = items.slice(0, -1).map((i) => i.key); saveState(state); }
+  if (!channelId || !items.length) return;
+  const channel = await client.channels.fetch(channelId).catch(() => null);
+  if (!channel?.isTextBased()) { log(`Can't post upgrades: channel ${channelId} not found or the bot can't see it.`); return; }
+  for (const item of items) {
+    const record = state.msgs[item.key];
+    if (!record && state.sent.upgrades.includes(item.key)) continue;
+    const chunks = (await page.evaluate(([it, icons]) => discordMessages("upgrades", [it], icons), [item, teamIcons])).map((m) => m.content);
+    const text = chunks.join("\n");
+    if (record && record.text === text) continue;
+    try {
+      const ids = [...(record?.ids || [])];
+      for (let i = 0; i < chunks.length; i += 1) {
+        const old = ids[i] ? await channel.messages.fetch(ids[i]).catch(() => null) : null;
+        if (old) await old.edit({ content: chunks[i], allowedMentions: { parse: [] } });
+        else ids[i] = (await channel.send({ content: chunks[i], allowedMentions: { parse: [] } })).id;
+      }
+      for (const extra of ids.splice(chunks.length)) await channel.messages.fetch(extra).then((m) => m.delete()).catch(() => {});
+      state.msgs[item.key] = { ids, text };
+      if (!state.sent.upgrades.includes(item.key)) state.sent.upgrades.push(item.key);
+      saveState(state);
+      log(`${record ? "Updated" : "Posted"} ${item.key}`);
+    } catch (error) {
+      log(`Couldn't post upgrades: ${error.message}`);
     }
   }
 }

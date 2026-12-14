@@ -19,6 +19,9 @@ wait for the league week to advance.
 in bold), the player of the game (picked the same way as Players of the Week) and his line, and a link to the box score.
 The weekly schedule posts in larger type with team logos. On its first start after updating, the bot adds the 32 team
 logos as its own emojis (it says "Added the KC logo emoji" and so on); nothing to set up.
+**Player upgrades** (`CHANNEL_UPGRADES`): one message per week that grows as each team locks in its upgrades (Front Office ›
+Ratings): the team's logo and name, then each player with his change and new overall, and that week's automatic updates
+marked (Auto).
 **Commands:** `/standings`, `/schedule [week]`, `/team <team>`, `/picks <team>`, `/playoffs`.
 
 ## One-time setup (Windows)

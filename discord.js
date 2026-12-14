@@ -222,6 +222,38 @@ function discordPlayerOfGame(g) {
   }
   return { name, line: parts2.slice(0, 3).join(" | ") };
 }
+// Player upgrades for the Discord bot: one message per week that grows as teams lock in their picks (Front Office ›
+// Ratings › Lock in), team by team in the order they locked, each pick with his change and new overall, plus that
+// week's automatic updates (a change of 3 or more) for the same team. { key, week, content } per week of this season.
+function discordUpgradeItems(data) {
+  const season = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
+  const locks = (data.upgradeLocks || []).filter((u) => u && u.season === season).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const weeks = [...new Set(locks.map((u) => u.week))].sort((a, b) => a - b);
+  const signed = (n) => (n >= 0 ? `+${n}` : String(n));
+  return weeks.map((week) => {
+    const blocks = [];
+    for (const u of locks.filter((x) => x.week === week)) {
+      const picked = new Set(u.players.map((p) => p.id));
+      const lines = u.players.map((p) => {
+        const change = p.from !== null && p.to !== null ? p.to - p.from : null;
+        return `- ${p.position ? `${p.position} ` : ""}${p.name}${change !== null ? ` ${signed(change)}` : ""}${p.to !== null ? ` (${p.to})` : ""}`;
+      });
+      // That week's automatic updates for his team's players.
+      for (const player of data.teams?.[u.teamId]?.roster || []) {
+        if (picked.has(player.id)) continue;
+        let row = null;
+        try { row = ratingTimeline(data, season, player.id)[week]; } catch { /* no ratings */ }
+        if (!row || row.state !== "auto" || !(row.change > 0)) continue; // automatic upgrades only, not downgrades
+        const pos = player.seasons?.[season]?.position || "";
+        lines.push(`- ${pos ? `${pos} ` : ""}${player.name} ${signed(row.change)}${row.overall !== null ? ` (${row.overall})` : ""} (Auto)`);
+      }
+      if (lines.length) blocks.push(`**${discordIcon(u.teamId)}${teamName(u.teamId)}:**\n${lines.join("\n")}`);
+    }
+    if (!blocks.length) return null;
+    return { key: `upgrades-${season}-w${week}`, week, content: [`## ⬆️ ${season} ${ratingWeekLabel(week)} Player Upgrades`, ...blocks].join("\n\n") };
+  }).filter(Boolean);
+}
+
 // Turns pending items into Discord messages [{ content?, embeds, keys }]: a week's box scores share one card (up to
 // 12 games, three across), the schedule is text with headings, everything else is up to 10 embeds per message.
 function discordMessages(type, items, icons = {}, color) {

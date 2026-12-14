@@ -3940,9 +3940,15 @@ function validUpgradeLocks(list) {
   return true;
 }
 const upgradeLockFor = (data, season, teamId, week) => (data.upgradeLocks || []).find((u) => u.teamId === teamId && u.season === season && u.week === week) || null;
+// A week's upgrades close for teams once the league has moved past that week (the current week is later); the
+// commissioner can still pick and lock earlier weeks.
+const ratingWeekClosed = (data, week) => { try { return week < leagueCurrentWeek(data).week; } catch { return false; } };
+const ratingMayEditWeek = (data, week) => !ratingWeekClosed(data, week) || (typeof siteIsCommissioner === "function" ? siteIsCommissioner() : true);
+const ratingWeekClosedText = (week) => `${ratingWeekLabel(week)} is over, so its upgrades are closed. Ask the commissioner if something needs changing.`;
 // Lock a team's picks for a week and queue them for the stream. Returns the entry, or { error }.
 function lockRatingUpgrades(data, season, teamId, week) {
   if (upgradeLockFor(data, season, teamId, week)) return { error: `${ratingWeekLabel(week)} is already locked in.` };
+  if (!ratingMayEditWeek(data, week)) return { error: ratingWeekClosedText(week) };
   const picks = ratingTeamPicks(data, season, teamId, week);
   const players = picks.map((id) => {
     const found = findPlayerById(data, id);
@@ -6248,6 +6254,7 @@ const ratingTeamPicks = (data, season, teamId, week) => ratingsSeason(data, seas
 
 // Pick (or un-pick) a player to be updated in a week. Returns "" or a reason it can't be done.
 function toggleRatingUpgrade(data, season, teamId, playerId, week) {
+  if (typeof ratingMayEditWeek === "function" && !ratingMayEditWeek(data, week)) return ratingWeekClosedText(week);
   if (typeof upgradeLockFor === "function" && upgradeLockFor(data, season, teamId, week)) return `${ratingWeekLabel(week)} upgrades are locked in. Ask the commissioner to unlock them (Admin › Stream Updates › Player Upgrades).`;
   const picks = ratingTeamPicks(data, season, teamId, week);
   if (picks.includes(playerId)) {

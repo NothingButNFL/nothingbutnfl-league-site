@@ -103,7 +103,7 @@ function renderRatings() {
       if (picked) cell.classList.add("is-picked");
       // Pickable while he has a net upgrade waiting in that week (what's waiting from before + this week's change).
       const weekFull = ratingTeamPicks(officeData, season, activeTeamId, w).length >= ratingUpgradesPerWeek;
-      const locked = Boolean(upgradeLockFor(officeData, season, activeTeamId, w));
+      const locked = Boolean(upgradeLockFor(officeData, season, activeTeamId, w)) || !ratingMayEditWeek(officeData, w); // locked in, or the week is over
       const canPick = !locked && (picked || (!weekFull && row.overall !== null && rows[w - 1].pending + row.change > 0));
       const label = row.change ? rtSigned(row.change) : "0";
       if (canPick && storageIsAvailable && Math.abs(row.change) < ratingAutoThreshold) {
@@ -215,8 +215,15 @@ function rtRenderLock(season, latest) {
   if (!rtLockWeek) return;
   const keep = rtLockWeek.value;
   const last = Math.min(ratingWeeks, Math.max(1, latest));
-  rtLockWeek.replaceChildren(...Array.from({ length: last }, (_, i) => last - i).map((w) => new Option(ratingWeekLabel(w), String(w))));
-  rtLockWeek.value = keep && Number(keep) <= last ? keep : String(last);
+  // Teams only see weeks still open; the commissioner sees every week.
+  const weeks = Array.from({ length: last }, (_, i) => last - i).filter((w) => ratingMayEditWeek(officeData, w));
+  rtLockWeek.replaceChildren(...weeks.map((w) => new Option(ratingWeekLabel(w), String(w))));
+  if (!weeks.length) {
+    rtLockBtn.disabled = true;
+    rtLockBtn.textContent = `${ratingWeekLabel(last)} is over: upgrades are closed until the next week's ratings`;
+    return;
+  }
+  rtLockWeek.value = keep && weeks.includes(Number(keep)) ? keep : String(weeks[0]);
   const week = Number(rtLockWeek.value);
   const lock = upgradeLockFor(officeData, season, activeTeamId, week);
   const picks = ratingTeamPicks(officeData, season, activeTeamId, week).length;
