@@ -280,17 +280,17 @@ function discordAlerts(data) {
     const others = (id) => trade.participants.filter((x) => x !== id);
     if (trade.status === "awaiting-teams") {
       for (const id of trade.participants) if (id !== trade.proposedBy && !trade.acceptedBy.includes(id)) {
-        toTeam(id, `trade-${trade.id}-offer-${id}`, `Trade offer from the ${discordTeam(trade.proposedBy)}`, `${tradeText(trade)}\n\nAccept or decline it under Front Office › Trades.`, `${base}team.html#trade`, others(id), amber);
+        toTeam(id, `trade-${trade.id}-offer-${id}`, `Trade offer from the ${discordTeam(trade.proposedBy)}`, `${tradeText(trade)}\n\nAccept or decline it under Front Office › Trades.`, `${base}team.html?team=${id}#trade`, others(id), amber);
       }
     } else if (trade.status === "awaiting-admin") {
-      for (const id of trade.participants) toTeam(id, `trade-${trade.id}-accepted-${id}`, "Trade accepted by every team", `${tradeText(trade)}\n\nNow waiting on the commissioner.`, `${base}team.html#trade`, others(id), green);
+      for (const id of trade.participants) toTeam(id, `trade-${trade.id}-accepted-${id}`, "Trade accepted by every team", `${tradeText(trade)}\n\nNow waiting on the commissioner.`, `${base}team.html?team=${id}#trade`, others(id), green);
       add(`admin-trade-${trade.id}`, "admin:trades", trade.participants, `Trade waiting for approval: ${trade.participants.map(discordTeam).join(" ↔ ")}`, tradeText(trade), `${base}admin-trades.html`, amber);
     } else if (["approved", "rejected", "declined", "withdrawn"].includes(trade.status)) {
       const word = { approved: "approved by the commissioner", rejected: "rejected by the commissioner", declined: "declined", withdrawn: "withdrawn" }[trade.status];
       for (const id of trade.participants) {
         if (trade.status === "withdrawn" && id === trade.proposedBy) continue;
         if (trade.status === "declined" && !trade.acceptedBy.includes(id) && id !== trade.proposedBy) continue; // the team that declined knows
-        toTeam(id, `trade-${trade.id}-${trade.status}-${id}`, `Trade ${word}`, tradeText(trade), `${base}team.html#trade`, others(id), trade.status === "approved" ? green : red);
+        toTeam(id, `trade-${trade.id}-${trade.status}-${id}`, `Trade ${word}`, tradeText(trade), `${base}team.html?team=${id}#trade`, others(id), trade.status === "approved" ? green : red);
       }
     }
   }
