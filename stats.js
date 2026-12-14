@@ -30,7 +30,7 @@ const leaderSpecs = {
   passing: [[/^(PASS)?(YDS|YARDS)$/, "Passing yards"], [/^(PASS)?TDS?$/, "Passing touchdowns"], [/^(RATE|RTG|RATING|PASSERRATING|QBR)$/, "Passer rating"]],
   rushing: [[/^(RUSH)?(YDS|YARDS)$/, "Rushing yards"], [/^(RUSH)?TDS?$/, "Rushing touchdowns"], [/^(ATT|CAR|CARRIES|RUSHATT)$/, "Carries"]],
   receiving: [[/^(REC|RECEPTIONS)$/, "Receptions"], [/^(REC)?(YDS|YARDS)$/, "Receiving yards"], [/^(REC)?TDS?$/, "Receiving touchdowns"]],
-  blocking: [[/^(PANCAKES?|PNK)$/, "Pancakes"], [/^(SACKSALLOWED|SACKS?ALLOWED|SA)$/, "Fewest sacks allowed", true]],
+  blocking: [[/^(PANCAKES?|PNK)$/, "Pancakes"], [/^(SACKSALLOWED|SACKS?ALLOWED|SA)$/, "Fewest sacks allowed", true], [/^(DP|DOWNSPLAYED)$/, "Downs played"]],
   defense: [[/^(TKL|TACKLES|COMB|TOT|TOTAL|TOTALTACKLES)$/, "Tackles"], [/^(SACKS?|SCK|SK)$/, "Sacks"], [/^(INT|INTS|INTERCEPTIONS)$/, "Interceptions"]],
   kicking: [[/^(FGM|FG)$/, "Field goals made"], [/^(PTS|POINTS)$/, "Points"], [/^(LNG|LONG)$/, "Longest kick"]],
   punting: [[/^(YDS|YARDS)$/, "Punting yards"], [/^(AVG|AVERAGE)$/, "Punting average"], [/^(IN20|INSIDE20)$/, "Inside the 20"]],

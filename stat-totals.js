@@ -132,45 +132,57 @@ function gameTablesUncached(data = officeData) {
     const total = (entry, key) => sum(entry.lines.map((line) => line[key]));
     const longest = (entry) => (anyValue(entry.lines.map((line) => line.long)) ? Math.max(...entry.lines.map((line) => line.long ?? 0)) : null);
     const list = [...players.values()];
+    // Columns follow the Madden season stats pages (and the pasted tables), then a few averages.
+    // DP (downs played) comes from pasted totals; box scores don't carry it.
+    const opt = (entry, key) => (anyValue(entry.lines.map((line) => line[key])) ? total(entry, key) : null);
+    const half = (n) => (n === null ? "" : one(n).replace(/\.0$/, ""));
+    const dp = (entry) => int(opt(entry, "dp"));
     if (categoryKey === "passing") {
-      tables.passing = { headers: ["Player", "Team", "GP", "Cmp", "Att", "Cmp%", "Yds", "TD", "Int", "Avg", "Lng", "Rate"], rows: list.map((e) => {
+      tables.passing = { headers: ["Player", "Team", "GP", "Cmp", "Att", "Yds", "TD", "Int", "Lng", "Sacks", "DP", "Cmp%", "Avg", "Rate"], rows: list.map((e) => {
         const [cmp, att, yds, td, ints] = ["cmp", "att", "yds", "td", "int"].map((k) => total(e, k));
-        return [e.player, e.team, int(e.gp), int(cmp), int(att), pctText(cmp, att), int(yds), int(td), int(ints), att ? one(yds / att) : "", int(longest(e)), one(passerRating(cmp, att, yds, td, ints))];
+        return [e.player, e.team, int(e.gp), int(cmp), int(att), int(yds), int(td), int(ints), int(longest(e)), int(opt(e, "sacks")), dp(e),
+          pctText(cmp, att), att ? one(yds / att) : "", one(passerRating(cmp, att, yds, td, ints))];
       }) };
     } else if (categoryKey === "rushing") {
-      tables.rushing = { headers: ["Player", "Team", "GP", "Att", "Yds", "Avg", "TD", "Lng"], rows: list.map((e) => {
+      tables.rushing = { headers: ["Player", "Team", "GP", "Att", "Yds", "TD", "Fum", "BTK", "YAC", "Lng", "DP", "Avg"], rows: list.map((e) => {
         const [att, yds] = [total(e, "att"), total(e, "yds")];
-        return [e.player, e.team, int(e.gp), int(att), int(yds), att ? one(yds / att) : "", int(total(e, "td")), int(longest(e))];
+        return [e.player, e.team, int(e.gp), int(att), int(yds), int(total(e, "td")), int(opt(e, "fumb")), int(opt(e, "btk")), int(opt(e, "yac")), int(longest(e)), dp(e), att ? one(yds / att) : ""];
       }) };
     } else if (categoryKey === "receiving") {
-      tables.receiving = { headers: ["Player", "Team", "GP", "Rec", "Yds", "Avg", "TD", "Lng"], rows: list.map((e) => {
+      tables.receiving = { headers: ["Player", "Team", "GP", "Rec", "Yds", "TD", "RAC", "Lng", "DP", "Avg"], rows: list.map((e) => {
         const [rec, yds] = [total(e, "rec"), total(e, "yds")];
-        return [e.player, e.team, int(e.gp), int(rec), int(yds), rec ? one(yds / rec) : "", int(total(e, "td")), int(longest(e))];
+        return [e.player, e.team, int(e.gp), int(rec), int(yds), int(total(e, "td")), int(opt(e, "rac")), int(longest(e)), dp(e), rec ? one(yds / rec) : ""];
       }) };
     } else if (categoryKey === "blocking") {
-      tables.blocking = { headers: ["Player", "Team", "GP", "Pancakes", "Sacks Allowed"], rows: list.map((e) =>
-        [e.player, e.team, int(e.gp), int(total(e, "pancakes")), one(total(e, "sacks")).replace(/\.0$/, "")]) };
+      // Pancakes aren't on the Madden page; the column stays only while some box score has them.
+      const pancakes = list.some((e) => opt(e, "pancakes"));
+      tables.blocking = { headers: ["Player", "Team", "GP", "Sacks Allowed", "DP", ...(pancakes ? ["Pancakes"] : [])], rows: list.map((e) =>
+        [e.player, e.team, int(e.gp), half(total(e, "sacks")), dp(e), ...(pancakes ? [int(opt(e, "pancakes"))] : [])]) };
     } else if (categoryKey === "defense") {
-      tables.defense = { headers: ["Player", "Team", "GP", "Tkl", "TFL", "Sacks", "Int", "FF", "FR", "PD", "TD"], rows: list.map((e) =>
-        [e.player, e.team, int(e.gp), int(total(e, "tackles")), one(total(e, "tfl")).replace(/\.0$/, ""), one(total(e, "sacks")).replace(/\.0$/, ""), int(total(e, "int")), int(total(e, "ff")), int(total(e, "fr")), int(total(e, "pd")), int(total(e, "td"))]) };
+      const intLong = (e) => (anyValue(e.lines.map((line) => line.intLong)) ? Math.max(...e.lines.map((line) => line.intLong ?? 0)) : null);
+      tables.defense = { headers: ["Player", "Team", "GP", "Solo", "Ast", "Tkl", "TFL", "Sack", "Int", "Int Yds", "Int Lng", "PD", "FF", "FR", "FR Yds", "Blk", "Sfty", "TD", "DP"], rows: list.map((e) =>
+        [e.player, e.team, int(e.gp), int(opt(e, "solo")), int(opt(e, "ast")), int(total(e, "tackles")), half(total(e, "tfl")), half(total(e, "sacks")), int(total(e, "int")),
+          int(opt(e, "intYds")), int(intLong(e)), int(total(e, "pd")), int(total(e, "ff")), int(total(e, "fr")), int(opt(e, "frYds")), int(opt(e, "blk")), int(opt(e, "sfty")), int(total(e, "td")), dp(e)]) };
     } else if (categoryKey === "kicking") {
-      tables.kicking = { headers: ["Player", "Team", "GP", "FGM", "FGA", "FG%", "XPM", "XPA", "Lng", "Pts"], rows: list.map((e) => {
+      const split = (e, range) => (anyValue(e.lines.map((line) => line[`fga${range}`])) ? `${total(e, `fgm${range}`)}/${total(e, `fga${range}`)}` : "");
+      tables.kicking = { headers: ["Player", "Team", "GP", "FGM", "FGA", "Lng", "XPM", "XPA", "0-29", "30-39", "40-49", "50+", "KO", "KO TB", "DP", "FG%", "Pts"], rows: list.map((e) => {
         const [fgm, fga, xpm, xpa] = ["fgm", "fga", "xpm", "xpa"].map((k) => total(e, k));
-        return [e.player, e.team, int(e.gp), int(fgm), int(fga), pctText(fgm, fga), int(xpm), int(xpa), int(longest(e)), int(fgm * 3 + xpm)];
+        return [e.player, e.team, int(e.gp), int(fgm), int(fga), int(longest(e)), int(xpm), int(xpa), split(e, 29), split(e, 39), split(e, 49), split(e, 50),
+          int(opt(e, "ko")), int(opt(e, "koTb")), dp(e), pctText(fgm, fga), int(fgm * 3 + xpm)];
       }) };
     } else if (categoryKey === "punting") {
       const rows = list.filter((e) => total(e, "punts") > 0);
-      if (rows.length) tables.punting = { headers: ["Player", "Team", "GP", "Punts", "Yds", "Avg", "Net Yds", "Net Avg", "In20", "TB", "Blk", "Lng"], rows: rows.map((e) => {
-        const [punts, yds, net] = ["punts", "yds", "netYds"].map((k) => total(e, k));
-        const hasNet = anyValue(e.lines.map((line) => line.netYds));
-        return [e.player, e.team, int(e.gp), int(punts), int(yds), punts ? one(yds / punts) : "", hasNet ? int(net) : "", hasNet && punts ? one(net / punts) : "",
-          int(total(e, "in20")), int(total(e, "tb")), int(total(e, "blk")), int(longest(e))];
+      if (rows.length) tables.punting = { headers: ["Player", "Team", "GP", "Punts", "Yds", "Net Yds", "Blk", "In20", "TB", "Lng", "DP", "Avg", "Net Avg"], rows: rows.map((e) => {
+        const [punts, yds] = ["punts", "yds"].map((k) => total(e, k));
+        const net = opt(e, "netYds");
+        return [e.player, e.team, int(e.gp), int(punts), int(yds), int(net), int(total(e, "blk")), int(total(e, "in20")), int(total(e, "tb")), int(longest(e)), dp(e),
+          punts ? one(yds / punts) : "", net !== null && punts ? one(net / punts) : ""];
       }) };
     } else if (categoryKey === "kickReturn" || categoryKey === "puntReturn") {
       const rows = list.filter((e) => total(e, "ret") > 0);
-      if (rows.length) tables[categoryKey] = { headers: ["Player", "Team", "GP", categoryKey === "kickReturn" ? "KR" : "PR", "Yds", "Avg", "TD", "Lng"], rows: rows.map((e) => {
+      if (rows.length) tables[categoryKey] = { headers: ["Player", "Team", "GP", categoryKey === "kickReturn" ? "KR" : "PR", "Yds", "TD", "Lng", "DP", "Avg"], rows: rows.map((e) => {
         const [ret, yds] = [total(e, "ret"), total(e, "yds")];
-        return [e.player, e.team, int(e.gp), int(ret), int(yds), ret ? one(yds / ret) : "", int(total(e, "td")), int(longest(e))];
+        return [e.player, e.team, int(e.gp), int(ret), int(yds), int(total(e, "td")), int(longest(e)), dp(e), ret ? one(yds / ret) : ""];
       }) };
     } else if (categoryKey === "general") {
       const rows = list.filter((e) => total(e, "snaps") > 0);

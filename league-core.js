@@ -3466,24 +3466,25 @@ const allCountedGames = (data) => (data?.games || []).filter((game) => !isPresea
 // player's starting totals, and only box scores after week N add to them, so a league can start logging box scores
 // partway through a season. Columns are matched by header; anything else in the table (averages, ratings) is recomputed.
 const statBaselineFields = (() => {
-  const GP = /^(GP|G|GMS|GAMES|GAMESPLAYED)$/, LONG = /^(LNG|LONG|LG)$/, TD = /^(TD|TDS|TOUCHDOWNS)$/, YDS = /^(YDS|YARDS)$/;
+  const GP = /^(GP|G|GMS|GAMES|GAMESPLAYED)$/, DP = /^(DP|DOWNSPLAYED)$/, LONG = /^(LNG|LONG|LG)$/, TD = /^(TD|TDS|TOUCHDOWNS)$/, YDS = /^(YDS|YARDS)$/;
   return {
     passing: { gp: GP, cmp: /^(CMP|COMP|COMPLETIONS|PASSCMP)$/, att: /^(ATT|ATTEMPTS|PASSATT)$/, yds: /^(YDS|YARDS|PASSYDS|PASSINGYARDS)$/,
-      td: /^(TD|TDS|PASSTD|PASSTDS)$/, int: /^(INT|INTS|INTERCEPTIONS)$/, long: LONG, sacks: /^(SACKS|SACKED|SCK|SK|TIMESSACKED)$/ },
+      td: /^(TD|TDS|PASSTD|PASSTDS)$/, int: /^(INT|INTS|INTERCEPTIONS)$/, long: LONG, sacks: /^(SACKS|SACKED|SCK|SK|TIMESSACKED)$/, dp: DP },
     rushing: { gp: GP, att: /^(ATT|CAR|CARRIES|RUSH|RUSHES|RUSHATT|ATTEMPTS)$/, yds: /^(YDS|YARDS|RUSHYDS|RUSHINGYARDS)$/, td: /^(TD|TDS|RUSHTD|RUSHTDS)$/,
-      fumb: /^(FUM|FUMB|FUMBLES)$/, btk: /^(BTK|BRKTKL|BROKENTACKLES)$/, yac: /^(YAC|YCO|YARDSAFTERCONTACT)$/, long: LONG },
+      fumb: /^(FUM|FUMB|FUMBLES)$/, btk: /^(BTK|BRKTKL|BROKENTACKLES)$/, yac: /^(YAC|YCO|YARDSAFTERCONTACT)$/, long: LONG, dp: DP },
     receiving: { gp: GP, rec: /^(REC|RECEPTIONS|CATCHES)$/, yds: /^(YDS|YARDS|RECYDS|RECEIVINGYARDS)$/, td: /^(TD|TDS|RECTD|RECTDS)$/,
-      rac: /^(RAC|YAC|YARDSAFTERCATCH)$/, long: LONG },
-    blocking: { gp: GP, pancakes: /^(PANCAKES?|PNK|PAN)$/, sacks: /^(SACKSALLOWED|SACKALLOWED|SA|SACKS?)$/ },
+      rac: /^(RAC|YAC|YARDSAFTERCATCH)$/, long: LONG, dp: DP },
+    blocking: { gp: GP, pancakes: /^(PANCAKES?|PNK|PAN)$/, sacks: /^(SACKSALLOWED|SACKALLOWED|SA|SACKS?)$/, dp: DP },
     defense: { gp: GP, solo: /^(SOLO)$/, ast: /^(AST|ASST|ASSISTS?)$/, tackles: /^(TKL|TACKLES|TAK|TOT|TOTAL|COMB|TOTALTACKLES)$/, tfl: /^(TFL)$/,
-      sacks: /^(SACKS?|SCK|SK)$/, int: /^(INT|INTS|INTERCEPTIONS)$/, intYds: /^(INTYDS|INTYARDS)$/, pd: /^(PD|DEFL|PDEF|PASSDEF|PASSESDEFENDED)$/,
+      sacks: /^(SACKS?|SCK|SK)$/, int: /^(INT|INTS|INTERCEPTIONS)$/, intYds: /^(INTYDS|INTYARDS)$/, intLong: /^(INTLNG|INTLG|INTLONG)$/, pd: /^(PD|DEFL|PDEF|PASSDEF|PASSESDEFENDED)$/,
       ff: /^(FF|FFUMB|FORCEDFUMBLES?)$/, fr: /^(FR|FMREC|FUMREC|FUMBLERECOVERIES?)$/, frYds: /^(FRYDS|FMYDS|FUMYDS)$/,
-      blk: /^(BLK|BLOCK|BLOCKS|BLOCKEDKICKS)$/, sfty: /^(SFTY|SAF|SAFETY|SAFETIES)$/, td: /^(TD|TDS|DEFTD)$/ },
-    kicking: { gp: GP, fgm: /^(FGM|FG)$/, fga: /^(FGA)$/, xpm: /^(XPM|XP)$/, xpa: /^(XPA)$/, long: /^(LNG|LONG|LG|FGLNG|FGLONG)$/ },
+      blk: /^(BLK|BLOCK|BLOCKS|BLOCKEDKICKS)$/, sfty: /^(SFTY|SAF|SAFETY|SAFETIES)$/, td: /^(TD|TDS|DEFTD)$/, dp: DP },
+    kicking: { gp: GP, fgm: /^(FGM|FG)$/, fga: /^(FGA)$/, xpm: /^(XPM|XP)$/, xpa: /^(XPA)$/, long: /^(LNG|LONG|LG|FGLNG|FGLONG)$/,
+      ko: /^(KO|KICKOFFS)$/, koTb: /^(KOTB|KICKOFFTB|TBKO)$/, dp: DP },
     punting: { gp: GP, punts: /^(PUNTS?|NO)$/, yds: /^(YDS|YARDS|PUNTYDS)$/, netYds: /^(NETYDS|NET)$/, in20: /^(IN20|INSIDE20|I20)$/,
-      tb: /^(TB|TOUCHBACKS)$/, blk: /^(BLK|BLOCK|BLOCKED)$/, long: LONG },
-    kickReturn: { gp: GP, ret: /^(KR|RET|RETURNS|ATT|NO)$/, yds: YDS, td: TD, long: LONG },
-    puntReturn: { gp: GP, ret: /^(PR|RET|RETURNS|ATT|NO)$/, yds: YDS, td: TD, long: LONG },
+      tb: /^(TB|TOUCHBACKS)$/, blk: /^(BLK|BLOCK|BLOCKED)$/, long: LONG, dp: DP },
+    kickReturn: { gp: GP, ret: /^(KR|RET|RETURNS|ATT|NO)$/, yds: YDS, td: TD, long: LONG, dp: DP },
+    puntReturn: { gp: GP, ret: /^(PR|RET|RETURNS|ATT|NO)$/, yds: YDS, td: TD, long: LONG, dp: DP },
     general: { gp: GP, snaps: /^(SNAPS|DP|DOWNSPLAYED)$/ },
     team: { gp: GP, w: /^(W|WINS)$/, l: /^(L|LOSSES)$/, t: /^(T|TIES)$/, pf: /^(PF|PTS|POINTS|PTSFOR|POINTSFOR)$/,
       pa: /^(PA|PTSAGAINST|POINTSAGAINST|POINTSALLOWED)$/, firstDowns: /^(1STD|1STDOWNS|FIRSTDOWNS|FD)$/,
@@ -3493,6 +3494,7 @@ const statBaselineFields = (() => {
       interceptions: /^(INT|INTS)$/, puntReturnYds: /^(PRYDS)$/, kickReturnYds: /^(KRYDS)$/, penalties: /^(PEN|PENALTIES)$/, penaltyYds: /^(PENYDS)$/ }
   };
 })();
+const statKickSplits = { 29: /^(029|FG029|0TO29|U30|129|FG129)$/, 39: /^(3039|FG3039|30TO39)$/, 49: /^(4049|FG4049|40TO49)$/, 50: /^(50|FG50|50PLUS|50UP)$/ };
 const statBaselineHeaderKey = (header) => String(header).toUpperCase().replace(/[^A-Z0-9]/g, "");
 const statBaselineNumber = (text) => {
   const cleaned = String(text ?? "").trim().replace(/[,+]/g, "");
@@ -3558,6 +3560,7 @@ function statBaselineLinesFromTable(data, key) {
   const idx = Object.fromEntries(Object.entries(fields).map(([field, re]) => [field, col(re)]));
   const resolve = statRowResolver(data);
   const occs = statRowOccurrences(table, nameIdx, teamIdx);
+  const kickSplitIdx = key === "kicking" ? Object.entries(statKickSplits).map(([range, re]) => [range, col(re)]).filter(([, i]) => i !== -1) : [];
   const lines = [];
   for (const [rowIndex, row] of table.rows.entries()) {
     const name = String(row[nameIdx] ?? "").trim();
@@ -3570,6 +3573,11 @@ function statBaselineLinesFromTable(data, key) {
     if (found) Object.assign(line, { player: found.player.name, playerId: found.player.id, rawName: name });
     else if (occ) line.dup = occ; // kept apart from the other row with this name
     for (const [field, i] of Object.entries(idx)) if (i !== -1) line[field] = statBaselineNumber(row[i]);
+    // Field goals by distance, written made/attempted ("7/9") under 0-29, 30-39, 40-49 and 50+.
+    if (key === "kicking") for (const [range, i] of kickSplitIdx) {
+      const m = String(row[i] ?? "").match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/);
+      if (m) { line[`fgm${range}`] = Number(m[1]); line[`fga${range}`] = Number(m[2]); }
+    }
     if (key === "defense" && line.tackles == null && (line.solo != null || line.ast != null)) line.tackles = (line.solo || 0) + (line.ast || 0);
     line.gp = Number.isFinite(line.gp) ? line.gp : key === "team" ? (line.w || 0) + (line.l || 0) + (line.t || 0) : 0;
     lines.push(line);
