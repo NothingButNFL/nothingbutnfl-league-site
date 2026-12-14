@@ -249,10 +249,28 @@ function discordAlerts(data) {
   const tradeText = (trade) => {
     const year = (() => { try { return currentLeagueYear(); } catch { return undefined; } })();
     const byDest = new Map();
+    // After a trade goes through, the players and picks belong to the other team, so tradeAssetLabel (which looks on the
+    // sending team) finds nothing: name them from wherever they are now.
+    const fallback = (assetKey) => {
+      const [kind, id] = String(assetKey).split(":");
+      if (kind === "pick") {
+        const pick = (data.picks || []).find((p) => p.id === id);
+        return pick ? `${pick.year} Round ${(() => { try { return pickRoundLabel(pick); } catch { return pick.round; } })()} pick (${pick.originalTeam})` : "A draft pick";
+      }
+      if (kind === "player") {
+        for (const team of Object.values(data.teams || {})) {
+          const player = (team.roster || []).find((p) => p.id === id);
+          if (player) { let pos = ""; try { pos = seasonEntry(player, year)?.position || ""; } catch { /* no season */ } return `${player.name}${pos ? ` (${pos})` : ""}`; }
+        }
+        const other = (data.contractPlayers || []).find((p) => p.id === id);
+        return other ? other.name : "A player";
+      }
+      return "Another asset";
+    };
     for (const line of trade.lines || []) {
       let label = "";
       try { label = tradeAssetLabel(data, line.assetKey, line.fromTeamId, year) || ""; } catch { /* asset moved */ }
-      label = (label || line.assetKey).replace(/^(Player|Pick) · /, "");
+      label = (label || fallback(line.assetKey)).replace(/^(Player|Pick) · /, "");
       if (!byDest.has(line.destinationId)) byDest.set(line.destinationId, []);
       byDest.get(line.destinationId).push(`• ${label}${line.condition ? ` (${line.condition})` : ""}`);
     }
