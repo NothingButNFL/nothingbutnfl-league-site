@@ -20,8 +20,17 @@ const env = (name) => (process.env[name] || "").trim();
 const channelFor = (type) => env(`CHANNEL_${type.toUpperCase()}`) || env("CHANNEL_DEFAULT");
 // Transactions by kind (CHANNEL_TX_SIGNING, _RELEASE, _EXTENSION, _RESTRUCTURE, _OTHER), else CHANNEL_TRANSACTIONS.
 const txChannelFor = (kind) => env(`CHANNEL_TX_${String(kind || "other").toUpperCase()}`) || channelFor("transactions");
-// News posts by type (CHANNEL_NEWS_RANKINGS, _MOCK, _ARTICLE, _INDEPENDENT, …), else CHANNEL_NEWS.
-const newsChannelFor = (kind) => env(`CHANNEL_NEWS_${String(kind || "article").toUpperCase()}`) || channelFor("news");
+// News posts by type (CHANNEL_NEWS_RANKINGS, _MOCK, _ARTICLE, _INDEPENDENT, …), else CHANNEL_NEWS. A few spellings of
+// each name work (CHANNEL_NEWS_MOCK_DRAFTS, CHANNEL_NEWS_POWER_RANKINGS, …).
+const newsChannelNames = {
+  rankings: ["RANKINGS", "POWER_RANKINGS", "POWERRANKINGS", "PR"], mock: ["MOCK", "MOCKS", "MOCK_DRAFT", "MOCK_DRAFTS", "MOCKDRAFT", "MOCKDRAFTS"],
+  article: ["ARTICLE", "ARTICLES"], independent: ["INDEPENDENT", "INDEPENDENT_MEDIA", "INDEPENDENTMEDIA", "INDIE"]
+};
+const newsChannelFor = (kind) => {
+  const names = newsChannelNames[kind] || (kind ? [String(kind).toUpperCase()] : []);
+  for (const n of names) if (env(`CHANNEL_NEWS_${n}`)) return env(`CHANNEL_NEWS_${n}`);
+  return channelFor("news");
+};
 // Alerts: "team:KC" → CHANNEL_TEAM_KC (that front office's private channel); "admin:trades" → CHANNEL_ADMIN_TRADES, else CHANNEL_ADMIN.
 const alertChannelFor = (scope) => {
   const [kind, which] = scope.split(":");
@@ -79,6 +88,8 @@ async function readItems() {
     try { out.alerts = typeof discordAlerts === "function" ? discordAlerts(data) : []; } catch (e) { out.alerts = []; }
     try { out.upgrades = typeof discordUpgradeItems === "function" ? discordUpgradeItems(data) : []; } catch (e) { out.upgrades = []; }
     try { out.boxLive = discordItems(data, "boxscores-live"); } catch (e) { out.boxLive = null; }
+    // Each News post's type straight from the league data (an older discord.js on the site doesn't tag them).
+    for (const item of out.news || []) if (!item.kind) item.kind = (data.media || []).find((m) => m.id === item.key)?.type || "";
     try { out.stream = typeof discordStreamItems === "function" ? discordStreamItems(data) : null; } catch (e) { out.stream = null; }
     try { out.scheduleWeek = { season: playoffSeason(data), week: leagueCurrentWeek(data).week }; } catch (e) { out.scheduleWeek = null; }
     return out;
@@ -277,9 +288,18 @@ async function postNewsLive(client, state, items) {
   const sentBefore = new Set(state.sent.news);
   const channels = new Map();
   for (const item of items) {
-    const rec = state.newsMsgs[item.key];
+    let rec = state.newsMsgs[item.key];
     if (!rec && sentBefore.has(item.key)) continue;
-    const channelId = rec?.channelId || newsChannelFor(item.kind);
+    const channelId = newsChannelFor(item.kind);
+    // Posted to another channel (a different setting then, or the post's type changed): move it.
+    if (rec && rec.channelId !== channelId) {
+      const was = await client.channels.fetch(rec.channelId).catch(() => null);
+      const old = was?.isTextBased() && rec.msgId ? await was.messages.fetch(rec.msgId).catch(() => null) : null;
+      if (old) await old.delete().catch(() => {});
+      log(`Moving news ${item.key} from ${rec.channelId} to ${channelId || "(not posted)"}`);
+      delete state.newsMsgs[item.key];
+      rec = null;
+    }
     if (!channelId) { state.sent.news.push(item.key); saveState(state); continue; } // not posting these
     const [message] = await page.evaluate(([it, icons]) => discordMessages("news", [it], icons), [item, teamIcons]);
     const embeds = message.embeds.map((e) => cleanEmbed(e, typeColors.news));
@@ -294,7 +314,7 @@ async function postNewsLive(client, state, items) {
       state.newsMsgs[item.key] = { channelId, msgId: msg.id, text };
       if (!sentBefore.has(item.key)) { sentBefore.add(item.key); state.sent.news.push(item.key); }
       saveState(state);
-      log(`${old ? "Updated" : "Posted"} news: ${embeds[0]?.title || item.key}`);
+      log(`${old ? "Updated" : "Posted"} news (${item.kind || "?"} → ${channelId}): ${embeds[0]?.title || item.key}`);
     } catch (error) {
       log(`Couldn't post news: ${error.message}`);
     }
@@ -463,6 +483,9 @@ async function answer(name, opts) {
     const kinds = {};
     for (const i of items.transactions) kinds[i.kind] = (kinds[i.kind] || 0) + 1;
     console.log("transactions by kind:", Object.entries(kinds).map(([k, n]) => `${k} ${n} → ${txChannelFor(k) || "(not posted)"}`).join(" · ") || "none");
+    const newsKinds = {};
+    for (const i of items.news) newsKinds[i.kind] = (newsKinds[i.kind] || 0) + 1;
+    console.log("news by kind:", Object.entries(newsKinds).map(([k, n]) => `${k || "?"} ${n} → ${newsChannelFor(k) || "(not posted)"}`).join(" · ") || "none");
     const scopes = {};
     for (const i of items.alerts) scopes[i.scope] = (scopes[i.scope] || 0) + 1;
     console.log(`alerts: ${items.alerts.length} open right now`);
@@ -478,6 +501,7 @@ async function answer(name, opts) {
   const { Client, GatewayIntentBits, REST, Routes, Events } = require("discord.js");
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
   const state = loadState();
+  log(`News channels: ${["rankings", "mock", "article", "independent"].map((k) => `${k} → ${newsChannelFor(k) || "not posted"}`).join(", ")}`);
   log(`Opening ${SITE_URL}…`);
   await openSite();
   client.once(Events.ClientReady, async () => {

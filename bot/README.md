@@ -111,4 +111,5 @@ version stay as they were.
 **News** (`CHANNEL_NEWS`, or per kind: `CHANNEL_NEWS_RANKINGS`, `CHANNEL_NEWS_MOCK`, `CHANNEL_NEWS_ARTICLE`,
 `CHANNEL_NEWS_INDEPENDENT`): each post gets one message. Power Rankings show the top 10 with logos, movement and each
 team's average; Mock Drafts the first 10 picks (and the first pick image); Independent Media its link. The message is
-edited when the post changes, so new Power Rankings ballots show up.
+edited when the post changes, so new Power Rankings ballots show up. On start the bot prints where each kind goes
+("News channels: rankings → …, mock → …"); `npm run check` lists them too.
