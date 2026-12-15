@@ -60,7 +60,7 @@ function renderTeamDetail() {
   h.textContent = `${teamName(teamId)} · ${rbSeason}`;
   const sub = document.createElement("p");
   const counts = rosterCounts(teamId, rbSeason, officeData);
-  sub.textContent = `${counts.active} active · ${counts.practiceSquad} practice squad · ${formatCurrency(total)} in cap hits`;
+  sub.textContent = `${counts.active} active${counts.ir ? ` · ${counts.ir} on IR` : ""} · ${counts.practiceSquad} practice squad · ${formatCurrency(total)} in cap hits`;
   const link = document.createElement("a");
   link.className = "workspace-button";
   link.href = `team.html?team=${encodeURIComponent(teamId)}`;

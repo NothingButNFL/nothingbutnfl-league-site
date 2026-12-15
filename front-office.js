@@ -887,7 +887,13 @@ function renderSalaryRows() {
   // The practice squad has its own table below (renderPracticeSquadRows); the counters for both sit on top here.
   const sequence = roster.length ? [{ section: "active" }, ...active] : [];
   for (const item of sequence) {
-    if (item.section) { salaryRows.append(salarySectionRow(item.section, active.filter((p) => !isOnCel(seasonEntry(p, activeSeason))).length, showPracticeSquad ? practice.length : null, active.filter((p) => isOnCel(seasonEntry(p, activeSeason))).length)); continue; }
+    if (item.section) {
+      const exempt = irExempt(officeData, activeSeason);
+      const cel = active.filter((p) => isOnCel(seasonEntry(p, activeSeason)));
+      const ir = active.filter((p) => !isOnCel(seasonEntry(p, activeSeason)) && isOnIrNow(officeData, p, activeTeamId, activeSeason, exempt));
+      salaryRows.append(salarySectionRow(item.section, active.length - cel.length - ir.length, showPracticeSquad ? practice.length : null, cel.length, exempt ? ir.length : null));
+      continue;
+    }
     const player = item;
     const entry = seasonEntry(player, activeSeason);
     const row = salaryRows.insertRow();
@@ -1215,7 +1221,7 @@ document.querySelector("#ps-rows")?.addEventListener("click", (event) => {
 
 // Section header rows on the salary sheet. The top one carries both counters ("ACTIVE ROSTER 52 / 53" and
 // "PRACTICE SQUAD 4 / 16"); the practice squad section below has its own heading, and a note when it's empty.
-function salarySectionRow(section, activeCount, psCount, celCount = 0) {
+function salarySectionRow(section, activeCount, psCount, celCount = 0, irCount = null) {
   const row = document.createElement("tr");
   row.className = `salary-section-row is-${section === "ps-empty" ? "ps-empty" : section}`;
   const cell = document.createElement(section === "ps-empty" ? "td" : "th");
@@ -1234,9 +1240,17 @@ function salarySectionRow(section, activeCount, psCount, celCount = 0) {
     const wrap = document.createElement("div");
     wrap.className = "salary-section-counters";
     wrap.append(
-      counter("ACTIVE ROSTER", activeCount, activeRosterLimit, activeRosterLimit, `Active roster limit: ${activeRosterLimit} players. Practice squad and Commissioner's Exempt List players aren't counted here.`),
+      counter("ACTIVE ROSTER", activeCount, activeRosterLimit, activeRosterLimit, `Active roster limit: ${activeRosterLimit} players. Practice squad, Commissioner's Exempt List and (during the season) Injured Reserve players aren't counted here.`),
       ...(psCount === null ? [] : [counter("PRACTICE SQUAD", psCount, practiceSquadLimit, practiceSquadLimit + 1, psTitle)]),
       counter("CEL", celCount, celLimit, celLimit, `Commissioner's Exempt List: up to ${celLimit} players with 0 years of experience. They keep their contracts but don't count toward the active roster, until the next league year.`));
+    if (irCount !== null) {
+      const ir = document.createElement("span");
+      ir.className = "salary-section-label";
+      ir.title = "Injured Reserve (from the Injury Report): during the season these players don't count toward the active roster until they come off IR.";
+      ir.append(Object.assign(document.createElement("b"), { textContent: "IR" }),
+        Object.assign(document.createElement("span"), { className: "salary-section-count", textContent: String(irCount) }));
+      wrap.append(ir);
+    }
     cell.append(wrap);
   } else if (section === "ps") {
     const label = document.createElement("span");

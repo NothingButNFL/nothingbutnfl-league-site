@@ -543,14 +543,26 @@ function celPlayers(data, year) {
     .map((player) => ({ teamId: id, player, entry: seasonEntry(player, year) })));
 }
 
-// { active, practiceSquad, elevated, cel } for one team and season. CEL players aren't in "active".
+// { active, practiceSquad, elevated, cel, ir } for one team and season. CEL and in-season IR players aren't in "active".
+// Injured Reserve: during the season (regular season and playoffs of the current league year), a player marked IR on the
+// Injury Report doesn't count toward the 53-man active roster until he comes off IR. irExempt(data, year) says whether
+// that applies to a season; isOnIrNow checks one player (pass the result of irExempt to skip working it out again).
+function irExempt(data, year) {
+  return year === currentLeagueYear() && inRegularSeasonOrLater(data);
+}
+function isOnIrNow(data, player, teamId, year, exempt = irExempt(data, year)) {
+  return Boolean(exempt && injuryForPlayer(data, player, teamId)?.ir);
+}
+
 function rosterCounts(teamId, year, data = officeData) {
-  const counts = { active: 0, practiceSquad: 0, elevated: 0, cel: 0 };
+  const counts = { active: 0, practiceSquad: 0, elevated: 0, cel: 0, ir: 0 };
+  const exempt = irExempt(data, year);
   for (const player of data.teams[teamId]?.roster || []) {
     if (!isContractSeason(player, year)) continue;
     const entry = seasonEntry(player, year);
     if (isPracticeSquad(entry)) { counts.practiceSquad += 1; if (isPsElevated(entry)) counts.elevated += 1; }
     else if (isOnCel(entry)) counts.cel += 1;
+    else if (isOnIrNow(data, player, teamId, year, exempt)) counts.ir += 1;
     else counts.active += 1;
   }
   return counts;
