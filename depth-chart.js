@@ -386,6 +386,27 @@ function dcUnitColors(hex) {
     label: L < 0.2 ? mix(hex, "#ffffff", 0.6) : hex
   };
 }
+// The Overview's layout (a 12-personnel look): the center and QB in the middle of the field, the line spaced evenly
+// either side of him, an inline TE on the right and a wing TE off the left tackle, WRs split wide (the right one off the
+// line), the HB deep. Defense: corners over the WRs, the front over the line (4-3: DE DT DT DE with three LBs behind;
+// 3-4: three DTs down with the edges standing up beside MIKE and WILL), two safeties deep.
+// [label, slot, depth index, x (% of field width), top (px)]; the line of scrimmage is at dcOvLos px.
+const dcOvLos = 410;
+function dcOverviewLayout(side, threeFour) {
+  const line = dcOvLos + 8, back = line + 58, qb = line + 128, deep = line + 256;
+  const dl = dcOvLos - 134, lb = dl - 124, safe = lb - 122;
+  if (side === "offense") return [
+    ["WR1", "WR", 0, 6, line], ["TE2", "TE", 1, 19, back], ["LT", "LT", 0, 30, line], ["LG", "LG", 0, 40, line], ["C", "C", 0, 50, line],
+    ["RG", "RG", 0, 60, line], ["RT", "RT", 0, 70, line], ["TE", "TE", 0, 80, line], ["WR2", "WR", 1, 94, back],
+    ["QB", "QB", 0, 50, qb], ["HB", "HB", 0, 50, deep]];
+  const front = threeFour
+    ? [["DT3", "DT", 2, 39, dl], ["DT1", "DT", 0, 50, dl], ["DT2", "DT", 1, 61, dl],
+      ["REDG", "RE", 0, 24, lb], ["MIKE", "MIKE", 0, 42, lb], ["WILL", "WILL", 0, 58, lb], ["LEDG", "LE", 0, 76, lb]]
+    : [["REDG", "RE", 0, 30, dl], ["DT1", "DT", 0, 44, dl], ["DT2", "DT", 1, 56, dl], ["LEDG", "LE", 0, 70, dl],
+      ["WILL", "WILL", 0, 39, lb], ["MIKE", "MIKE", 0, 50, lb], ["SAM", "SAM", 0, 61, lb]];
+  return [["CB1", "CB", 0, 6, dl], ...front, ["CB2", "CB", 1, 94, dl], ["FS", "FS", 0, 33, safe], ["SS", "SS", 0, 67, safe]];
+}
+
 function dcOverviewField(chart, roster) {
   const team = nflTeams.find(({ id }) => id === activeTeamId);
   const field = document.createElement("div");
@@ -397,7 +418,7 @@ function dcOverviewField(chart, roster) {
   }
   field.setAttribute("role", "group");
   // Field markings: yard numbers down each sideline, the team logo at midfield, the ball on the line of scrimmage.
-  for (const [num, top] of [["50", 344]]) for (const side of ["left", "right"]) {
+  for (const [num, top] of [["50", dcOvLos]]) for (const side of ["left", "right"]) {
     const n = document.createElement("span");
     n.className = `dc-ov-num is-${side}`;
     n.textContent = num;
@@ -431,21 +452,18 @@ function dcOverviewField(chart, roster) {
   field.append(
     unit("defense", chart.schemes.defense || "4-3 front", [chart.schemes.defPlaybook, chart.schemes.defense ? (threeFour ? "3-4 front" : "4-3 front") : "No scheme chosen"].filter(Boolean).join(" · ")),
     unit("offense", chart.schemes.offense || "Offense", chart.schemes.offPlaybook || (chart.schemes.offense ? "" : "No scheme chosen")));
-  // The Offense and Defense tabs' cards, at the same spacing (a 16-column grid, a card centered every 2 columns).
-  // Their row 1 is the back row and row 2 the line, so the defense is drawn top-down and the offense line-first.
-  const rowTop = { defense: [96, 220], offense: [360, 484] };
   const startingAt = dcStartersById(chart);
   const starterSpots = dcStarterSpots(chart);
   const named = [];
   for (const side of ["defense", "offense"]) {
-    for (const [label, slot, card, , col, row] of dcFormation(side, chart).cards) {
+    for (const [label, slot, card, x, top] of dcOverviewLayout(side, threeFour)) {
       const id = (chart.slots[slot] || [])[card] || "";
       const found = id ? findPlayerById(officeData, id) : null;
       const ovr = found ? slotOvr(slot, id) : null;
       const spot = document.createElement("label");
       spot.className = `dc-ov-spot is-${side}${found ? "" : " is-empty"}`;
-      spot.style.left = `${(col / 16) * 100}%`;
-      spot.style.top = `${side === "defense" ? rowTop.defense[row - 1] : rowTop.offense[row - 1]}px`;
+      spot.style.left = `${x}%`;
+      spot.style.top = `${top}px`;
       const photo = dcPhoto(id);
       photo.className = "dc-ov-photo";
       const badge = document.createElement("span");
@@ -470,7 +488,7 @@ function dcOverviewField(chart, roster) {
   wrap.className = "dc-ov-wrap";
   const note = document.createElement("p");
   note.className = "dc-scheme-note";
-  note.textContent = `Click a player to change who starts there. The defense follows the Defensive Scheme (${threeFour ? "3-4: three DTs on the line, the edges standing up at linebacker" : "4-3: four down linemen, three linebackers"}); backups are set on the Offense and Defense tabs.`;
+  note.textContent = `Click a player to change who starts there. The offense is shown in 12 personnel (two TEs: TE2 is the second TE on the Offense tab). The defense follows the Defensive Scheme (${threeFour ? "3-4: three DTs on the line, the edges standing up at linebacker" : "4-3: four down linemen, three linebackers"}); backups are set on the Offense and Defense tabs.`;
   wrap.append(field, note);
   return wrap;
 }
