@@ -4925,3 +4925,21 @@ main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-
   .mock-edit-row input { grid-column: 1 / -1; }
   .mock-pick { grid-template-columns: 34px 40px minmax(0, 1fr); gap: 10px; }
 }
+
+/* Waive / release several (team salary sheet) */
+.panel-heading-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#release-several[hidden] { display: none; }
+body.site-view-only #release-several { display: none !important; }
+.multi-release-box { width: min(920px, 96vw); max-width: none; }
+.multi-release-box h3 { margin: 0 0 6px; color: #fff; font: 700 20px var(--display); }
+.multi-release-help { margin: 0 0 10px; color: #c9d6e6; font-size: 13px; line-height: 1.5; }
+.multi-release-filter { width: 100%; margin-bottom: 8px; padding: 9px 12px; border: 1px solid #31527a; background: #071a33; color: #fff; font: 13px var(--body); }
+.multi-release-scroll { max-height: min(56vh, 520px); overflow: auto; border: 1px solid #31527a; }
+.multi-release-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.multi-release-table th { position: sticky; top: 0; z-index: 1; padding: 8px; background: #0a2647; color: #9fb3c8; font: 600 11px var(--mono); letter-spacing: .05em; text-align: left; text-transform: uppercase; }
+.multi-release-table td { padding: 7px 8px; border-top: 1px solid #1d3d63; color: #dbe7f5; white-space: nowrap; }
+.multi-release-table td:nth-child(2) label { color: #fff; cursor: pointer; }
+.multi-release-table tr:has(input:checked) td { background: rgb(229 56 59 / .14); }
+.multi-release-table input { width: 17px; height: 17px; accent-color: #e5383b; }
+.multi-release-section td { padding: 8px; background: #0c2b50; color: #9fb3c8; font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.multi-release-total { margin: 10px 0 0; color: #fff; font-weight: 600; }

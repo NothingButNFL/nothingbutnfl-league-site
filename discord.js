@@ -62,6 +62,21 @@ function discordReporterImage(reporter, base) {
   return `${base}assets/reporters/${["insider", "sources"].includes(reporter?.id) ? reporter.id : "league"}.png`;
 }
 
+// Items in order, with the ones sharing a batch id merged into one (in the place of the batch's first one).
+// A batch of one stays a normal item.
+function discordBatched(list, batchOf, one, many) {
+  const groups = new Map();
+  for (const x of list) { const b = batchOf(x); if (b) { if (!groups.has(b)) groups.set(b, []); groups.get(b).push(x); } }
+  const out = [];
+  for (const x of list) {
+    const b = batchOf(x);
+    const group = b && groups.get(b);
+    if (!group || group.length < 2) { out.push(one(x)); continue; }
+    if (group[0] === x) out.push(many(group));
+  }
+  return out;
+}
+
 // ---------- What there is to announce ----------
 // Each item: { key, embed }. Keys are unique within a type and never change, so nothing posts twice.
 function discordItems(data, type) {
@@ -79,18 +94,31 @@ function discordItems(data, type) {
     case "transactions":
       // kind: the transaction's type (signing, release, extension, restructure, other), for per-type channels.
       // Players cut from a practice squad aren't announced (the log says "Practice squad release, no waivers").
-      return (data.transactions || []).filter((t) => t.type !== "trade" && t.type !== "waiver" &&
-        !(t.type === "release" && /practice squad release/i.test(String(t.details || "")))).map((t) => ({ key: t.id, kind: t.type || "other", embed: txEmbed(t) }));
+      // Moves made together (Waive / release several share a batch id) go out as one post.
+      return discordBatched((data.transactions || []).filter((t) => t.type !== "trade" && t.type !== "waiver" &&
+        !(t.type === "release" && /practice squad release/i.test(String(t.details || "")))), (t) => t.batch, (t) => ({ key: t.id, kind: t.type || "other", embed: txEmbed(t) }),
+        (list) => ({ key: `batch-${list[0].batch}`, kind: list[0].type || "other", embed: {
+          ...discordTeamsHeader(list[0].teams),
+          title: discordClip(`${list[0].type === "release" ? "Releases" : "Moves"}: ${list.length} players`, 250),
+          description: discordClip(list.map((t) => `• ${String(t.details || "").replace(/\s+/g, " ").trim()}`).join("\n"), 3800),
+          footer: { text: [list[0].teams?.filter((x) => x !== freeAgentTeamId).map(discordTeam).join(" · "), list[0].date].filter(Boolean).join(" · ") },
+          url: txLink } }));
     case "trades":
       return (data.transactions || []).filter((t) => t.type === "trade").map((t) => ({ key: t.id, embed: { ...txEmbed(t), title: t.tradeNumber ? `Trade ${t.tradeNumber}` : "Trade",
         // The log's details already start with "Trade 12:"; it's the title now.
         description: discordClip(String(t.details || "").replace(/^\s*\**Trade\s*#?\d+:?\**\s*/i, "").replace(/\n{3,}/g, "\n\n"), 1800) } }));
     case "waivers": {
-      const placed = (data.waivers || []).map((w) => ({ key: `placed-${w.id}`, embed: {
+      const clears = (w) => w.clearsAt ? new Date(w.clearsAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+      const placed = discordBatched(data.waivers || [], (w) => w.batch, (w) => ({ key: `placed-${w.id}`, embed: {
         ...discordTeamsHeader([w.fromTeam]),
         title: discordClip(`On waivers: ${w.playerName}${w.position ? ` (${w.position})` : ""}`, 250),
-        description: `Waived by the ${discordTeam(w.fromTeam)}.${w.clearsAt ? ` Clears ${new Date(w.clearsAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.` : ""}`,
-        url: `${base}waiver-wire.html` } }));
+        description: `Waived by the ${discordTeam(w.fromTeam)}.${w.clearsAt ? ` Clears ${clears(w)}.` : ""}`,
+        url: `${base}waiver-wire.html` } }),
+        (list) => ({ key: `placed-batch-${list[0].batch}`, embed: {
+          ...discordTeamsHeader([list[0].fromTeam]),
+          title: discordClip(`On waivers: ${list.length} players`, 250),
+          description: discordClip(`Waived by the ${discordTeam(list[0].fromTeam)}${list[0].clearsAt ? `. Clear ${clears(list[0])}` : ""}:\n${list.map((w) => `• ${w.playerName}${w.position ? ` (${w.position})` : ""}`).join("\n")}`, 3800),
+          url: `${base}waiver-wire.html` } }));
       const claims = (data.transactions || []).filter((t) => t.type === "waiver").map((t) => ({ key: t.id, embed: { ...txEmbed(t), url: `${base}waiver-wire.html` } }));
       return [...placed, ...claims];
     }

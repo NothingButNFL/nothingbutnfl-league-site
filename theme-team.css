@@ -723,3 +723,9 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mo
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mock-team { color: rgb(var(--tm-9fb3c8)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mock-meta { color: rgb(var(--tm-c9d6e6)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mock-note { color: rgb(var(--tm-dbe7f5)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .multi-release-help { color: rgb(var(--tm-c9d6e6)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .multi-release-filter { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-071a33)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .multi-release-scroll { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .multi-release-table th { background-color: rgb(var(--tm-0a2647)); color: rgb(var(--tm-9fb3c8)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .multi-release-table td { border-top-color: rgb(var(--tm-1d3d63)); color: rgb(var(--tm-dbe7f5)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .multi-release-section td { background-color: rgb(var(--tm-0c2b50)); color: rgb(var(--tm-9fb3c8)); }

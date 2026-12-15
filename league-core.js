@@ -2249,6 +2249,7 @@ function validTransactions(transactions) {
         (entry.player !== undefined && (typeof entry.player !== "string" || entry.player.length > 200)) ||
         typeof entry.details !== "string" || entry.details.length > 1000 ||
         (entry.tradeId !== undefined && typeof entry.tradeId !== "string") ||
+        (entry.batch !== undefined && (typeof entry.batch !== "string" || entry.batch.length > 80)) ||
         (entry.tradeNumber !== undefined && !isIntegerInRange(entry.tradeNumber, 1, 1000000)) ||
         (entry.sides !== undefined && !validTradeSides(entry.sides, teamIds))) return false;
     ids.add(entry.id);
@@ -2275,6 +2276,7 @@ function logTransaction(data, entry) {
   };
   if (entry.player) record.player = String(entry.player).slice(0, 200);
   if (entry.tradeId) record.tradeId = entry.tradeId;
+  if (entry.batch) record.batch = String(entry.batch).slice(0, 80); // moves made together (Waive / release several)
   if (entry.sides) record.sides = entry.sides;
   if (record.type === "trade") {
     record.tradeNumber = entry.tradeNumber || nextTradeNumber(data);

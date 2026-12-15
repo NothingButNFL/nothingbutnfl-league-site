@@ -255,6 +255,32 @@ function insiderPostFor(entry, builtins = insiderReporters) {
   return { id: entry.id, reporter, text, date: entry.date, createdAt: entry.createdAt, teams: entry.teams.filter((t) => t !== freeAgentTeamId), type: entry.type };
 }
 
+// One report for several moves made together (Waive / release several): "The Chiefs are waiving A and B and
+// releasing C, sources tell NBNFL." Other kinds of moves are listed one after another.
+function insiderBatchPostFor(entries, builtins = insiderReporters) {
+  const first = entries[0];
+  const seed = insiderHash(first.id);
+  const reporter = builtins[seed % builtins.length];
+  const R = reporter.id === "sources";
+  const team = first.teams.find((t) => t !== freeAgentTeamId) || first.teams[0];
+  const name = R ? `the ${insiderTag(team)}` : `the ${insiderFull(team)}`;
+  let text;
+  if (entries.every((e) => e.type === "release")) {
+    const who = (e) => insiderWho(insiderPlayer(e));
+    const waived = entries.filter((e) => /placed on waivers/i.test(e.details)).map(who);
+    const released = entries.filter((e) => !/placed on waivers/i.test(e.details)).map(who);
+    const parts = [waived.length ? `waiving ${insiderList(waived)}` : "", released.length ? `releasing ${insiderList(released)}` : ""].filter(Boolean).join(" and ");
+    text = R
+      ? insiderPick([`${insiderCap(name)} are ${parts}, per me. ${insiderPick(["Roster shake-up.", "Clearing space.", "Changes coming."], seed, 1)}`,
+        `Sources say ${name} are ${parts}.`], seed)
+      : insiderPick([`${insiderCap(name)} are ${parts}, sources tell NBNFL.`, `Roster moves: ${insiderCap(name)} are ${parts}, per sources.`], seed);
+  } else {
+    text = entries.map((e) => insiderPostFor(e, [reporter]).text).join(" ");
+  }
+  return { id: first.id, reporter, text: insiderTidy(text), date: first.date, createdAt: first.createdAt,
+    teams: [...new Set(entries.flatMap((e) => e.teams).filter((t) => t !== freeAgentTeamId))], type: first.type };
+}
+
 // The newest reports are the moves most recently added to the Transaction Log (entries are appended as they're
 // recorded), not the latest dates: a move made today should lead even if the log already has later-dated entries
 // (the sample league's season runs into December).
@@ -262,12 +288,23 @@ function insiderPosts(data, limit = 4) {
   // Automatic posts in Transaction Log order (newest recorded first) and the league's own posts, merged by when they
   // were made. Log entries without a creation time (e.g. imported ones) count as older than any written post.
   const builtins = insiderBuiltinReporters(data);
-  const auto = (data.transactions || []).map((entry, index) => ({ entry, index }))
-    .sort((a, b) => b.index - a.index).slice(0, limit)
-    .map(({ entry }, order) => {
+  // Moves made together (a shared batch id, e.g. Waive / release several) make one report.
+  const units = [];
+  const byBatch = new Map();
+  (data.transactions || []).forEach((entry, index) => {
+    const unit = entry.batch && byBatch.get(entry.batch);
+    if (unit) { unit.entries.push(entry); unit.index = index; return; }
+    const fresh = { entries: [entry], index };
+    if (entry.batch) byBatch.set(entry.batch, fresh);
+    units.push(fresh);
+  });
+  const auto = units.sort((a, b) => b.index - a.index).slice(0, limit)
+    .map(({ entries }, order) => {
+      const entry = entries[0];
       // A creation time in the future (e.g. the sample league's made-up dates) can't be compared, so it counts as older.
       const t = Date.parse(entry.createdAt || "");
-      return { post: insiderPostFor(entry, builtins), time: Number.isFinite(t) && t <= Date.now() + 60000 ? t : -Infinity, order };
+      return { post: entries.length > 1 ? insiderBatchPostFor(entries, builtins) : insiderPostFor(entry, builtins),
+        time: Number.isFinite(t) && t <= Date.now() + 60000 ? t : -Infinity, order };
     });
   const reporters = insiderAllReporters(data);
   const custom = (data.insiderPosts || []).map((p) => ({

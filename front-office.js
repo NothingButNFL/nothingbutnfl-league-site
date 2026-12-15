@@ -22,52 +22,28 @@ const playerCogSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none
 
 // { toPracticeSquad: true }: "Waive / Release To Practice Squad". He's released under the same dead-cap rules
 // (pre/post June 1); a vested veteran then signs straight to the practice squad, anyone else goes on waivers first.
-async function recordRosterTransaction(player, transaction, { toPracticeSquad = false } = {}) {
+// rosterMovePlan works out the numbers; applyRosterMove makes the change (no confirm, render or save), so the
+// multi-player release (Waive / Release Several) can run several moves under one confirm and one save.
+function rosterMovePlan(player, transaction) {
   const year = currentLeagueYear();
-  if (activeSeason !== year || !seasons.includes(year)) {
-    workspaceStatus.textContent = `Trade or release actions are available only on the current league year's (${year}) salary sheet.`;
-    return;
-  }
   const penalties = calculatedPenaltiesFor(player, year);
-  if (!penalties) {
-    workspaceStatus.textContent = `Could not calculate ${transaction} dead cap for ${year}. No changes were made.`;
-    return;
-  }
+  if (!penalties) return { error: `Could not calculate ${transaction} dead cap for ${player.name} in ${year}.` };
   const currentAmount = penalties[transaction === "trade" ? "tradePenalty" : "releasePenalty"];
   const futureAmount = penalties[transaction === "trade" ? "futureTradeDeadCap" : "futureReleaseDeadCap"];
   const nextYear = year + 1;
   const futureIsTrackable = futureAmount > 0 && deadCapSeasons.includes(nextYear);
   const team = selectedTeamData();
-  if (team.deadCap[year].length >= 5000 ||
-      (futureIsTrackable && team.deadCap[nextYear].length >= 5000)) {
-    workspaceStatus.textContent = "The dead-cap table has reached its 5,000-entry limit. No changes were made.";
-    return;
-  }
+  if (team.deadCap[year].length >= 5000 || (futureIsTrackable && team.deadCap[nextYear].length >= 5000))
+    return { error: "The dead-cap table has reached its 5,000-entry limit." };
   const claimBack = transaction === "release" && !skipsWaivers(player, year) ? (penalties.claimRelief || 0) + (futureIsTrackable ? penalties.futureClaimRelief || 0 : 0) : 0;
-  const summary = `${player.name} will be recorded as ${transaction === "trade" ? "traded" : "released"} with ${formatCurrency(currentAmount)} on the ${year} dead-cap table` +
-    (futureIsTrackable ? ` and ${formatCurrency(futureAmount)} on the ${nextYear} dead-cap table` :
-      futureAmount > 0 ? `; future dead cap is not tracked because the ledger covers only ${deadCapSeasons.join(" and ")}` : "") +
-    `. Their ${year} and later salary sheets will be removed.` +
-    (claimBack ? ` If another team claims him off waivers, ${formatCurrency(claimBack)} of that (guaranteed salary and base salary already paid) comes back off your dead cap; only his prorated bonus would stay.` : "");
-  const verb = transaction === "trade" ? "Trade" : releaseVerb(player);
-  const question = transaction === "release" ? `Are you sure you want to ${verb.toLowerCase()} ${player.name}${toPracticeSquad ? " to the practice squad" : ""}? ` : "";
-  let psNote = "";
-  if (toPracticeSquad) {
-    const weekly = psWeeklySalaryFor(officeData, year, player.experience ?? null);
-    const weeks = psWeeksRemaining(officeData);
-    const pay = weekly === null ? `Practice squad pay for his experience isn't set yet (Admin › League Cap Directory), so it starts at $0.`
-      : `Practice squad pay: ${formatCurrency(weekly)} a week × ${weeks} week${weeks === 1 ? "" : "s"} left = ${formatCurrency(weekly * weeks)}.`;
-    psNote = verb === "Waive"
-      ? ` He goes on the Waiver Wire for ${waiverPeriodHours} hours. If no team claims him, he joins your practice squad. ${pay}`
-      : ` ${waiverSkipReason(player, year)} he skips waivers and signs to your practice squad right away. ${pay}`;
-  }
-  const confirmed = await confirmAction(question + summary.replace(" released ", verb === "Waive" ? " waived " : " released ") + psNote,
-    { confirmLabel: `${verb} ${player.name}${toPracticeSquad ? " to PS" : ""}`, danger: true });
-  if (!confirmed) {
-    workspaceStatus.textContent = `${verb === "Waive" ? "Waiver" : verb === "Trade" ? "Trade" : "Release"} canceled. No changes were made.`;
-    return;
-  }
+  const capHit = capHitFor(seasonEntry(player, year));
+  return { year, penalties, currentAmount, futureAmount, nextYear, futureIsTrackable, claimBack, capHit,
+    verb: transaction === "trade" ? "Trade" : releaseVerb(player) };
+}
 
+function applyRosterMove(player, transaction, plan, { toPracticeSquad = false, batch = "" } = {}) {
+  const { year, penalties, currentAmount, futureAmount, nextYear, futureIsTrackable } = plan;
+  const team = selectedTeamData();
   const date = new Date().toISOString();
   const makeRecord = (amount) => ({
     id: globalThis.crypto?.randomUUID?.() || `dead-cap-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -91,6 +67,7 @@ async function recordRosterTransaction(player, transaction, { toPracticeSquad = 
     if (penalties.claimRelief > 0) relief.push({ year, recordId: currentRecord.id, amount: Math.min(currentAmount, penalties.claimRelief) });
     if (futureRecord && penalties.futureClaimRelief > 0) relief.push({ year: nextYear, recordId: futureRecord.id, amount: Math.min(futureAmount, penalties.futureClaimRelief) });
     if (relief.length) waiverOutcome.entry.claimRelief = relief;
+    if (batch) waiverOutcome.entry.batch = batch;
   }
   const position = seasonEntry(player, year).position;
   player.activeSeasons = player.activeSeasons.filter((season) => season < year);
@@ -106,16 +83,183 @@ async function recordRosterTransaction(player, transaction, { toPracticeSquad = 
       type: "release",
       teams: [activeTeamId],
       player: player.name,
+      batch,
       details: `${player.name}${seasonEntry(player, year).position ? ` (${seasonEntry(player, year).position})` : ""} released. Dead cap: ${formatCurrency(currentAmount)} in ${year}` +
         (futureIsTrackable ? ` and ${formatCurrency(futureAmount)} in ${nextYear}.` : ".") +
         (waiverOutcome?.waived ? ` Placed on waivers${toPracticeSquad ? " (to the practice squad if he clears)" : ""}.` : waiverOutcome ? `${waiverOutcome.reason === "As a practice squad player" ? " Practice squad release, no waivers" : " Vested veteran"}: ${toPracticeSquad ? "signed to the practice squad" : "now a free agent"}.` : ""),
       auto: true
     });
   }
+  return waiverOutcome;
+}
+
+async function recordRosterTransaction(player, transaction, { toPracticeSquad = false } = {}) {
+  const year = currentLeagueYear();
+  if (activeSeason !== year || !seasons.includes(year)) {
+    workspaceStatus.textContent = `Trade or release actions are available only on the current league year's (${year}) salary sheet.`;
+    return;
+  }
+  const plan = rosterMovePlan(player, transaction);
+  if (plan.error) { workspaceStatus.textContent = `${plan.error} No changes were made.`; return; }
+  const { currentAmount, futureAmount, nextYear, futureIsTrackable, claimBack, verb } = plan;
+  const summary = `${player.name} will be recorded as ${transaction === "trade" ? "traded" : "released"} with ${formatCurrency(currentAmount)} on the ${year} dead-cap table` +
+    (futureIsTrackable ? ` and ${formatCurrency(futureAmount)} on the ${nextYear} dead-cap table` :
+      futureAmount > 0 ? `; future dead cap is not tracked because the ledger covers only ${deadCapSeasons.join(" and ")}` : "") +
+    `. Their ${year} and later salary sheets will be removed.` +
+    (claimBack ? ` If another team claims him off waivers, ${formatCurrency(claimBack)} of that (guaranteed salary and base salary already paid) comes back off your dead cap; only his prorated bonus would stay.` : "");
+  const question = transaction === "release" ? `Are you sure you want to ${verb.toLowerCase()} ${player.name}${toPracticeSquad ? " to the practice squad" : ""}? ` : "";
+  let psNote = "";
+  if (toPracticeSquad) {
+    const weekly = psWeeklySalaryFor(officeData, year, player.experience ?? null);
+    const weeks = psWeeksRemaining(officeData);
+    const pay = weekly === null ? `Practice squad pay for his experience isn't set yet (Admin › League Cap Directory), so it starts at $0.`
+      : `Practice squad pay: ${formatCurrency(weekly)} a week × ${weeks} week${weeks === 1 ? "" : "s"} left = ${formatCurrency(weekly * weeks)}.`;
+    psNote = verb === "Waive"
+      ? ` He goes on the Waiver Wire for ${waiverPeriodHours} hours. If no team claims him, he joins your practice squad. ${pay}`
+      : ` ${waiverSkipReason(player, year)} he skips waivers and signs to your practice squad right away. ${pay}`;
+  }
+  const confirmed = await confirmAction(question + summary.replace(" released ", verb === "Waive" ? " waived " : " released ") + psNote,
+    { confirmLabel: `${verb} ${player.name}${toPracticeSquad ? " to PS" : ""}`, danger: true });
+  if (!confirmed) {
+    workspaceStatus.textContent = `${verb === "Waive" ? "Waiver" : verb === "Trade" ? "Trade" : "Release"} canceled. No changes were made.`;
+    return;
+  }
+  const waiverOutcome = applyRosterMove(player, transaction, plan, { toPracticeSquad });
   renderFrontOffice();
   saveOfficeData(`${player.name} ${transaction === "trade" ? "traded" : waiverOutcome?.waived ? "waived" : "released"}; dead cap recorded for ${year}${futureIsTrackable ? ` and ${nextYear}` : ""}.` +
     (waiverOutcome ? (waiverOutcome.waived ? ` He's on the Waiver Wire for ${waiverPeriodHours} hours${toPracticeSquad ? " and joins the practice squad if nobody claims him" : ""}.`
       : ` ${waiverOutcome.reason || "As a vested veteran"} he skips waivers and is ${toPracticeSquad ? "on the practice squad now" : "now a free agent"}.`) : ""));
+}
+
+// ---- Waive / Release Several: pick players from a list, one confirm, one save. Each is logged as its own
+// transaction with a shared batch id, so Discord and the Insider Wire report them together. ----
+async function releaseSeveral() {
+  const year = currentLeagueYear();
+  if (activeSeason !== year || !seasons.includes(year)) {
+    workspaceStatus.textContent = `Releases are available only on the current league year's (${year}) salary sheet.`;
+    return;
+  }
+  const players = selectedTeamData().roster.filter((p) => isPlayerOnSeason(p, year))
+    .map((p) => ({ player: p, entry: seasonEntry(p, year), plan: rosterMovePlan(p, "release") }))
+    .sort((a, b) => Number(isPracticeSquad(a.entry)) - Number(isPracticeSquad(b.entry)) || capHitFor(b.entry) - capHitFor(a.entry) || a.player.name.localeCompare(b.player.name));
+  const chosen = await new Promise((resolve) => {
+    const previousFocus = document.activeElement;
+    const overlay = document.createElement("div");
+    overlay.className = "confirm-overlay";
+    const box = document.createElement("div");
+    box.className = "confirm-box multi-release-box";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-labelledby", "multi-release-title");
+    const h = document.createElement("h3");
+    h.id = "multi-release-title";
+    h.textContent = `Waive / release players (${year})`;
+    const help = document.createElement("p");
+    help.className = "multi-release-help";
+    help.textContent = "Tick everyone you're letting go. Each one is recorded on its own, with the same dead-cap rules as a single release; Discord and the Insider Wire report them together.";
+    const filter = document.createElement("input");
+    filter.type = "search";
+    filter.placeholder = "Filter by name or position";
+    filter.className = "multi-release-filter";
+    filter.setAttribute("aria-label", "Filter players");
+    const table = document.createElement("table");
+    table.className = "multi-release-table";
+    table.innerHTML = "<thead><tr><th></th><th>Player</th><th>Pos</th><th>Move</th><th>Cap hit</th><th>Dead cap</th><th>Savings</th></tr></thead>";
+    const body = table.createTBody();
+    let section = null;
+    for (const row of players) {
+      const ps = isPracticeSquad(row.entry);
+      const label = ps ? "Practice squad" : "Active roster";
+      if (section !== label) {
+        section = label;
+        const head = body.insertRow();
+        head.className = "multi-release-section";
+        const cell = head.insertCell();
+        cell.colSpan = 7;
+        cell.textContent = label;
+      }
+      const tr = body.insertRow();
+      tr.dataset.name = `${row.player.name} ${row.entry.position || ""}`.toLowerCase();
+      const box1 = document.createElement("input");
+      box1.type = "checkbox";
+      box1.value = row.player.id;
+      box1.disabled = Boolean(row.plan.error);
+      box1.setAttribute("aria-label", `${row.plan.verb || "Release"} ${row.player.name}`);
+      const c0 = tr.insertCell(); c0.append(box1);
+      const name = tr.insertCell();
+      const lab = document.createElement("label");
+      lab.textContent = row.player.name;
+      lab.addEventListener("click", () => { if (!box1.disabled) { box1.checked = !box1.checked; box1.dispatchEvent(new Event("change", { bubbles: true })); } });
+      name.append(lab);
+      tr.insertCell().textContent = row.entry.position || "";
+      tr.insertCell().textContent = row.plan.error ? "—" : ps ? "Release (no waivers)" : row.plan.verb === "Waive" ? "Waive" : "Release (vested)";
+      tr.insertCell().textContent = formatCurrency(capHitFor(row.entry));
+      const dead = row.plan.error ? null : row.plan.currentAmount;
+      tr.insertCell().textContent = dead === null ? row.plan.error : `${formatCurrency(dead)}${row.plan.futureIsTrackable ? ` + ${formatCurrency(row.plan.futureAmount)} in ${row.plan.nextYear}` : ""}`;
+      tr.insertCell().textContent = dead === null ? "" : formatCurrency(capHitFor(row.entry) - dead);
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "multi-release-scroll";
+    wrap.append(table);
+    const total = document.createElement("p");
+    total.className = "multi-release-total";
+    total.setAttribute("aria-live", "polite");
+    const actions = document.createElement("div");
+    actions.className = "confirm-actions";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "workspace-button";
+    cancel.textContent = "Cancel";
+    const ok = document.createElement("button");
+    ok.type = "button";
+    ok.className = "workspace-button confirm-ok is-danger";
+    actions.append(cancel, ok);
+    const picked = () => [...body.querySelectorAll("input:checked")].map((b) => players.find((r) => r.player.id === b.value));
+    const sync = () => {
+      const list = picked();
+      const dead = list.reduce((sum, r) => sum + r.plan.currentAmount, 0);
+      const saved = list.reduce((sum, r) => sum + capHitFor(r.entry) - r.plan.currentAmount, 0);
+      total.textContent = list.length ? `${list.length} selected · ${formatCurrency(dead)} dead cap in ${year} · ${formatCurrency(saved)} in cap savings` : "Nobody selected yet.";
+      ok.disabled = !list.length;
+      ok.textContent = list.length ? `Waive / release ${list.length} player${list.length === 1 ? "" : "s"}` : "Waive / release";
+    };
+    body.addEventListener("change", sync);
+    filter.addEventListener("input", () => {
+      const q = filter.value.trim().toLowerCase();
+      for (const tr of body.rows) if (tr.dataset.name !== undefined) tr.hidden = Boolean(q) && !tr.dataset.name.includes(q);
+    });
+    box.append(h, help, filter, wrap, total, actions);
+    overlay.append(box);
+    const finish = (answer) => {
+      document.removeEventListener("keydown", onKey, true);
+      overlay.remove();
+      previousFocus?.focus?.();
+      resolve(answer);
+    };
+    const onKey = (event) => { if (event.key === "Escape") { event.preventDefault(); finish(null); } };
+    cancel.addEventListener("click", () => finish(null));
+    ok.addEventListener("click", () => finish(picked()));
+    overlay.addEventListener("click", (event) => { if (event.target === overlay) finish(null); });
+    document.addEventListener("keydown", onKey, true);
+    document.body.append(overlay);
+    sync();
+    filter.focus();
+  });
+  if (!chosen?.length) { workspaceStatus.textContent = "No players were released."; return; }
+  const names = chosen.map((r) => r.player.name);
+  const sure = await confirmAction(`Waive / release ${chosen.length} player${chosen.length === 1 ? "" : "s"}: ${names.join(", ")}? ` +
+    `This records ${formatCurrency(chosen.reduce((sum, r) => sum + r.plan.currentAmount, 0))} of ${year} dead cap. Players without 4 accrued seasons go on the Waiver Wire for ${waiverPeriodHours} hours; vested veterans and practice squad players become free agents.`,
+    { confirmLabel: `Release ${chosen.length}`, danger: true });
+  if (!sure) { workspaceStatus.textContent = "Release canceled. No changes were made."; return; }
+  const batch = newRecordId("batch");
+  let waived = 0;
+  for (const row of chosen) {
+    const plan = rosterMovePlan(row.player, "release"); // fresh numbers (the dead-cap table grows as we go)
+    if (plan.error) continue;
+    if (applyRosterMove(row.player, "release", plan, { batch })?.waived) waived += 1;
+  }
+  renderFrontOffice();
+  saveOfficeData(`${chosen.length} player${chosen.length === 1 ? "" : "s"} let go: ${names.join(", ")}.${waived ? ` ${waived} on the Waiver Wire for ${waiverPeriodHours} hours.` : ""}`);
 }
 
 function selectedTeam() {
@@ -1797,6 +1941,8 @@ function renderWindowNotes() {
 
 function renderFrontOffice() {
   document.body.classList.toggle("site-view-only", !siteMayEditPage());
+  const several = document.querySelector("#release-several");
+  if (several) several.hidden = !siteMayEditPage() || !storageIsAvailable || activeSeason !== currentLeagueYear();
   renderWindowNotes();
   renderSeasonTabs();
   renderSalaryRows();
@@ -2055,6 +2201,7 @@ document.querySelector("#selected-team-name").textContent = currentTeam.name;
   const bar = document.querySelector(".workspace-toolbar");
   if (colors && bar) { bar.classList.add("has-team-colors"); bar.style.setProperty("--team-base", colors[0]); bar.style.setProperty("--team-accent", colors[1]); }
 }
+document.querySelector("#release-several")?.addEventListener("click", releaseSeveral);
 // "Edit roster" shows the add-player form and the spreadsheet paste.
 {
   const toggle = document.querySelector("#roster-edit-toggle");
