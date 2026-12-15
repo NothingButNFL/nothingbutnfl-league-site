@@ -77,6 +77,53 @@ function discordBatched(list, batchOf, one, many) {
   return out;
 }
 
+// A News post as a Discord embed: Power Rankings show the top 10 (with movement and each team's average), Mock Drafts
+// the first 10 picks, Independent Media its link, others the write-up. Team logos are {{team:XX}} placeholders.
+function discordNewsEmbed(data, m, base) {
+  const page = `${base}media.html?post=${encodeURIComponent(m.id)}`;
+  const web = (u) => typeof u === "string" && /^https?:\/\//.test(u);
+  const kind = typeof mediaTypes !== "undefined" ? mediaTypes[m.type] || "News" : "News";
+  const icon = { rankings: "📊", mock: "📝", independent: "🎙️", article: "📰", video: "🎬", podcast: "🎧", presser: "🎤", graphic: "🖼️", announcement: "📣" }[m.type] || "📰";
+  const intro = String(m.body || "").replace(/\n{3,}/g, "\n\n").trim();
+  const lines = [];
+  let byline = m.author || "";
+  let image;
+  if (m.type === "rankings" && m.ballots?.length && typeof mediaRankings === "function") {
+    const rows = mediaRankings(m);
+    const prev = typeof previousMediaRankings === "function" ? previousMediaRankings(data.media, m) : null;
+    const prevPlace = prev ? Object.fromEntries(mediaRankings(prev).map((r) => [r.team, r.place])) : null;
+    if (intro) lines.push(discordClip(intro, 600), "");
+    for (const r of rows.slice(0, 10)) {
+      const d = prevPlace ? prevPlace[r.team] - r.place : 0;
+      const move = !prevPlace ? "" : d > 0 ? ` ▲${d}` : d < 0 ? ` ▼${-d}` : " –";
+      const rec = (() => { const t = teamRecord(data, r.team); return t.w + t.l + t.t ? ` (${t.w}-${t.l}${t.t ? `-${t.t}` : ""})` : ""; })();
+      lines.push(`**${r.place}.** ${discordIcon(r.team)}${discordNick(r.team)}${rec}${move}${m.ballots.length > 1 ? ` · avg ${r.avg.toFixed(2).replace(/\.?0+$/, "")}` : ""}`);
+    }
+    lines.push("", `[All 32 teams${m.ballots.length > 1 ? ` · ${m.ballots.length} voters` : ""} ›](${page})`);
+    if (m.ballots.length > 1) byline = m.ballots.map((b) => b.voter).join(", ");
+  } else if (m.type === "mock" && m.picks?.length) {
+    if (intro) lines.push(discordClip(intro, 600), "");
+    for (const [i, p] of m.picks.slice(0, 10).entries()) {
+      const who = p.player ? `**${p.player}**${[p.pos, p.school].filter(Boolean).length ? `, ${[p.pos, p.school].filter(Boolean).join(", ")}` : ""}` : p.pos ? `Best available ${p.pos}` : "Pick to come";
+      lines.push(`**${i + 1}.** ${discordIcon(p.team)}${discordNick(p.team)}: ${who}`);
+    }
+    lines.push("", `[All ${m.picks.length} picks ›](${page})`);
+    image = m.picks.find((p) => web(p.image))?.image;
+  } else {
+    if (intro) lines.push(discordClip(intro, 1500));
+    if (web(m.url)) lines.push("", `[${m.type === "video" || m.type === "presser" ? "Watch" : m.type === "podcast" ? "Listen" : "Open"} ›](${m.url})`);
+    if (m.type !== "independent" || !web(m.url)) lines.push("", `[Read on the site ›](${page})`);
+  }
+  return {
+    author: { name: `${icon} ${kind}` },
+    title: discordClip(m.title || "News", 250),
+    description: discordClip(lines.join("\n").trim(), 3800),
+    url: m.type === "independent" && web(m.url) ? m.url : page,
+    ...(image ? { image: { url: image } } : {}),
+    footer: { text: [byline ? `By ${byline}` : "", m.date].filter(Boolean).join(" · ").slice(0, 2000) }
+  };
+}
+
 // ---------- What there is to announce ----------
 // Each item: { key, embed }. Keys are unique within a type and never change, so nothing posts twice.
 function discordItems(data, type) {
@@ -123,11 +170,9 @@ function discordItems(data, type) {
       return [...placed, ...claims];
     }
     case "news":
-      return (data.media || []).map((m) => ({ key: m.id, embed: {
-        title: discordClip(m.title || "News", 250),
-        description: discordClip(m.body || m.url || "", 1500),
-        url: m.url && /^https?:\/\//.test(m.url) ? m.url : `${base}media.html?post=${encodeURIComponent(m.id)}`,
-        footer: { text: [m.author, m.date].filter(Boolean).join(" · ") } } }));
+      // kind: the post's type (rankings, mock, article, independent, …), for per-type channels. The bot keeps each
+      // post's message up to date (new Power Rankings ballots, edits).
+      return (data.media || []).map((m) => ({ key: m.id, kind: m.type, embed: discordNewsEmbed(data, m, base) }));
     case "tweets":
       return (data.tweets || []).map((t) => {
         const parent = t.replyTo ? (data.tweets || []).find((x) => x.id === t.replyTo) : null;

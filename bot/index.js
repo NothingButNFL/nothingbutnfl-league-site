@@ -20,6 +20,8 @@ const env = (name) => (process.env[name] || "").trim();
 const channelFor = (type) => env(`CHANNEL_${type.toUpperCase()}`) || env("CHANNEL_DEFAULT");
 // Transactions by kind (CHANNEL_TX_SIGNING, _RELEASE, _EXTENSION, _RESTRUCTURE, _OTHER), else CHANNEL_TRANSACTIONS.
 const txChannelFor = (kind) => env(`CHANNEL_TX_${String(kind || "other").toUpperCase()}`) || channelFor("transactions");
+// News posts by type (CHANNEL_NEWS_RANKINGS, _MOCK, _ARTICLE, _INDEPENDENT, …), else CHANNEL_NEWS.
+const newsChannelFor = (kind) => env(`CHANNEL_NEWS_${String(kind || "article").toUpperCase()}`) || channelFor("news");
 // Alerts: "team:KC" → CHANNEL_TEAM_KC (that front office's private channel); "admin:trades" → CHANNEL_ADMIN_TRADES, else CHANNEL_ADMIN.
 const alertChannelFor = (scope) => {
   const [kind, which] = scope.split(":");
@@ -138,6 +140,7 @@ async function postNew(client, state) {
   }
   await postUpgrades(client, state, items.upgrades);
   if (items.boxLive) await postBoxScoresLive(client, state, items.boxLive);
+  await postNewsLive(client, state, items.news);
   if (items.stream) {
     await postStreamUpdates(client, state, items.stream);
     items.alerts = items.alerts.filter((a) => a.scope !== "admin:stream"); // posted (and kept up to date) above
@@ -154,7 +157,7 @@ async function postNew(client, state) {
     if (state.sent.schedule.length !== before) saveState(state);
   }
   for (const type of [...TYPES, "alerts"]) {
-    if (type === "boxscores" && items.boxLive) continue; // posted live, below
+    if ((type === "boxscores" && items.boxLive) || type === "news") continue; // posted live, above
     const sent = new Set(state.sent[type] || []);
     const fresh = items[type].filter((i) => !sent.has(i.key));
     if (!fresh.length) continue;
@@ -263,6 +266,42 @@ async function postBoxScoresLive(client, state, items) {
       log(`Couldn't post box scores: ${error.message}`);
     }
   }
+}
+
+// News (Power Rankings, Mock Drafts, Articles, Independent Media, …): one message per post in its type's channel,
+// edited when the post changes (a new Power Rankings ballot, a fix to a mock draft). Posts the bot sent before this
+// version stay as they were.
+async function postNewsLive(client, state, items) {
+  state.newsMsgs ||= {};
+  state.sent.news ||= [];
+  const sentBefore = new Set(state.sent.news);
+  const channels = new Map();
+  for (const item of items) {
+    const rec = state.newsMsgs[item.key];
+    if (!rec && sentBefore.has(item.key)) continue;
+    const channelId = rec?.channelId || newsChannelFor(item.kind);
+    if (!channelId) { state.sent.news.push(item.key); saveState(state); continue; } // not posting these
+    const [message] = await page.evaluate(([it, icons]) => discordMessages("news", [it], icons), [item, teamIcons]);
+    const embeds = message.embeds.map((e) => cleanEmbed(e, typeColors.news));
+    const text = JSON.stringify(embeds);
+    if (rec && rec.text === text) continue;
+    if (!channels.has(channelId)) channels.set(channelId, await client.channels.fetch(channelId).catch(() => null));
+    const channel = channels.get(channelId);
+    if (!channel?.isTextBased()) { log(`Can't post news: channel ${channelId} not found or the bot can't see it.`); continue; }
+    try {
+      const old = rec?.msgId ? await channel.messages.fetch(rec.msgId).catch(() => null) : null;
+      const msg = old ? await old.edit({ embeds }) : await channel.send({ embeds, allowedMentions: { parse: [] } });
+      state.newsMsgs[item.key] = { channelId, msgId: msg.id, text };
+      if (!sentBefore.has(item.key)) { sentBefore.add(item.key); state.sent.news.push(item.key); }
+      saveState(state);
+      log(`${old ? "Updated" : "Posted"} news: ${embeds[0]?.title || item.key}`);
+    } catch (error) {
+      log(`Couldn't post news: ${error.message}`);
+    }
+  }
+  // Keep the record list from growing forever: forget posts that are gone from the site.
+  const live = new Set(items.map((i) => i.key));
+  for (const key of Object.keys(state.newsMsgs)) if (!live.has(key)) delete state.newsMsgs[key];
 }
 
 // Stream updates: one message per depth-chart update in the stream channel (CHANNEL_ADMIN_STREAM, else CHANNEL_ADMIN).

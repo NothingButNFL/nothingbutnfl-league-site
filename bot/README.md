@@ -107,3 +107,8 @@ After `git pull`, open `.env` next to `.env.example` and copy in the new lines (
 keeps current: new changes are added as the GM keeps editing, and once it's marked done on Stream Updates it turns
 green with "✅ Done". Put `STREAM_DONE=delete` in `.env` to delete done ones instead. Updates the bot posted before this
 version stay as they were.
+
+**News** (`CHANNEL_NEWS`, or per kind: `CHANNEL_NEWS_RANKINGS`, `CHANNEL_NEWS_MOCK`, `CHANNEL_NEWS_ARTICLE`,
+`CHANNEL_NEWS_INDEPENDENT`): each post gets one message. Power Rankings show the top 10 with logos, movement and each
+team's average; Mock Drafts the first 10 picks (and the first pick image); Independent Media its link. The message is
+edited when the post changes, so new Power Rankings ballots show up.
