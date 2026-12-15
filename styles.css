@@ -4945,3 +4945,12 @@ body.site-view-only #release-several { display: none !important; }
 .multi-release-total { margin: 10px 0 0; color: #fff; font-weight: 600; }
 .ww-claims-private { margin: 0 0 8px; color: #9fb3c8; font-size: 12px; line-height: 1.45; }
 .rep-item.is-locked .rep-text span { color: #f2b950; }
+.mock-edit-row .mock-in-image { grid-column: 3 / -2; }
+.mock-pick.has-image { grid-template-columns: 44px 48px minmax(0, 1fr) minmax(120px, 220px); }
+.mock-image { display: block; align-self: center; overflow: hidden; border: 1px solid #31527a; border-radius: 6px; background: #071a33; }
+.mock-image img { display: block; width: 100%; max-height: 160px; object-fit: cover; }
+@media (max-width: 700px) {
+  .mock-pick.has-image { grid-template-columns: 34px 40px minmax(0, 1fr); }
+  .mock-pick.has-image .mock-image { grid-column: 3; }
+  .mock-edit-row .mock-in-image { grid-column: 1 / -1; }
+}

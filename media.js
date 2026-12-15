@@ -176,8 +176,9 @@ function picksEditor(list) {
       remove.type = "button";
       remove.setAttribute("aria-label", `Remove pick ${i + 1}`);
       remove.addEventListener("click", () => { state.splice(i, 1); render(); });
+      const image = field("image", "Image URL (optional)", 500, { type: "url" });
       row.append(el("span", "ballot-rank", String(i + 1)), logo(pick.team, "news-logo is-small"), team, player, pos, school,
-        field("note", "Why this pick (optional)", mediaTextLimits.note), remove);
+        field("note", "Why this pick (optional)", mediaTextLimits.note), remove, image);
       return row;
     }));
     document.querySelector("#media-prospects").replaceChildren(...pool().sort((a, b) => (a.rank || 9999) - (b.rank || 9999))
@@ -187,6 +188,8 @@ function picksEditor(list) {
     picks: () => state.map((p) => {
       const out = { team: p.team };
       for (const k of ["player", "pos", "school", "note"]) if (String(p[k] || "").trim()) out[k] = String(p[k]).trim().slice(0, mediaTextLimits[k]);
+      const image = String(p.image || "").trim();
+      if (/^https?:\/\//i.test(image) && image.length <= 500) out.image = image;
       return out;
     }),
     set(picks) { state = picks.map((p) => ({ ...p })); render(); },
@@ -682,6 +685,18 @@ function mockBlock(post) {
     if (meta) info.append(el("span", "mock-meta", meta));
     if (pick.note) info.append(el("p", "mock-note", pick.note));
     li.append(el("span", "mock-no", String(i + 1)), logo(pick.team, "news-logo"), info);
+    if (pick.image) {
+      // The writer's image for this pick (a link they added); dropped quietly if it doesn't load.
+      const fig = el("a", "mock-image");
+      Object.assign(fig, { href: pick.image, target: "_blank", rel: "noopener noreferrer" });
+      fig.setAttribute("aria-label", `Image for pick ${i + 1}${pick.player ? `, ${pick.player}` : ""} (opens in a new tab)`);
+      const img = document.createElement("img");
+      Object.assign(img, { src: pick.image, alt: pick.player ? `${pick.player}` : "", loading: "lazy", referrerPolicy: "no-referrer" });
+      img.addEventListener("error", () => { fig.remove(); li.classList.remove("has-image"); }, { once: true });
+      fig.append(img);
+      li.append(fig);
+      li.classList.add("has-image");
+    }
     return li;
   }));
   return list;

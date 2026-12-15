@@ -2997,7 +2997,7 @@ const mediaTypes = { article: "Article", video: "Video", podcast: "Podcast", pre
 const mediaTextLimits = { title: 120, author: 60, url: 500, body: 4000, voter: 60, blurb: 700, player: 70, pos: 10, school: 80, note: 400 };
 // Power Rankings posts can carry a panel: ballots = [{ voter, order: [all 32 team ids, 1st first] }] (the first ballot is
 // the writer's) and blurbs = { [teamId]: text }. The site averages the ballots into the published order (mediaRankings).
-// Mock Draft posts can carry picks = [{ team, player?, pos?, school?, note? }] in pick order (pick 1 first).
+// Mock Draft posts can carry picks = [{ team, player?, pos?, school?, note?, image? (https link) }] in pick order (pick 1 first).
 const mediaBallotLimit = 40, mediaPickLimit = 260;
 function validMediaPanel(post) {
   const team = (id) => nflTeams.some((t) => t.id === id);
@@ -3014,7 +3014,8 @@ function validMediaPanel(post) {
   if (post.picks !== undefined) {
     if (!Array.isArray(post.picks) || post.picks.length > mediaPickLimit) return false;
     for (const pick of post.picks) {
-      if (!pick || !team(pick.team) || !["player", "pos", "school", "note"].every((k) => str(pick[k], mediaTextLimits[k]))) return false;
+      if (!pick || !team(pick.team) || !["player", "pos", "school", "note"].every((k) => str(pick[k], mediaTextLimits[k])) ||
+          (pick.image !== undefined && (typeof pick.image !== "string" || pick.image.length > 500 || !/^https?:\/\//i.test(pick.image)))) return false;
     }
   }
   return true;

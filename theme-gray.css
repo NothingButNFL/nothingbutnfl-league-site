@@ -508,3 +508,4 @@ html[data-theme="gray"] .multi-release-scroll { border-top-color: #47494f; borde
 html[data-theme="gray"] .multi-release-table th { background-color: #1e1f22; }
 html[data-theme="gray"] .multi-release-table td { color: #e2e3e6; }
 html[data-theme="gray"] .multi-release-section td { background-color: #242528; }
+html[data-theme="gray"] .mock-image { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; }
