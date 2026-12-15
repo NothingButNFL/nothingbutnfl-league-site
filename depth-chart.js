@@ -24,7 +24,7 @@ const depthTiers = {
   LT: [posOT, [...posIOL, "OL", ...posTE]], RT: [posOT, [...posIOL, "OL", ...posTE]],
   LG: [["LG", "RG", "OG", "G", "IOL"], ["C", ...posOT, "OL", ...posTE]], RG: [["LG", "RG", "OG", "G", "IOL"], ["C", ...posOT, "OL", ...posTE]],
   C: [["C"], [...posIOL, ...posOT, "OL", ...posTE]],
-  LE: [posEdge, [...posDL, "WILL", "WLB"]], RE: [posEdge, [...posDL, "WILL", "WLB"]],
+  LE: [posEdge, [...posDL, ...posLBall]], RE: [posEdge, [...posDL, ...posLBall]],
   DT: [posDL, posEdge],
   SAM: [posOLB2, [...posLBall, ...posEdge]], MIKE: [[...posILB, "LB"], posLBall], WILL: [posOLB2, [...posLBall, ...posEdge]],
   CB: [posCB, ["FS", "SS", "S", "SAF", "DB", ...posWR]],
