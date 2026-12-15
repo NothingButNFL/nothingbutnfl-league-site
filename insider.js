@@ -112,6 +112,8 @@ function insiderTradeText(entry, seed, voice = "insider") {
 function insiderSigningText(entry, seed, voice = "insider") {
   const team = entry.teams.find((t) => t !== freeAgentTeamId) || entry.teams[0];
   const who = insiderWho(insiderPlayer(entry));
+  const ps = insiderPracticeSquadText(entry, team, who, seed, voice);
+  if (ps) return ps;
   const c = insiderContract(entry.details);
   const deal = [c.years ? `${c.years}-year` : "", c.total ? insiderMoney(c.total) : ""].filter(Boolean).join(", ");
   const kind = c.vmb ? " veteran minimum benefit" : c.minimum ? " minimum" : "";
@@ -130,6 +132,33 @@ function insiderSigningText(entry, seed, voice = "insider") {
     `The ${insiderFull(team)} are signing ${who}${deal ? ` to a ${deal}${kind} deal` : ""}, per sources.${bonus ? ` ${insiderCap(bonus)}.` : ""}`,
     `${insiderCap(who)} has agreed to terms with the ${insiderFull(team)}${deal ? ` on a ${deal}${kind} contract` : ""}, per sources.${gtd ? ` ${insiderCap(gtd)}.` : ""}${c.total >= 40e6 ? " Big payday." : ""}`
   ], seed));
+}
+
+// Practice squad moves: a free agent signed to a practice squad, a practice squad player promoted to his team's active
+// roster, or one signed off another team's practice squad. Returns "" for any other signing.
+function insiderPracticeSquadText(entry, team, who, seed, voice) {
+  const text = insiderPlain(entry.details);
+  const R = voice === "sources";
+  const name = R ? `the ${insiderTag(team)}` : `the ${insiderFull(team)}`;
+  const weekly = text.match(/\$\s?([\d,]+) a week/i);
+  const pay = weekly ? `${insiderMoney(Number(weekly[1].replace(/,/g, "")))} a week` : "";
+  const poached = text.match(/off the (.+?) practice squad/i);
+  if (poached) {
+    const from = nflTeams.find((t) => t.name.toLowerCase() === poached[1].trim().toLowerCase())?.id;
+    const fromName = from ? (R ? `the ${insiderTag(from)}` : `the ${insiderFull(from)}`) : "another team";
+    const to = entry.teams.find((t) => t !== from && t !== freeAgentTeamId) || team;
+    const name = R ? `the ${insiderTag(to)}` : `the ${insiderFull(to)}`;
+    return insiderTidy(R
+      ? insiderPick([`${insiderCap(name)} are signing ${who} off the practice squad of ${fromName}, per me. Straight to the 53.`, `Sources say ${who} is leaving ${fromName}' practice squad for the active roster of ${name}.`], seed)
+      : insiderPick([`${insiderCap(name)} are signing ${who} off the practice squad of ${fromName} to their active roster, sources tell NBNFL.`, `${insiderCap(who)} is signing with ${name} off the practice squad of ${fromName}, per sources.`], seed));
+  }
+  if (/from (the|their) practice squad to the active roster/i.test(text)) return insiderTidy(R
+    ? insiderPick([`${insiderCap(name)} are promoting ${who} from the practice squad to the 53, per me. ${insiderPick(["Earned it.", "Next man up."], seed, 1)}`, `Sources say ${who} is getting the call-up to the active roster of ${name}.`], seed)
+    : insiderPick([`${insiderCap(name)} are signing ${who} from their practice squad to the active roster, sources tell NBNFL.`, `${insiderCap(who)} is being promoted to the active roster of ${name}, per sources.`], seed));
+  if (/practice squad/i.test(text)) return insiderTidy(R
+    ? insiderPick([`${insiderCap(name)} are signing ${who} to the practice squad, per me.${pay ? ` ${insiderCap(pay)}.` : ""}`, `#${insiderNickname(team)} add ${who} to the practice squad.${pay ? ` ${insiderCap(pay)}.` : ""} Per me.`], seed)
+    : insiderPick([`${insiderCap(name)} are signing ${who} to their practice squad, sources tell NBNFL.${pay ? ` He'll make ${pay}.` : ""}`, `${insiderCap(who)} is signing with the practice squad of ${name}, per sources.`], seed));
+  return "";
 }
 
 function insiderExtensionText(entry, seed, voice = "insider") {
