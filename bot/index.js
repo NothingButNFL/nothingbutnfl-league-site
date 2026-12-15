@@ -15,7 +15,7 @@ const SITE_URL = process.env.SITE_URL || "https://nfl.nbn.today/index.html";
 const POLL_MS = Math.max(1, Number(process.env.POLL_MINUTES) || 1) * 60 * 1000;
 const STATE_FILE = path.join(__dirname, "state.json");
 const CHECK_ONLY = process.argv.includes("--check");
-const TYPES = ["schedule", "news", "insider", "transactions", "trades", "waivers", "boxscores", "potw", "records", "tweets"];
+const TYPES = ["schedule", "news", "insider", "transactions", "trades", "waivers", "boxscores", "potw", "records", "tweets", "injuries"];
 const env = (name) => (process.env[name] || "").trim();
 const channelFor = (type) => env(`CHANNEL_${type.toUpperCase()}`) || env("CHANNEL_DEFAULT");
 // Transactions by kind (CHANNEL_TX_SIGNING, _RELEASE, _EXTENSION, _RESTRUCTURE, _OTHER), else CHANNEL_TRANSACTIONS.
@@ -171,6 +171,8 @@ async function postNew(client, state) {
   }
   // An alerts state written by an older bot version: count today's alerts as posted rather than flooding the channels.
   if (!state.sent.alerts) { state.sent.alerts = items.alerts.map((i) => i.key); saveState(state); }
+  // A kind of post added after the bot first ran starts from now: what's already there isn't posted.
+  for (const t of TYPES) if (!state.sent[t] && items[t]) { state.sent[t] = items[t].map((i) => i.key); saveState(state); }
   // A week's schedule waits until the week before has every box score logged. While it's waiting, forget any schedule
   // post for this week or later (one an older bot version posted too early), so it posts again at the right time.
   if (!items.schedule.length && items.scheduleWeek) {

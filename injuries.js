@@ -155,10 +155,10 @@ function renderReport() {
     weeks.setAttribute("aria-label", `Weeks left for ${entry.player}`);
     weeks.disabled = !canSave;
     clockCell.append(weeks);
-    if (left === 0) {
+    if (left === 0 || entry.returnRequest) {
       const ready = document.createElement("span");
       ready.className = "inj-ready";
-      ready.textContent = "Pending - Needs Verification";
+      ready.textContent = injuryDurationText(officeData, entry);
       clockCell.append(ready);
       tr.classList.add("is-ready");
     }

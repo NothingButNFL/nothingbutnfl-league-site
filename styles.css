@@ -4958,3 +4958,4 @@ body.site-view-only #release-several { display: none !important; }
 .media-body-count { display: block; margin-top: 4px; color: #9fb3c8; font: 11px var(--mono); text-align: right; }
 .media-body-count.is-near { color: #f2b950; }
 .media-body-field textarea { min-height: 220px; resize: vertical; }
+.ir-flag.is-request { background: #1f6b3a; color: #fff; }

@@ -113,3 +113,7 @@ version stay as they were.
 team's average; Mock Drafts the first 10 picks (and the first pick image); Independent Media its link. The message is
 edited when the post changes, so new Power Rankings ballots show up. On start the bot prints where each kind goes
 ("News channels: rankings → …, mock → …"); `npm run check` lists them too.
+
+**Injuries** (`CHANNEL_INJURIES`): "✅ Back from injury" when a player comes off the injury report (a return approved on
+Injury Reviews, or marked healthy). IR players whose time is up go to their team's channel as "Eligible to return from
+IR"; once the team designates him, the commissioner's injuries channel (`CHANNEL_ADMIN_INJURIES`) gets the request.

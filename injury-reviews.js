@@ -75,16 +75,18 @@ function renderReady() {
     pos.textContent = entry.position || "—";
     who.append(teamLink(entry.teamId), pos, playerLink(entry));
     const flag = document.createElement("span");
-    flag.className = "ir-flag";
-    flag.textContent = "0 weeks left";
+    flag.className = `ir-flag${entry.returnRequest ? " is-request" : ""}`;
+    flag.textContent = entry.returnRequest ? "Designated to return from IR" : "0 weeks left";
     head.append(who, flag);
     const meta = document.createElement("p");
     meta.className = "ir-meta";
-    meta.textContent = [entry.injury || "Injury", entry.ir ? "On Injured Reserve" : "", `out ${weeksText(entry.weeks)} from ${weekLabel(entry.clockWeek)}`,
+    meta.textContent = [entry.injury || "Injury", entry.ir ? "On Injured Reserve" : "", Number.isInteger(entry.weeks) ? `out ${weeksText(entry.weeks)} from ${weekLabel(entry.clockWeek)}` : "",
+      entry.returnRequest ? `designated by ${entry.returnRequest.by || entry.teamId} ${new Date(entry.returnRequest.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "",
       entry.notes || ""].filter(Boolean).join(" · ");
     const actions = document.createElement("div");
     actions.className = "ir-actions";
-    actions.append(button("Approve return ✓", "approve", "button button-lime"), button("Keep out 1 more week", "extend"));
+    actions.append(button("Approve return ✓", "approve", "button button-lime"),
+      entry.returnRequest ? button("Deny (stays on IR)", "deny") : button("Keep out 1 more week", "extend"));
     card.append(head, meta, actions);
     return card;
   }));
@@ -94,7 +96,7 @@ function renderReady() {
 function renderClock() {
   const now = leagueCurrentWeek(officeData).week;
   const rows = officeData.injuries.map((entry) => ({ entry, left: injuryWeeksLeft(officeData, entry) }))
-    .filter(({ left }) => left !== 0)
+    .filter(({ entry, left }) => left !== 0 || (entry.ir && !entry.returnRequest))
     .sort((a, b) => (a.left ?? 999) - (b.left ?? 999) || a.entry.player.localeCompare(b.entry.player));
   document.querySelector("#ir-clock").replaceChildren(...rows.map(({ entry, left }) => {
     const tr = document.createElement("tr");
@@ -105,7 +107,7 @@ function renderClock() {
     tr.insertCell().textContent = entry.ir ? "IR" : "";
     const cell = tr.insertCell();
     cell.className = "ir-left";
-    cell.textContent = left === null ? (entry.duration ? `${entry.duration} (no clock)` : "TBD") : String(left);
+    cell.textContent = left === null ? (entry.duration ? `${entry.duration} (no clock)` : "TBD") : left === 0 && entry.ir ? "0 · eligible (waiting on the team)" : String(left);
     tr.insertCell().textContent = left === null ? "—" : weekLabel(now + left);
     return tr;
   }));
@@ -160,8 +162,13 @@ irReady.addEventListener("click", async (event) => {
   if (b.dataset.action === "approve") {
     if (!await confirmAction(`Approve ${live.player}'s return? He comes off the injury report and is healthy again.`, { confirmLabel: "Approve return" })) return;
     officeData.injuries = officeData.injuries.filter((e) => e.id !== id);
-    logInjury(officeData, "healthy", live, "Return approved by the commissioner");
+    logInjury(officeData, "healthy", live, live.returnRequest ? "Return from IR approved by the commissioner" : "Return approved by the commissioner");
     save(`${live.player} is healthy and back. He's off the injury report.`);
+  } else if (b.dataset.action === "deny") {
+    delete live.returnRequest;
+    live.updatedAt = new Date().toISOString();
+    logInjury(officeData, "updated", live, "Return from IR denied by the commissioner");
+    save(`${live.player}'s return was denied. He stays on Injured Reserve.`);
   } else {
     setInjuryClock(officeData, live, 1);
     live.updatedAt = new Date().toISOString();

@@ -2843,7 +2843,7 @@ function formatHeight(inches) {
 
 // ---- Injury report ----
 // data.injuries = [{ id, player, playerId?, teamId, position, injury, duration, ir (Injured Reserve), date, notes, updatedAt,
-//   weeks?, clockWeek? }]
+//   weeks?, clockWeek?, returnRequest? ({ at, by }: his team designated him to return from IR) }]
 // Injury clock: weeks = weeks out counted from league week clockWeek. Each time the league week moves on
 // (leagueCurrentWeek), one week comes off. At 0 the player waits in Admin › Player Details › Injury Reviews for the
 // commissioner to approve his return. No weeks = no clock (the free-text duration is shown instead).
@@ -2881,6 +2881,8 @@ function validInjuries(injuries) {
         : (value !== undefined && (typeof value !== "string" || value.length > max))) return false;
     }
     if (entry.playerId !== undefined && typeof entry.playerId !== "string") return false;
+    if (entry.returnRequest !== undefined && (!entry.returnRequest || typeof entry.returnRequest.at !== "string" || entry.returnRequest.at.length > 40 ||
+        (entry.returnRequest.by !== undefined && (typeof entry.returnRequest.by !== "string" || entry.returnRequest.by.length > 70)))) return false;
     if ((entry.weeks !== undefined && !isIntegerInRange(entry.weeks, 0, 52)) ||
         (entry.clockWeek !== undefined && !isIntegerInRange(entry.clockWeek, 1, regularSeasonWeeks + 1))) return false;
     ids.add(entry.id);
@@ -2888,26 +2890,53 @@ function validInjuries(injuries) {
   return true;
 }
 
+// The week the injury clock is on. The league week moves on as soon as one box score of the next week is logged, but a
+// week only comes off an injury once the week before is finished (every scheduled game of it logged), so a player out
+// "1 week" isn't counted back after the first game of the week.
+function injuryClockWeek(data) {
+  const now = leagueCurrentWeek(data);
+  if (now.source !== "games" || now.week <= 1) return now.week;
+  const prev = now.week - 1, season = playoffSeason(data);
+  const scheduled = (data.schedule || []).filter((g) => !isPreseasonScheduled(g) && g.season === season && g.week === prev);
+  if (!scheduled.length) return now.week;
+  const logged = new Set(countedGames(data).filter((g) => Number(g.week) === prev && boxSeason(data, g).season === season)
+    .map((g) => (g.teams || []).map((t) => t.team).sort().join("|")));
+  return scheduled.every((g) => logged.has([g.away, g.home].sort().join("|"))) ? now.week : prev;
+}
 // Weeks still to sit out on the injury clock (0 = ready to return), or null when the injury has no clock.
 function injuryWeeksLeft(data, entry) {
   if (!Number.isInteger(entry?.weeks)) return null;
-  const passed = Math.max(0, leagueCurrentWeek(data).week - (entry.clockWeek || leagueCurrentWeek(data).week));
+  const week = injuryClockWeek(data);
+  const passed = Math.max(0, week - (entry.clockWeek || week));
   return Math.max(0, entry.weeks - passed);
+}
+// Injured Reserve returns: a player on IR whose clock has run out (or who has no clock) is eligible to come back, but
+// stays on IR until his team designates him to return (entry.returnRequest = { at, by }) and the commissioner approves.
+// Players not on IR are ready as soon as their clock reaches 0.
+function injuryReturnEligible(data, entry) {
+  if (!entry?.ir) return false;
+  const left = injuryWeeksLeft(data, entry);
+  return left === null || left === 0;
 }
 // Starts (or restarts) the clock: the player sits out `weeks` more weeks from this league week.
 function setInjuryClock(data, entry, weeks) {
   if (weeks === null || weeks === undefined || weeks === "") { delete entry.weeks; delete entry.clockWeek; return; }
   entry.weeks = Math.max(0, Math.min(52, Math.round(Number(weeks))));
-  entry.clockWeek = leagueCurrentWeek(data).week;
+  entry.clockWeek = injuryClockWeek(data);
   entry.duration = `${entry.weeks} ${entry.weeks === 1 ? "week" : "weeks"}`;
 }
 // Text for the duration everywhere the injury shows: the clock when there is one, else the typed duration.
 function injuryDurationText(data, entry) {
   const left = injuryWeeksLeft(data, entry);
   if (left === null) return entry.duration || "";
+  if (entry.returnRequest) return "Designated to return";
+  if (left === 0 && entry.ir) return "Eligible to return";
   return left === 0 ? "Pending - Needs Verification" : `${left} ${left === 1 ? "week" : "weeks"} left`;
 }
-const injuriesReadyToReturn = (data) => (data.injuries || []).filter((entry) => injuryWeeksLeft(data, entry) === 0);
+// Waiting on the commissioner: non-IR players whose clock is at 0, and IR players their team designated to return.
+const injuriesReadyToReturn = (data) => (data.injuries || []).filter((entry) => entry.returnRequest || (!entry.ir && injuryWeeksLeft(data, entry) === 0));
+// IR players who could come back but their team hasn't designated them yet.
+const injuriesEligibleForReturn = (data) => (data.injuries || []).filter((entry) => !entry.returnRequest && injuryReturnEligible(data, entry));
 // Gives an injury typed before the clock existed ("3 weeks", "2-4 wks", "4") a clock from this week. Returns how many.
 function startLegacyInjuryClocks(data) {
   let started = 0;

@@ -670,7 +670,8 @@ function refreshNavNotifications() {
       // Injury clock (same as league-core.js injuryWeeksLeft): players whose weeks have run out wait for approval.
       const played = (typeof countedGames === "function" ? countedGames(data) : (data.games || []).filter((g) => g?.preseason !== true)).map((g) => g?.week).filter((w) => Number.isInteger(w) && w >= 1 && w <= 18);
       const week = Number.isInteger(data.currentWeek) && data.currentWeek >= 1 && data.currentWeek <= 19 ? data.currentWeek : played.length ? Math.min(19, Math.max(...played) + 1) : 1;
-      injuries = data.injuries.filter((e) => e && Number.isInteger(e.weeks) && e.weeks - Math.max(0, week - (e.clockWeek || week)) <= 0).length;
+      injuries = typeof injuriesReadyToReturn === "function" ? injuriesReadyToReturn(data).length
+        : data.injuries.filter((e) => e && (e.returnRequest || (!e.ir && Number.isInteger(e.weeks) && e.weeks - Math.max(0, week - (e.clockWeek || week)) <= 0))).length;
     }
     if (Array.isArray(data?.upgradeLocks)) upgrades = data.upgradeLocks.filter((u) => u && !u.done).length;
     if (Array.isArray(data?.extensionOffers)) extensions = data.extensionOffers.filter((o) => o?.status === "pending").length;

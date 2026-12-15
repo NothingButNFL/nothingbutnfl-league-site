@@ -26,7 +26,8 @@ const discordTypes = [
   ["boxscores", "Box scores", 0x10b981],
   ["potw", "Players of the Week", 0xeab308],
   ["records", "NBNFL records broken", 0xdc2626],
-  ["tweets", "NBNFL Twitter", 0x1d9bf0]
+  ["tweets", "NBNFL Twitter", 0x1d9bf0],
+  ["injuries", "Injury returns", 0x22c55e]
 ];
 const discordTypeLabel = (type) => discordTypes.find(([t]) => t === type)?.[1] || type;
 const discordWebhookPattern = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
@@ -257,6 +258,14 @@ function discordItems(data, type) {
         if (m.type === "rankings" && m.ballots?.length && typeof mediaRankings === "function") Object.assign(item, discordRankingsPost(data, m, base));
         return item;
       });
+    case "injuries":
+      // Players back from injury (the injury log's "healthy" entries) this season, grouped per save.
+      return (data.injuryLog || []).filter((e) => e.type === "healthy" && e.season === currentLeagueYear()).map((e) => ({ key: e.id, embed: {
+        ...discordTeamsHeader([e.teamId]),
+        title: discordClip(`✅ Back from injury: ${e.position ? `${e.position} ` : ""}${e.player}`, 250),
+        description: `The ${discordTeam(e.teamId)} get ${e.player} back${e.injury ? ` from his ${e.injury.toLowerCase()}` : ""}. He's off the injury report and cleared to play${e.week <= regularSeasonWeeks ? ` in Week ${e.week}` : ""}.`,
+        url: `${base}injuries.html`,
+        footer: { text: [discordTeam(e.teamId), String(e.at || "").slice(0, 10)].filter(Boolean).join(" · ") } } }));
     case "tweets":
       return (data.tweets || []).filter((t) => !t.fan).map((t) => { // made-up fans' reactions stay on the site
         const parent = t.replyTo ? (data.tweets || []).find((x) => x.id === t.replyTo) : null;
@@ -651,11 +660,17 @@ function discordAlerts(data) {
   // Admin queues without a team decision
   for (const u of data.streamUpdates || []) if (u && !u.done) add(`admin-stream-${u.id}`, "admin:stream", [u.teamId], `Depth chart update: ${discordTeam(u.teamId)}`, `${(u.changes || []).length} change${(u.changes || []).length === 1 ? "" : "s"} to make before the stream.`, `${base}stream-updates.html`);
   for (const u of data.upgradeLocks || []) if (u && !u.done) add(`admin-upgrade-${u.id}`, "admin:upgrades", [u.teamId], `Player upgrades locked in: ${discordTeam(u.teamId)}`, `Week ${u.week}: ${(u.players || []).length} player${(u.players || []).length === 1 ? "" : "s"}.`, `${base}upgrade-updates.html`);
-  for (const e of data.injuries || []) {
-    let left = null;
-    try { left = injuryWeeksLeft(data, e); } catch { /* no clock */ }
-    if (left !== null && left <= 0) add(`admin-injury-${e.id}-${e.clockWeek || 0}-${e.weeks}`, "admin:injuries", [e.teamId], `Ready to return: ${e.player || e.playerName || "player"} (${discordTeam(e.teamId)})`, "His injury weeks have run out; approve his return.", `${base}injury-reviews.html`);
+  // Injury returns: the commissioner hears about players ready to come back (clock at 0, or designated to return from
+  // IR by their team); a team hears when one of its IR players is eligible to be designated.
+  let ready = [], eligible = [];
+  try { ready = injuriesReadyToReturn(data); eligible = injuriesEligibleForReturn(data); } catch { /* no injury clock code */ }
+  for (const e of ready) {
+    const who = `${e.position ? `${e.position} ` : ""}${e.player || "player"}`;
+    if (e.returnRequest) add(`admin-injury-ir-${e.id}-${e.returnRequest.at}`, "admin:injuries", [e.teamId], `Return from IR requested: ${who} (${discordTeam(e.teamId)})`, `The ${discordTeam(e.teamId)} designated him to return from Injured Reserve${e.returnRequest.by ? ` (${e.returnRequest.by})` : ""}. Approve or deny it on Injury Reviews.`, `${base}injury-reviews.html`);
+    else add(`admin-injury-${e.id}-${e.clockWeek || 0}-${e.weeks}`, "admin:injuries", [e.teamId], `Ready to return: ${who} (${discordTeam(e.teamId)})`, "His injury weeks have run out; approve his return.", `${base}injury-reviews.html`);
   }
+  for (const e of eligible) toTeam(e.teamId, `team-injury-eligible-${e.id}-${e.clockWeek || 0}-${e.weeks ?? "x"}`, `Eligible to return from IR: ${e.position ? `${e.position} ` : ""}${e.player}`,
+    "He can come off Injured Reserve. To bring him back, open his ⚙ menu on your salary sheet and choose Designate To Return From IR; the commissioner approves it.", `${base}team.html?team=${e.teamId}`, [], green);
   return out;
 }
 

@@ -1110,7 +1110,8 @@ function renderSalaryRows() {
       mark.className = "injury-mark";
       mark.href = "injuries.html";
       mark.innerHTML = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><rect width="16" height="16" rx="4" fill="#e5383b"/><path d="M6.4 3.2h3.2v3.2h3.2v3.2H9.6v3.2H6.4V9.6H3.2V6.4h3.2z" fill="#fff"/></svg>';
-      const summary = [injury.ir ? "Injured Reserve" : "Injured", injury.injury, injuryDurationText(officeData, injury)].filter(Boolean).join(" · ");
+      const summary = [injury.ir ? "Injured Reserve" : "Injured", injury.injury, injury.returnRequest ? "Designated to return: waiting for the commissioner"
+        : injury.ir && injuryReturnEligible(officeData, injury) ? "Eligible to return: designate him in the ⚙ menu" : injuryDurationText(officeData, injury)].filter(Boolean).join(" · ");
       mark.title = `On the injury report: ${summary}`;
       mark.setAttribute("aria-label", `${player.name} is on the injury report: ${summary}`);
       if (injury.ir) {
@@ -1118,7 +1119,7 @@ function renderSalaryRows() {
         const ir = document.createElement("span");
         ir.className = "injury-ir";
         ir.setAttribute("aria-hidden", "true");
-        ir.textContent = "IR";
+        ir.textContent = injury.returnRequest ? "IR ↩" : injuryReturnEligible(officeData, injury) ? "IR ✓" : "IR";
         mark.append(ir);
       }
       nameCell.append(mark);
@@ -2465,6 +2466,15 @@ function openPlayerMenu(cog, player) {
   add("trade-block", (officeData.tradeBlock || []).some((e) => e.playerId === player.id && e.teamId === activeTeamId) ? "On the Trade Block ✓" : "Add To Trade Block",
     !storageIsAvailable ? "Saving is unavailable." : blockProblem.replace(/^.*already on the trade block\.$/, "Already listed."));
   add("trade", "Trade Player", onCurrent ? "" : `Not on the ${year} sheet.`);
+  // Injured Reserve: once he's eligible to come back, his team designates him to return; the commissioner approves.
+  const injury = injuryForPlayer(officeData, player, activeTeamId);
+  if (injury?.ir) {
+    if (injury.returnRequest) add("ir-return-cancel", "Cancel Return Designation", storageIsAvailable ? "" : "Saving is unavailable.");
+    else {
+      const left = injuryWeeksLeft(officeData, injury);
+      add("ir-return", "Designate To Return From IR", !storageIsAvailable ? "Saving is unavailable." : injuryReturnEligible(officeData, injury) ? "" : `Not eligible yet: ${left} week${left === 1 ? "" : "s"} left.`);
+    }
+  }
   // Practice squad moves apply to the season on screen.
   const entry = isPlayerOnSeason(player, activeSeason) ? seasonEntry(player, activeSeason) : null;
   const noSave = storageIsAvailable ? "" : "Saving is unavailable.";
@@ -2557,7 +2567,29 @@ async function removePlayerFromCel(player) {
   saveOfficeData(`${player.name} was removed from the Commissioner's Exempt List and counts toward the active roster again.`);
 }
 
+async function designateIrReturn(player, cancel = false) {
+  const injury = injuryForPlayer(officeData, player, activeTeamId);
+  if (!injury?.ir) { workspaceStatus.textContent = `${player.name} isn't on Injured Reserve.`; return; }
+  if (cancel) {
+    delete injury.returnRequest;
+    logInjury(officeData, "updated", injury, "Return designation canceled by the team");
+    renderFrontOffice();
+    saveOfficeData(`${player.name}'s return designation was canceled. He stays on Injured Reserve.`);
+    return;
+  }
+  if (!injuryReturnEligible(officeData, injury)) { workspaceStatus.textContent = `${player.name} isn't eligible to return yet.`; return; }
+  if (!await confirmAction(`Designate ${player.name} to return from Injured Reserve? The commissioner reviews it; once approved he's off the injury report and counts on the 53 again.`,
+    { confirmLabel: "Designate to return" })) return;
+  injury.returnRequest = { at: new Date().toISOString(), by: String(siteMe().name || activeTeamId).slice(0, 70) };
+  injury.updatedAt = injury.returnRequest.at;
+  logInjury(officeData, "updated", injury, "Designated to return from IR by the team");
+  renderFrontOffice();
+  saveOfficeData(`${player.name} is designated to return from IR. It's waiting for the commissioner's approval.`);
+}
+
 function runPlayerMenuAction(action, player) {
+  if (action === "ir-return") { designateIrReturn(player); return; }
+  if (action === "ir-return-cancel") { designateIrReturn(player, true); return; }
   if (action === "cel") { placePlayerOnCel(player); return; }
   if (action === "cel-remove") { removePlayerFromCel(player); return; }
   if (action === "release") { recordRosterTransaction(player, "release"); return; }
