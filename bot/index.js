@@ -123,6 +123,26 @@ const typeColors = { alerts: 0x64748b, schedule: 0x1d4ed8, news: 0xd7ff3f, insid
 // The bot keeps each team's logo as one of its own (application) emojis, named nbnfl_KC etc., so posts can show logos
 // beside team names. Made once from the logos the site uses; teamIcons maps "KC" → "<:nbnfl_KC:123…>".
 let teamIcons = {};
+// Each team's role in a server, for tagging (@Lions): ROLE_DET=<role id> in .env, else a role named for the team —
+// "Lions", "Detroit Lions", "DET" or "Detroit" (any case). { DET: "role id", … }
+async function teamRolesFor(channel) {
+  const out = {};
+  try {
+    const roles = channel?.guild ? await channel.guild.roles.fetch() : null;
+    const byName = new Map();
+    for (const r of roles?.values?.() || []) byName.set(r.name.trim().toLowerCase().replace(/^@/, ""), r.id);
+    const teams = await page.evaluate(() => nflTeams.map((t) => ({ id: t.id, name: t.name })));
+    for (const t of teams) {
+      const nick = t.name.split(" ").pop(), city = t.name.split(" ").slice(0, -1).join(" ");
+      const id = env(`ROLE_${t.id}`) || [nick, t.name, t.id, city].map((n) => byName.get(n.toLowerCase())).find(Boolean);
+      if (id) out[t.id] = id;
+    }
+  } catch (error) {
+    log(`Couldn't read the server's roles for tagging teams: ${error.message}`);
+  }
+  return out;
+}
+
 async function setupTeamEmojis() {
   try {
     const { REST } = require("discord.js");
@@ -200,11 +220,14 @@ async function postNew(client, state) {
       const channel = await client.channels.fetch(channelId).catch(() => null);
       if (!channel?.isTextBased()) { log(`Can't post ${label}: channel ${channelId} not found or the bot can't see it.`); continue; }
       // The site's discordMessages lays them out (a week's box scores in one card, the schedule as text) and puts in the logos.
+      // The schedule tags each team's role (@Lions); the roles come from this channel's server.
+      const roles = type === "schedule" ? await teamRolesFor(channel) : {};
       const messages = await page.evaluate(([t, items, icons]) => (typeof discordMessages === "function" ? discordMessages(t, items, icons)
-        : items.map((i) => ({ embeds: [i.embed], keys: [i.key] }))), [type, list, teamIcons]);
+        : items.map((i) => ({ embeds: [i.embed], keys: [i.key] }))), [type, list, { ...teamIcons, "@roles": roles }]);
       for (const message of messages) {
         try {
-          await channel.send({ content: message.content || undefined, embeds: message.embeds.map((e) => cleanEmbed(e, typeColors[type])), allowedMentions: { parse: [] } });
+          await channel.send({ content: message.content || undefined, embeds: message.embeds.map((e) => cleanEmbed(e, typeColors[type])),
+            allowedMentions: type === "schedule" ? { parse: [], roles: Object.values(roles) } : { parse: [] } });
           state.sent[type] = [...(state.sent[type] || []), ...message.keys];
           saveState(state);
           log(`Posted ${message.keys.length} ${label}`);
@@ -439,7 +462,7 @@ async function answer(name, opts) {
           const a = r.teams.find((t) => t.team === g.away), h = r.teams.find((t) => t.team === g.home);
           return `### ${icon(g.away)}${nick(g.away)} ${a?.score ?? "?"}  @  ${icon(g.home)}${nick(g.home)} ${h?.score ?? "?"} · Final`;
         }
-        return `### ${icon(g.away)}${nick(g.away)} (${rec(g.away)})  @  ${icon(g.home)}${nick(g.home)} (${rec(g.home)})`;
+        return `### ${icon(g.away)}{{mention:${g.away}}} (${rec(g.away)}) vs ${icon(g.home)}{{mention:${g.home}}} (${rec(g.home)})`;
       });
       return { content: [`## 🏈 ${season} ${scheduleWeekName(week)}`, ...lines, `-# [Full schedule ›](${base}schedule.html)`].join("\n") };
     }
@@ -546,7 +569,13 @@ async function answer(name, opts) {
       const opts = Object.fromEntries(interaction.options.data.map((o) => [o.name, o.value]));
       const result = await answer(interaction.commandName, opts);
       if (result.error) await interaction.editReply(result.error);
-      else if (result.content) await interaction.editReply({ content: result.content.replace(/\{\{team:([A-Z]{2,3})\}\}/g, (m, id) => (teamIcons[id] ? `${teamIcons[id]} ` : "")).slice(0, 2000), allowedMentions: { parse: [] } });
+      else if (result.content) {
+        const roles = await teamRolesFor(interaction.channel);
+        const nickOf = await page.evaluate(() => Object.fromEntries(nflTeams.map((t) => [t.id, t.name.split(" ").pop()])));
+        const content = result.content.replace(/\{\{team:([A-Z]{2,3})\}\}/g, (m, id) => (teamIcons[id] ? `${teamIcons[id]} ` : ""))
+          .replace(/\{\{mention:([A-Z]{2,3})\}\}/g, (m, id) => (roles[id] ? `<@&${roles[id]}>` : `@${nickOf[id] || id}`));
+        await interaction.editReply({ content: content.slice(0, 2000), allowedMentions: { parse: [] } }); // shown as tags, no pings
+      }
       else await interaction.editReply({ embeds: [cleanEmbed(result, 0x1d4ed8)] });
     } catch (error) {
       await interaction.editReply(`Something went wrong reading the league: ${error.message}`).catch(() => {});

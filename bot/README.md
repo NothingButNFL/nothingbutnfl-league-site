@@ -117,3 +117,9 @@ edited when the post changes, so new Power Rankings ballots show up. On start th
 **Injuries** (`CHANNEL_INJURIES`): "✅ Back from injury" when a player comes off the injury report (a return approved on
 Injury Reviews, or marked healthy). IR players whose time is up go to their team's channel as "Eligible to return from
 IR"; once the team designates him, the commissioner's injuries channel (`CHANNEL_ADMIN_INJURIES`) gets the request.
+
+**Schedule tags:** each game reads "@Lions (5-4) vs @Packers (6-3)", away team first. The bot tags each team's role
+in your server, matching roles named for the team ("Lions", "Detroit Lions", "DET" or "Detroit"); `ROLE_DET=<id>` in
+`.env` covers a role with another name. A team without a role shows as plain "@Lions" text. For the tag to notify the
+role's members, the role must be mentionable (Server Settings › Roles › the role › "Allow anyone to @mention this role")
+or the bot needs the "Mention @everyone, @here, and All Roles" permission.

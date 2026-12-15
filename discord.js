@@ -313,7 +313,9 @@ function discordItems(data, type) {
       // Posted as message text, not an embed, so it can use headings (bigger type): one line per game with logos.
       const record = (id) => { const r = teamRecord(data, id); return `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}`; };
       const title = `${season} ${typeof scheduleWeekName === "function" ? scheduleWeekName(week) : `Week ${week}`} Schedule`;
-      const lines = games.map((g) => `### ${discordIcon(g.away)}${discordNick(g.away)} (${record(g.away)})  @  ${discordIcon(g.home)}${discordNick(g.home)} (${record(g.home)})`);
+      // Away team first, home second, each tagged: {{mention:DET}} becomes the team's Discord role (@Lions) when the bot
+      // finds one, else the plain name with an @.
+      const lines = games.map((g) => `### ${discordIcon(g.away)}{{mention:${g.away}}} (${record(g.away)}) vs ${discordIcon(g.home)}{{mention:${g.home}}} (${record(g.home)})`);
       return [{ key: `${season}-w${week}`, content: [`## 🏈 ${title}`, ...lines, `-# [Full schedule ›](${base}schedule.html)`].join("\n"),
         embed: { title: `🏈 ${title}`, description: discordClip(lines.map((l) => l.replace(/^### /, "")).join("\n\n"), 4000), url: `${base}schedule.html` } }];
     }
@@ -368,8 +370,10 @@ function discordWeekIsOver(data, g) {
 // it keeps; webhooks can't show those, so discordFillIcons drops it there.
 const discordIcon = (id) => (id && nflTeams.some((t) => t.id === id) ? `{{team:${id}}}` : "");
 const discordNick = (id) => { const name = teamName(id); return name.split(" ").pop() || name; };
+// icons["@roles"] = { DET: "123…" }: team role ids for {{mention:DET}} (the bot finds them in the server).
 function discordFillIcons(value, icons = {}) {
-  if (typeof value === "string") return value.replace(/\{\{team:([A-Z]{2,3})\}\}/g, (m, id) => (icons[id] ? `${icons[id]} ` : ""));
+  if (typeof value === "string") return value.replace(/\{\{team:([A-Z]{2,3})\}\}/g, (m, id) => (icons[id] ? `${icons[id]} ` : ""))
+    .replace(/\{\{mention:([A-Z]{2,3})\}\}/g, (m, id) => (icons["@roles"]?.[id] ? `<@&${icons["@roles"][id]}>` : `@${discordNick(id)}`));
   if (Array.isArray(value)) return value.map((v) => discordFillIcons(v, icons));
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, discordFillIcons(v, icons)]));
   return value;
