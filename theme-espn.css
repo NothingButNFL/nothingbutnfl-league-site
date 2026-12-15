@@ -1359,3 +1359,4 @@ html[data-theme="espn"] .multi-release-section td { background-color: #ffffff; }
 html[data-theme="espn"] .multi-release-total { color: #121213; }
 html[data-theme="espn"] .rep-item.is-locked .rep-text span { color: #9a6600; }
 html[data-theme="espn"] .mock-image { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #edeef0; }
+html[data-theme="espn"] .media-body-count.is-near { color: #9a6600; }

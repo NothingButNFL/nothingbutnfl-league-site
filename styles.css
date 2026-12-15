@@ -4955,3 +4955,6 @@ body.site-view-only #release-several { display: none !important; }
   .mock-edit-row .mock-in-image { grid-column: 1 / -1; }
 }
 .tw-fan { padding: 1px 6px; border-radius: 4px; background: #3b2a5c; color: #d9c8ff; font: 700 9px var(--mono); letter-spacing: .08em; }
+.media-body-count { display: block; margin-top: 4px; color: #9fb3c8; font: 11px var(--mono); text-align: right; }
+.media-body-count.is-near { color: #f2b950; }
+.media-body-field textarea { min-height: 220px; resize: vertical; }

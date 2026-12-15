@@ -103,7 +103,7 @@ function ballotEditor(list, { order, blurbs = {}, withBlurbs = true }) {
       row.append(head);
       if (withBlurbs) {
         const text = document.createElement("textarea");
-        text.rows = 2;
+        text.rows = 3;
         text.maxLength = mediaTextLimits.blurb;
         text.placeholder = `Blurb for the ${nickname(team)} (optional)`;
         text.setAttribute("aria-label", `Blurb for the ${teamName(team)}`);
@@ -248,6 +248,18 @@ document.querySelector("#media-ballot-field").addEventListener("click", (event) 
   }
 });
 
+// Limits come from mediaTextLimits (league-core.js); the write-up shows how much room is left.
+mediaForm.elements.title.maxLength = mediaTextLimits.title;
+mediaForm.elements.body.maxLength = mediaTextLimits.body;
+const bodyCount = document.querySelector("#media-body-count");
+const syncBodyCount = () => {
+  const n = mediaForm.elements.body.value.length;
+  bodyCount.textContent = `${n.toLocaleString()} / ${mediaTextLimits.body.toLocaleString()} characters`;
+  bodyCount.classList.toggle("is-near", n > mediaTextLimits.body * 0.9);
+};
+mediaForm.elements.body.addEventListener("input", syncBodyCount);
+mediaForm.addEventListener("reset", () => setTimeout(syncBodyCount));
+
 function syncPanels() {
   const type = mediaForm.elements.type.value;
   document.querySelector("#media-ballot-field").hidden = type !== "rankings";
@@ -376,6 +388,7 @@ function startEdit(post) {
   f.author.value = post.author || "";
   f.url.value = post.url || "";
   f.body.value = post.body || "";
+  syncBodyCount();
   for (const box of mediaForm.querySelectorAll('input[name="teams"]')) box.checked = post.teams.includes(box.value);
   setImage(post.image || "");
   editingId = post.id;

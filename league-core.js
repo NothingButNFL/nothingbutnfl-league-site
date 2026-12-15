@@ -2994,7 +2994,7 @@ function teamManagers(data, teamId) {
 // ---- Media posts ----
 // data.media = [{ id, title, type, date, author?, teams: [], url?, image? (data URI), body?, createdAt }]
 const mediaTypes = { article: "Article", video: "Video", podcast: "Podcast", presser: "Press Conference", rankings: "Power Rankings", mock: "Mock Draft", independent: "Independent Media", graphic: "Graphic", announcement: "Announcement" };
-const mediaTextLimits = { title: 120, author: 60, url: 500, body: 4000, voter: 60, blurb: 700, player: 70, pos: 10, school: 80, note: 400 };
+const mediaTextLimits = { title: 200, author: 60, url: 500, body: 25000, voter: 60, blurb: 2000, player: 70, pos: 10, school: 80, note: 1500 };
 // Power Rankings posts can carry a panel: ballots = [{ voter, order: [all 32 team ids, 1st first] }] (the first ballot is
 // the writer's) and blurbs = { [teamId]: text }. The site averages the ballots into the published order (mediaRankings).
 // Mock Draft posts can carry picks = [{ team, player?, pos?, school?, note?, image? (https link) }] in pick order (pick 1 first).

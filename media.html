@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=f0b7c2a3">
-    <link rel="stylesheet" href="theme-light.css?v=66576d09">
+    <link rel="stylesheet" href="styles.css?v=4e9707a6">
+    <link rel="stylesheet" href="theme-light.css?v=569ca2c6">
     <link rel="stylesheet" href="theme-gray.css?v=54c318ff">
-    <link rel="stylesheet" href="theme-espn.css?v=1ff2440f">
-    <link rel="stylesheet" href="theme-team.css?v=7d778edd">
+    <link rel="stylesheet" href="theme-espn.css?v=663db48d">
+    <link rel="stylesheet" href="theme-team.css?v=3b1e86af">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -42,11 +42,11 @@
     </script>
     <script src="teams.js?v=31234851" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=f9f8088b" defer></script>
+    <script src="league-core.js?v=ba9a4bdf" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
     <script src="media-views.js?v=94a782c5" defer></script>
-    <script src="media.js?v=3e2bcb53" defer></script>
+    <script src="media.js?v=267b36a9" defer></script>
     <script src="insider.js?v=d02b1872" defer></script>
     <script src="media-reporters.js?v=d902cd5a" defer></script>
   </head>
@@ -179,7 +179,7 @@
           <details class="management-panel media-compose" id="media-compose">
             <summary><span class="panel-index">NEW POST</span><strong id="media-compose-title">Create A Media Post</strong><span class="media-compose-plus" aria-hidden="true">+</span></summary>
             <form class="media-form" id="media-form">
-              <label class="media-title-field">Headline<input name="title" id="media-title-input" maxlength="120" placeholder="e.g. Week 5 Power Rankings: Jaguars stay perfect" required></label>
+              <label class="media-title-field">Headline<input name="title" id="media-title-input" maxlength="200" placeholder="e.g. Week 5 Power Rankings: Jaguars stay perfect" required></label>
               <label>Type<select name="type" id="media-type"></select></label>
               <label>Date<input name="date" type="date" required></label>
               <label>Author<input name="author" id="media-author" list="media-author-list" maxlength="60" placeholder="Name or handle"></label>
@@ -210,7 +210,7 @@
                 <ol class="mock-editor" id="media-picks"></ol>
                 <datalist id="media-prospects"></datalist>
               </fieldset>
-              <label class="media-body-field"><span id="media-body-label">Write-up</span><textarea name="body" rows="6" maxlength="4000" placeholder="The story, the quotes, the rankings… Blank lines start a new paragraph."></textarea></label>
+              <label class="media-body-field"><span id="media-body-label">Write-up</span><textarea name="body" rows="10" maxlength="25000" placeholder="The story, the quotes, the rankings… Blank lines start a new paragraph."></textarea><small class="media-body-count" id="media-body-count" aria-live="polite"></small></label>
               <div class="media-image-field">
                 <span class="media-field-label">Image</span>
                 <div class="media-image-row">
