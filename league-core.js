@@ -6312,6 +6312,23 @@ function ratingLatestWeek(data, season) {
 const ratingTeamPicks = (data, season, teamId, week) => ratingsSeason(data, season)?.upgrades?.[teamId]?.[week] || [];
 
 // Pick (or un-pick) a player to be updated in a week. Returns "" or a reason it can't be done.
+// Mid-season signings: a player who joined his team after the season started (that season's joinedWeek, set when he
+// signs) gets his first update with that team without using one of its 3 picks. Free = the first week, from the week he
+// joined, that the team picks him.
+function ratingFreePick(data, season, teamId, playerId, week) {
+  const found = findPlayerById(data, playerId);
+  if (!found || found.source !== "sheet" || found.teamId !== teamId) return false;
+  const joined = found.player.seasons?.[season]?.joinedWeek;
+  if (!isIntegerInRange(joined, 1, regularSeasonWeeks) || week < joined) return false;
+  const ups = ratingsSeason(data, season)?.upgrades?.[teamId] || {};
+  for (let w = joined; w < week; w += 1) if ((ups[w] || []).includes(playerId)) return false;
+  return true;
+}
+// A team's picks for a week that count toward the 3 (mid-season signings' first update doesn't).
+function ratingCountedPicks(data, season, teamId, week) {
+  return ratingTeamPicks(data, season, teamId, week).filter((id) => !ratingFreePick(data, season, teamId, id, week));
+}
+
 function toggleRatingUpgrade(data, season, teamId, playerId, week) {
   if (typeof ratingMayEditWeek === "function" && !ratingMayEditWeek(data, week)) return ratingWeekClosedText(week);
   if (typeof upgradeLockFor === "function" && upgradeLockFor(data, season, teamId, week)) return `${ratingWeekLabel(week)} upgrades are locked in. Ask the commissioner to unlock them (Admin › Stream Updates › Player Upgrades).`;
@@ -6327,7 +6344,8 @@ function toggleRatingUpgrade(data, season, teamId, playerId, week) {
   const waitingUp = row.pending > 0 || (row.change > 0 && row.state === "pending");
   if (!waitingUp) return "He has no upgrade waiting this week.";
   if (Math.abs(row.change) >= ratingAutoThreshold) return "He's updated automatically this week (a change of 3 or more).";
-  if (picks.length >= ratingUpgradesPerWeek) return `You've already picked ${ratingUpgradesPerWeek} players to update in ${ratingWeekLabel(week)}.`;
+  if (ratingCountedPicks(data, season, teamId, week).length >= ratingUpgradesPerWeek && !ratingFreePick(data, season, teamId, playerId, week))
+    return `You've already picked ${ratingUpgradesPerWeek} players to update in ${ratingWeekLabel(week)}.`;
   const s = ratingsSeason(data, season, true);
   (s.upgrades[teamId] ||= {})[week] = [...picks, playerId];
   return "";

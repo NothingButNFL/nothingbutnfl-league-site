@@ -58,11 +58,13 @@ function renderRatings() {
   th("POS", "rt-pos"); th("PLAYER", "rt-name"); th("START", "rt-num"); th("OVERALL", "rt-num rt-overall");
   for (let w = 1; w <= weeks; w += 1) {
     const c = th((w > regularSeasonWeeks ? ["WILD CARD", "DIVISIONAL", "CONF CHAMP", "SUPER BOWL"][w - regularSeasonWeeks - 1] : ratingWeekLabel(w)).toUpperCase(), "rt-week");
-    const used = ratingTeamPicks(officeData, season, activeTeamId, w).length;
+    const used = ratingCountedPicks(officeData, season, activeTeamId, w).length;
     const count = document.createElement("span");
     count.className = `rt-used${used >= ratingUpgradesPerWeek ? " is-full" : ""}`;
     count.textContent = `${used}/${ratingUpgradesPerWeek}`;
     count.title = `${used} of ${ratingUpgradesPerWeek} updates used in ${ratingWeekLabel(w)}`;
+    const free = ratingTeamPicks(officeData, season, activeTeamId, w).length - used;
+    if (free) { count.textContent += ` +${free}`; count.title += ` · plus ${free} new signing${free === 1 ? "" : "s"} (a mid-season signing's first update doesn't count)`; }
     if (upgradeLockFor(officeData, season, activeTeamId, w)) { count.textContent = `🔒 ${count.textContent}`; count.title += " · locked in"; count.classList.add("is-locked"); }
     c.append(count);
   }
@@ -102,7 +104,8 @@ function renderRatings() {
       if (kind) cell.classList.add(kind);
       if (picked) cell.classList.add("is-picked");
       // Pickable while he has a net upgrade waiting in that week (what's waiting from before + this week's change).
-      const weekFull = ratingTeamPicks(officeData, season, activeTeamId, w).length >= ratingUpgradesPerWeek;
+      // A mid-season signing's first update is free (ratingFreePick), so he can be picked even when the week is full.
+      const weekFull = ratingCountedPicks(officeData, season, activeTeamId, w).length >= ratingUpgradesPerWeek && !ratingFreePick(officeData, season, activeTeamId, p.id, w);
       const locked = Boolean(upgradeLockFor(officeData, season, activeTeamId, w)) || !ratingMayEditWeek(officeData, w); // locked in, or the week is over
       const canPick = !locked && (picked || (!weekFull && row.overall !== null && rows[w - 1].pending + row.change > 0));
       const label = row.change ? rtSigned(row.change) : "0";
@@ -226,7 +229,7 @@ function rtRenderLock(season, latest) {
   rtLockWeek.value = keep && weeks.includes(Number(keep)) ? keep : String(weeks[0]);
   const week = Number(rtLockWeek.value);
   const lock = upgradeLockFor(officeData, season, activeTeamId, week);
-  const picks = ratingTeamPicks(officeData, season, activeTeamId, week).length;
+  const picks = ratingCountedPicks(officeData, season, activeTeamId, week).length;
   rtLockBtn.disabled = Boolean(lock) || !storageIsAvailable;
   rtLockBtn.textContent = lock ? `🔒 ${ratingWeekLabel(week)} locked in` : `Lock in ${ratingWeekLabel(week)} upgrades (${picks}/${ratingUpgradesPerWeek})`;
 }
@@ -234,7 +237,7 @@ rtLockWeek?.addEventListener("change", () => renderRatings());
 rtLockBtn?.addEventListener("click", async () => {
   const season = rtSeason();
   const week = Number(rtLockWeek.value);
-  const picks = ratingTeamPicks(officeData, season, activeTeamId, week).length;
+  const picks = ratingCountedPicks(officeData, season, activeTeamId, week).length;
   const message = `Lock in ${picks ? `these ${picks} upgrade${picks === 1 ? "" : "s"}` : "no upgrades"} for ${ratingWeekLabel(week)}? The commissioner gets them for the stream, and they can't be changed unless the commissioner unlocks them.`;
   if (!await confirmAction(message, { confirmLabel: "Lock in" })) return;
   const result = lockRatingUpgrades(officeData, season, activeTeamId, week);

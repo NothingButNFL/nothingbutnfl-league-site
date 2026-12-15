@@ -283,7 +283,9 @@ function discordUpgradeItems(data) {
       const picked = new Set(u.players.map((p) => p.id));
       const lines = u.players.map((p) => {
         const change = p.from !== null && p.to !== null ? p.to - p.from : null;
-        return `- ${p.position ? `${p.position} ` : ""}${p.name}${change !== null ? ` ${signed(change)}` : ""}${p.to !== null ? ` (${p.to})` : ""}`;
+        let free = false;
+        try { free = typeof ratingFreePick === "function" && ratingFreePick(data, season, u.teamId, p.id, week); } catch { /* no ratings */ }
+        return `- ${p.position ? `${p.position} ` : ""}${p.name}${change !== null ? ` ${signed(change)}` : ""}${p.to !== null ? ` (${p.to})` : ""}${free ? " (New signing)" : ""}`;
       });
       // That week's automatic updates for his team's players.
       for (const player of data.teams?.[u.teamId]?.roster || []) {
