@@ -102,3 +102,8 @@ Then close the bot window and start it again. Run `npm run setup` again only if 
 
 After `git pull`, open `.env` next to `.env.example` and copy in the new lines (`CHANNEL_TX_…`, `CHANNEL_ADMIN…`,
 `CHANNEL_TEAM_…`), then restart the bot. Alerts that are already open when it restarts count as posted; new ones post.
+
+**Stream updates** (`CHANNEL_ADMIN_STREAM`, else `CHANNEL_ADMIN`): each depth-chart update gets one message that the bot
+keeps current: new changes are added as the GM keeps editing, and once it's marked done on Stream Updates it turns
+green with "✅ Done". Put `STREAM_DONE=delete` in `.env` to delete done ones instead. Updates the bot posted before this
+version stay as they were.

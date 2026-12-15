@@ -77,6 +77,7 @@ async function readItems() {
     try { out.alerts = typeof discordAlerts === "function" ? discordAlerts(data) : []; } catch (e) { out.alerts = []; }
     try { out.upgrades = typeof discordUpgradeItems === "function" ? discordUpgradeItems(data) : []; } catch (e) { out.upgrades = []; }
     try { out.boxLive = discordItems(data, "boxscores-live"); } catch (e) { out.boxLive = null; }
+    try { out.stream = typeof discordStreamItems === "function" ? discordStreamItems(data) : null; } catch (e) { out.stream = null; }
     try { out.scheduleWeek = { season: playoffSeason(data), week: leagueCurrentWeek(data).week }; } catch (e) { out.scheduleWeek = null; }
     return out;
   }, TYPES);
@@ -137,6 +138,10 @@ async function postNew(client, state) {
   }
   await postUpgrades(client, state, items.upgrades);
   if (items.boxLive) await postBoxScoresLive(client, state, items.boxLive);
+  if (items.stream) {
+    await postStreamUpdates(client, state, items.stream);
+    items.alerts = items.alerts.filter((a) => a.scope !== "admin:stream"); // posted (and kept up to date) above
+  }
   // An alerts state written by an older bot version: count today's alerts as posted rather than flooding the channels.
   if (!state.sent.alerts) { state.sent.alerts = items.alerts.map((i) => i.key); saveState(state); }
   // A week's schedule waits until the week before has every box score logged. While it's waiting, forget any schedule
@@ -256,6 +261,65 @@ async function postBoxScoresLive(client, state, items) {
       log(`${record ? "Updated" : "Posted"} ${group} (${list.length} game${list.length === 1 ? "" : "s"})`);
     } catch (error) {
       log(`Couldn't post box scores: ${error.message}`);
+    }
+  }
+}
+
+// Stream updates: one message per depth-chart update in the stream channel (CHANNEL_ADMIN_STREAM, else CHANNEL_ADMIN).
+// It's edited as the GM adds changes, and when the update is marked done on the site it turns into "✅ Done" (or is
+// deleted, with STREAM_DONE=delete in .env). Moved back to waiting on the site: it goes back to the open look.
+async function postStreamUpdates(client, state, items) {
+  state.streamMsgs ||= {};
+  const channelId = alertChannelFor("admin:stream");
+  const sentBefore = new Set(state.sent.alerts || []);
+  const deleteDone = String(env("STREAM_DONE") || "").toLowerCase() === "delete";
+  let channel = null;
+  const getChannel = async () => {
+    channel ||= await client.channels.fetch(channelId).catch(() => null);
+    return channel?.isTextBased() ? channel : null;
+  };
+  const live = new Set(items.map((i) => i.id));
+  // Deleted on the site: treat like done.
+  for (const [id, rec] of Object.entries(state.streamMsgs)) {
+    if (live.has(id)) continue;
+    const ch = await getChannel();
+    const msg = ch && rec.msgId ? await ch.messages.fetch(rec.msgId).catch(() => null) : null;
+    if (msg) {
+      if (deleteDone) await msg.delete().catch(() => {});
+      else if (!rec.done) await msg.edit({ embeds: [cleanEmbed({ ...rec.embed, title: `✅ Done: ${String(rec.embed?.title || "Depth chart update").replace(/^✅ Done: /, "")}`, color: 0x22c55e }, 0x22c55e)] }).catch(() => {});
+    }
+    delete state.streamMsgs[id];
+    saveState(state);
+  }
+  if (!channelId) return;
+  for (const item of items) {
+    const rec = state.streamMsgs[item.id];
+    // Never posted here: an update that's already done, or one an older bot version posted, stays as it is.
+    if (!rec && (item.done || sentBefore.has(`admin-stream-${item.id}`))) continue;
+    const embed = cleanEmbed(item.embed, item.embed.color);
+    const text = JSON.stringify(embed);
+    if (rec && rec.text === text && !(item.done && deleteDone && rec.msgId)) continue;
+    const ch = await getChannel();
+    if (!ch) { log(`Can't post stream updates: channel ${channelId} not found or the bot can't see it.`); return; }
+    try {
+      const old = rec?.msgId ? await ch.messages.fetch(rec.msgId).catch(() => null) : null;
+      if (item.done && deleteDone) {
+        if (old) await old.delete().catch(() => {});
+        state.streamMsgs[item.id] = { msgId: null, text, embed: item.embed, done: true };
+        log(`Deleted the done stream update for ${item.embed.title}`);
+      } else if (old) {
+        await old.edit({ embeds: [embed] });
+        state.streamMsgs[item.id] = { msgId: old.id, text, embed: item.embed, done: item.done };
+        log(`Updated ${item.embed.title}`);
+      } else {
+        const sent = await ch.send({ embeds: [embed], allowedMentions: { parse: [] } });
+        state.streamMsgs[item.id] = { msgId: sent.id, text, embed: item.embed, done: item.done };
+        log(`Posted ${item.embed.title}`);
+      }
+      state.sent.alerts = [...(state.sent.alerts || []), `admin-stream-${item.id}`];
+      saveState(state);
+    } catch (error) {
+      log(`Couldn't post a stream update: ${error.message}`);
     }
   }
 }

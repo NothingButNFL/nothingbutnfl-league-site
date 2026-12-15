@@ -401,6 +401,29 @@ function discordMarkAllSent(data, cfg, types = discordTypes.map(([t]) => t)) {
   for (const type of types) cfg.sent[type] = [...new Set([...(cfg.sent[type] || []), ...discordItems(data, type).map((i) => i.key)])];
 }
 
+// Stream updates (depth-chart changes to make in the game) for the bot, which keeps one message per update in the
+// admin stream channel and edits it: more changes as the GM keeps editing, then "✅ Done" once it's marked done on the
+// site (or deleted, with DISCORD STREAM_DONE=delete). Updates from the last 14 days. { id, done, scope, embed }
+function discordStreamItems(data) {
+  const base = discordSiteBase();
+  const cutoff = Date.now() - 14 * 86400000;
+  const label = (c) => c.slot.startsWith("scheme:") ? `Scheme (${c.slot.slice(7)})`
+    : c.slot.startsWith("sub:") ? `${c.slot.split(":")[1]} ${c.slot.split(":")[2] === "in" ? "in" : "out"}` : `${c.slot} ${(c.index || 0) + 1}`;
+  return (data.streamUpdates || []).filter((u) => u && nflTeams.some((t) => t.id === u.teamId) && Date.parse(u.updatedAt || u.createdAt || 0) >= cutoff).map((u) => {
+    const changes = u.changes || [];
+    const lines = changes.slice(0, 25).map((c) => `• **${label(c)}:** ${c.from || "empty"} → ${c.to || "empty"}`);
+    if (changes.length > 25) lines.push(`…and ${changes.length - 25} more`);
+    const count = `${changes.length} change${changes.length === 1 ? "" : "s"}`;
+    const when = (iso) => { const t = Date.parse(iso || ""); return Number.isFinite(t) ? `<t:${Math.floor(t / 1000)}:R>` : ""; };
+    return { id: u.id, done: Boolean(u.done), scope: "admin:stream", embed: {
+      ...discordTeamsHeader([u.teamId]),
+      title: discordClip(`${u.done ? "✅ Done: " : ""}Depth chart update: ${discordTeam(u.teamId)}`, 250),
+      description: discordClip(`${u.done ? `Marked done on the site ${when(u.doneAt)}. ` : ""}${count}${u.done ? "" : " to make before the stream"}.\n${lines.join("\n")}`, 3800),
+      url: `${base}stream-updates.html`, color: u.done ? 0x22c55e : 0xf59e0b,
+      footer: { text: `Updated ${new Date(u.updatedAt || u.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` } } };
+  });
+}
+
 // ---------- Alerts (the Discord bot): a front office's own news, and work waiting on an admin page ----------
 // Each alert: { key, scope, embed }. scope "team:KC" goes to that front office's private channel; "admin:trades" (or
 // fa, extensions, restructures, stream, upgrades, injuries) to that admin page's channel. A key includes the state it
