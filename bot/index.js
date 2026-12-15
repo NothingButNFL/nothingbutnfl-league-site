@@ -364,13 +364,14 @@ async function postNewsLive(client, state, items) {
 }
 
 // Stream updates: one message per depth-chart update in the stream channel (CHANNEL_ADMIN_STREAM, else CHANNEL_ADMIN).
-// It's edited as the GM adds changes, and when the update is marked done on the site it turns into "✅ Done" (or is
-// deleted, with STREAM_DONE=delete in .env). Moved back to waiting on the site: it goes back to the open look.
+// It's edited as the GM adds changes, and when the update is marked done (or deleted) on the site the message is
+// deleted (STREAM_DONE=mark in .env turns it into "✅ Done" instead). Moved back to waiting: it's posted again.
 async function postStreamUpdates(client, state, items) {
   state.streamMsgs ||= {};
   const channelId = alertChannelFor("admin:stream");
   const sentBefore = new Set(state.sent.alerts || []);
-  const deleteDone = String(env("STREAM_DONE") || "").toLowerCase() === "delete";
+  // Done updates are deleted from Discord; STREAM_DONE=mark keeps them as a green "✅ Done" message instead.
+  const deleteDone = String(env("STREAM_DONE") || "").toLowerCase() !== "mark";
   let channel = null;
   const getChannel = async () => {
     channel ||= await client.channels.fetch(channelId).catch(() => null);
