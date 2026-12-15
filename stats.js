@@ -130,6 +130,29 @@ function renderTabs() {
   }));
 }
 
+// Minimums for rate leaders (standard per-game rates), by the player's team's games played:
+// [category, leader label] → [column, per team game, short text].
+const leaderMinimums = {
+  "passing|Passer rating": [/^(ATT|PASSATT|ATTEMPTS)$/, 18, "18 pass attempts"],
+  "kickReturn|Kick return average": [/^(KR|RET|RETURNS|NO|ATT)$/, 1.25, "1.25 returns"],
+  "puntReturn|Punt return average": [/^(PR|RET|RETURNS|NO|ATT)$/, 1.25, "1.25 returns"],
+  "blocking|Fewest sacks allowed": [/^(DP|DOWNSPLAYED|SNAPS)$/, 30, "30 snaps"]
+};
+// Games each team has played this season (the team stats' GP column), for the minimums.
+function teamGamesPlayed() {
+  const team = tableFor("team");
+  const out = {};
+  if (!team?.rows?.length) return out;
+  const gp = findColumn(team.headers, /^(GP|G|GAMES)$/), name = teamColumn(team) !== -1 ? teamColumn(team) : 0;
+  if (gp === -1) return out;
+  for (const row of team.rows) {
+    const id = teamIdForCell(row[name] || "");
+    const n = parseNumber(row[gp] ?? "");
+    if (id && n !== null) out[id] = n;
+  }
+  return out;
+}
+
 function leaderCards(table) {
   const nameIndex = nameColumn(table);
   const teamIndex = teamColumn(table);
@@ -143,10 +166,23 @@ function leaderCards(table) {
         !/^(GP|G|GS|AGE|NO|NUM|RK|RANK|YR|YEAR|SEASON|#)$/.test(normalizeHeader(label)) && isNumericColumn(table, index))
       .slice(0, 3);
   }
+  const games = teamGamesPlayed();
+  const mostGames = Math.max(0, ...Object.values(games));
   return specs.slice(0, 3).map(({ index, label, ascending }) => {
+    // A rate leader needs enough volume: e.g. 18 pass attempts per team game for passer rating.
+    const rule = leaderMinimums[`${category}|${label}`];
+    // (Only when the table has that column filled in: without snap counts there's nothing to measure.)
+    let ruleIndex = rule ? findColumn(table.headers, rule[0]) : -1;
+    if (ruleIndex !== -1 && !table.rows.some((row) => parseNumber(row[ruleIndex] ?? "") !== null)) ruleIndex = -1;
+    const qualifies = (row) => {
+      if (ruleIndex === -1) return true;
+      const have = parseNumber(row[ruleIndex] ?? "") || 0;
+      const gp = (teamIndex !== -1 && games[teamIdForCell(row[teamIndex] || "")]) || mostGames;
+      return have >= rule[1] * gp;
+    };
     const ranked = table.rows
       .map((row) => ({ row, value: parseNumber(row[index] ?? "") }))
-      .filter(({ value }) => value !== null)
+      .filter(({ value, row }) => value !== null && qualifies(row))
       .sort((a, b) => (ascending ? a.value - b.value : b.value - a.value))
       .slice(0, 5);
     const card = document.createElement("article");
@@ -156,6 +192,10 @@ function leaderCards(table) {
     const column = document.createElement("span");
     column.className = "stats-leader-column";
     column.textContent = table.headers[index];
+    if (ruleIndex !== -1) {
+      column.textContent += ` · min. ${rule[2]} / team game`;
+      column.title = `To qualify, a player needs at least ${rule[2]} per game his team has played.`;
+    }
     const list = document.createElement("ol");
     for (const { row } of ranked) {
       const item = document.createElement("li");
