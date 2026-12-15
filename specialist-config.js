@@ -70,23 +70,7 @@ const specialistFormulaConfig = {
   "slots": {
     "RLE": {
       "label": "Rush left end (nickel/dime)",
-      "eligible_positions": [
-        "LEDG",
-        "REDG",
-        "EDGE",
-        "DE",
-        "LE",
-        "RE",
-        "ED",
-        "DL",
-        "SAM",
-        "WILL",
-        "OLB",
-        "SLB",
-        "WLB",
-        "LOLB",
-        "ROLB"
-      ],
+      "eligible_positions": ["LEDG", "REDG", "EDGE", "DE", "LE", "RE", "ED", "DL", "MIKE", "MLB", "ILB", "SAM", "WILL", "OLB", "SLB", "WLB", "LOLB", "ROLB", "LB"],
       "desired_low": 35.5,
       "desired_high": 92.0,
       "min_ovr_floor": 40,
@@ -105,23 +89,7 @@ const specialistFormulaConfig = {
     },
     "RRE": {
       "label": "Rush right end (nickel/dime)",
-      "eligible_positions": [
-        "LEDG",
-        "REDG",
-        "EDGE",
-        "DE",
-        "LE",
-        "RE",
-        "ED",
-        "DL",
-        "SAM",
-        "WILL",
-        "OLB",
-        "SLB",
-        "WLB",
-        "LOLB",
-        "ROLB"
-      ],
+      "eligible_positions": ["LEDG", "REDG", "EDGE", "DE", "LE", "RE", "ED", "DL", "MIKE", "MLB", "ILB", "SAM", "WILL", "OLB", "SLB", "WLB", "LOLB", "ROLB", "LB"],
       "desired_low": 35.5,
       "desired_high": 92.0,
       "min_ovr_floor": 40,
@@ -140,19 +108,7 @@ const specialistFormulaConfig = {
     },
     "RDT": {
       "label": "Rush defensive tackle",
-      "eligible_positions": [
-        "DT",
-        "NT",
-        "IDL",
-        "DL",
-        "LEDG",
-        "REDG",
-        "EDGE",
-        "DE",
-        "LE",
-        "RE",
-        "ED"
-      ],
+      "eligible_positions": ["DT", "NT", "IDL", "DL", "LEDG", "REDG", "EDGE", "DE", "LE", "RE", "ED"],
       "desired_low": 38.0,
       "desired_high": 88.0,
       "min_ovr_floor": 40,
@@ -171,20 +127,7 @@ const specialistFormulaConfig = {
     },
     "SUBLB": {
       "label": "Sub-package linebacker",
-      "eligible_positions": [
-        "MIKE",
-        "MLB",
-        "ILB",
-        "SAM",
-        "WILL",
-        "OLB",
-        "SLB",
-        "WLB",
-        "LOLB",
-        "ROLB",
-        "LB",
-        "SS"
-      ],
+      "eligible_positions": ["MIKE", "MLB", "ILB", "SAM", "WILL", "OLB", "SLB", "WLB", "LOLB", "ROLB", "LB", "FS", "SS", "S", "SAF"],
       "desired_low": 41.0,
       "desired_high": 86.0,
       "min_ovr_floor": 40,
@@ -203,15 +146,7 @@ const specialistFormulaConfig = {
     },
     "SLCB": {
       "label": "Slot corner",
-      "eligible_positions": [
-        "CB",
-        "NB",
-        "FS",
-        "SS",
-        "S",
-        "SAF",
-        "DB"
-      ],
+      "eligible_positions": ["CB", "NB", "FS", "SS", "S", "SAF", "DB"],
       "desired_low": 43.9,
       "desired_high": 92.3,
       "min_ovr_floor": 40,
@@ -230,12 +165,7 @@ const specialistFormulaConfig = {
     },
     "SLWR": {
       "label": "Slot receiver",
-      "eligible_positions": [
-        "WR",
-        "TE",
-        "RB",
-        "HB"
-      ],
+      "eligible_positions": ["WR", "RB", "HB", "TE", "CB", "NB"],
       "desired_low": 33.9,
       "desired_high": 95.2,
       "min_ovr_floor": 40,
@@ -254,11 +184,7 @@ const specialistFormulaConfig = {
     },
     "3DRB": {
       "label": "Third-down back",
-      "eligible_positions": [
-        "RB",
-        "HB",
-        "FB"
-      ],
+      "eligible_positions": ["RB", "HB", "FB"],
       "desired_low": 55.8,
       "desired_high": 80.8,
       "min_ovr_floor": 40,
@@ -277,11 +203,7 @@ const specialistFormulaConfig = {
     },
     "PWHB": {
       "label": "Power back",
-      "eligible_positions": [
-        "RB",
-        "HB",
-        "FB"
-      ],
+      "eligible_positions": ["RB", "HB", "FB"],
       "desired_low": 48.3,
       "desired_high": 90.8,
       "min_ovr_floor": 40,
@@ -299,19 +221,7 @@ const specialistFormulaConfig = {
     },
     "KR": {
       "label": "Kick returner",
-      "eligible_positions": [
-        "WR",
-        "RB",
-        "HB",
-        "CB",
-        "FB",
-        "TE",
-        "NB",
-        "FS",
-        "S",
-        "SAF",
-        "DB"
-      ],
+      "eligible_positions": ["WR", "RB", "HB", "CB", "NB", "FS", "QB"],
       "desired_low": 54.4,
       "desired_high": 89.0,
       "min_ovr_floor": 40,
@@ -329,20 +239,7 @@ const specialistFormulaConfig = {
     },
     "PR": {
       "label": "Punt returner",
-      "eligible_positions": [
-        "WR",
-        "RB",
-        "HB",
-        "CB",
-        "FB",
-        "TE",
-        "NB",
-        "FS",
-        "SS",
-        "S",
-        "SAF",
-        "DB"
-      ],
+      "eligible_positions": ["WR", "RB", "HB", "CB", "NB", "SS", "FS", "S", "SAF"],
       "desired_low": 54.9,
       "desired_high": 88.7,
       "min_ovr_floor": 40,
@@ -360,16 +257,7 @@ const specialistFormulaConfig = {
     },
     "LS": {
       "label": "Long snapper",
-      "eligible_positions": [
-        "LS",
-        "TE",
-        "LG",
-        "RG",
-        "OG",
-        "G",
-        "C",
-        "IOL"
-      ],
+      "eligible_positions": ["LS", "LG", "RG", "OG", "G", "C", "IOL", "TE"],
       "desired_low": 36.1,
       "desired_high": 68.2,
       "min_ovr_floor": 40,

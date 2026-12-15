@@ -13,20 +13,33 @@ const posSkill = [...posRB, ...posFB, ...posWR, ...posTE, ...posDB]; // ball-han
 const uniq = (list) => [...new Set(list)];
 // League rules, in priority tiers: primary positions first, then the secondary positions allowed at that slot.
 // Fill / Best lineup and the dropdowns use the best primary-position players until there are none left, then secondary.
-const posOLB2 = posOLB, posLBall = posLB;
+const posOLB2 = posOLB, posLBall = posLB, posDL = posDT;
+// The league's list (Dec 2026): the slot's own position first, then every other position allowed there.
 const depthTiers = {
-  QB: [posQB, [...posK, ...posP]], HB: [posRB, posFB], FB: [posFB, [...posRB, ...posTE]],
-  WR: [posWR, [...posTE, ...posRB]], TE: [posTE],
-  LT: [posOT, [...posIOL, "OL"]], RT: [posOT, [...posIOL, "OL"]], LG: [["LG", "RG", "OG", "G", "IOL"], ["C", ...posOT, "OL"]],
-  RG: [["LG", "RG", "OG", "G", "IOL"], ["C", ...posOT, "OL"]], C: [["C"], [...posIOL, ...posOT, "OL"]],
-  DT: [posDT, posEdge], LE: [posEdge, [...posDT, ...posOLB2]], RE: [posEdge, [...posDT, ...posOLB2]],
-  SAM: [posOLB2, [...posLBall, ...posEdge]], WILL: [posOLB2, [...posLBall, ...posEdge]], MIKE: [[...posILB, "LB"], posLBall],
-  CB: [posCB, [...posS, "DB"]], FS: [posS, [...posCB, "DB"]], SS: [posS, [...posCB, "DB"]],
-  K: [posK, posP], P: [posP, posK], KOS: [[...posK, ...posP], posSkill],
-  PR: [posSkill], KR: [posSkill.filter((p) => p !== "SS")], LS: [["LS"], [...posTE, ...posIOL]],
-  NT: [["NT", ...posDT]], SUBLB: [posLBall, ["SS"]], SLCB: [posCB, [...posS, "DB"]],
-  RRE: [posEdge, posOLB2], RLE: [posEdge, posOLB2], RDT: [posDT, posEdge],
-  PWHB: [posRB, posFB], "3DRB": [posRB, posFB], GAD: [posSkill], SLWR: [posWR, [...posTE, ...posRB]]
+  QB: [posQB, [...posK, ...posP]],
+  HB: [posRB, posFB],
+  FB: [posFB, [...posRB, ...posTE, ...posDL]],
+  WR: [posWR, [...posTE, ...posCB, ...posQB]],
+  TE: [posTE, [...posFB, ...posOT]],
+  LT: [posOT, [...posIOL, "OL", ...posTE]], RT: [posOT, [...posIOL, "OL", ...posTE]],
+  LG: [["LG", "RG", "OG", "G", "IOL"], ["C", ...posOT, "OL", ...posTE]], RG: [["LG", "RG", "OG", "G", "IOL"], ["C", ...posOT, "OL", ...posTE]],
+  C: [["C"], [...posIOL, ...posOT, "OL", ...posTE]],
+  LE: [posEdge, [...posDL, "WILL", "WLB"]], RE: [posEdge, [...posDL, "WILL", "WLB"]],
+  DT: [posDL, posEdge],
+  SAM: [posOLB2, [...posLBall, ...posEdge]], MIKE: [[...posILB, "LB"], posLBall], WILL: [posOLB2, [...posLBall, ...posEdge]],
+  CB: [posCB, ["FS", "SS", "S", "SAF", "DB", ...posWR]],
+  FS: [posS, [...posCB, "DB"]], SS: [posS, [...posCB, "DB"]],
+  K: [posK, posP], P: [posP, posK],
+  LS: [["LS"], [...posIOL, ...posTE]],
+  KR: [[...posWR, ...posRB, ...posCB, "FS"], posQB],
+  PR: [[...posWR, ...posRB, ...posCB, "SS", "FS", "S", "SAF"]],
+  KOS: [[...posK, ...posP], uniq([...posCB, ...posLBall, ...posTE, ...posIOL, ...posQB, ...posDL, ...posS, ...posEdge, ...posOT, "OL", ...posWR])],
+  "3DRB": [posRB, posFB], PWHB: [posRB, posFB],
+  GAD: [posRB, [...posWR, ...posCB, "FS", ...posTE]],
+  SLWR: [posWR, [...posRB, ...posTE, ...posCB]],
+  RLE: [posEdge, posLBall], RRE: [posEdge, posLBall],
+  RDT: [posDL, posEdge], NT: [["NT", ...posDL]],
+  SUBLB: [posLBall, posS], SLCB: [posCB, [...posS, "DB"]]
 };
 // Specialist slots (RLE, RRE, RDT, SUBLB, SLCB, SLWR, 3DRB, PWHB, KR, PR, LS): only positions specialist-config.js
 // lists as eligible, so the formulas and the dropdowns agree (tiers keep their order).
