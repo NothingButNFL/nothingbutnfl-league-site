@@ -421,7 +421,7 @@ function renderRecentNews() {
   list.replaceChildren(...posts.map((post) => {
     const card = document.createElement("a");
     card.className = `news-item media-${post.type}${post.image ? "" : " no-image"}`;
-    card.href = `media.html#${encodeURIComponent(post.id)}`;
+    card.href = `media.html?post=${encodeURIComponent(post.id)}`;
     if (post.image) {
       const figure = document.createElement("div");
       figure.className = "news-image";

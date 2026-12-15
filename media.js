@@ -1,4 +1,7 @@
-// League Media feed. Posts live in officeData.media (league-core.js).
+// League News (media.html). Posts live in officeData.media (league-core.js).
+// The list: tag chips (All, Power Rankings, Mock Drafts, …), search and a team filter; each card opens its article
+// (media.html?post=<id>). Power Rankings posts carry a panel of ballots (averaged by mediaRankings); Mock Draft posts carry
+// picks. Writing and editing happen in the compose panel above the list (media.html?edit=<id> opens a post there).
 const mediaFeed = document.querySelector("#media-feed");
 const mediaStatus = document.querySelector("#media-status");
 const mediaNotice = document.querySelector("#media-storage-notice");
@@ -10,6 +13,7 @@ const mediaFilterType = document.querySelector("#media-filter-type");
 const mediaFilterTeam = document.querySelector("#media-filter-team");
 const imagePreview = document.querySelector("#media-image-preview");
 const imageClear = document.querySelector("#media-image-clear");
+const mediaParams = new URLSearchParams(location.search);
 
 let officeData = emptyOfficeData();
 let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
@@ -26,13 +30,13 @@ if (!Array.isArray(officeData.media)) officeData.media = [];
 let pendingImage = "";
 let editingId = null;
 
-function save(message) {
+function save(message, status = mediaStatus) {
   try {
     writeStoredOffice(officeData);
-    mediaStatus.textContent = message;
+    status.textContent = message;
     return true;
   } catch (error) {
-    mediaStatus.textContent = /quota/i.test(error.name + error.message)
+    status.textContent = /quota/i.test(error.name + error.message)
       ? "Browser storage is full, so this post wasn't saved. Remove an older post's image or use a smaller one."
       : `Could not save: ${error.message}.`;
     return false;
@@ -43,8 +47,159 @@ const formatDate = (date) => {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(year, month - 1, day).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
+const el = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const nickname = (id) => teamName(id).split(" ").pop();
+const recordOf = (id) => { const r = teamRecord(officeData, id); return r.w + r.l + r.t ? `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}` : ""; };
+function logo(id, className = "news-logo") {
+  const team = nflTeams.find((t) => t.id === id);
+  const wrap = el("span", className);
+  if (!team) return wrap;
+  const img = document.createElement("img");
+  img.src = `https://a.espncdn.com/i/teamlogos/nfl/500/${team.logo}.png`;
+  img.alt = "";
+  img.loading = "lazy";
+  img.addEventListener("error", () => { img.remove(); wrap.textContent = id; }, { once: true });
+  wrap.append(img);
+  return wrap;
+}
+const sortedPosts = () => [...officeData.media]
+  .sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+const postUrl = (post) => `media.html?post=${encodeURIComponent(post.id)}`;
+const byRecord = () => nflTeams.map(({ id }) => ({ teamId: id, record: teamRecord(officeData, id) })).sort(compareRecords).map((r) => r.teamId);
+const myName = () => siteMe().name || (officeData.members || []).find((m) => m.teamId && m.teamId === siteMe().teamId)?.name || "";
 
-// ---------- form setup ----------
+// ---------- Ballot editor (Power Rankings) ----------
+// Rows 1–32, each a team. Choosing a team in a slot swaps it with the slot that had it, so the ballot always has all 32.
+function ballotEditor(list, { order, blurbs = {}, withBlurbs = true }) {
+  let state = [...order];
+  const notes = { ...blurbs };
+  const move = (i, j, focusSelector) => {
+    if (j < 0 || j >= state.length) return;
+    [state[i], state[j]] = [state[j], state[i]];
+    render();
+    list.children[j]?.querySelector(focusSelector)?.focus();
+  };
+  function render() {
+    list.replaceChildren(...state.map((team, i) => {
+      const row = el("li", "ballot-row");
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", `Rank ${i + 1}`);
+      for (const t of nflTeams) select.add(new Option(t.name, t.id));
+      select.value = team;
+      select.addEventListener("change", () => move(i, state.indexOf(select.value), "select"));
+      const up = el("button", "ballot-move", "↑");
+      up.type = "button"; up.disabled = i === 0; up.setAttribute("aria-label", `Move the ${nickname(team)} up`);
+      up.addEventListener("click", () => move(i, i - 1, ".ballot-move"));
+      const down = el("button", "ballot-move", "↓");
+      down.type = "button"; down.disabled = i === state.length - 1; down.setAttribute("aria-label", `Move the ${nickname(team)} down`);
+      down.addEventListener("click", () => move(i, i + 1, ".ballot-move:last-of-type"));
+      const head = el("div", "ballot-head");
+      head.append(el("span", "ballot-rank", String(i + 1)), logo(team, "news-logo is-small"), select, el("span", "ballot-record", recordOf(team)), up, down);
+      row.append(head);
+      if (withBlurbs) {
+        const text = document.createElement("textarea");
+        text.rows = 2;
+        text.maxLength = mediaTextLimits.blurb;
+        text.placeholder = `Blurb for the ${nickname(team)} (optional)`;
+        text.setAttribute("aria-label", `Blurb for the ${teamName(team)}`);
+        text.value = notes[team] || "";
+        text.addEventListener("input", () => { notes[team] = text.value; });
+        row.append(text);
+      }
+      return row;
+    }));
+  }
+  render();
+  return {
+    order: () => [...state],
+    blurbs: () => Object.fromEntries(Object.entries(notes).map(([k, v]) => [k, String(v).trim()]).filter(([, v]) => v)),
+    setOrder(next) { state = [...next]; render(); }
+  };
+}
+
+// ---------- Picks editor (Mock Drafts) ----------
+const draftYears = () => {
+  const years = [...new Set([...(officeData.draftOrder || []).map((d) => d.year), ...(officeData.draftPool || []).map((p) => p.year)])].sort((a, b) => a - b);
+  return years.length ? years : [currentLeagueYear() + 1];
+};
+// The draft to mock: the first one that isn't finished.
+function upcomingDraftYear() {
+  const years = draftYears();
+  return years.find((y) => {
+    const slots = (officeData.draftOrder || []).filter((d) => d.year === y).length;
+    const made = (officeData.draftHistory || []).filter((d) => d.year === y).length;
+    return !slots || made < slots;
+  }) || years[years.length - 1];
+}
+function draftTeams(year, rounds) {
+  const order = draftOrderFor(officeData, year).filter((d) => !d.round || d.round <= rounds);
+  if (order.length) return order.map((d) => d.teamId);
+  const reverse = byRecord().reverse();
+  return Array.from({ length: rounds }, () => reverse).flat();
+}
+function picksEditor(list) {
+  let state = [];
+  const pool = () => (officeData.draftPool || []).filter((p) => p.year === Number(document.querySelector("#media-picks-year").value));
+  function render() {
+    list.replaceChildren(...state.map((pick, i) => {
+      const row = el("li", "mock-edit-row");
+      if (i % 32 === 0 && state.length > 32) row.dataset.round = `Round ${i / 32 + 1}`;
+      const team = document.createElement("select");
+      team.setAttribute("aria-label", `Pick ${i + 1} team`);
+      for (const t of nflTeams) team.add(new Option(t.id, t.id));
+      team.value = pick.team;
+      team.addEventListener("change", () => { pick.team = team.value; row.querySelector(".news-logo")?.replaceWith(logo(pick.team, "news-logo is-small")); });
+      const field = (key, label, max, extra = {}) => {
+        const input = document.createElement("input");
+        Object.assign(input, { value: pick[key] || "", maxLength: max, placeholder: label, ...extra });
+        input.setAttribute("aria-label", `Pick ${i + 1} ${label.toLowerCase()}`);
+        input.className = `mock-in-${key}`;
+        input.addEventListener("input", () => { pick[key] = input.value; });
+        return input;
+      };
+      const player = field("player", "Player", mediaTextLimits.player);
+      player.setAttribute("list", "media-prospects");
+      const pos = field("pos", "Pos", mediaTextLimits.pos);
+      const school = field("school", "School", mediaTextLimits.school);
+      player.addEventListener("change", () => {
+        const found = pool().find((p) => normalizePlayerName(p.name) === normalizePlayerName(player.value));
+        if (!found) return;
+        if (found.position) { pick.pos = pos.value = found.position.slice(0, mediaTextLimits.pos); }
+        if (found.college) { pick.school = school.value = found.college.slice(0, mediaTextLimits.school); }
+      });
+      const remove = el("button", "row-delete", "×");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Remove pick ${i + 1}`);
+      remove.addEventListener("click", () => { state.splice(i, 1); render(); });
+      row.append(el("span", "ballot-rank", String(i + 1)), logo(pick.team, "news-logo is-small"), team, player, pos, school,
+        field("note", "Why this pick (optional)", mediaTextLimits.note), remove);
+      return row;
+    }));
+    document.querySelector("#media-prospects").replaceChildren(...pool().sort((a, b) => (a.rank || 9999) - (b.rank || 9999))
+      .map((p) => new Option(`${p.position || ""}${p.college ? ` · ${p.college}` : ""}`, p.name)));
+  }
+  return {
+    picks: () => state.map((p) => {
+      const out = { team: p.team };
+      for (const k of ["player", "pos", "school", "note"]) if (String(p[k] || "").trim()) out[k] = String(p[k]).trim().slice(0, mediaTextLimits[k]);
+      return out;
+    }),
+    set(picks) { state = picks.map((p) => ({ ...p })); render(); },
+    fillTeams(teams) {
+      state = teams.map((team, i) => ({ ...(state[i] || {}), team }));
+      render();
+    },
+    add() { state.push({ team: state.length ? state[state.length - 1].team : nflTeams[0].id }); render(); list.lastElementChild?.querySelector(".mock-in-player")?.focus(); },
+    render
+  };
+}
+
+// ---------- compose form ----------
 for (const [id, label] of Object.entries(mediaTypes)) mediaForm.elements.type.add(new Option(label, id));
 const teamPicks = document.querySelector("#media-team-picks");
 teamPicks.append(...nflTeams.map(({ id, name }) => {
@@ -59,6 +214,43 @@ teamPicks.append(...nflTeams.map(({ id, name }) => {
   return label;
 }));
 
+let formBallot = ballotEditor(document.querySelector("#media-ballot"), { order: byRecord() });
+const formPicks = picksEditor(document.querySelector("#media-picks"));
+const picksYear = document.querySelector("#media-picks-year");
+picksYear.replaceChildren(...draftYears().map((y) => new Option(`${y} draft`, y)));
+const freshPicks = () => {
+  picksYear.value = upcomingDraftYear();
+  formPicks.set(draftTeams(Number(picksYear.value), Number(document.querySelector("#media-picks-rounds").value)).map((team) => ({ team })));
+};
+picksYear.addEventListener("change", () => formPicks.render());
+document.querySelector("#media-picks-fill").addEventListener("click", () =>
+  formPicks.fillTeams(draftTeams(Number(picksYear.value), Number(document.querySelector("#media-picks-rounds").value))));
+document.querySelector("#media-picks-add").addEventListener("click", () => {
+  if (formPicks.picks().length >= mediaPickLimit) return;
+  formPicks.add();
+});
+document.querySelector("#media-ballot-field").addEventListener("click", (event) => {
+  const which = event.target.closest("[data-ballot-fill]")?.dataset.ballotFill;
+  if (!which) return;
+  if (which === "record") formBallot.setOrder(byRecord());
+  const last = sortedPosts().find((p) => p.type === "rankings" && p.ballots?.length && p.id !== editingId);
+  if (which === "previous") {
+    if (last) formBallot.setOrder(mediaRankings(last).map((r) => r.team));
+    else mediaStatus.textContent = "There's no earlier Power Rankings edition with ballots yet.";
+  }
+});
+
+function syncPanels() {
+  const type = mediaForm.elements.type.value;
+  document.querySelector("#media-ballot-field").hidden = type !== "rankings";
+  document.querySelector("#media-picks-field").hidden = type !== "mock";
+  document.querySelector("#media-body-label").textContent = type === "rankings" || type === "mock" ? "Intro (optional)" : "Write-up";
+  mediaForm.elements.body.placeholder = type === "rankings" ? "Set the scene for this edition: what changed, who's rising, who's falling."
+    : type === "mock" ? "How you built it: the order you used, the needs you weighed, any trades you projected."
+    : "The story, the quotes, the takeaways… Blank lines start a new paragraph.";
+}
+mediaForm.elements.type.addEventListener("change", syncPanels);
+
 function fillAuthors() {
   const names = [...new Set([...(officeData.members || []).map((m) => m.name), ...officeData.media.map((p) => p.author).filter(Boolean)])];
   document.querySelector("#media-author-list").replaceChildren(...names.map((name) => new Option(name, name)));
@@ -68,10 +260,14 @@ function resetForm() {
   mediaForm.reset();
   mediaForm.elements.date.value = localDateString();
   mediaForm.elements.type.value = window.mediaViewType || "article";
+  if (siteHosted() && myName()) mediaForm.elements.author.value = myName();
   setImage("");
   editingId = null;
+  formBallot = ballotEditor(document.querySelector("#media-ballot"), { order: byRecord() });
+  freshPicks();
   document.querySelector("#media-submit").firstChild.textContent = "Publish post ";
   document.querySelector("#media-cancel").hidden = true;
+  syncPanels();
 }
 
 function setImage(data) {
@@ -139,58 +335,139 @@ mediaForm.addEventListener("submit", (event) => {
     if (value) post[field] = value.slice(0, mediaTextLimits[field]); else delete post[field];
   }
   if (pendingImage) post.image = pendingImage; else delete post.image;
+  // The writer's ballot is the first one; ballots other members added stay.
+  if (post.type === "rankings") {
+    const voter = (post.author || "Writer").slice(0, mediaTextLimits.voter);
+    const others = (existing?.ballots || []).slice(1).filter((b) => b.voter.toLowerCase() !== voter.toLowerCase());
+    post.ballots = [{ voter, order: formBallot.order(), at: new Date().toISOString() }, ...others];
+    const blurbs = formBallot.blurbs();
+    if (Object.keys(blurbs).length) post.blurbs = blurbs; else delete post.blurbs;
+    if (!post.teams.length) post.teams = nflTeams.map((t) => t.id);
+  } else { delete post.ballots; delete post.blurbs; }
+  if (post.type === "mock") {
+    post.picks = formPicks.picks();
+    if (!post.teams.length) post.teams = [...new Set(post.picks.map((p) => p.team))];
+  } else delete post.picks;
   if (!existing) officeData.media.push(post);
   if (!save(existing ? `“${post.title}” updated.` : `“${post.title}” published.`)) {
-    if (existing) Object.assign(existing, before); else officeData.media.pop();
+    if (existing) { for (const key of Object.keys(existing)) delete existing[key]; Object.assign(existing, before); } else officeData.media.pop();
     return;
   }
   resetForm();
   mediaCompose.open = false;
   renderFeed();
+  mediaStatus.append(" ", Object.assign(el("a", "media-card-link", "Read it ›"), { href: postUrl(post) }));
 });
 
-// ---------- feed ----------
+function startEdit(post) {
+  const f = mediaForm.elements;
+  f.title.value = post.title;
+  f.type.value = post.type;
+  f.date.value = post.date;
+  f.author.value = post.author || "";
+  f.url.value = post.url || "";
+  f.body.value = post.body || "";
+  for (const box of mediaForm.querySelectorAll('input[name="teams"]')) box.checked = post.teams.includes(box.value);
+  setImage(post.image || "");
+  editingId = post.id;
+  syncPanels();
+  if (post.type === "rankings") {
+    formBallot = ballotEditor(document.querySelector("#media-ballot"), { order: post.ballots?.[0]?.order || byRecord(), blurbs: post.blurbs || {} });
+  }
+  if (post.type === "mock" && post.picks) formPicks.set(post.picks);
+  window.syncMediaSelectAll?.();
+  document.querySelector("#media-submit").firstChild.textContent = "Save changes ";
+  document.querySelector("#media-cancel").hidden = false;
+  mediaCompose.open = true;
+  mediaCompose.scrollIntoView({ behavior: "smooth", block: "start" });
+  f.title.focus({ preventScroll: true });
+}
+
+async function deletePost(post, status = mediaStatus) {
+  const ok = await confirmAction(`Delete “${post.title}”? This can't be undone.`, { confirmLabel: "Delete post", danger: true });
+  if (!ok) return false;
+  const keep = officeData.media;
+  officeData.media = officeData.media.filter(({ id }) => id !== post.id);
+  if (!save(`“${post.title}” deleted.`, status)) { officeData.media = keep; return false; }
+  if (editingId === post.id) resetForm();
+  return true;
+}
+
+// ---------- the list ----------
 function fillFilters() {
-  const keep = [mediaFilterType.value, mediaFilterTeam.value];
-  mediaFilterType.replaceChildren(new Option("All types", ""), ...Object.entries(mediaTypes).map(([id, label]) => new Option(label, id)));
+  const keep = mediaFilterTeam.value;
+  if (!mediaFilterType.options.length) mediaFilterType.replaceChildren(new Option("All", ""), ...Object.entries(mediaTypes).map(([id, label]) => new Option(label, id)));
   mediaFilterTeam.replaceChildren(new Option("All teams", ""), ...nflTeams.map(({ id, name }) => new Option(`${name} (${id})`, id)));
-  [mediaFilterType.value, mediaFilterTeam.value] = keep;
-  if (window.mediaViewType) mediaFilterType.value = window.mediaViewType; // News › Power Rankings / Mock Drafts / Independent Media
+  mediaFilterTeam.value = keep;
 }
 
-function paragraphs(text) {
-  return String(text).split(/\n\s*\n/).map((chunk) => {
-    const p = document.createElement("p");
-    p.textContent = chunk.trim();
-    return p;
-  }).filter((p) => p.textContent);
+function renderChips() {
+  const counts = {};
+  for (const p of officeData.media) counts[p.type] = (counts[p.type] || 0) + 1;
+  const always = ["rankings", "mock", "independent", "article"];
+  const types = Object.keys(mediaTypes).filter((t) => always.includes(t) || counts[t]);
+  document.querySelector("#news-chips").replaceChildren(...[["", "All"], ...types.map((t) => [t, mediaTypes[t]])].map(([type, label]) => {
+    const chip = el("button", `news-chip${type ? ` media-${type}` : ""}`);
+    chip.type = "button";
+    chip.dataset.type = type;
+    chip.setAttribute("aria-pressed", String(mediaFilterType.value === type));
+    chip.append(label, el("span", "news-chip-count", String(type ? counts[type] || 0 : officeData.media.length)));
+    return chip;
+  }));
 }
+document.querySelector("#news-chips").addEventListener("click", (event) => {
+  const chip = event.target.closest(".news-chip");
+  if (!chip) return;
+  const type = chip.dataset.type;
+  mediaFilterType.value = type;
+  const view = window.newsViewForType(type);
+  window.applyNewsView(view);
+  window.mediaViewType = type;
+  history.replaceState(null, "", view ? `media.html?view=${view}` : type ? `media.html?type=${type}` : "media.html");
+  if (!editingId) { mediaForm.elements.type.value = type || "article"; syncPanels(); }
+  renderFeed();
+});
 
-function linkLabel(url, type) {
-  let host = "";
-  try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { host = ""; }
-  const verb = { video: "Watch", podcast: "Listen", presser: "Watch" }[type] || "Open";
-  return `${verb}${host ? ` on ${host}` : ""} ↗`;
+// A card's teaser: the intro, else the top of the rankings / the first picks.
+function teaser(post) {
+  if (post.type === "rankings" && post.ballots?.length) {
+    const top = mediaRankings(post).slice(0, 5);
+    const list = el("ol", "news-teaser-ranks");
+    list.append(...top.map((r) => { const li = el("li"); li.append(logo(r.team, "news-logo is-tiny"), nickname(r.team)); return li; }));
+    return list;
+  }
+  if (post.type === "mock" && post.picks?.length && !post.body) {
+    const list = el("ol", "news-teaser-ranks");
+    list.append(...post.picks.slice(0, 3).map((p) => { const li = el("li"); li.append(logo(p.team, "news-logo is-tiny"), p.player ? `${p.player}${p.pos ? `, ${p.pos}` : ""}` : nickname(p.team)); return li; }));
+    return list;
+  }
+  if (!post.body) return null;
+  return el("p", "news-card-excerpt", post.body.replace(/\s+/g, " ").trim());
+}
+function byline(post) {
+  const voters = post.type === "rankings" && post.ballots?.length > 1 ? post.ballots.map((b) => b.voter) : null;
+  if (voters) return voters.length > 4 ? `${voters.slice(0, 3).join(", ")} + ${voters.length - 3} more` : voters.join(", ");
+  return post.author || "";
 }
 
 function renderFeed() {
   fillFilters();
   fillAuthors();
+  renderChips();
   const query = mediaSearch.value.trim().toLowerCase();
-  const posts = [...officeData.media]
+  const posts = sortedPosts()
     .filter((post) => (!mediaFilterType.value || post.type === mediaFilterType.value) &&
       (!mediaFilterTeam.value || post.teams.includes(mediaFilterTeam.value)) &&
-      (!query || `${post.title} ${post.author || ""} ${post.body || ""}`.toLowerCase().includes(query)))
-    .sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+      (!query || `${post.title} ${post.author || ""} ${post.body || ""} ${(post.ballots || []).map((b) => b.voter).join(" ")} ${(post.picks || []).map((p) => p.player || "").join(" ")}`.toLowerCase().includes(query)));
   mediaFeed.replaceChildren(...posts.map((post, index) => {
-    const card = document.createElement("article");
-    card.className = `media-card media-${post.type}${index === 0 && !query && !mediaFilterType.value && !mediaFilterTeam.value ? " is-lead" : ""}`;
+    const card = el("article", `media-card news-card media-${post.type}${index === 0 && !query && !mediaFilterTeam.value ? " is-lead" : ""}`);
     card.dataset.postId = post.id;
     card.id = post.id;
-    card.tabIndex = -1;
     if (post.image) {
-      const figure = document.createElement("div");
-      figure.className = "media-card-image";
+      const figure = el("a", "media-card-image");
+      figure.href = postUrl(post);
+      figure.tabIndex = -1;
+      figure.setAttribute("aria-hidden", "true");
       const img = document.createElement("img");
       img.src = post.image;
       img.alt = "";
@@ -198,60 +475,40 @@ function renderFeed() {
       figure.append(img);
       card.append(figure);
     }
-    const body = document.createElement("div");
-    body.className = "media-card-body";
-    const meta = document.createElement("p");
-    meta.className = "media-card-meta";
-    const type = document.createElement("span");
-    type.className = "media-type-tag";
-    type.textContent = mediaTypes[post.type];
-    meta.append(type, `${formatDate(post.date)}${post.author ? ` · ${post.author}` : ""}`);
-    const title = document.createElement("h3");
-    title.textContent = post.title;
-    body.append(meta, title);
-    if (post.body) {
-      const text = document.createElement("div");
-      text.className = "media-card-text";
-      text.append(...paragraphs(post.body));
-      body.append(text);
-    }
-    const foot = document.createElement("div");
-    foot.className = "media-card-foot";
-    if (post.teams.length) {
-      const tags = document.createElement("div");
-      tags.className = "media-card-teams";
-      for (const id of post.teams) {
-        const tag = document.createElement("a");
-        tag.className = "txn-team";
-        tag.href = `team.html?team=${encodeURIComponent(id)}`;
-        tag.title = teamName(id);
-        tag.textContent = id;
-        tags.append(tag);
-      }
-      foot.append(tags);
-    }
-    const actions = document.createElement("div");
-    actions.className = "media-card-actions";
+    const body = el("div", "media-card-body");
+    const tags = el("p", "media-card-meta");
+    tags.append(el("span", "media-type-tag", mediaTypes[post.type]));
+    if (post.type === "rankings" && post.ballots?.length > 1) tags.append(el("span", "news-tag-plain", `${post.ballots.length} voters`));
+    if (post.type === "mock" && post.picks?.length) tags.append(el("span", "news-tag-plain", `${post.picks.length} picks`));
+    const title = el("h3");
+    const link = el("a", "news-card-title", post.title);
+    link.href = postUrl(post);
+    title.append(link);
+    body.append(tags, title);
+    const t = teaser(post);
+    if (t) body.append(t);
+    const foot = el("div", "media-card-foot");
+    const who = el("p", "news-card-byline");
+    const name = byline(post);
+    if (name) who.append(el("strong", "", name), " · ");
+    who.append(formatDate(post.date));
+    foot.append(who);
+    const actions = el("div", "media-card-actions");
     if (post.url) {
-      const link = document.createElement("a");
-      link.className = "media-card-link";
-      link.href = post.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = linkLabel(post.url, post.type);
-      actions.append(link);
+      const out = el("a", "media-card-link", linkLabel(post.url, post.type));
+      Object.assign(out, { href: post.url, target: "_blank", rel: "noopener noreferrer" });
+      actions.append(out);
     }
+    const read = el("a", "media-card-link", post.type === "rankings" ? "See rankings ›" : post.type === "mock" ? "See the picks ›" : "Read ›");
+    read.href = postUrl(post);
+    actions.append(read);
     if (canSave) {
-      const edit = document.createElement("button");
+      const edit = el("button", "workspace-button media-edit", "Edit");
       edit.type = "button";
-      edit.className = "workspace-button media-edit";
       edit.dataset.action = "edit";
-      edit.textContent = "Edit";
-      const remove = document.createElement("button");
+      const remove = el("button", "row-delete", "×");
       remove.type = "button";
-      remove.className = "row-delete";
       remove.dataset.action = "delete";
-      remove.textContent = "×";
       remove.setAttribute("aria-label", `Delete “${post.title}”`);
       actions.append(edit, remove);
     }
@@ -264,67 +521,259 @@ function renderFeed() {
   mediaEmpty.hidden = posts.length > 0;
   mediaEmpty.textContent = officeData.media.length
     ? "No posts match these filters."
-    : "No posts yet. Use Create A Media Post to share the first article, video or power rankings.";
+    : "No posts yet. Write the first article, power rankings or mock draft.";
 }
 
-for (const control of [mediaFilterType, mediaFilterTeam]) control.addEventListener("change", renderFeed);
-mediaSearch.addEventListener("input", renderFeed);
+function paragraphs(text) {
+  return String(text).split(/\n\s*\n/).map((chunk) => el("p", "", chunk.trim())).filter((p) => p.textContent);
+}
+function linkLabel(url, type) {
+  let host = "";
+  try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { host = ""; }
+  const verb = { video: "Watch", podcast: "Listen", presser: "Watch", independent: "Open" }[type] || "Open";
+  return `${verb}${host ? ` on ${host}` : ""} ↗`;
+}
 
+mediaFilterTeam.addEventListener("change", renderFeed);
+mediaSearch.addEventListener("input", renderFeed);
 mediaFeed.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
   const card = button?.closest("[data-post-id]");
   const post = card && officeData.media.find(({ id }) => id === card.dataset.postId);
   if (!post || !canSave) return;
-  if (button.dataset.action === "edit") {
-    const f = mediaForm.elements;
-    f.title.value = post.title;
-    f.type.value = post.type;
-    f.date.value = post.date;
-    f.author.value = post.author || "";
-    f.url.value = post.url || "";
-    f.body.value = post.body || "";
-    for (const box of mediaForm.querySelectorAll('input[name="teams"]')) box.checked = post.teams.includes(box.value);
-    setImage(post.image || "");
-    editingId = post.id;
-    document.querySelector("#media-submit").firstChild.textContent = "Save changes ";
-    document.querySelector("#media-cancel").hidden = false;
-    mediaCompose.open = true;
-    mediaCompose.scrollIntoView({ behavior: "smooth", block: "start" });
-    f.title.focus({ preventScroll: true });
-    return;
-  }
-  const ok = await confirmAction(`Delete “${post.title}”? This can't be undone.`, { confirmLabel: "Delete post", danger: true });
-  if (!ok) return;
-  officeData.media = officeData.media.filter(({ id }) => id !== post.id);
-  if (editingId === post.id) resetForm();
-  save(`“${post.title}” deleted.`);
-  renderFeed();
+  if (button.dataset.action === "edit") { startEdit(post); return; }
+  if (await deletePost(post)) renderFeed();
 });
+
+// ---------- one article (media.html?post=<id>) ----------
+const articleBox = document.querySelector("#media-article-body");
+const articleStatus = document.querySelector("#media-article-status");
+
+function rankingsBlock(post) {
+  const rows = mediaRankings(post);
+  const panel = post.ballots.length > 1;
+  const prev = previousMediaRankings(officeData.media, post);
+  const prevPlace = prev ? Object.fromEntries(mediaRankings(prev).map((r) => [r.team, r.place])) : null;
+  const wrap = el("section", "pr-block");
+  if (prevPlace) {
+    const note = el("p", "pr-note");
+    const link = el("a", "", prev.title);
+    link.href = postUrl(prev);
+    note.append("▲▼ is movement from the previous edition, ", link, ".");
+    wrap.append(note);
+  }
+  const list = el("ol", "pr-list");
+  list.append(...rows.map((row) => {
+    const li = el("li", "pr-row");
+    const move = el("span", "pr-move");
+    if (prevPlace) {
+      const delta = prevPlace[row.team] - row.place;
+      move.textContent = delta > 0 ? `▲${delta}` : delta < 0 ? `▼${-delta}` : "–";
+      move.classList.add(delta > 0 ? "is-up" : delta < 0 ? "is-down" : "is-same");
+      move.title = delta ? `Was ${prevPlace[row.team]}` : "No change";
+    }
+    const name = el("div", "pr-team");
+    const a = el("a", "pr-team-name", teamName(row.team));
+    a.href = `team.html?team=${encodeURIComponent(row.team)}`;
+    name.append(a);
+    const rec = recordOf(row.team);
+    if (rec) name.append(el("span", "pr-record", rec));
+    const head = el("div", "pr-head");
+    head.append(el("span", "pr-place", String(row.place)), move, logo(row.team, "news-logo"), name);
+    if (panel) head.append(el("span", "pr-avg", `avg ${row.avg.toFixed(2).replace(/\.?0+$/, "")}`));
+    li.append(head);
+    if (panel) {
+      const votes = el("p", "pr-votes");
+      votes.setAttribute("aria-label", "Each voter's rank");
+      votes.append(...row.votes.map((v) => {
+        const chip = el("span", `pr-vote${v.rank < row.place ? " is-high" : v.rank > row.place ? " is-low" : ""}`);
+        chip.append(el("span", "pr-voter", v.voter), el("b", "", String(v.rank)));
+        return chip;
+      }));
+      li.append(votes);
+    }
+    const blurb = post.blurbs?.[row.team];
+    if (blurb) {
+      const text = el("div", "pr-blurb");
+      text.append(...paragraphs(blurb.replace(/\n/g, "\n\n")));
+      li.append(text);
+      if (blurb.length > 280) {
+        text.classList.add("is-clamped");
+        const more = el("button", "pr-more", "More");
+        more.type = "button";
+        more.setAttribute("aria-expanded", "false");
+        more.addEventListener("click", () => {
+          const open = text.classList.toggle("is-clamped") === false;
+          more.textContent = open ? "Less" : "More";
+          more.setAttribute("aria-expanded", String(open));
+        });
+        li.append(more);
+      }
+    }
+    return li;
+  }));
+  wrap.append(list);
+  return wrap;
+}
+
+// "Add your ballot": any member who can post ranks all 32; the site re-averages. Their name keys the ballot.
+function ballotPanel(post) {
+  const box = el("section", "pr-ballot-box management-panel");
+  const head = el("div", "pr-ballot-head");
+  head.append(el("h2", "", "Your ballot"), el("p", "", "Rank all 32 teams. Your ballot is averaged in with the panel's; save again to change it."));
+  const nameLabel = el("label", "pr-ballot-name");
+  const nameInput = document.createElement("input");
+  nameInput.maxLength = mediaTextLimits.voter;
+  nameInput.value = myName();
+  nameInput.placeholder = "Your name";
+  nameInput.readOnly = siteHosted() && !siteIsCommissioner() && Boolean(myName());
+  nameLabel.append("Voter", nameInput);
+  const mine = () => post.ballots.find((b) => b.voter.toLowerCase() === nameInput.value.trim().toLowerCase());
+  const list = el("ol", "ballot-editor");
+  const editor = ballotEditor(list, { order: mine()?.order || mediaRankings(post).map((r) => r.team), withBlurbs: false });
+  const actions = el("div", "media-form-actions");
+  const saveButton = el("button", "button button-lime", "Save my ballot");
+  saveButton.type = "button";
+  const remove = el("button", "workspace-button", "Remove my ballot");
+  remove.type = "button";
+  const syncRemove = () => { remove.hidden = !mine() || post.ballots.indexOf(mine()) === 0; };
+  nameInput.addEventListener("change", () => { const m = mine(); if (m) editor.setOrder(m.order); syncRemove(); });
+  saveButton.addEventListener("click", () => {
+    const voter = nameInput.value.trim().slice(0, mediaTextLimits.voter);
+    if (!voter) { articleStatus.textContent = "Add your name first."; nameInput.focus(); return; }
+    const before = post.ballots.map((b) => ({ ...b }));
+    const existing = mine();
+    if (existing) Object.assign(existing, { order: editor.order(), at: new Date().toISOString() });
+    else if (post.ballots.length >= mediaBallotLimit) { articleStatus.textContent = `This edition already has ${mediaBallotLimit} ballots.`; return; }
+    else post.ballots.push({ voter, order: editor.order(), at: new Date().toISOString() });
+    if (!save(existing ? `${voter}'s ballot updated.` : `${voter}'s ballot added.`, articleStatus)) { post.ballots = before; return; }
+    renderArticle(post);
+  });
+  remove.addEventListener("click", async () => {
+    const m = mine();
+    if (!m || !(await confirmAction(`Remove ${m.voter}'s ballot from this edition?`, { confirmLabel: "Remove ballot", danger: true }))) return;
+    const before = post.ballots;
+    post.ballots = post.ballots.filter((b) => b !== m);
+    if (!save(`${m.voter}'s ballot removed.`, articleStatus)) { post.ballots = before; return; }
+    renderArticle(post);
+  });
+  syncRemove();
+  actions.append(saveButton, remove);
+  box.append(head, nameLabel, list, actions);
+  return box;
+}
+
+function mockBlock(post) {
+  const list = el("ol", "mock-list");
+  list.append(...post.picks.map((pick, i) => {
+    const li = el("li", "mock-pick");
+    if (i % 32 === 0 && post.picks.length > 32) li.dataset.round = `Round ${i / 32 + 1}`;
+    const info = el("div", "mock-info");
+    const team = el("a", "mock-team", teamName(pick.team));
+    team.href = `team.html?team=${encodeURIComponent(pick.team)}`;
+    info.append(team, el("strong", "mock-player", pick.player || (pick.pos ? `Best available ${pick.pos}` : "Pick to come")));
+    const meta = pick.player ? [pick.pos, pick.school].filter(Boolean).join(" · ") : "";
+    if (meta) info.append(el("span", "mock-meta", meta));
+    if (pick.note) info.append(el("p", "mock-note", pick.note));
+    li.append(el("span", "mock-no", String(i + 1)), logo(pick.team, "news-logo"), info);
+    return li;
+  }));
+  return list;
+}
+
+function renderArticle(post) {
+  document.title = `${post.title} | Nothing But NFL`;
+  const back = el("a", "team-back-link", "");
+  const view = window.newsViewForType(post.type);
+  back.href = view ? `media.html?view=${view}` : "media.html";
+  back.append(Object.assign(el("span", "", "←"), { ariaHidden: "true" }), view ? ` ${mediaTypes[post.type].toUpperCase()}` : " NEWS");
+  const tags = el("p", `media-card-meta media-${post.type}`);
+  tags.append(el("span", "media-type-tag", mediaTypes[post.type]));
+  for (const id of post.teams.length < 32 ? post.teams : []) {
+    const tag = el("a", "txn-team", id);
+    tag.href = `team.html?team=${encodeURIComponent(id)}`;
+    tag.title = teamName(id);
+    tags.append(tag);
+  }
+  const h1 = el("h1", "news-article-title", post.title);
+  const by = el("div", "news-byline");
+  const names = post.type === "rankings" && post.ballots?.length ? post.ballots.map((b) => b.voter) : post.author ? [post.author] : [];
+  const who = el("p", "news-byline-names");
+  if (names.length) { who.append("By "); names.forEach((n, i) => { if (i) who.append(i === names.length - 1 ? " & " : ", "); who.append(el("strong", "", n)); }); }
+  const when = el("span", "news-byline-date", formatDate(post.date));
+  const share = el("button", "workspace-button news-share", "Share");
+  share.type = "button";
+  share.addEventListener("click", async () => {
+    const url = new URL(postUrl(post), location.href).href;
+    try {
+      if (navigator.share) await navigator.share({ title: post.title, url });
+      else { await navigator.clipboard.writeText(url); share.textContent = "Link copied"; setTimeout(() => { share.textContent = "Share"; }, 2000); }
+    } catch { /* closed the share sheet */ }
+  });
+  by.append(who, when, share);
+  if (canSave) {
+    const edit = el("a", "workspace-button", "Edit");
+    edit.href = `media.html?edit=${encodeURIComponent(post.id)}`;
+    const del = el("button", "row-delete", "×");
+    del.type = "button";
+    del.setAttribute("aria-label", `Delete “${post.title}”`);
+    del.addEventListener("click", async () => { if (await deletePost(post, articleStatus)) location.href = back.href; });
+    by.append(edit, del);
+  }
+  const parts = [back, tags, h1, by];
+  if (post.image) {
+    const fig = el("figure", "news-article-image");
+    const img = document.createElement("img");
+    img.src = post.image;
+    img.alt = "";
+    fig.append(img);
+    parts.push(fig);
+  }
+  if (post.body) { const body = el("div", "news-article-text"); body.append(...paragraphs(post.body)); parts.push(body); }
+  if (post.url) {
+    const out = el("a", "button button-lime news-article-link", linkLabel(post.url, post.type));
+    Object.assign(out, { href: post.url, target: "_blank", rel: "noopener noreferrer" });
+    parts.push(out);
+  }
+  if (post.type === "rankings" && post.ballots?.length) {
+    parts.push(rankingsBlock(post));
+    if (canSave) parts.push(ballotPanel(post));
+  }
+  if (post.type === "mock" && post.picks?.length) parts.push(mockBlock(post));
+  articleBox.replaceChildren(...parts);
+}
 
 window.addEventListener("storage", (event) => {
   if (event.key !== officeStorageKey) return;
   try {
     officeData = event.newValue ? loadStoredOfficeData(JSON.parse(event.newValue)) : emptyOfficeData();
     if (!Array.isArray(officeData.media)) officeData.media = [];
-    renderFeed();
+    const open = mediaParams.get("post") && officeData.media.find((p) => p.id === mediaParams.get("post"));
+    if (open) renderArticle(open); else if (!window.mediaFeedOff) renderFeed();
   } catch {
     mediaStatus.textContent = "An update from another tab could not be read.";
   }
 });
 
-if (!canSave) { mediaCompose.hidden = true; }
-resetForm();
-renderFeed();
-
-// Arriving from the Overview's Recent News: scroll to that post and mark it.
-function showLinkedPost() {
-  const id = decodeURIComponent(location.hash.slice(1));
-  const card = id && document.getElementById(id);
-  if (!card || !card.classList.contains("media-card")) return;
-  document.querySelectorAll(".media-card.is-linked").forEach((el) => el.classList.remove("is-linked"));
-  card.classList.add("is-linked");
-  card.scrollIntoView({ block: "center" });
-  card.focus({ preventScroll: true });
+// ---------- start ----------
+if (!canSave) mediaCompose.hidden = true;
+fillFilters();
+// Old links (media.html#<post id>, from the Overview and Discord) open the article.
+const hashId = decodeURIComponent(location.hash.slice(1));
+if (hashId && officeData.media.some((p) => p.id === hashId)) location.replace(`media.html?post=${encodeURIComponent(hashId)}`);
+const openPost = mediaParams.get("post") && officeData.media.find((p) => p.id === mediaParams.get("post"));
+if (openPost) {
+  document.querySelector("#news-feed").hidden = true;
+  document.querySelector(".team-page-intro").hidden = true;
+  document.querySelector("#media-article").hidden = false;
+  renderArticle(openPost);
+} else if (!window.mediaFeedOff) {
+  const type = window.mediaViewType || (Object.hasOwn(mediaTypes, mediaParams.get("type")) ? mediaParams.get("type") : "");
+  mediaFilterType.value = type;
+  window.mediaViewType = type;
+  resetForm();
+  renderFeed();
+  if (mediaParams.get("post")) mediaStatus.textContent = "That post isn't here any more.";
+  const toEdit = canSave && mediaParams.get("edit") && officeData.media.find((p) => p.id === mediaParams.get("edit"));
+  if (toEdit) startEdit(toEdit);
 }
-showLinkedPost();
-window.addEventListener("hashchange", showLinkedPost);

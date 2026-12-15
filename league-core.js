@@ -2992,7 +2992,51 @@ function teamManagers(data, teamId) {
 // ---- Media posts ----
 // data.media = [{ id, title, type, date, author?, teams: [], url?, image? (data URI), body?, createdAt }]
 const mediaTypes = { article: "Article", video: "Video", podcast: "Podcast", presser: "Press Conference", rankings: "Power Rankings", mock: "Mock Draft", independent: "Independent Media", graphic: "Graphic", announcement: "Announcement" };
-const mediaTextLimits = { title: 120, author: 60, url: 500, body: 4000 };
+const mediaTextLimits = { title: 120, author: 60, url: 500, body: 4000, voter: 60, blurb: 700, player: 70, pos: 10, school: 80, note: 400 };
+// Power Rankings posts can carry a panel: ballots = [{ voter, order: [all 32 team ids, 1st first] }] (the first ballot is
+// the writer's) and blurbs = { [teamId]: text }. The site averages the ballots into the published order (mediaRankings).
+// Mock Draft posts can carry picks = [{ team, player?, pos?, school?, note? }] in pick order (pick 1 first).
+const mediaBallotLimit = 40, mediaPickLimit = 260;
+function validMediaPanel(post) {
+  const team = (id) => nflTeams.some((t) => t.id === id);
+  const str = (v, max) => v === undefined || (typeof v === "string" && v.length <= max);
+  if (post.ballots !== undefined) {
+    if (!Array.isArray(post.ballots) || post.ballots.length > mediaBallotLimit) return false;
+    for (const b of post.ballots) {
+      if (!b || typeof b.voter !== "string" || !b.voter.trim() || b.voter.length > mediaTextLimits.voter || !Array.isArray(b.order) ||
+          b.order.length !== nflTeams.length || new Set(b.order).size !== nflTeams.length || !b.order.every(team) || !str(b.at, 40)) return false;
+    }
+  }
+  if (post.blurbs !== undefined && (!post.blurbs || typeof post.blurbs !== "object" || Array.isArray(post.blurbs) ||
+      !Object.entries(post.blurbs).every(([id, text]) => team(id) && typeof text === "string" && text.length <= mediaTextLimits.blurb))) return false;
+  if (post.picks !== undefined) {
+    if (!Array.isArray(post.picks) || post.picks.length > mediaPickLimit) return false;
+    for (const pick of post.picks) {
+      if (!pick || !team(pick.team) || !["player", "pos", "school", "note"].every((k) => str(pick[k], mediaTextLimits[k]))) return false;
+    }
+  }
+  return true;
+}
+
+// A Power Rankings post's published order: each team's average rank across the ballots (ties: more top votes, then name).
+// Returns null when the post has no ballots. Each row: { team, place, avg, votes: [{ voter, rank }] }.
+function mediaRankings(post) {
+  const ballots = post?.ballots || [];
+  if (!ballots.length) return null;
+  const rows = nflTeams.map(({ id }) => {
+    const votes = ballots.map((b) => ({ voter: b.voter, rank: b.order.indexOf(id) + 1 }));
+    return { team: id, votes, avg: votes.reduce((sum, v) => sum + v.rank, 0) / votes.length, best: Math.min(...votes.map((v) => v.rank)) };
+  });
+  rows.sort((a, b) => a.avg - b.avg || a.best - b.best || teamName(a.team).localeCompare(teamName(b.team)));
+  rows.forEach((row, i) => { row.place = i + 1; });
+  return rows;
+}
+// The Power Rankings post with ballots published just before this one (by date, then when it was created), or null.
+function previousMediaRankings(media, post) {
+  const key = (p) => `${p.date}|${p.createdAt || ""}`;
+  return (media || []).filter((p) => p.type === "rankings" && p.id !== post.id && p.ballots?.length && key(p) < key(post))
+    .sort((a, b) => key(b).localeCompare(key(a)))[0] || null;
+}
 
 // NBNFL Twitter (twitter.html): short posts by GMs and commissioners.
 // data.tweets = [{ id, author, teamId?, text, image?, date (ISO time), likes: [names], replyTo? }]
@@ -3031,6 +3075,7 @@ function validMedia(media) {
     for (const field of ["author", "body"]) {
       if (post[field] !== undefined && (typeof post[field] !== "string" || post[field].length > mediaTextLimits[field])) return false;
     }
+    if (!validMediaPanel(post)) return false;
     ids.add(post.id);
   }
   return true;

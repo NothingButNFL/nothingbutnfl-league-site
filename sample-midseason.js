@@ -222,16 +222,30 @@ function buildMidseasonSample(copy, data) {
   // ---------- Media: power rankings, a mock draft, independent media, an article ----------
   const nick = (id) => teamName(id).split(" ").pop();
   const blurbs = ["Rolling on both sides of the ball.", "Finding ways to win close ones.", "The defense is carrying them.", "The offense hasn't slowed down.", "Tough schedule ahead, but the talent is there.", "Banged up, still dangerous.", "Can't string wins together.", "Turnovers keep killing drives.", "Searching for answers at quarterback.", "Already thinking about the draft."];
-  const rankBody = ranked.map((id, i) => { const r = data.standings.teams[id]; return `${i + 1}. ${teamName(id)} (${recordText(id)}, ${r.pf - r.pa >= 0 ? "+" : ""}${r.pf - r.pa}) — ${blurbs[Math.min(blurbs.length - 1, Math.floor(i / 3.3))]}`; }).join("\n\n");
   const needs = ["QB", "EDGE", "OT", "CB", "WR", "DT", "S", "LB", "OG", "TE", "HB", "C"];
-  const order = [...ranked].reverse();
-  const mockBody = order.map((id, i) => `${i + 1}. ${teamName(id)} (${recordText(id)}) — ${needs[(i * 5 + id.length) % needs.length]}`).join("\n\n");
   const at = (h) => iso(-h);
+  // Panel ballots: the writer's order is the standings; the other voters shuffle a few neighbours.
+  const shuffle = (seed) => { const o = [...ranked]; for (let i = seed % 3; i < o.length - 1; i += 3 + (seed % 2)) [o[i], o[i + 1]] = [o[i + 1], o[i]]; return o; };
+  const voters = [data.members[1].name, data.members[4].name, data.members[7].name, data.members[12].name];
+  const rankBlurbs = Object.fromEntries(ranked.map((id, i) => [id, `${teamName(id)} (${recordText(id)}). ${blurbs[Math.min(blurbs.length - 1, Math.floor(i / 3.3))]}${i < 3 ? " Nobody wants to see them in January, and the schedule sets up well the rest of the way." : ""}`]));
+  const prevOrder = [...ranked].reverse().map((id, i) => [id, i]).sort((a, b) => ((a[1] * 7) % 11) - ((b[1] * 7) % 11) || a[1] - b[1]).map(([id]) => id);
+  const prevBallots = [{ voter: voters[0], order: [...ranked.slice(0, 4).reverse(), ...ranked.slice(4, 20), ...prevOrder.filter((id) => !ranked.slice(0, 20).includes(id))] }];
+  const draftYear = (data.draftOrder || []).length ? Math.min(...data.draftOrder.map((d) => d.year)) : year + 1;
+  const orderTeams = draftOrderFor(data, draftYear).filter((d) => d.round === 1).map((d) => d.teamId);
+  const pool = (data.draftPool || []).filter((p) => p.year === draftYear).sort((a, b) => (a.rank || 999) - (b.rank || 999));
+  const mockPicks = (orderTeams.length ? orderTeams : [...ranked].reverse()).map((team, i) => {
+    const p = pool[i];
+    return p ? { team, player: p.name, ...(p.position ? { pos: p.position.slice(0, 10) } : {}), ...(p.college ? { school: p.college.slice(0, 80) } : {}), ...(i < 5 ? { note: `Fills the ${team}'s biggest need and is the best player left on most boards.` } : {}) }
+      : { team, pos: needs[(i * 5 + team.length) % needs.length] };
+  });
   data.media = [
+    { id: "sample-media-rankings-prev", title: `Week ${sampleWeeksPlayed - 1} Power Rankings`, type: "rankings", date: "2026-10-27", author: voters[0],
+      teams: [...teamIds], ballots: prevBallots, createdAt: at(330) },
     { id: "sample-media-rankings", title: `Week ${sampleWeeksPlayed} Power Rankings: ${nick(ranked[0])} on top`, type: "rankings", date: "2026-11-03", author: data.members[1].name,
-      teams: [...teamIds], body: rankBody.slice(0, mediaTextLimits.body), createdAt: at(170) },
+      teams: [...teamIds], body: `Four voters this week. ${teamName(ranked[0])} stay on top; the middle of the pack keeps shuffling.`,
+      ballots: voters.map((voter, i) => ({ voter, order: i ? shuffle(i) : [...ranked] })), blurbs: rankBlurbs, createdAt: at(170) },
     { id: "sample-media-mock", title: "Midseason Mock Draft 1.0: needs for all 32 picks", type: "mock", date: "2026-11-05", author: data.members[5].name,
-      teams: [...teamIds], body: `Draft order is the current standings, worst record first.\n\n${mockBody}`.slice(0, mediaTextLimits.body), createdAt: at(120) },
+      teams: [...teamIds], body: `Round one, using the ${draftYear} draft order${pool.length ? " and the Draft Pool" : ""}.`, picks: mockPicks, createdAt: at(120) },
     { id: "sample-media-indie", title: "The Cap Space Podcast, Ep. 8: Deadline buyers and sellers", type: "independent", date: "2026-11-07", author: data.members[9].name,
       teams: [ranked[0], ranked[2], ranked[30], ranked[28]], body: `Who should buy before the deadline (${teamName(ranked[0])}, ${teamName(ranked[2])}) and who should sell (${teamName(ranked[30])}, ${teamName(ranked[28])}). Plus the waiver claims worth making this week.`, createdAt: at(80) },
     { id: "sample-media-article", title: `Halfway there: ${nick(ranked[0])} and ${nick(ranked[1])} set the pace`, type: "article", date: "2026-11-02", author: data.members[0].name,

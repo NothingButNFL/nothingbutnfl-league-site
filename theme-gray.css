@@ -483,3 +483,23 @@ html[data-theme="gray"] .tw-card { border-bottom-color: #303236; }
 html[data-theme="gray"] .tw-avatar { color: #18191b; }
 html[data-theme="gray"] .tw-image img { border-top-color: #303236; border-right-color: #303236; border-bottom-color: #303236; border-left-color: #303236; }
 html[data-theme="gray"] .dc-ov-spot .depth-select option { background-color: #18191b; }
+html[data-theme="gray"] .news-chip { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #1e1f22; color: #e2e3e6; }
+html[data-theme="gray"] .news-chip[aria-pressed="true"] { color: #18191b; }
+html[data-theme="gray"] .news-chip[aria-pressed="true"] .news-chip-count { background-color: rgba(24, 25, 27, 0.180); }
+html[data-theme="gray"] .news-teaser-ranks { color: #e2e3e6; }
+html[data-theme="gray"] .news-byline { border-bottom-color: #47494f; }
+html[data-theme="gray"] .news-article-image img { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
+html[data-theme="gray"] .pr-list { border-top-color: #47494f; }
+html[data-theme="gray"] .pr-row { border-bottom-color: #47494f; }
+html[data-theme="gray"] .pr-vote { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #1e1f22; }
+html[data-theme="gray"] .pr-vote b { background-color: #3a3c41; }
+html[data-theme="gray"] .pr-blurb { color: #e2e3e6; }
+html[data-theme="gray"] .pr-ballot-name input { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; }
+html[data-theme="gray"] .media-panel-field { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #1e1f22; }
+html[data-theme="gray"] .ballot-row { background-color: #242528; }
+html[data-theme="gray"] .ballot-move { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; }
+html[data-theme="gray"] .ballot-row select, html[data-theme="gray"] .ballot-row textarea, html[data-theme="gray"] .mock-edit-row select, html[data-theme="gray"] .mock-edit-row input { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; color-scheme: dark; }
+html[data-theme="gray"] .mock-edit-row { background-color: #242528; }
+html[data-theme="gray"] .mock-list { border-top-color: #47494f; }
+html[data-theme="gray"] .mock-pick { border-bottom-color: #47494f; }
+html[data-theme="gray"] .mock-note { color: #e2e3e6; }

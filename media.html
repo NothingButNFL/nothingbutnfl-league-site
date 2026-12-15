@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=a99f9adc">
-    <link rel="stylesheet" href="theme-light.css?v=1a0353f7">
-    <link rel="stylesheet" href="theme-gray.css?v=9baf7b6b">
-    <link rel="stylesheet" href="theme-espn.css?v=3053c59b">
-    <link rel="stylesheet" href="theme-team.css?v=f73ca7ab">
+    <link rel="stylesheet" href="styles.css?v=1e563ef9">
+    <link rel="stylesheet" href="theme-light.css?v=2c4fc3f5">
+    <link rel="stylesheet" href="theme-gray.css?v=d0224ae4">
+    <link rel="stylesheet" href="theme-espn.css?v=2fdc6551">
+    <link rel="stylesheet" href="theme-team.css?v=7951a39c">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,13 +40,13 @@
         });
       })();
     </script>
-    <script src="teams.js?v=7bdedc74" defer></script>
+    <script src="teams.js?v=5d840d60" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=51bc7c28" defer></script>
-    <script src="sample-admin.js?v=0078610e" defer></script>
+    <script src="league-core.js?v=0d9fc82f" defer></script>
+    <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="media-views.js?v=5d4252be" defer></script>
-    <script src="media.js?v=34cfae3d" defer></script>
+    <script src="media-views.js?v=94a782c5" defer></script>
+    <script src="media.js?v=f7bea46f" defer></script>
     <script src="insider.js?v=9d0e8824" defer></script>
     <script src="media-reporters.js?v=ddb149b4" defer></script>
   </head>
@@ -189,7 +189,28 @@
                 <legend>Teams <button class="workspace-button media-select-all" type="button" id="media-select-all" hidden>Select all</button></legend>
                 <div class="media-team-picks" id="media-team-picks"></div>
               </fieldset>
-              <label class="media-body-field">Write-up<textarea name="body" rows="6" maxlength="4000" placeholder="The story, the quotes, the rankings… Blank lines start a new paragraph."></textarea></label>
+              <fieldset class="media-panel-field" id="media-ballot-field" hidden>
+                <legend>Your ballot</legend>
+                <p class="media-panel-help">Rank all 32 teams. Choose a team in any slot to swap it there, or use the arrows. Blurbs are optional and show under each team. Other members add their own ballots on the published rankings, and the site averages them.</p>
+                <div class="media-panel-tools">
+                  <button class="workspace-button" type="button" data-ballot-fill="record">Order by record</button>
+                  <button class="workspace-button" type="button" data-ballot-fill="previous">Start from the last edition</button>
+                </div>
+                <ol class="ballot-editor" id="media-ballot"></ol>
+              </fieldset>
+              <fieldset class="media-panel-field" id="media-picks-field" hidden>
+                <legend>Picks</legend>
+                <p class="media-panel-help">One row per pick, in order. Player names suggest prospects from the Draft Pool; picking one fills his position and school.</p>
+                <div class="media-panel-tools">
+                  <label>Draft<select id="media-picks-year"></select></label>
+                  <label>Rounds<select id="media-picks-rounds"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="7">All 7</option></select></label>
+                  <button class="workspace-button" type="button" id="media-picks-fill">Fill teams from the draft order</button>
+                  <button class="workspace-button" type="button" id="media-picks-add">Add a pick</button>
+                </div>
+                <ol class="mock-editor" id="media-picks"></ol>
+                <datalist id="media-prospects"></datalist>
+              </fieldset>
+              <label class="media-body-field"><span id="media-body-label">Write-up</span><textarea name="body" rows="6" maxlength="4000" placeholder="The story, the quotes, the rankings… Blank lines start a new paragraph."></textarea></label>
               <div class="media-image-field">
                 <span class="media-field-label">Image</span>
                 <div class="media-image-row">
@@ -205,14 +226,22 @@
             </form>
           </details>
 
+          <div class="news-chips" id="news-chips" role="toolbar" aria-label="Filter by tag"></div>
           <div class="contracts-toolbar media-filters">
             <label>Search<input id="media-search" type="search" placeholder="Headline, author or text" maxlength="60"></label>
-            <label id="media-filter-type-field">Type<select id="media-filter-type"></select></label>
+            <label id="media-filter-type-field" hidden>Type<select id="media-filter-type"></select></label>
             <label>Team<select id="media-filter-team"></select></label>
             <div class="contracts-total"><span>POSTS</span><strong id="media-count">0</strong></div>
           </div>
           <div class="media-feed" id="media-feed"></div>
           <p class="empty-state" id="media-empty" hidden></p>
+        </div>
+      </section>
+
+      <section class="front-office-section admin-section news-article-page" id="media-article" hidden aria-label="Article">
+        <div class="section-wrap">
+          <p class="workspace-status" id="media-article-status" role="status" aria-live="polite"></p>
+          <article class="news-article" id="media-article-body"></article>
         </div>
       </section>
 
