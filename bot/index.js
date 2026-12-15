@@ -462,7 +462,7 @@ async function answer(name, opts) {
           const a = r.teams.find((t) => t.team === g.away), h = r.teams.find((t) => t.team === g.home);
           return `### ${icon(g.away)}${nick(g.away)} ${a?.score ?? "?"}  @  ${icon(g.home)}${nick(g.home)} ${h?.score ?? "?"} · Final`;
         }
-        return `### ${icon(g.away)}{{mention:${g.away}}} (${rec(g.away)}) vs ${icon(g.home)}{{mention:${g.home}}} (${rec(g.home)})`;
+        return `### {{mention:${g.away}}} (${rec(g.away)}) vs {{mention:${g.home}}} (${rec(g.home)})`;
       });
       return { content: [`## 🏈 ${season} ${scheduleWeekName(week)}`, ...lines, `-# [Full schedule ›](${base}schedule.html)`].join("\n") };
     }

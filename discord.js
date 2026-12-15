@@ -315,7 +315,7 @@ function discordItems(data, type) {
       const title = `${season} ${typeof scheduleWeekName === "function" ? scheduleWeekName(week) : `Week ${week}`} Schedule`;
       // Away team first, home second, each tagged: {{mention:DET}} becomes the team's Discord role (@Lions) when the bot
       // finds one, else the plain name with an @.
-      const lines = games.map((g) => `### ${discordIcon(g.away)}{{mention:${g.away}}} (${record(g.away)}) vs ${discordIcon(g.home)}{{mention:${g.home}}} (${record(g.home)})`);
+      const lines = games.map((g) => `### {{mention:${g.away}}} (${record(g.away)}) vs {{mention:${g.home}}} (${record(g.home)})`);
       return [{ key: `${season}-w${week}`, content: [`## 🏈 ${title}`, ...lines, `-# [Full schedule ›](${base}schedule.html)`].join("\n"),
         embed: { title: `🏈 ${title}`, description: discordClip(lines.map((l) => l.replace(/^### /, "")).join("\n\n"), 4000), url: `${base}schedule.html` } }];
     }
