@@ -76,6 +76,7 @@ async function readItems() {
     for (const t of types) { try { out[t] = discordItems(data, t); } catch (e) { out[t] = []; } }
     try { out.alerts = typeof discordAlerts === "function" ? discordAlerts(data) : []; } catch (e) { out.alerts = []; }
     try { out.upgrades = typeof discordUpgradeItems === "function" ? discordUpgradeItems(data) : []; } catch (e) { out.upgrades = []; }
+    try { out.boxLive = discordItems(data, "boxscores-live"); } catch (e) { out.boxLive = null; }
     try { out.scheduleWeek = { season: playoffSeason(data), week: leagueCurrentWeek(data).week }; } catch (e) { out.scheduleWeek = null; }
     return out;
   }, TYPES);
@@ -128,12 +129,14 @@ async function postNew(client, state) {
   // First run: everything that exists now counts as posted, so the channels aren't flooded with the league's history.
   if (!state.initialized) {
     for (const t of [...TYPES, "alerts"]) state.sent[t] = items[t].map((i) => i.key);
+    state.sent.boxscores = [...new Set([...state.sent.boxscores, ...(items.boxLive || []).map((i) => i.key)])];
     state.initialized = true;
     saveState(state);
     log("First run: the league's existing items count as already posted. New ones post from now on.");
     return;
   }
   await postUpgrades(client, state, items.upgrades);
+  if (items.boxLive) await postBoxScoresLive(client, state, items.boxLive);
   // An alerts state written by an older bot version: count today's alerts as posted rather than flooding the channels.
   if (!state.sent.alerts) { state.sent.alerts = items.alerts.map((i) => i.key); saveState(state); }
   // A week's schedule waits until the week before has every box score logged. While it's waiting, forget any schedule
@@ -146,6 +149,7 @@ async function postNew(client, state) {
     if (state.sent.schedule.length !== before) saveState(state);
   }
   for (const type of [...TYPES, "alerts"]) {
+    if (type === "boxscores" && items.boxLive) continue; // posted live, below
     const sent = new Set(state.sent[type] || []);
     const fresh = items[type].filter((i) => !sent.has(i.key));
     if (!fresh.length) continue;
@@ -208,6 +212,50 @@ async function postUpgrades(client, state, items) {
       log(`${record ? "Updated" : "Posted"} ${item.key}`);
     } catch (error) {
       log(`Couldn't post upgrades: ${error.message}`);
+    }
+  }
+}
+
+// Box scores, live: one "Week 10 finals" card per week in CHANNEL_BOXSCORES, posted with the week's first logged game
+// and edited as each game after it is logged (a week with more than 12 games grows a second card). Weeks the bot
+// already posted in full before this (all their games marked sent) are left alone.
+async function postBoxScoresLive(client, state, items) {
+  const channelId = channelFor("boxscores");
+  state.msgs ||= {};
+  state.sent.boxscores ||= [];
+  const sent = new Set(state.sent.boxscores);
+  const weeks = new Map();
+  for (const item of items) {
+    if (!weeks.has(item.group)) weeks.set(item.group, []);
+    weeks.get(item.group).push(item);
+  }
+  if (!weeks.size) return;
+  let channel = null;
+  for (const [group, list] of weeks) {
+    const key = `box:${group}`;
+    const record = state.msgs[key];
+    if (!record && list.every((i) => sent.has(i.key))) continue;
+    if (!channelId) { state.sent.boxscores.push(...list.map((i) => i.key).filter((k) => !sent.has(k))); saveState(state); continue; } // not posting these
+    channel ||= await client.channels.fetch(channelId).catch(() => null);
+    if (!channel?.isTextBased()) { log(`Can't post box scores: channel ${channelId} not found or the bot can't see it.`); return; }
+    const messages = await page.evaluate(([list, icons]) => discordMessages("boxscores", list, icons), [list, teamIcons]);
+    const payloads = messages.map((m) => ({ embeds: m.embeds.map((e) => cleanEmbed(e, typeColors.boxscores)) }));
+    const text = JSON.stringify(payloads);
+    if (record && record.text === text) continue;
+    try {
+      const ids = [...(record?.ids || [])];
+      for (let i = 0; i < payloads.length; i += 1) {
+        const old = ids[i] ? await channel.messages.fetch(ids[i]).catch(() => null) : null;
+        if (old) await old.edit({ content: null, embeds: payloads[i].embeds, allowedMentions: { parse: [] } });
+        else ids[i] = (await channel.send({ embeds: payloads[i].embeds, allowedMentions: { parse: [] } })).id;
+      }
+      for (const extra of ids.splice(payloads.length)) await channel.messages.fetch(extra).then((m) => m.delete()).catch(() => {});
+      state.msgs[key] = { ids, text };
+      for (const i of list) if (!sent.has(i.key)) { sent.add(i.key); state.sent.boxscores.push(i.key); }
+      saveState(state);
+      log(`${record ? "Updated" : "Posted"} ${group} (${list.length} game${list.length === 1 ? "" : "s"})`);
+    } catch (error) {
+      log(`Couldn't post box scores: ${error.message}`);
     }
   }
 }

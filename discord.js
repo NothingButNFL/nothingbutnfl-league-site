@@ -118,9 +118,13 @@ function discordItems(data, type) {
         description: discordClip(p.text, 1800), url: `${base}media.html?view=insider-wire`, footer: { text: p.date || "" } } }));
     }
     case "boxscores":
+    case "boxscores-live":
       // One field per game ("FINAL", both teams with the winner in bold, the player of the game and his line, a link);
       // discordMessages() puts a week's games together in one "Week 14 finals" card, three across.
-      return allCountedGames(data).concat((data.games || []).filter(isPreseasonGame)).filter((g) => g.teams?.length === 2 && discordWeekIsOver(data, g)).map((g) => {
+      // "boxscores" (webhooks): a week's games once the week is over. "boxscores-live" (the bot): every game of this
+      // season as soon as it's logged; the bot keeps one card per week and edits it as games come in.
+      return allCountedGames(data).concat((data.games || []).filter(isPreseasonGame)).filter((g) => g.teams?.length === 2 &&
+        (type === "boxscores-live" ? boxSeason(data, g).season === season : discordWeekIsOver(data, g))).map((g) => {
         const [a, h] = g.teams;
         const week = `${isPreseasonGame(g) ? "Preseason " : ""}${typeof gameWeekLabel === "function" ? gameWeekLabel(g) : `Week ${g.week}`}`.replace(/^Preseason Preseason/, "Preseason");
         const side = (t, other) => { const line = `${discordNick(t.team)} ${t.score}`; return `${discordIcon(t.team)}${t.score > other.score ? `**${line}**` : line}`; };

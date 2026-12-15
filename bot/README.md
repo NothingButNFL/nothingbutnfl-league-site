@@ -15,7 +15,8 @@ you can match; an extension or restructure approved, declined or sent back; a wa
 agent offer, an extension, a restructure, a depth chart update or player upgrade lock-in for the stream, and an injured
 player ready to return. Like the webhooks, the schedule, box scores and Players of the Week
 wait for the league week to advance.
-**Look:** box scores post as one "Week 14 finals" card per week, three games across, each with the final score (winner
+**Look:** box scores post live as one "Week 14 finals" card per week: it goes up with the week's first logged game and
+the bot edits it as each game after that is logged. Three games across, each with the final score (winner
 in bold), the player of the game (picked the same way as Players of the Week) and his line, and a link to the box score.
 The weekly schedule posts in larger type with team logos, once the week before has every box score logged. On its first start after updating, the bot adds the 32 team
 logos as its own emojis (it says "Added the KC logo emoji" and so on); nothing to set up.
