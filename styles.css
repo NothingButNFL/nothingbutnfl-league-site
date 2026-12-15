@@ -4943,3 +4943,4 @@ body.site-view-only #release-several { display: none !important; }
 .multi-release-table input { width: 17px; height: 17px; accent-color: #e5383b; }
 .multi-release-section td { padding: 8px; background: #0c2b50; color: #9fb3c8; font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .multi-release-total { margin: 10px 0 0; color: #fff; font-weight: 600; }
+.ww-claims-private { margin: 0 0 8px; color: #9fb3c8; font-size: 12px; line-height: 1.45; }

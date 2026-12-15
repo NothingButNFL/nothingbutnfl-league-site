@@ -729,3 +729,4 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mu
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .multi-release-table th { background-color: rgb(var(--tm-0a2647)); color: rgb(var(--tm-9fb3c8)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .multi-release-table td { border-top-color: rgb(var(--tm-1d3d63)); color: rgb(var(--tm-dbe7f5)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .multi-release-section td { background-color: rgb(var(--tm-0c2b50)); color: rgb(var(--tm-9fb3c8)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ww-claims-private { color: rgb(var(--tm-9fb3c8)); }

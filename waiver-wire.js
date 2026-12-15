@@ -94,16 +94,19 @@ function wwCard(entry, order) {
     contract.append(wwEl("p", "ww-contract-note", `A claiming team takes on only his base salary and roster bonuses for the seasons he has left. His dead cap (prorated bonus and guarantees) stays with ${teamName(entry.fromTeam)}.`), table);
   } else contract.append(wwEl("p", "ww-contract-note", "No salary left on his contract."));
 
-  // Claims, in waiver order
+  // Claims, in waiver order. Only the Commissioner sees every team's claims; everyone else (Co-Commissioners too)
+  // sees just their own team's (wwVisibleClaims).
   const claimsBox = wwEl("div", "ww-claims");
-  const sorted = [...entry.claims].sort((a, b) => order.indexOf(a.teamId) - order.indexOf(b.teamId));
-  claimsBox.append(wwEl("h4", "", `Claims (${sorted.length})`));
+  const allSorted = [...entry.claims].sort((a, b) => order.indexOf(a.teamId) - order.indexOf(b.teamId));
+  const sorted = wwVisibleClaims(allSorted);
+  claimsBox.append(wwEl("h4", "", wwSeesAllClaims ? `Claims (${sorted.length})` : "Your claim"));
+  if (!wwSeesAllClaims) claimsBox.append(wwEl("p", "ww-claims-private", "Claims are private: only the Commissioner sees which teams have claimed a player. The highest team in the waiver order gets him."));
   if (sorted.length) {
     const list = wwEl("ol", "ww-claim-list");
     sorted.forEach((c, i) => {
       const li = wwEl("li", i === 0 ? "is-leading" : "");
       li.append(wwEl("b", "ww-claim-rank", `#${order.indexOf(c.teamId) + 1}`), wwLogo(c.teamId), wwEl("span", "", teamName(c.teamId)));
-      if (i === 0) li.append(wwEl("small", "ww-lead-tag", "LEADING"));
+      if (i === 0 && wwSeesAllClaims) li.append(wwEl("small", "ww-lead-tag", "LEADING"));
       const remove = wwEl("button", "ww-claim-remove", "×");
       remove.type = "button";
       remove.dataset.action = "withdraw";
@@ -115,13 +118,13 @@ function wwCard(entry, order) {
       list.append(li);
     });
     claimsBox.append(list);
-  } else claimsBox.append(wwEl("p", "ww-no-claims", "No claims yet."));
+  } else claimsBox.append(wwEl("p", "ww-no-claims", wwSeesAllClaims ? "No claims yet." : "You haven't put in a claim."));
   // Put in a claim
   const form = wwEl("div", "ww-claim-form");
   const select = document.createElement("select");
   select.className = "ww-team-select";
   select.setAttribute("aria-label", `Team claiming ${entry.playerName}`);
-  select.append(new Option("Choose your team", ""), ...order.filter((id) => id !== entry.fromTeam && !entry.claims.some((c) => c.teamId === id))
+  select.append(new Option("Choose your team", ""), ...order.filter((id) => id !== entry.fromTeam && !sorted.some((c) => c.teamId === id))
     .map((id) => new Option(`#${order.indexOf(id) + 1} · ${teamName(id)}`, id)));
   siteLimitTeamSelect(select); // GMs claim for their own team only
   const claim = wwEl("button", "button button-lime", "Put in claim");
@@ -145,8 +148,17 @@ function wwCard(entry, order) {
   cancel.title = "Takes him off waivers without sending him anywhere (e.g. the release was a mistake).";
   admin.append(wwEl("span", "panel-index", "COMMISSIONER"), process, cancel);
 
-  card.append(head, contract, claimsBox, admin);
+  card.append(head, contract, claimsBox);
+  if (wwSeesAllClaims) card.append(admin); // awarding shows who's leading, so it's the Commissioner's alone
   return card;
+}
+
+// Who may see every team's waiver claims: the Commissioner only (not a Co-Commissioner). Others see their own team's.
+const wwSeesAllClaims = typeof siteIsHeadCommissioner === "function" ? siteIsHeadCommissioner() : siteIsCommissioner();
+function wwVisibleClaims(claims) {
+  if (wwSeesAllClaims) return claims;
+  const mine = String(siteMe().teamId || "").toUpperCase();
+  return mine ? claims.filter((c) => c.teamId === mine) : [];
 }
 
 function wwRender() {
@@ -156,12 +168,12 @@ function wwRender() {
   document.querySelector("#ww-empty").hidden = open.length > 0;
   const expired = open.filter((w) => waiverExpired(w));
   const all = document.querySelector("#ww-process-all");
-  all.hidden = !expired.length || !canSave;
+  all.hidden = !expired.length || !canSave || !wwSeesAllClaims;
   all.textContent = `Process all expired waivers (${expired.length})`;
 
   // Waiver order
   const claimsFor = new Map();
-  for (const w of open) for (const c of w.claims) claimsFor.set(c.teamId, (claimsFor.get(c.teamId) || 0) + 1);
+  for (const w of open) for (const c of wwVisibleClaims(w.claims)) claimsFor.set(c.teamId, (claimsFor.get(c.teamId) || 0) + 1);
   const basis = waiverBasis(officeData);
   document.querySelector("#ww-order-basis").textContent = basis.kind === "draft"
     ? `Weeks 1–${waiverDraftWeeks}: the ${basis.year} draft order (the team that picked first claims first). From week ${waiverDraftWeeks + 1}, worst record first. It's week ${basis.week}.`
@@ -203,7 +215,8 @@ wwOpen.addEventListener("click", async (event) => {
   if (action === "claim") {
     const teamId = card.querySelector(".ww-team-select").value;
     if (!teamId) { wwStatus.textContent = "Choose the team putting in the claim."; card.querySelector(".ww-team-select").focus(); return; }
-    entry.claims.push({ teamId, at: new Date().toISOString() });
+    // A team that already claimed him (not shown to non-Commissioners) isn't added twice.
+    if (!entry.claims.some((c) => c.teamId === teamId)) entry.claims.push({ teamId, at: new Date().toISOString() });
     const order = waiverPriority(officeData).map(({ id }) => id);
     wwSave(`${teamName(teamId)} put in a claim for ${entry.playerName} (#${order.indexOf(teamId) + 1} in the waiver order).`);
   } else if (action === "withdraw") {
