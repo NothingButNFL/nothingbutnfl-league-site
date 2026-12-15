@@ -96,7 +96,7 @@ function discordItems(data, type) {
       return (data.media || []).map((m) => ({ key: m.id, embed: {
         title: discordClip(m.title || "News", 250),
         description: discordClip(m.body || m.url || "", 1500),
-        url: m.url && /^https?:\/\//.test(m.url) ? m.url : `${base}media.html#${encodeURIComponent(m.id)}`,
+        url: m.url && /^https?:\/\//.test(m.url) ? m.url : `${base}media.html?post=${encodeURIComponent(m.id)}`,
         footer: { text: [m.author, m.date].filter(Boolean).join(" · ") } } }));
     case "tweets":
       return (data.tweets || []).map((t) => {
@@ -135,6 +135,9 @@ function discordItems(data, type) {
       const games = (data.schedule || []).filter((g) => !isPreseasonScheduled(g) && g.season === season && g.week === week)
         .sort((x, y) => String(x.date || "").localeCompare(String(y.date || "")) || String(x.time || "").localeCompare(String(y.time || "")) || teamName(x.away).localeCompare(teamName(y.away)));
       if (!games.length || week > regularSeasonWeeks + 4) return [];
+      // Only once the week before is finished: every game it has on the schedule has its box score logged. (The league
+      // week moves on as soon as one game of a new week is logged, which would otherwise post the next week too early.)
+      if (!discordWeekComplete(data, season, week - 1)) return [];
       // Posted as message text, not an embed, so it can use headings (bigger type): one line per game with logos.
       const record = (id) => { const r = teamRecord(data, id); return `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}`; };
       const title = `${season} ${typeof scheduleWeekName === "function" ? scheduleWeekName(week) : `Week ${week}`} Schedule`;
@@ -155,6 +158,16 @@ function discordItems(data, type) {
     default:
       return [];
   }
+}
+
+// True when every game of a week on the schedule has its box score logged (or the week has no scheduled games).
+function discordWeekComplete(data, season, week) {
+  if (week < 1) return true;
+  const scheduled = (data.schedule || []).filter((g) => !isPreseasonScheduled(g) && g.season === season && g.week === week);
+  if (!scheduled.length) return true;
+  const logged = new Set(allCountedGames(data).filter((g) => Number(g.week) === week && boxSeason(data, g).season === season)
+    .map((g) => (g.teams || []).map((t) => t.team).sort().join("|")));
+  return scheduled.every((g) => logged.has([g.away, g.home].sort().join("|")));
 }
 
 // Whether a box score's week is over, so it can be announced: an earlier season; a regular-season week the league has

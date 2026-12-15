@@ -76,6 +76,7 @@ async function readItems() {
     for (const t of types) { try { out[t] = discordItems(data, t); } catch (e) { out[t] = []; } }
     try { out.alerts = typeof discordAlerts === "function" ? discordAlerts(data) : []; } catch (e) { out.alerts = []; }
     try { out.upgrades = typeof discordUpgradeItems === "function" ? discordUpgradeItems(data) : []; } catch (e) { out.upgrades = []; }
+    try { out.scheduleWeek = { season: playoffSeason(data), week: leagueCurrentWeek(data).week }; } catch (e) { out.scheduleWeek = null; }
     return out;
   }, TYPES);
 }
@@ -135,6 +136,15 @@ async function postNew(client, state) {
   await postUpgrades(client, state, items.upgrades);
   // An alerts state written by an older bot version: count today's alerts as posted rather than flooding the channels.
   if (!state.sent.alerts) { state.sent.alerts = items.alerts.map((i) => i.key); saveState(state); }
+  // A week's schedule waits until the week before has every box score logged. While it's waiting, forget any schedule
+  // post for this week or later (one an older bot version posted too early), so it posts again at the right time.
+  if (!items.schedule.length && items.scheduleWeek) {
+    const { season, week } = items.scheduleWeek;
+    const early = (key) => { const m = /^(\d{4})-w(\d+)$/.exec(key); return m && Number(m[1]) === season && Number(m[2]) >= week; };
+    const before = (state.sent.schedule || []).length;
+    state.sent.schedule = (state.sent.schedule || []).filter((key) => !early(key));
+    if (state.sent.schedule.length !== before) saveState(state);
+  }
   for (const type of [...TYPES, "alerts"]) {
     const sent = new Set(state.sent[type] || []);
     const fresh = items[type].filter((i) => !sent.has(i.key));
