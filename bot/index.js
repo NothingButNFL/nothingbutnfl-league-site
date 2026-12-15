@@ -65,11 +65,24 @@ async function waitForLeague() {
   await page.waitForFunction(() => {
     try { return typeof readStoredOffice === "function" && Boolean(readStoredOffice()?.teams); } catch { return false; }
   }, null, { timeout: 60000 });
-  // The site's announcement code, and the Insider Wire for its reports.
+  // The announcement code (discord.js) and the Insider Wire (insider.js): this folder's copies (the ones you git pull),
+  // so the bot's posts follow the newest code even before the live site has it. Without a local copy, the site's.
   for (const file of ["insider.js", "discord.js"]) {
+    const local = path.join(__dirname, "..", file);
+    if (fs.existsSync(local)) {
+      try { await page.addScriptTag({ content: wrapLocalScript(fs.readFileSync(local, "utf8")) }); continue; }
+      catch (error) { log(`Couldn't load the local ${file} (${error.message}); using the site's.`); }
+    }
     const ready = await page.evaluate((f) => (f === "discord.js" ? typeof discordItems === "function" : typeof insiderPosts === "function"), file);
     if (!ready) await page.addScriptTag({ url: new URL(file, SITE_URL).href });
   }
+}
+// The page may already have an older copy of the file (its const names can't be declared twice), so the local copy
+// runs inside its own function and then puts every top-level name on window, replacing the old ones.
+function wrapLocalScript(code) {
+  const names = [...new Set([...code.matchAll(/^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)|^(?:const|let|var)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1] || m[2]))];
+  const exportsList = names.map((n) => `${JSON.stringify(n)}: typeof ${n} === "undefined" ? undefined : ${n}`).join(", ");
+  return `(function () {\n${code}\n;Object.assign(window, { ${exportsList} });\n})();`;
 }
 async function refreshSite() {
   try {
@@ -303,18 +316,19 @@ async function postNewsLive(client, state, items) {
     if (!channelId) { state.sent.news.push(item.key); saveState(state); continue; } // not posting these
     const [message] = await page.evaluate(([it, icons]) => discordMessages("news", [it], icons), [item, teamIcons]);
     const embeds = message.embeds.map((e) => cleanEmbed(e, typeColors.news));
-    const text = JSON.stringify(embeds);
+    const content = message.content ? String(message.content).slice(0, 2000) : null;
+    const text = JSON.stringify([content, embeds]);
     if (rec && rec.text === text) continue;
     if (!channels.has(channelId)) channels.set(channelId, await client.channels.fetch(channelId).catch(() => null));
     const channel = channels.get(channelId);
     if (!channel?.isTextBased()) { log(`Can't post news: channel ${channelId} not found or the bot can't see it.`); continue; }
     try {
       const old = rec?.msgId ? await channel.messages.fetch(rec.msgId).catch(() => null) : null;
-      const msg = old ? await old.edit({ embeds }) : await channel.send({ embeds, allowedMentions: { parse: [] } });
+      const msg = old ? await old.edit({ content, embeds }) : await channel.send({ content: content || undefined, embeds, allowedMentions: { parse: [] } });
       state.newsMsgs[item.key] = { channelId, msgId: msg.id, text };
       if (!sentBefore.has(item.key)) { sentBefore.add(item.key); state.sent.news.push(item.key); }
       saveState(state);
-      log(`${old ? "Updated" : "Posted"} news (${item.kind || "?"} → ${channelId}): ${embeds[0]?.title || item.key}`);
+      log(`${old ? "Updated" : "Posted"} news (${item.kind || "?"} → ${channelId}): ${embeds[0]?.title || (content || "").split("\n")[0].replace(/^#+\s*/, "") || item.key}`);
     } catch (error) {
       log(`Couldn't post news: ${error.message}`);
     }

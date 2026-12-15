@@ -124,6 +124,42 @@ function discordNewsEmbed(data, m, base) {
   };
 }
 
+// A mock draft as a Discord message: a big headline, the byline, the intro as a quote, the top three picks in large
+// type (team logo, player, position · school, the writer's note), picks 4–15 as a list, a link to the rest, and up to
+// four of the writer's pick images as a gallery underneath. Stays under Discord's 2,000 characters.
+function discordMockPost(data, m, base) {
+  const page = `${base}media.html?post=${encodeURIComponent(m.id)}`;
+  const web = (u) => typeof u === "string" && /^https?:\/\//.test(u);
+  const picks = m.picks;
+  const draftYear = (() => { const y = String(m.title || "").match(/\b(20\d\d)\b/); return y ? y[1] : ""; })();
+  const rounds = Math.ceil(picks.length / 32);
+  const meta = [m.author ? `By **${m.author}**` : "", m.date ? new Date(`${m.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "",
+    `${picks.length} pick${picks.length === 1 ? "" : "s"}${rounds > 1 ? ` · ${rounds} rounds` : ""}`, draftYear ? `${draftYear} draft` : ""].filter(Boolean).join(" · ");
+  const who = (p) => p.player ? `**${p.player}**` : p.pos ? `Best available **${p.pos}**` : "*Pick to come*";
+  const detail = (p) => (p.player ? [p.pos, p.school].filter(Boolean).join(" · ") : "");
+  const medal = ["🥇", "🥈", "🥉"];
+  const head = [`# 📝 ${discordClip(m.title || "Mock Draft", 120)}`, `-# ${meta}`];
+  const intro = String(m.body || "").replace(/\s*\n\s*/g, " ").trim();
+  if (intro) head.push(`> ${discordClip(intro, 280)}`);
+  const top = picks.slice(0, 3).map((p, i) => {
+    const lines = [`### ${medal[i]} ${i + 1}. ${discordIcon(p.team)}${discordNick(p.team)} — ${who(p)}`];
+    if (detail(p)) lines.push(`-# ${detail(p)}`);
+    if (p.note) lines.push(`> ${discordClip(String(p.note).replace(/\s+/g, " "), 160)}`);
+    return lines.join("\n");
+  });
+  const rest = picks.slice(3, 15).map((p, i) => `**${i + 4}.** ${discordIcon(p.team)}${discordNick(p.team)} — ${who(p)}${detail(p) ? ` · ${detail(p)}` : ""}`);
+  const more = `**[See all ${picks.length} picks${picks.some((p) => p.note) ? " and the reasoning" : ""} ›](${page})**`;
+  // Logos ({{team:XX}}) become emoji of up to ~40 characters each, so leave room for them.
+  const size = (parts) => parts.join("\n\n").replace(/\{\{team:[A-Z]+\}\}/g, "x".repeat(42)).length;
+  let body = [...head, ...top, rest.join("\n"), more];
+  while (size(body) > 1950 && rest.length) { rest.pop(); body = [...head, ...top, rest.join("\n"), more]; }
+  while (size(body) > 1950 && top.length > 1) { top.pop(); body = [...head, ...top, more]; }
+  const pics = picks.map((p, i) => ({ p, i })).filter(({ p }) => web(p.image)).slice(0, 4);
+  // Several embeds with the same url show as one image gallery.
+  const attach = pics.map(({ p, i }, n) => ({ url: page, ...(n === 0 ? { title: `Pick ${i + 1}: ${p.player || discordNick(p.team)}`, description: `${discordNick(p.team)}${detail(p) ? ` · ${detail(p)}` : ""}` } : {}), image: { url: p.image } }));
+  return { content: body.filter(Boolean).join("\n\n"), attach };
+}
+
 // ---------- What there is to announce ----------
 // Each item: { key, embed }. Keys are unique within a type and never change, so nothing posts twice.
 function discordItems(data, type) {
@@ -172,7 +208,12 @@ function discordItems(data, type) {
     case "news":
       // kind: the post's type (rankings, mock, article, independent, …), for per-type channels. The bot keeps each
       // post's message up to date (new Power Rankings ballots, edits).
-      return (data.media || []).map((m) => ({ key: m.id, kind: m.type, embed: discordNewsEmbed(data, m, base) }));
+      return (data.media || []).map((m) => {
+        const item = { key: m.id, kind: m.type, embed: discordNewsEmbed(data, m, base) };
+        // Mock drafts post as a headline message (bigger type, team logos), with the writer's pick pictures below.
+        if (m.type === "mock" && m.picks?.length) Object.assign(item, discordMockPost(data, m, base));
+        return item;
+      });
     case "tweets":
       return (data.tweets || []).map((t) => {
         const parent = t.replyTo ? (data.tweets || []).find((x) => x.id === t.replyTo) : null;
@@ -387,7 +428,9 @@ function discordMessages(type, items, icons = {}, color) {
         if (chunks.length && (chunks[chunks.length - 1] + "\n" + line).length <= 1950) chunks[chunks.length - 1] += `\n${line}`;
         else chunks.push(line);
       }
-      chunks.forEach((c, i) => out.push({ content: c, embeds: [], keys: i === chunks.length - 1 ? [item.key] : [] }));
+      // Embeds that go with the text (e.g. a mock draft's pick pictures) ride on its last part.
+      const attach = (item.attach || []).map((e) => withColor(fill(e)));
+      chunks.forEach((c, i) => out.push({ content: c, embeds: i === chunks.length - 1 ? attach : [], keys: i === chunks.length - 1 ? [item.key] : [] }));
     } else plain.push(item);
   }
   for (let i = 0; i < plain.length; i += 10) {
