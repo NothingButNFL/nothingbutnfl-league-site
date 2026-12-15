@@ -78,7 +78,9 @@ function discordItems(data, type) {
   switch (type) {
     case "transactions":
       // kind: the transaction's type (signing, release, extension, restructure, other), for per-type channels.
-      return (data.transactions || []).filter((t) => t.type !== "trade" && t.type !== "waiver").map((t) => ({ key: t.id, kind: t.type || "other", embed: txEmbed(t) }));
+      // Players cut from a practice squad aren't announced (the log says "Practice squad release, no waivers").
+      return (data.transactions || []).filter((t) => t.type !== "trade" && t.type !== "waiver" &&
+        !(t.type === "release" && /practice squad release/i.test(String(t.details || "")))).map((t) => ({ key: t.id, kind: t.type || "other", embed: txEmbed(t) }));
     case "trades":
       return (data.transactions || []).filter((t) => t.type === "trade").map((t) => ({ key: t.id, embed: { ...txEmbed(t), title: t.tradeNumber ? `Trade ${t.tradeNumber}` : "Trade",
         // The log's details already start with "Trade 12:"; it's the title now.
