@@ -124,40 +124,82 @@ function discordNewsEmbed(data, m, base) {
   };
 }
 
-// A mock draft as a Discord message: a big headline, the byline, the intro as a quote, the top three picks in large
-// type (team logo, player, position · school, the writer's note), picks 4–15 as a list, a link to the rest, and up to
-// four of the writer's pick images as a gallery underneath. Stays under Discord's 2,000 characters.
+// Sneak peeks: Mock Drafts and Power Rankings post as a short teaser message (big type, team logos) that shows a little
+// and sends people to the site for the rest. Stays under Discord's 2,000 characters.
+const discordClipLine = (text, n) => discordClip(String(text || "").replace(/\s+/g, " ").trim(), n);
+const discordPeekMeta = (parts) => `-# ${parts.filter(Boolean).join(" · ")}`;
+// "a QB" / "an EDGE" (by how the letters are said).
+const discordAn = (pos) => `${/^[AEFHILMNORSX]/i.test(String(pos || "")) ? "an" : "a"} ${pos}`;
+const discordPeekDate = (date) => (date ? new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
+
+// Mock Draft: the first pick revealed (player, position · school, the writer's note), a glimpse of picks 2–3, the
+// position runs, and a link to the rest; the first pick's picture (if the writer added one) underneath.
 function discordMockPost(data, m, base) {
   const page = `${base}media.html?post=${encodeURIComponent(m.id)}`;
   const web = (u) => typeof u === "string" && /^https?:\/\//.test(u);
   const picks = m.picks;
-  const draftYear = (() => { const y = String(m.title || "").match(/\b(20\d\d)\b/); return y ? y[1] : ""; })();
-  const rounds = Math.ceil(picks.length / 32);
-  const meta = [m.author ? `By **${m.author}**` : "", m.date ? new Date(`${m.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "",
-    `${picks.length} pick${picks.length === 1 ? "" : "s"}${rounds > 1 ? ` · ${rounds} rounds` : ""}`, draftYear ? `${draftYear} draft` : ""].filter(Boolean).join(" · ");
-  const who = (p) => p.player ? `**${p.player}**` : p.pos ? `Best available **${p.pos}**` : "*Pick to come*";
-  const detail = (p) => (p.player ? [p.pos, p.school].filter(Boolean).join(" · ") : "");
-  const medal = ["🥇", "🥈", "🥉"];
-  const head = [`# 📝 ${discordClip(m.title || "Mock Draft", 120)}`, `-# ${meta}`];
-  const intro = String(m.body || "").replace(/\s*\n\s*/g, " ").trim();
-  if (intro) head.push(`> ${discordClip(intro, 280)}`);
-  const top = picks.slice(0, 3).map((p, i) => {
-    const lines = [`### ${medal[i]} ${i + 1}. ${discordIcon(p.team)}${discordNick(p.team)} — ${who(p)}`];
-    if (detail(p)) lines.push(`-# ${detail(p)}`);
-    if (p.note) lines.push(`> ${discordClip(String(p.note).replace(/\s+/g, " "), 160)}`);
-    return lines.join("\n");
-  });
-  const rest = picks.slice(3, 15).map((p, i) => `**${i + 4}.** ${discordIcon(p.team)}${discordNick(p.team)} — ${who(p)}${detail(p) ? ` · ${detail(p)}` : ""}`);
-  const more = `**[See all ${picks.length} picks${picks.some((p) => p.note) ? " and the reasoning" : ""} ›](${page})**`;
-  // Logos ({{team:XX}}) become emoji of up to ~40 characters each, so leave room for them.
+  const named = picks.filter((p) => p.player);
+  const detail = (p) => [p.pos, p.school].filter(Boolean).join(" · ");
+  const lines = [`# 📝 ${discordClip(m.title || "Mock Draft", 120)}`,
+    discordPeekMeta([m.author ? `By **${m.author}**` : "", discordPeekDate(m.date), `${picks.length} pick${picks.length === 1 ? "" : "s"}`])];
+  if (m.body) lines.push(`> ${discordClipLine(m.body, 220)}`);
+  const first = picks[0];
+  lines.push("### 🎙️ With the first pick…");
+  lines.push(first.player
+    ? `## ${discordIcon(first.team)}${discordNick(first.team)} select **${first.player}**${detail(first) ? `\n-# ${detail(first)}` : ""}`
+    : `## ${discordIcon(first.team)}${discordNick(first.team)} are on the clock${first.pos ? ` · eyeing ${discordAn(first.pos)}` : ""}`);
+  if (first.note) lines.push(`> *“${discordClipLine(first.note, 220)}”*`);
+  const next = picks.slice(1, 3).map((p, i) => `**No. ${i + 2}** ${discordIcon(p.team)}${discordNick(p.team)} → ${p.player ? `${p.player}${p.pos ? ` (${p.pos})` : ""}` : p.pos ? discordAn(p.pos) : "?"}`);
+  if (next.length) lines.push(`**Right behind them:**\n${next.join("\n")}`);
+  // Position runs across the whole mock: "4 QB · 5 EDGE · 3 CB".
+  const counts = {};
+  for (const p of picks) if (p.pos) counts[p.pos.toUpperCase()] = (counts[p.pos.toUpperCase()] || 0) + 1;
+  const runs = Object.entries(counts).sort((x, y) => y[1] - x[1]).slice(0, 4).filter(([, n]) => n > 1).map(([pos, n]) => `${n} ${pos}`);
+  if (runs.length) lines.push(`**Position runs:** ${runs.join(" · ")}`);
+  const left = picks.length - 1 - next.length;
+  lines.push(`**[${left > 0 ? `See the other ${left} picks${named.some((p) => p.note) ? " and the reasoning" : ""}` : "Read the full mock draft"} →](${page})**`);
+  const pic = picks.find((p) => web(p.image));
+  const attach = pic ? [{ url: page, title: `${discordNick(pic.team)}: ${pic.player || "the pick"}`, ...(detail(pic) ? { description: detail(pic) } : {}), image: { url: pic.image } }] : [];
+  return { content: discordFitContent(lines), attach };
+}
+
+// Power Rankings: No. 1 revealed with its blurb, the biggest riser and faller since the last edition, the rest of the
+// top five in one line, and a link to all 32.
+function discordRankingsPost(data, m, base) {
+  const page = `${base}media.html?post=${encodeURIComponent(m.id)}`;
+  const rows = mediaRankings(m);
+  const prev = typeof previousMediaRankings === "function" ? previousMediaRankings(data.media, m) : null;
+  const prevPlace = prev ? Object.fromEntries(mediaRankings(prev).map((r) => [r.team, r.place])) : null;
+  const rec = (id) => { const t = teamRecord(data, id); return t.w + t.l + t.t ? ` (${t.w}-${t.l}${t.t ? `-${t.t}` : ""})` : ""; };
+  const voters = m.ballots.length;
+  const lines = [`# 📊 ${discordClip(m.title || "Power Rankings", 120)}`,
+    discordPeekMeta([voters > 1 ? `${voters} voters` : m.author ? `By **${m.author}**` : "", discordPeekDate(m.date)])];
+  if (m.body) lines.push(`> ${discordClipLine(m.body, 220)}`);
+  const top = rows[0];
+  const move = (r) => { if (!prevPlace) return ""; const d = prevPlace[r.team] - r.place; return d > 0 ? ` ▲${d}` : d < 0 ? ` ▼${-d}` : ""; };
+  lines.push(`## 👑 No. 1: ${discordIcon(top.team)}${discordNick(top.team)}${rec(top.team)}${move(top)}`);
+  if (voters > 1) lines.push(`-# ${top.votes.filter((v) => v.rank === 1).length} of ${voters} first-place votes`);
+  if (m.blurbs?.[top.team]) lines.push(`> *${discordClipLine(m.blurbs[top.team], 240)}*`);
+  if (prevPlace) {
+    const moves = rows.map((r) => ({ r, d: prevPlace[r.team] - r.place }));
+    const up = moves.reduce((best, x) => (x.d > (best?.d ?? 0) ? x : best), null);
+    const down = moves.reduce((worst, x) => (x.d < (worst?.d ?? 0) ? x : worst), null);
+    const out = [];
+    if (up) out.push(`📈 **Biggest riser:** ${discordIcon(up.r.team)}${discordNick(up.r.team)} ▲${up.d} to No. ${up.r.place}`);
+    if (down) out.push(`📉 **Biggest fall:** ${discordIcon(down.r.team)}${discordNick(down.r.team)} ▼${-down.d} to No. ${down.r.place}`);
+    if (out.length) lines.push(out.join("\n"));
+  }
+  lines.push(`**Rounding out the top 5:** ${rows.slice(1, 5).map((r) => `${r.place}. ${discordIcon(r.team)}${discordNick(r.team)}`).join(" · ")}`);
+  lines.push(`**[See where all 32 teams landed${voters > 1 ? " and how each voter ranked them" : ""} →](${page})**`);
+  return { content: discordFitContent(lines), attach: [] };
+}
+
+// Joins a teaser's lines (blank line between) and trims from the end until it fits, keeping the headline and link.
+function discordFitContent(lines) {
   const size = (parts) => parts.join("\n\n").replace(/\{\{team:[A-Z]+\}\}/g, "x".repeat(42)).length;
-  let body = [...head, ...top, rest.join("\n"), more];
-  while (size(body) > 1950 && rest.length) { rest.pop(); body = [...head, ...top, rest.join("\n"), more]; }
-  while (size(body) > 1950 && top.length > 1) { top.pop(); body = [...head, ...top, more]; }
-  const pics = picks.map((p, i) => ({ p, i })).filter(({ p }) => web(p.image)).slice(0, 4);
-  // Several embeds with the same url show as one image gallery.
-  const attach = pics.map(({ p, i }, n) => ({ url: page, ...(n === 0 ? { title: `Pick ${i + 1}: ${p.player || discordNick(p.team)}`, description: `${discordNick(p.team)}${detail(p) ? ` · ${detail(p)}` : ""}` } : {}), image: { url: p.image } }));
-  return { content: body.filter(Boolean).join("\n\n"), attach };
+  const list = [...lines];
+  while (size(list) > 1950 && list.length > 3) list.splice(list.length - 2, 1);
+  return list.join("\n\n");
 }
 
 // ---------- What there is to announce ----------
@@ -210,8 +252,9 @@ function discordItems(data, type) {
       // post's message up to date (new Power Rankings ballots, edits).
       return (data.media || []).map((m) => {
         const item = { key: m.id, kind: m.type, embed: discordNewsEmbed(data, m, base) };
-        // Mock drafts post as a headline message (bigger type, team logos), with the writer's pick pictures below.
+        // Mock drafts and Power Rankings post as a sneak-peek message (bigger type, team logos) with a link to the rest.
         if (m.type === "mock" && m.picks?.length) Object.assign(item, discordMockPost(data, m, base));
+        if (m.type === "rankings" && m.ballots?.length && typeof mediaRankings === "function") Object.assign(item, discordRankingsPost(data, m, base));
         return item;
       });
     case "tweets":
