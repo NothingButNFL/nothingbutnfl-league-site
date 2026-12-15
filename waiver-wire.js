@@ -136,7 +136,9 @@ function wwCard(entry, order) {
 
   // Commissioner
   const admin = wwEl("div", "ww-admin");
-  const process = wwEl("button", "workspace-button", sorted.length ? `Award to ${sorted[0].teamId}` : entry.psTeam ? `Sign to ${entry.psTeam} practice squad` : "Clear to free agency");
+  // A Co-Commissioner runs waivers too, but without seeing the claims: the button doesn't name the leading team.
+  const process = wwEl("button", "workspace-button", !wwSeesAllClaims ? "Process waiver"
+    : sorted.length ? `Award to ${sorted[0].teamId}` : entry.psTeam ? `Sign to ${entry.psTeam} practice squad` : "Clear to free agency");
   process.type = "button";
   process.dataset.action = "process";
   process.disabled = !canSave;
@@ -149,7 +151,7 @@ function wwCard(entry, order) {
   admin.append(wwEl("span", "panel-index", "COMMISSIONER"), process, cancel);
 
   card.append(head, contract, claimsBox);
-  if (wwSeesAllClaims) card.append(admin); // awarding shows who's leading, so it's the Commissioner's alone
+  if (siteIsCommissioner()) card.append(admin); // Commissioner and Co-Commissioner only
   return card;
 }
 
@@ -168,7 +170,7 @@ function wwRender() {
   document.querySelector("#ww-empty").hidden = open.length > 0;
   const expired = open.filter((w) => waiverExpired(w));
   const all = document.querySelector("#ww-process-all");
-  all.hidden = !expired.length || !canSave || !wwSeesAllClaims;
+  all.hidden = !expired.length || !canSave || !siteIsCommissioner();
   all.textContent = `Process all expired waivers (${expired.length})`;
 
   // Waiver order
@@ -225,9 +227,10 @@ wwOpen.addEventListener("click", async (event) => {
   } else if (action === "process") {
     const left = wwTimeLeft(entry);
     const leader = [...entry.claims].sort((a, b) => { const o = waiverPriority(officeData).map(({ id }) => id); return o.indexOf(a.teamId) - o.indexOf(b.teamId); })[0];
-    const what = leader ? `Award ${entry.playerName} to the ${teamName(leader.teamId)}? He goes on their salary sheet with his remaining base salary and roster bonuses; the dead cap stays with ${teamName(entry.fromTeam)}.`
+    const what = !wwSeesAllClaims ? `Process the waiver for ${entry.playerName}? He goes to the claiming team highest in the waiver order${entry.psTeam ? `; with no claims he signs to the ${teamName(entry.psTeam)} practice squad` : "; with no claims he becomes a free agent"}.`
+      : leader ? `Award ${entry.playerName} to the ${teamName(leader.teamId)}? He goes on their salary sheet with his remaining base salary and roster bonuses; the dead cap stays with ${teamName(entry.fromTeam)}.`
       : entry.psTeam ? `No team claimed ${entry.playerName}. Sign him to the ${teamName(entry.psTeam)} practice squad?` : `No team claimed ${entry.playerName}. Clear him to free agency?`;
-    if (!await confirmAction(`${what}${left ? ` His waiver period still has ${left} left.` : ""}`, { confirmLabel: leader ? `Award to ${leader.teamId}` : entry.psTeam ? "Sign to practice squad" : "Clear to free agency" })) return;
+    if (!await confirmAction(`${what}${left ? ` His waiver period still has ${left} left.` : ""}`, { confirmLabel: !wwSeesAllClaims ? "Process waiver" : leader ? `Award to ${leader.teamId}` : entry.psTeam ? "Sign to practice squad" : "Clear to free agency" })) return;
     wwSave(processWaiver(officeData, entry));
   } else if (action === "remove") {
     if (!await confirmAction(`Take ${entry.playerName} off waivers? He won't go to any team or to free agency. His release (and its dead cap) stays recorded.`, { confirmLabel: "Remove from wire", danger: true })) return;
