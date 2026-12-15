@@ -2632,13 +2632,16 @@ function playerProfile(player) {
 }
 
 // Every player the site knows: salary sheets first, then Player Contracts.
-function findPlayerById(data, id) {
+function findPlayerById(data, id, { waivers = true } = {}) {
   for (const { id: teamId } of nflTeams) {
     const player = data.teams[teamId].roster.find((item) => item.id === id);
     if (player) return { player, source: "sheet", teamId };
   }
   const player = (data.contractPlayers || []).find((item) => item.id === id);
   if (player) return { player, source: "directory", teamId: player.team };
+  // A player on the Waiver Wire right now (released, not yet claimed or cleared).
+  const waived = waivers ? (data.waivers || []).find((w) => w.status === "open" && waiverPlayerId(w) === id) : null;
+  if (waived) return { player: waiverPlayer(waived), source: "waivers", teamId: freeAgentTeamId, waiver: waived };
   // Draft Pool prospects (Season Information › Draft) have profiles too; once drafted, teamId is the team that took them.
   const prospect = (data.draftPool || []).find((item) => item.id === id);
   if (!prospect) return null;
@@ -2719,6 +2722,7 @@ function playerPickList(data) {
     if (!player?.id || !player.name || seen.has(player.id)) return;
     seen.add(player.id);
     const where = isRetiredPlayer(player) ? "Retired" : teamId === freeAgentTeamId || !teamId ? "FA" : teamId;
+    teamId = teamId === "Waivers" ? freeAgentTeamId : teamId;
     let label = `${player.name} (${[where, pos(player)].filter(Boolean).join(", ")})`;
     const n = (labels.get(label) || 0) + 1;
     labels.set(label, n);
@@ -2727,6 +2731,8 @@ function playerPickList(data) {
   };
   for (const { id } of nflTeams) for (const player of data.teams[id]?.roster || []) add(player, id);
   for (const player of data.contractPlayers || []) add(player, player.team);
+  // Players released this week who are still on the Waiver Wire: "(Waivers, WR)".
+  for (const w of data.waivers || []) if (w.status === "open") add(waiverPlayer(w), "Waivers");
   return out;
 }
 // The player a box score line belongs to: the one it was linked to, else the only player by that name (on that team).
@@ -5259,7 +5265,7 @@ function releaseToWaiversOrFreeAgency(data, player, teamId, year, { practiceSqua
   const experience = player.experience ?? null;
   const base = { playerName: player.name, position: entry.position || "", experience };
   if (skipsWaivers(player, year)) {
-    if (!practiceSquad) addFreeAgent(data, { ...base, profile: player.profile, birthDate: player.birthDate });
+    if (!practiceSquad) addFreeAgent(data, { ...base, profile: player.profile, birthDate: player.birthDate, id: player.id });
     return { waived: false, practiceSquad, reason: waiverSkipReason(player, year) };
   }
   const now = new Date();
@@ -5277,7 +5283,9 @@ function releaseToWaiversOrFreeAgency(data, player, teamId, year, { practiceSqua
     }),
     claims: [], status: "open"
   };
-  if (practiceSquad) { waiver.psTeam = teamId; waiver.playerId = player.id; }
+  // His id goes with him (to the team that claims him, or the free-agent pool), so stats linked to him stay linked.
+  waiver.playerId = player.id;
+  if (practiceSquad) waiver.psTeam = teamId;
   // A claiming team takes on his contract, so its totals (Player Contracts' contract columns) go with him.
   if (player.contract && Object.values(player.contract).some((v) => v !== null && v !== undefined)) waiver.contract = playerContract(player);
   if (player.profile && validPlayerProfile(player.profile)) waiver.profile = player.profile;
@@ -5288,10 +5296,18 @@ function releaseToWaiversOrFreeAgency(data, player, teamId, year, { practiceSqua
   return { waived: true, entry: waiver };
 }
 
+// A waived player's id: the id he had on the team that released him (older waivers without one: the waiver's own id).
+const waiverPlayerId = (w) => w?.playerId || w?.id || "";
+// A Waiver Wire entry as a player, for pickers and links.
+const waiverPlayer = (w) => ({ id: waiverPlayerId(w), name: w.playerName, position: w.position || "", experience: w.experience ?? undefined, profile: w.profile });
+
 // Puts a player in the free-agent pool (Player Contracts / Free Agency, team "FA").
-function addFreeAgent(data, { playerName, position, experience, profile, birthDate }) {
+// id: keep the player's id (a released player stays the same person, so his stats and links follow him) unless
+// another record already uses it.
+function addFreeAgent(data, { playerName, position, experience, profile, birthDate, id }) {
   if (!Array.isArray(data.contractPlayers)) data.contractPlayers = [];
-  const fa = { id: newRecordId("fa"), name: playerName, team: freeAgentTeamId, position: String(position || "").slice(0, 8) };
+  const keep = typeof id === "string" && id && id.length <= 100 && !findPlayerById(data, id, { waivers: false });
+  const fa = { id: keep ? id : newRecordId("fa"), name: playerName, team: freeAgentTeamId, position: String(position || "").slice(0, 8) };
   if (experience !== null && experience !== undefined) fa.experience = experience;
   if (profile && validPlayerProfile(profile)) fa.profile = profile;
   if (typeof birthDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(birthDate)) fa.birthDate = birthDate;
@@ -5379,7 +5395,7 @@ function processWaiver(data, waiver) {
   }
   if (!claims.length) {
     waiver.status = "cleared";
-    addFreeAgent(data, waiver);
+    addFreeAgent(data, { ...waiver, id: waiverPlayerId(waiver) });
     logTransaction(data, { type: "waiver", teams: [waiver.fromTeam], player: waiver.playerName, auto: true,
       details: `${waiver.playerName}${pos} cleared waivers after his release by ${waiver.fromTeam} and is now a free agent.` });
     return `${waiver.playerName} cleared waivers and is now a free agent.`;
@@ -5388,8 +5404,9 @@ function processWaiver(data, waiver) {
   const years = waiver.seasons.filter((s) => seasons.includes(s.year)).map((s) => s.year);
   if (!years.length) years.push(seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0]);
   const byYear = Object.fromEntries(waiver.seasons.map((s) => [s.year, s]));
+  const keepId = waiverPlayerId(waiver);
   const player = {
-    id: newRecordId("player"), name: waiver.playerName, activeSeasons: years,
+    id: keepId && !findPlayerById(data, keepId, { waivers: false }) ? keepId : newRecordId("player"), name: waiver.playerName, activeSeasons: years,
     seasons: Object.fromEntries(seasons.map((y) => [y, years.includes(y)
       ? claimedSeason(waiver, byYear[y])
       : emptySeasonData()]))
