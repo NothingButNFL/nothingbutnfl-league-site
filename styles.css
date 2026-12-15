@@ -4954,3 +4954,4 @@ body.site-view-only #release-several { display: none !important; }
   .mock-pick.has-image .mock-image { grid-column: 3; }
   .mock-edit-row .mock-in-image { grid-column: 1 / -1; }
 }
+.tw-fan { padding: 1px 6px; border-radius: 4px; background: #3b2a5c; color: #d9c8ff; font: 700 9px var(--mono); letter-spacing: .08em; }

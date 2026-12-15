@@ -258,7 +258,7 @@ function discordItems(data, type) {
         return item;
       });
     case "tweets":
-      return (data.tweets || []).map((t) => {
+      return (data.tweets || []).filter((t) => !t.fan).map((t) => { // made-up fans' reactions stay on the site
         const parent = t.replyTo ? (data.tweets || []).find((x) => x.id === t.replyTo) : null;
         const handle = typeof tweetHandle === "function" ? tweetHandle(t.author) : String(t.author).replace(/\W/g, "");
         return { key: t.id, embed: {

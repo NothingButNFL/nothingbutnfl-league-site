@@ -33,7 +33,19 @@ const twMe = () => {
 };
 const twEl = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
 const twLogo = (teamId) => `https://a.espncdn.com/i/teamlogos/nfl/500/${nflTeams.find((t) => t.id === teamId)?.logo || String(teamId).toLowerCase()}.png`;
-const twTweets = () => twData.tweets || [];
+// Posts: the saved ones plus the fans' reactions to the box scores (fanTweets in league-core.js, worked out each time;
+// a liked one is saved under the same id and replaces the worked-out copy).
+let twFanCache = null;
+const twTweets = () => {
+  const saved = twData.tweets || [];
+  if (!twFanCache || twFanCache.games !== twData.games) {
+    let fans = [];
+    try { fans = typeof fanTweets === "function" ? fanTweets(twData) : []; } catch { fans = []; }
+    twFanCache = { games: twData.games, fans };
+  }
+  const ids = new Set(saved.map((t) => t.id));
+  return [...saved, ...twFanCache.fans.filter((t) => !ids.has(t.id))];
+};
 
 function twAgo(iso) {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
@@ -138,6 +150,7 @@ function twCard(t, { reply = false } = {}) {
   const head = twEl("div", "tw-head");
   head.append(twEl("strong", "tw-name", t.author), twEl("span", "tw-handle", `@${tweetHandle(t.author)}`));
   if (t.teamId) head.append(twEl("span", "tw-team", t.teamId));
+  if (t.fan) { const badge = twEl("span", "tw-fan", "FAN"); badge.title = "A made-up fan reacting to the box score"; head.append(badge); }
   const when = twEl("time", "tw-time", `· ${twAgo(t.date)}`);
   when.dateTime = t.date; when.title = new Date(t.date).toLocaleString();
   head.append(when);
@@ -167,6 +180,7 @@ function twCard(t, { reply = false } = {}) {
   likeBtn.setAttribute("aria-pressed", String(liked));
   likeBtn.disabled = !canAct;
   likeBtn.addEventListener("click", () => twChange((data) => {
+    if (t.fan && !data.tweets.some((y) => y.id === t.id)) data.tweets.push({ ...t, likes: [] });
     const x = data.tweets.find((y) => y.id === t.id);
     if (!x) return false;
     x.likes = x.likes || [];
@@ -180,7 +194,7 @@ function twCard(t, { reply = false } = {}) {
     toggle.addEventListener("click", () => { open ? twOpenThreads.delete(t.id) : twOpenThreads.add(t.id); twRender(); });
     actions.append(toggle);
   }
-  if (canAct && (siteIsCommissioner() || t.author === me.name)) {
+  if (canAct && !t.fan && (siteIsCommissioner() || t.author === me.name)) {
     const del = twEl("button", "tw-action tw-delete", "Delete");
     del.type = "button";
     del.addEventListener("click", async () => {

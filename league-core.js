@@ -6511,3 +6511,78 @@ function setupCollapsiblePanels(root = document) {
   }
 }
 document.addEventListener("DOMContentLoaded", () => setupCollapsiblePanels());
+
+// ---- NBNFL Twitter fans: one made-up fan per team reacts to each box score (twitter.html) ----
+// Worked out from the box scores each time (not saved), so there's always exactly one per team per game. A fan post
+// that someone likes is saved into data.tweets (same id), which then takes its place. Regular-season and playoff games
+// of the current season. Each: { id, author, teamId, text, date, likes: [], fan: true, gameId }.
+function fanTweets(data) {
+  const season = playoffSeason(data);
+  const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const pick = (list, seed, salt = 0) => list[(seed + salt * 7919) % list.length];
+  const nick = (id) => teamName(id).split(" ").pop();
+  const city = (id) => teamName(id).split(" ").slice(0, -1).join(" ") || teamName(id);
+  const fans = (id) => [`${nick(id)} Faithful`, `Diehard ${nick(id)} Fan`, `${id} Tailgate Crew`, `${nick(id)} Nation`, `${city(id)} Sports Takes`, `${nick(id)} Til I Die`];
+  const out = [];
+  for (const g of allCountedGames(data)) {
+    if (!Array.isArray(g.teams) || g.teams.length !== 2 || !g.teams.every((t) => nflTeams.some((x) => x.id === t.team))) continue;
+    if (boxSeason(data, g).season !== season) continue;
+    let performers = [];
+    try { performers = potwGamePerformers(g); } catch { performers = []; }
+    const posted = Date.parse(g.addedAt || "") || Date.parse(`${g.date || localDateString()}T23:00:00`);
+    g.teams.forEach((mine, side) => {
+      const other = g.teams[1 - side];
+      const us = Number(mine.score) || 0, them = Number(other.score) || 0, m = us - them;
+      const seed = hash(`${g.id}|${mine.team}`);
+      // His team's best player that game (Top Players scoring) and a short stat line.
+      let star = null;
+      for (const p of performers.filter((x) => x.team === mine.team)) {
+        const off = potwOffScore(p.values), def = potwDefScore(p.values);
+        const pts = Math.max(off, def);
+        if (pts > 0 && (!star || pts > star.pts)) star = { ...p, pts, side: off >= def ? "off" : "def" };
+      }
+      let line = "";
+      if (star) {
+        const v = star.values, n = potwNum;
+        line = star.side === "def"
+          ? [n(v.sacks) ? `${n(v.sacks)} sack${n(v.sacks) === 1 ? "" : "s"}` : "", n(v.defInt) ? `${n(v.defInt)} INT` : "", `${n(v.tackles)} tackles`].filter(Boolean).slice(0, 2).join(", ")
+          : [["passYds", "passing yards", "passTd"], ["rushYds", "rushing yards", "rushTd"], ["recYds", "receiving yards", "recTd"]]
+            .map(([k, label, td]) => ({ y: n(v[k]), label, td: n(v[td]) })).sort((a, b) => b.y - a.y).slice(0, 1)
+            .map((x) => `${x.y} ${x.label}${x.td ? ` and ${x.td} TD${x.td === 1 ? "" : "s"}` : ""}`)[0];
+      }
+      const s = star ? star.name.replace(/\.(?=\S)/, ". ") : "";
+      const tag = `#${mine.team}`, opp = `#${other.team}`, score = `${us}-${them}`;
+      const playoff = Number(g.week) > regularSeasonWeeks;
+      const t = m >= 17 ? [
+        `WHAT. A. STATEMENT. ${score} over the ${opp}. ${s ? `${s} was unstoppable (${line}) 🔥` : "Domination from start to finish 🔥"} ${tag}`,
+        `Never in doubt. ${score}. ${s ? `${s} put up ${line} and made it look easy.` : "Total team effort."} ${tag} 💪`,
+        `Somebody check on ${nick(other.team)} fans 😂 ${score}. ${s ? `${s}: ${line}.` : ""} ${tag}`]
+        : m >= 8 ? [
+        `Good, solid win over the ${opp}. ${s ? `${s} with ${line}.` : ""} Let's keep it rolling ${tag}`,
+        `${score} W. ${s ? `${s} came to play (${line}).` : "Clean game."} That's the team I know ${tag}`,
+        `Handled business against the ${opp}. ${score}. ${s ? `Shoutout ${s} 🙌` : ""} ${tag}`]
+        : m > 0 ? [
+        `My heart can't take this 😮‍💨 ${score} over the ${opp}. ${s ? `${s} came up HUGE (${line}).` : ""} ${tag}`,
+        `Ugly win is still a win. ${score}. ${s ? `${s} saved us today.` : "Moving on."} ${tag}`,
+        `I aged 10 years watching that. ${score} W!! ${s ? `${s} with ${line}.` : ""} ${tag}`]
+        : m === 0 ? [`A tie?? ${score} with the ${opp}. What am I supposed to do with that ${tag}`, `Neither team wanted it. ${score}. Unreal. ${tag}`]
+        : m > -8 ? [
+        `Robbed. Absolutely robbed. ${them}-${us} to the ${opp}?? We had that one ${tag}`,
+        `Lost by ${-m}. Feels like ${-m * 3}. ${s ? `${s} deserved better (${line}).` : ""} On to the next one ${tag}`,
+        `So close. ${them}-${us}. ${s ? `At least ${s} showed up.` : ""} Gotta finish games ${tag} 😤`]
+        : m > -17 ? [
+        `Not good enough against the ${opp}. ${them}-${us}. Need answers this week ${tag}`,
+        `${them}-${us}. ${s ? `${s} (${line}) was the only bright spot.` : "Nothing went right."} ${tag}`,
+        `Frustrating. The ${opp} wanted it more today. ${tag}`]
+        : [
+        `Turn it off. Just turn it off. ${them}-${us} to the ${opp}. Embarrassing ${tag}`,
+        `Fire. Everybody. ${them}-${us}. ${tag} 🫠`,
+        `I want my Sunday back. ${them}-${us}. ${s ? `Even ${s} couldn't save that.` : ""} ${tag}`];
+      let text = pick(t, seed).replace(/\s+/g, " ").replace(/\s+([.,!?])/g, "$1").trim();
+      if (playoff) text = `${m > 0 ? "PLAYOFF WIN! " : m < 0 ? "Season over. " : ""}${text}`;
+      out.push({ id: `fan-${g.id}-${mine.team}`.slice(0, 80), author: pick(fans(mine.team), seed, 1), teamId: mine.team, text: text.slice(0, tweetLimits.text),
+        date: new Date(posted + (side + 1) * 90000).toISOString(), likes: [], fan: true, gameId: g.id });
+    });
+  }
+  return out;
+}
