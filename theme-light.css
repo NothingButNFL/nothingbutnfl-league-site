@@ -1355,3 +1355,4 @@ html[data-theme="light"] .multi-release-table td { color: #2b2c2d; }
 html[data-theme="light"] .multi-release-table td:nth-child(2) label { color: #121213; }
 html[data-theme="light"] .multi-release-section td { background-color: #ffffff; }
 html[data-theme="light"] .multi-release-total { color: #121213; }
+html[data-theme="light"] .rep-item.is-locked .rep-text span { color: #9a6600; }

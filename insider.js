@@ -447,7 +447,11 @@ function renderInsiderComposer(data) {
   if (!form) return;
   const select = form.elements.reporter;
   const keep = select.value;
-  select.replaceChildren(...insiderAllReporters(data).map((r) => new Option(`${r.name} (${r.handle})`, r.id)), new Option("+ New reporter…", "__new"));
+  // Reporters the commissioner locked (data.insiderLocked) can't be posted as; commissioners still see them, marked.
+  const locked = new Set(data.insiderLocked || []);
+  const commish = typeof siteIsCommissioner === "function" && siteIsCommissioner();
+  select.replaceChildren(...insiderAllReporters(data).filter((r) => commish || !locked.has(r.id))
+    .map((r) => new Option(`${r.name} (${r.handle})${locked.has(r.id) ? " · locked" : ""}`, r.id)), new Option("+ New reporter…", "__new"));
   select.value = [...select.options].some((o) => o.value === keep) ? keep : select.options[0].value;
   for (const name of ["team1", "team2"]) {
     const t = form.elements[name];
@@ -533,6 +537,10 @@ function insiderResizePhoto(file) {
       reporterId = newReporter.id;
     }
     const teams = [...new Set([form.elements.team1.value, form.elements.team2.value].filter(Boolean))];
+    if (!newReporter && !(typeof siteIsCommissioner === "function" && siteIsCommissioner()) && (readStoredOffice()?.insiderLocked || []).includes(reporterId)) {
+      status.textContent = "That reporter isn't available to post as. Choose another.";
+      return;
+    }
     const ok = insiderSaveData((data) => {
       if (newReporter) data.insiderReporters = [...(data.insiderReporters || []), newReporter];
       data.insiderPosts = [...(data.insiderPosts || []), { id: newRecordId("post"), reporterId, text, teams, createdAt: new Date().toISOString(), date: localDateString() }].slice(-2000);

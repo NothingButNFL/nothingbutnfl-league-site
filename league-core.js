@@ -6202,6 +6202,9 @@ function validInsiderCustom(data) {
   const edits = data.insiderBuiltinEdits;
   if (edits !== undefined && (!edits || typeof edits !== "object" || Array.isArray(edits) ||
       !Object.entries(edits).every(([id, r]) => ["insider", "sources"].includes(id) && validReporterFields(r)))) return false;
+  // data.insiderLocked = [reporterId]: reporters the commissioner made unavailable to post as (Manage Reporters).
+  const locked = data.insiderLocked;
+  if (locked !== undefined && (!Array.isArray(locked) || locked.length > 60 || !locked.every((id) => typeof id === "string" && id.length <= 80))) return false;
   if (posts !== undefined && (!Array.isArray(posts) || posts.length > 2000 || !posts.every((p) => p && typeof p.id === "string" && p.id &&
       typeof p.reporterId === "string" && typeof p.text === "string" && p.text.trim() && p.text.length <= 600 &&
       Array.isArray(p.teams) && p.teams.length <= 3 && p.teams.every((t) => teamIds.has(t)) &&

@@ -38,13 +38,17 @@
       name.textContent = r.name;
       const handle = document.createElement("span");
       const posts = counts.get(r.id) || 0;
-      handle.textContent = `${r.handle} · ${r.custom ? `${posts} post${posts === 1 ? "" : "s"}` : `Built-in${r.edited ? " (edited)" : ""} · writes the automatic reports`}`;
+      const isLocked = (data.insiderLocked || []).includes(r.id);
+      handle.textContent = `${r.handle} · ${r.custom ? `${posts} post${posts === 1 ? "" : "s"}` : `Built-in${r.edited ? " (edited)" : ""} · writes the automatic reports`}${isLocked ? " · 🔒 not available to post as" : ""}`;
+      if (isLocked) li.classList.add("is-locked");
       text.append(name, handle);
       li.append(insiderAvatarEl(r), text);
       {
         const actions = document.createElement("span");
         actions.className = "rep-actions";
-        const buttons = r.custom ? [["edit", "Edit"], ["remove", "Remove"]] : [["edit", "Edit"], ...(r.edited ? [["reset", "Reset"]] : [])];
+        const lockButton = typeof siteIsCommissioner === "function" && siteIsCommissioner()
+          ? [[isLocked ? "unlock" : "lock", isLocked ? "Allow posting" : "Lock posting"]] : [];
+        const buttons = r.custom ? [["edit", "Edit"], ...lockButton, ["remove", "Remove"]] : [["edit", "Edit"], ...lockButton, ...(r.edited ? [["reset", "Reset"]] : [])];
         for (const [action, label] of buttons) {
           const b = document.createElement("button");
           b.type = "button";
@@ -162,6 +166,15 @@
       showPreview();
       form.scrollIntoView({ behavior: "smooth", block: "nearest" });
       form.elements.name.focus({ preventScroll: true });
+    } else if (button.dataset.action === "lock" || button.dataset.action === "unlock") {
+      if (!(typeof siteIsCommissioner === "function" && siteIsCommissioner())) return;
+      const lock = button.dataset.action === "lock";
+      save((data) => {
+        const set = new Set(data.insiderLocked || []);
+        if (lock) set.add(reporter.id); else set.delete(reporter.id);
+        if (set.size) data.insiderLocked = [...set]; else delete data.insiderLocked;
+      }, lock ? `${reporter.name} can't be posted as now (commissioners still can).` : `${reporter.name} is available to post as again.`);
+      if (typeof renderInsiderComposer === "function") renderInsiderComposer(read() || emptyOfficeData());
     } else if (button.dataset.action === "reset") {
       const base = insiderReporters.find((r) => r.id === reporter.id);
       if (await confirmAction(`Reset ${reporter.name} to the original ${base.name} (${base.handle})?`, { confirmLabel: "Reset reporter" })) {
