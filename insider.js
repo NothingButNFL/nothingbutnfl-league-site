@@ -496,6 +496,9 @@ function insiderResizePhoto(file) {
   const form = document.querySelector("#insider-compose");
   const toggle = document.querySelector("#insider-compose-toggle");
   if (!form || !toggle) return;
+  // Only commissioners write Insider Wire posts; members post on NBNFL Twitter and in News (rankings, mock drafts,
+  // independent media).
+  if (!(typeof siteIsCommissioner === "function" && siteIsCommissioner())) { toggle.remove(); form.remove(); return; }
   let pendingPhoto = "";
   const status = document.querySelector("#insider-status");
   const preview = document.querySelector("#insider-avatar-preview");

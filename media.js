@@ -200,7 +200,12 @@ function picksEditor(list) {
 }
 
 // ---------- compose form ----------
-for (const [id, label] of Object.entries(mediaTypes)) mediaForm.elements.type.add(new Option(label, id));
+// Members (not commissioners) post only Power Rankings, Mock Drafts and Independent Media here (and tweets on NBNFL
+// Twitter); they can edit and delete only those kinds of posts. Commissioners can post anything.
+const mediaCommish = siteIsCommissioner();
+const memberMediaTypes = ["rankings", "mock", "independent"];
+const mayPostType = (type) => mediaCommish || memberMediaTypes.includes(type);
+for (const [id, label] of Object.entries(mediaTypes)) if (mayPostType(id)) mediaForm.elements.type.add(new Option(label, id));
 const teamPicks = document.querySelector("#media-team-picks");
 teamPicks.append(...nflTeams.map(({ id, name }) => {
   const label = document.createElement("label");
@@ -259,7 +264,7 @@ function fillAuthors() {
 function resetForm() {
   mediaForm.reset();
   mediaForm.elements.date.value = localDateString();
-  mediaForm.elements.type.value = window.mediaViewType || "article";
+  mediaForm.elements.type.value = mayPostType(window.mediaViewType || "article") ? window.mediaViewType || "article" : "rankings";
   if (siteHosted() && myName()) mediaForm.elements.author.value = myName();
   setImage("");
   editingId = null;
@@ -321,6 +326,7 @@ mediaForm.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!canSave || !mediaForm.reportValidity()) return;
   const f = mediaForm.elements;
+  if (!mayPostType(f.type.value)) { mediaStatus.textContent = "Members can post Power Rankings, Mock Drafts and Independent Media."; return; }
   const url = f.url.value.trim();
   if (url && !/^https?:\/\//i.test(url)) { mediaStatus.textContent = "Links need to start with https://"; return; }
   const existing = editingId && officeData.media.find(({ id }) => id === editingId);
@@ -424,7 +430,7 @@ document.querySelector("#news-chips").addEventListener("click", (event) => {
   window.applyNewsView(view);
   window.mediaViewType = type;
   history.replaceState(null, "", view ? `media.html?view=${view}` : type ? `media.html?type=${type}` : "media.html");
-  if (!editingId) { mediaForm.elements.type.value = type || "article"; syncPanels(); }
+  if (!editingId) { mediaForm.elements.type.value = mayPostType(type || "article") ? type || "article" : "rankings"; syncPanels(); }
   renderFeed();
 });
 
@@ -502,7 +508,7 @@ function renderFeed() {
     const read = el("a", "media-card-link", post.type === "rankings" ? "See rankings ›" : post.type === "mock" ? "See the picks ›" : "Read ›");
     read.href = postUrl(post);
     actions.append(read);
-    if (canSave) {
+    if (canSave && mayPostType(post.type)) {
       const edit = el("button", "workspace-button media-edit", "Edit");
       edit.type = "button";
       edit.dataset.action = "edit";
@@ -540,7 +546,7 @@ mediaFeed.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
   const card = button?.closest("[data-post-id]");
   const post = card && officeData.media.find(({ id }) => id === card.dataset.postId);
-  if (!post || !canSave) return;
+  if (!post || !canSave || !mayPostType(post.type)) return;
   if (button.dataset.action === "edit") { startEdit(post); return; }
   if (await deletePost(post)) renderFeed();
 });
@@ -711,7 +717,7 @@ function renderArticle(post) {
     } catch { /* closed the share sheet */ }
   });
   by.append(who, when, share);
-  if (canSave) {
+  if (canSave && mayPostType(post.type)) {
     const edit = el("a", "workspace-button", "Edit");
     edit.href = `media.html?edit=${encodeURIComponent(post.id)}`;
     const del = el("button", "row-delete", "×");
@@ -774,6 +780,6 @@ if (openPost) {
   resetForm();
   renderFeed();
   if (mediaParams.get("post")) mediaStatus.textContent = "That post isn't here any more.";
-  const toEdit = canSave && mediaParams.get("edit") && officeData.media.find((p) => p.id === mediaParams.get("edit"));
+  const toEdit = canSave && mediaParams.get("edit") && officeData.media.find((p) => p.id === mediaParams.get("edit") && mayPostType(p.type));
   if (toEdit) startEdit(toEdit);
 }

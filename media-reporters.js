@@ -6,6 +6,9 @@
   const list = document.querySelector("#rep-list");
   const form = document.querySelector("#rep-form");
   if (!list || !form) return;
+  // Reporters are the commissioners' to manage: members see the list only.
+  const repCommish = typeof siteIsCommissioner === "function" && siteIsCommissioner();
+  if (!repCommish) { form.hidden = true; form.style.display = "none"; }
   const status = document.querySelector("#rep-status");
   const preview = document.querySelector("#rep-preview");
   let editingId = null;
@@ -43,7 +46,7 @@
       if (isLocked) li.classList.add("is-locked");
       text.append(name, handle);
       li.append(insiderAvatarEl(r), text);
-      {
+      if (repCommish) {
         const actions = document.createElement("span");
         actions.className = "rep-actions";
         const lockButton = typeof siteIsCommissioner === "function" && siteIsCommissioner()
