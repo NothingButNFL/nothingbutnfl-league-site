@@ -208,6 +208,10 @@ function picksEditor(list) {
 const mediaCommish = siteIsCommissioner();
 const memberMediaTypes = ["rankings", "mock", "independent"];
 const mayPostType = (type) => mediaCommish || memberMediaTypes.includes(type);
+// Who may edit a post: commissioners; for members, the writer and the members he invited (or anyone, for a post with
+// no writer named). Only the writer (or a commissioner) deletes it.
+const mayEditPost = (post) => mediaCommish || (mayPostType(post.type) && (!post.author || !myName() || mediaIsCollaborator(post, myName())));
+const mayDeletePost = (post) => mediaCommish || (mayPostType(post.type) && (!post.author || !myName() || mediaSameName(post.author, myName())));
 for (const [id, label] of Object.entries(mediaTypes)) if (mayPostType(id)) mediaForm.elements.type.add(new Option(label, id));
 const teamPicks = document.querySelector("#media-team-picks");
 teamPicks.append(...nflTeams.map(({ id, name }) => {
@@ -260,10 +264,40 @@ const syncBodyCount = () => {
 mediaForm.elements.body.addEventListener("input", syncBodyCount);
 mediaForm.addEventListener("reset", () => setTimeout(syncBodyCount));
 
+// ---- Invited collaborators (consensus Power Rankings and Mock Drafts) ----
+let collaborators = [];
+const memberNames = () => [...new Set((officeData.members || []).map((m) => m.name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+function renderCollaborators() {
+  document.querySelector("#media-collab-list").replaceChildren(...memberNames().filter((n) => !collaborators.some((c) => mediaSameName(c, n))).map((n) => new Option(n, n)));
+  document.querySelector("#media-collab-chips").replaceChildren(...collaborators.map((name) => {
+    const li = el("li", "media-collab-chip");
+    const remove = el("button", "", "×");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Remove ${name}`);
+    remove.addEventListener("click", () => { collaborators = collaborators.filter((c) => c !== name); renderCollaborators(); });
+    li.append(name, remove);
+    return li;
+  }));
+}
+function inviteCollaborator() {
+  const input = document.querySelector("#media-collab-input");
+  const name = input.value.trim().slice(0, 60);
+  if (!name) return;
+  const member = memberNames().find((n) => mediaSameName(n, name));
+  if (!member) { mediaStatus.textContent = `${name} isn't on the Members list. Pick a name from the list.`; return; }
+  if (mediaSameName(member, mediaForm.elements.author.value)) { mediaStatus.textContent = `${member} is the writer already.`; return; }
+  if (!collaborators.some((c) => mediaSameName(c, member)) && collaborators.length < mediaCollaboratorLimit) collaborators.push(member);
+  input.value = "";
+  renderCollaborators();
+}
+document.querySelector("#media-collab-add").addEventListener("click", inviteCollaborator);
+document.querySelector("#media-collab-input").addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); inviteCollaborator(); } });
+
 function syncPanels() {
   const type = mediaForm.elements.type.value;
   document.querySelector("#media-ballot-field").hidden = type !== "rankings";
   document.querySelector("#media-picks-field").hidden = type !== "mock";
+  document.querySelector("#media-collab-field").hidden = type !== "rankings" && type !== "mock";
   document.querySelector("#media-body-label").textContent = type === "rankings" || type === "mock" ? "Intro (optional)" : "Write-up";
   mediaForm.elements.body.placeholder = type === "rankings" ? "Set the scene for this edition: what changed, who's rising, who's falling."
     : type === "mock" ? "How you built it: the order you used, the needs you weighed, any trades you projected."
@@ -284,6 +318,8 @@ function resetForm() {
   setImage("");
   editingId = null;
   formBallot = ballotEditor(document.querySelector("#media-ballot"), { order: byRecord() });
+  collaborators = [];
+  renderCollaborators();
   freshPicks();
   document.querySelector("#media-submit").firstChild.textContent = "Publish post ";
   document.querySelector("#media-cancel").hidden = true;
@@ -342,6 +378,10 @@ mediaForm.addEventListener("submit", (event) => {
   if (!canSave || !mediaForm.reportValidity()) return;
   const f = mediaForm.elements;
   if (!mayPostType(f.type.value)) { mediaStatus.textContent = "Members can post Power Rankings, Mock Drafts and Independent Media."; return; }
+  const editingPost = editingId && officeData.media.find(({ id }) => id === editingId);
+  if (editingPost && !mayEditPost(editingPost)) { mediaStatus.textContent = "Only the writer and the members he invited can edit this post."; return; }
+  // A collaborator saving doesn't take over the byline: the writer stays the writer.
+  if (editingPost && !mediaCommish && !mediaSameName(editingPost.author, myName()) && editingPost.author) f.author.value = editingPost.author;
   const url = f.url.value.trim();
   if (url && !/^https?:\/\//i.test(url)) { mediaStatus.textContent = "Links need to start with https://"; return; }
   const existing = editingId && officeData.media.find(({ id }) => id === editingId);
@@ -365,6 +405,8 @@ mediaForm.addEventListener("submit", (event) => {
     if (Object.keys(blurbs).length) post.blurbs = blurbs; else delete post.blurbs;
     if (!post.teams.length) post.teams = nflTeams.map((t) => t.id);
   } else { delete post.ballots; delete post.blurbs; }
+  if ((post.type === "rankings" || post.type === "mock") && collaborators.length) post.collaborators = collaborators.filter((c) => !mediaSameName(c, post.author)).slice(0, mediaCollaboratorLimit);
+  else delete post.collaborators;
   if (post.type === "mock") {
     post.picks = formPicks.picks();
     if (!post.teams.length) post.teams = [...new Set(post.picks.map((p) => p.team))];
@@ -397,6 +439,8 @@ function startEdit(post) {
     formBallot = ballotEditor(document.querySelector("#media-ballot"), { order: post.ballots?.[0]?.order || byRecord(), blurbs: post.blurbs || {} });
   }
   if (post.type === "mock" && post.picks) formPicks.set(post.picks);
+  collaborators = [...(post.collaborators || [])];
+  renderCollaborators();
   window.syncMediaSelectAll?.();
   document.querySelector("#media-submit").firstChild.textContent = "Save changes ";
   document.querySelector("#media-cancel").hidden = false;
@@ -467,7 +511,9 @@ function teaser(post) {
   return el("p", "news-card-excerpt", post.body.replace(/\s+/g, " ").trim());
 }
 function byline(post) {
-  const voters = post.type === "rankings" && post.ballots?.length > 1 ? post.ballots.map((b) => b.voter) : null;
+  const team = [post.author, ...(post.collaborators || [])].filter(Boolean);
+  const voters = post.type === "rankings" && post.ballots?.length > 1 ? [...new Set([...post.ballots.map((b) => b.voter), ...(post.collaborators || [])])]
+    : team.length > 1 ? team : null;
   if (voters) return voters.length > 4 ? `${voters.slice(0, 3).join(", ")} + ${voters.length - 3} more` : voters.join(", ");
   return post.author || "";
 }
@@ -524,15 +570,18 @@ function renderFeed() {
     const read = el("a", "media-card-link", post.type === "rankings" ? "See rankings ›" : post.type === "mock" ? "See the picks ›" : "Read ›");
     read.href = postUrl(post);
     actions.append(read);
-    if (canSave && mayPostType(post.type)) {
+    if (canSave && mayEditPost(post)) {
       const edit = el("button", "workspace-button media-edit", "Edit");
       edit.type = "button";
       edit.dataset.action = "edit";
+      actions.append(edit);
+    }
+    if (canSave && mayDeletePost(post)) {
       const remove = el("button", "row-delete", "×");
       remove.type = "button";
       remove.dataset.action = "delete";
       remove.setAttribute("aria-label", `Delete “${post.title}”`);
-      actions.append(edit, remove);
+      actions.append(remove);
     }
     foot.append(actions);
     body.append(foot);
@@ -562,8 +611,9 @@ mediaFeed.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
   const card = button?.closest("[data-post-id]");
   const post = card && officeData.media.find(({ id }) => id === card.dataset.postId);
-  if (!post || !canSave || !mayPostType(post.type)) return;
-  if (button.dataset.action === "edit") { startEdit(post); return; }
+  if (!post || !canSave) return;
+  if (button.dataset.action === "edit") { if (mayEditPost(post)) startEdit(post); return; }
+  if (!mayDeletePost(post)) return;
   if (await deletePost(post)) renderFeed();
 });
 
@@ -731,7 +781,8 @@ function renderArticle(post) {
   }
   const h1 = el("h1", "news-article-title", post.title);
   const by = el("div", "news-byline");
-  const names = post.type === "rankings" && post.ballots?.length ? post.ballots.map((b) => b.voter) : post.author ? [post.author] : [];
+  const names = [...new Set([...(post.type === "rankings" && post.ballots?.length ? post.ballots.map((b) => b.voter) : post.author ? [post.author] : []),
+    ...(post.collaborators || [])].map((n) => n.trim()))];
   const who = el("p", "news-byline-names");
   if (names.length) { who.append("By "); names.forEach((n, i) => { if (i) who.append(i === names.length - 1 ? " & " : ", "); who.append(el("strong", "", n)); }); }
   const when = el("span", "news-byline-date", formatDate(post.date));
@@ -745,14 +796,17 @@ function renderArticle(post) {
     } catch { /* closed the share sheet */ }
   });
   by.append(who, when, share);
-  if (canSave && mayPostType(post.type)) {
-    const edit = el("a", "workspace-button", "Edit");
+  if (canSave && mayEditPost(post)) {
+    const edit = el("a", "workspace-button", (post.collaborators || []).length ? "Edit together" : "Edit");
     edit.href = `media.html?edit=${encodeURIComponent(post.id)}`;
+    by.append(edit);
+  }
+  if (canSave && mayDeletePost(post)) {
     const del = el("button", "row-delete", "×");
     del.type = "button";
     del.setAttribute("aria-label", `Delete “${post.title}”`);
     del.addEventListener("click", async () => { if (await deletePost(post, articleStatus)) location.href = back.href; });
-    by.append(edit, del);
+    by.append(del);
   }
   const parts = [back, tags, h1, by];
   if (post.image) {
@@ -771,7 +825,9 @@ function renderArticle(post) {
   }
   if (post.type === "rankings" && post.ballots?.length) {
     parts.push(rankingsBlock(post));
-    if (canSave) parts.push(ballotPanel(post));
+    // An invite-only panel: once the writer invites members, only they and the writer add ballots.
+    if (canSave && (mediaCommish || !(post.collaborators || []).length || !myName() || mediaIsCollaborator(post, myName()))) parts.push(ballotPanel(post));
+    else if (canSave) parts.push(el("p", "pr-note", `This is an invite-only panel: ${[post.author, ...post.collaborators].filter(Boolean).join(", ")}.`));
   }
   if (post.type === "mock" && post.picks?.length) parts.push(mockBlock(post));
   articleBox.replaceChildren(...parts);
@@ -808,6 +864,6 @@ if (openPost) {
   resetForm();
   renderFeed();
   if (mediaParams.get("post")) mediaStatus.textContent = "That post isn't here any more.";
-  const toEdit = canSave && mediaParams.get("edit") && officeData.media.find((p) => p.id === mediaParams.get("edit") && mayPostType(p.type));
+  const toEdit = canSave && mediaParams.get("edit") && officeData.media.find((p) => p.id === mediaParams.get("edit") && mayEditPost(p));
   if (toEdit) startEdit(toEdit);
 }

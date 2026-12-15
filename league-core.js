@@ -3034,7 +3034,14 @@ const mediaTextLimits = { title: 200, author: 60, url: 500, body: 25000, voter: 
 // the writer's) and blurbs = { [teamId]: text }. The site averages the ballots into the published order (mediaRankings).
 // Mock Draft posts can carry picks = [{ team, player?, pos?, school?, note?, image? (https link) }] in pick order (pick 1 first).
 const mediaBallotLimit = 40, mediaPickLimit = 260;
+// collaborators = [member names]: members the writer invited to work on a consensus Power Rankings or Mock Draft. They
+// can edit the post with the writer, and on Power Rankings only the writer and they add ballots.
+const mediaCollaboratorLimit = 20;
+const mediaSameName = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase() && String(a || "").trim() !== "";
+const mediaIsCollaborator = (post, name) => mediaSameName(post?.author, name) || (post?.collaborators || []).some((c) => mediaSameName(c, name));
 function validMediaPanel(post) {
+  if (post.collaborators !== undefined && (!Array.isArray(post.collaborators) || post.collaborators.length > mediaCollaboratorLimit ||
+      !post.collaborators.every((c) => typeof c === "string" && c.trim() && c.length <= 60))) return false;
   const team = (id) => nflTeams.some((t) => t.id === id);
   const str = (v, max) => v === undefined || (typeof v === "string" && v.length <= max);
   if (post.ballots !== undefined) {

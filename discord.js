@@ -664,6 +664,15 @@ function discordAlerts(data) {
   // Admin queues without a team decision
   for (const u of data.streamUpdates || []) if (u && !u.done) add(`admin-stream-${u.id}`, "admin:stream", [u.teamId], `Depth chart update: ${discordTeam(u.teamId)}`, `${(u.changes || []).length} change${(u.changes || []).length === 1 ? "" : "s"} to make before the stream.`, `${base}stream-updates.html`);
   for (const u of data.upgradeLocks || []) if (u && !u.done) add(`admin-upgrade-${u.id}`, "admin:upgrades", [u.teamId], `Player upgrades locked in: ${discordTeam(u.teamId)}`, `Week ${u.week}: ${(u.players || []).length} player${(u.players || []).length === 1 ? "" : "s"}.`, `${base}upgrade-updates.html`);
+  // Invites to work on a consensus Power Rankings or Mock Draft go to the invited member's team channel.
+  for (const m of data.media || []) for (const name of m.collaborators || []) {
+    const member = (data.members || []).find((x) => String(x.name || "").trim().toLowerCase() === name.trim().toLowerCase());
+    if (!member?.teamId) continue;
+    const what = m.type === "rankings" ? "Power Rankings" : "Mock Draft";
+    toTeam(member.teamId, `team-collab-${m.id}-${name.toLowerCase()}`, `${member.name}, you're invited: ${m.title}`.slice(0, 250),
+      `${m.author || "A league member"} invited you to work on this consensus ${what}.${m.type === "rankings" ? " Add your ballot on the post, or edit it together." : " Open it and choose Edit together to add your picks."}`,
+      `${base}media.html?post=${encodeURIComponent(m.id)}`);
+  }
   // Injury returns: the commissioner hears about players ready to come back (clock at 0, or designated to return from
   // IR by their team); a team hears when one of its IR players is eligible to be designated.
   let ready = [], eligible = [];
