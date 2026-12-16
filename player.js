@@ -906,6 +906,7 @@ function renderOverall(entry) {
   const season = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
   const link = document.querySelector("#player-ovr-link");
   link.href = entry.teamId && entry.teamId !== freeAgentTeamId ? `team.html?team=${encodeURIComponent(entry.teamId)}#ratings` : "team.html#ratings";
+  renderOverallEdit(entry, season);
   const all = ratingTimeline(officeData, season, entry.player.id);
   if (all[0].overall === null) {
     box.innerHTML = '<p class="empty-state">No starting overall yet for this season.</p>';
@@ -1083,4 +1084,31 @@ async function openAttributes(entry, week) {
     </div>`;
   dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
   dialog.querySelector(".ovr-attr-toggle input").addEventListener("change", (e) => dialog.querySelector(".ea-panel").classList.toggle("only-changed", e.target.checked));
+}
+
+// Commissioner: type a player's overall by hand (players the Madden ratings site doesn't list, but who are in the game).
+function renderOverallEdit(entry, season) {
+  let form = document.querySelector("#player-ovr-edit");
+  const allowed = canSave && typeof siteIsCommissioner === "function" && siteIsCommissioner();
+  if (!allowed) { form?.remove(); return; }
+  if (!form) {
+    form = document.createElement("form");
+    form.id = "player-ovr-edit";
+    form.className = "ovr-edit";
+    document.querySelector("#player-ovr").after(form);
+  }
+  const week = ratingLatestWeek(officeData, season);
+  const now = ratingTimeline(officeData, season, entry.player.id)[week];
+  const notInMadden = ratingsSeason(officeData, season)?.links?.[entry.player.id] === "";
+  form.innerHTML = `<label><span>Set overall</span><input type="number" min="0" max="99" step="1" required name="ovr" value="${now.madden ?? ""}" aria-label="Overall"></label>
+    <button type="submit" class="workspace-button">Save overall</button>
+    <p class="ovr-edit-note">Commissioner only. ${now.overall === null ? "Sets his starting overall." : week ? `Counts right away as of ${ratingWeekLabel(week)} (no upgrade pick needed).` : "Sets his starting overall."}${notInMadden ? " He's marked not in Madden, so the EA ratings import won't change him." : now.overall !== null ? " If he's in the EA ratings file, the next import can change it back." : ""}</p>`;
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const value = Math.round(Number(form.ovr.value));
+    const result = setManualOverall(officeData, season, entry.player.id, value);
+    if (result.error) { statusEl.textContent = result.error; return; }
+    save(`${entry.player.name}: ${result.text}`);
+    render(); // header OVR, stat line and chart
+  };
 }

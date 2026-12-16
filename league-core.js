@@ -6993,7 +6993,8 @@ function validRatings(ratings) {
       Object.values(season.players).every((r) => r && typeof r === "object" &&
         (r.base === undefined || r.base === null || isIntegerInRange(r.base, 0, 99)) &&
         (r.d === undefined || (r.d && typeof r.d === "object" && Object.entries(r.d).every(([k, v]) => weekKey(k) && isIntegerInRange(v, -99, 99)))) &&
-        (r.n === undefined || (r.n && typeof r.n === "object" && Object.entries(r.n).every(([k, v]) => weekKey(k) && typeof v === "string" && v.length <= 300)))))) &&
+        (r.n === undefined || (r.n && typeof r.n === "object" && Object.entries(r.n).every(([k, v]) => weekKey(k) && typeof v === "string" && v.length <= 300))) &&
+        (r.o === undefined || (r.o && typeof r.o === "object" && Object.entries(r.o).every(([k, v]) => weekKey(k) && v === true)))))) &&
     (season.links === undefined || (season.links && typeof season.links === "object" && Object.keys(season.links).length <= 6000 &&
       Object.values(season.links).every((v) => typeof v === "string" && v.length <= 20))) &&
     (season.upgrades === undefined || (season.upgrades && typeof season.upgrades === "object" &&
@@ -7036,7 +7037,7 @@ function ratingTimeline(data, season, playerId) {
     const row = { week: w, change, note: r.n?.[w] || "", madden: base === null ? null : ratingClamp(madden), overall: null, pending: 0, state: change ? "pending" : "", elected: elected.has(w) };
     rows.push(row);
     if (change) waiting.push(row);
-    const auto = Math.abs(change) >= ratingAutoThreshold;
+    const auto = Math.abs(change) >= ratingAutoThreshold || r.o?.[w] === true; // r.o: the commissioner set his overall by hand that week
     if ((auto || row.elected) && waiting.length) {
       for (const done of waiting) done.state = done === row && auto ? "auto" : row.elected ? "elected" : "auto";
       overall = madden;
@@ -7106,6 +7107,34 @@ function toggleRatingUpgrade(data, season, teamId, playerId, week) {
   const s = ratingsSeason(data, season, true);
   (s.upgrades[teamId] ||= {})[week] = [...picks, playerId];
   return "";
+}
+
+// Commissioner: set a player's overall by hand (for players Madden's ratings site doesn't have). Before Week 1's ratings
+// it's his starting overall; after that it's a change in the latest ratings week that counts right away (r.o), so it
+// doesn't use a team's upgrade picks. A player with no overall yet is marked "not in Madden" so the EA import leaves him alone.
+function setManualOverall(data, season, playerId, value) {
+  if (!isIntegerInRange(value, 0, 99)) return { error: "Overall goes from 0 to 99." };
+  const week = ratingLatestWeek(data, season);
+  const r = ratingRecord(data, season, playerId, true);
+  const s = ratingsSeason(data, season, true);
+  const found = findPlayerById(data, playerId);
+  if (!Number.isInteger(r.base) && s.links?.[playerId] === undefined && !found?.player.profile?.maddenId) (s.links ||= {})[playerId] = "";
+  if (!Number.isInteger(r.base) || week === 0) {
+    const before = Number.isInteger(r.base) ? ratingTimeline(data, season, playerId)[week].madden : null;
+    if (!Number.isInteger(r.base)) { r.base = value; return { week: 0, text: `Starting overall set to ${value}.` }; }
+    r.base = ratingClamp(r.base + value - before);
+    return { week: 0, text: `Starting overall set to ${value}.` };
+  }
+  const now = ratingTimeline(data, season, playerId)[week];
+  const change = (Number(r.d?.[week]) || 0) + value - now.madden;
+  r.d ||= {}; r.o ||= {};
+  if (change) { r.d[week] = change; r.o[week] = true; }
+  else { delete r.d[week]; delete r.o[week]; }
+  if (!Object.keys(r.o).length) delete r.o;
+  const n = (r.n ||= {});
+  if (change) n[week] = "Overall set by the commissioner"; else delete n[week];
+  if (!Object.keys(n).length) delete r.n;
+  return { week, text: `Overall set to ${value} as of ${ratingWeekLabel(week)}.` };
 }
 
 // Players the commissioner matched by hand: data.ratings[season].links = { playerId: eaId, or "" for "not in Madden" }.
