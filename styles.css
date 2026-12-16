@@ -4980,8 +4980,8 @@ body.site-view-only #release-several { display: none !important; }
 .mdp-tstats h3 { margin: 0 0 6px; }
 .mdp-ts-head, .mdp-ts-row { display: grid; grid-template-columns: 1fr minmax(120px, 190px) 1fr; align-items: center; gap: 12px; }
 .mdp-ts-head { margin-bottom: 4px; font-size: 15px; }
-.mdp-ts-team { display: flex; align-items: center; gap: 8px; }
-.mdp-ts-team:last-child { justify-content: flex-end; flex-direction: row-reverse; }
+.mdp-ts-team { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.mdp-ts-team:last-child { flex-direction: row-reverse; }
 .mdp-ts-team img, .mdp-ts-team svg { width: 26px; height: 26px; }
 .mdp-ts-mid { text-align: center; color: #9fb0c8; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .mdp-ts-group { margin: 10px 0 2px; color: #9fb0c8; font: 800 12px/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: .12em; }
