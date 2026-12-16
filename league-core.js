@@ -7046,7 +7046,7 @@ function validInsiderCustom(data) {
 // League rule: a player's league overall only catches up to his Madden overall when he's updated. Each team picks up
 // to 3 players a week to update (a change from an earlier week can be picked up later), and any player whose change
 // that week is +3/-3 or more is updated automatically (that doesn't use one of the 3). An update applies everything
-// still waiting, so a player who's updated after +1 and +1 goes up 2.
+// still waiting, so a player who's updated after +1 and +1 goes up 2 (and after −1 and +1 he can still be updated: net 0).
 // Weeks 1-18 are the regular season; 19-22 are the playoff rounds.
 const ratingPlayoffRounds = [["Wild Card", "WC"], ["Divisional", "DIV"], ["Conference Championship", "CONF"], ["Super Bowl", "SB"]];
 const ratingWeeks = regularSeasonWeeks + ratingPlayoffRounds.length;
@@ -7159,6 +7159,18 @@ function ratingCountedPicks(data, season, teamId, week) {
   return ratingTeamPicks(data, season, teamId, week).filter((id) => !ratingFreePick(data, season, teamId, id, week));
 }
 
+// Does he have any rating change not yet applied as of `week` (this week's included)? An update brings him to his current
+// Madden overall whatever the changes add up to (a −1 then a +1 can be updated: net 0).
+function ratingHasWaiting(data, season, playerId, week, rows = ratingTimeline(data, season, playerId)) {
+  const r = ratingRecord(data, season, playerId) || {};
+  if (rows[week]?.change) return true;
+  for (let k = week - 1; k >= 1; k -= 1) {
+    const applied = rows[k].elected || Math.abs(rows[k].change) >= ratingAutoThreshold || r.o?.[k] === true;
+    if (applied) return false;
+    if (rows[k].change) return true;
+  }
+  return false;
+}
 function toggleRatingUpgrade(data, season, teamId, playerId, week) {
   if (typeof ratingMayEditWeek === "function" && !ratingMayEditWeek(data, week)) return ratingWeekClosedText(week);
   if (typeof upgradeLockFor === "function" && upgradeLockFor(data, season, teamId, week)) return `${ratingWeekLabel(week)} upgrades are locked in. Ask the commissioner to unlock them (Admin › Stream Updates › Player Upgrades).`;
@@ -7171,8 +7183,7 @@ function toggleRatingUpgrade(data, season, teamId, playerId, week) {
   }
   const row = ratingTimeline(data, season, playerId)[week];
   if (row.overall === null) return "Enter his starting overall first.";
-  const waitingUp = row.pending > 0 || (row.change > 0 && row.state === "pending");
-  if (!waitingUp) return "He has no upgrade waiting this week.";
+  if (!ratingHasWaiting(data, season, playerId, week)) return "He has no rating change waiting to be applied this week.";
   if (Math.abs(row.change) >= ratingAutoThreshold) return "He's updated automatically this week (a change of 3 or more).";
   if (ratingCountedPicks(data, season, teamId, week).length >= ratingUpgradesPerWeek && !ratingFreePick(data, season, teamId, playerId, week))
     return `You've already picked ${ratingUpgradesPerWeek} players to update in ${ratingWeekLabel(week)}.`;

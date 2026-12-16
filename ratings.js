@@ -103,11 +103,12 @@ function renderRatings() {
         : row.change < 0 ? "is-down" : row.state === "auto" ? "is-auto" : "is-elected";
       if (kind) cell.classList.add(kind);
       if (picked) cell.classList.add("is-picked");
-      // Pickable while he has a net upgrade waiting in that week (what's waiting from before + this week's change).
+      // Pickable while he has any change waiting in that week (from before or this week's), even if it nets to 0: an
+      // update brings him to his current Madden overall.
       // A mid-season signing's first update is free (ratingFreePick), so he can be picked even when the week is full.
       const weekFull = ratingCountedPicks(officeData, season, activeTeamId, w).length >= ratingUpgradesPerWeek && !ratingFreePick(officeData, season, activeTeamId, p.id, w);
       const locked = Boolean(upgradeLockFor(officeData, season, activeTeamId, w)) || !ratingMayEditWeek(officeData, w); // locked in, or the week is over
-      const canPick = !locked && (picked || (!weekFull && row.overall !== null && rows[w - 1].pending + row.change > 0));
+      const canPick = !locked && (picked || (!weekFull && row.overall !== null && ratingHasWaiting(officeData, season, p.id, w, rows)));
       const label = row.change ? rtSigned(row.change) : "0";
       if (canPick && storageIsAvailable && Math.abs(row.change) < ratingAutoThreshold) {
         const b = document.createElement("button");
