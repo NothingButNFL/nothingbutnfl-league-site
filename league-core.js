@@ -2900,14 +2900,7 @@ function validInjuries(injuries) {
 // week only comes off an injury once the week before is finished (every scheduled game of it logged), so a player out
 // "1 week" isn't counted back after the first game of the week.
 function injuryClockWeek(data) {
-  const now = leagueCurrentWeek(data);
-  if (now.source !== "games" || now.week <= 1) return now.week;
-  const prev = now.week - 1, season = playoffSeason(data);
-  const scheduled = (data.schedule || []).filter((g) => !isPreseasonScheduled(g) && g.season === season && g.week === prev);
-  if (!scheduled.length) return now.week;
-  const logged = new Set(countedGames(data).filter((g) => Number(g.week) === prev && boxSeason(data, g).season === season)
-    .map((g) => (g.teams || []).map((t) => t.team).sort().join("|")));
-  return scheduled.every((g) => logged.has([g.away, g.home].sort().join("|"))) ? now.week : prev;
+  return leagueCurrentWeek(data).week; // which already waits for a week to be finished
 }
 // Weeks still to sit out on the injury clock (0 = ready to return), or null when the injury has no clock.
 function injuryWeeksLeft(data, entry) {
@@ -5490,11 +5483,29 @@ const inRegularSeasonOrLater = (data, now = new Date()) => ["regular", "postseas
 
 // { week, source }: the commissioner's setting, else the week after the last one with a logged regular-season box score.
 // Before the regular season (phase set to offseason or preseason) it's Week 1.
+// The league week. From the box scores: the latest week with a game logged, until every game of it on the schedule is
+// logged; then the week after. (One Week 10 game in: still Week 10. All of Week 10 in: Week 11.)
+const leagueWeekCache = new WeakMap();
 function leagueCurrentWeek(data) {
   if (isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1)) return { week: data.currentWeek, source: "set" };
   if (data.leaguePhase === "offseason" || data.leaguePhase === "preseason") return { week: 1, source: "phase" };
-  const played = countedGames(data).map((g) => g.week).filter((w) => Number.isInteger(w) && w >= 1 && w <= regularSeasonWeeks);
-  return { week: played.length ? Math.min(regularSeasonWeeks + 1, Math.max(...played) + 1) : 1, source: played.length ? "games" : "default" };
+  const games = data.games || [], schedule = data.schedule || [];
+  const hit = leagueWeekCache.get(data);
+  if (hit && hit.games === games && hit.gameCount === games.length && hit.schedule === schedule && hit.scheduleCount === schedule.length) return hit.result;
+  const counted = countedGames(data);
+  const played = counted.map((g) => g.week).filter((w) => Number.isInteger(w) && w >= 1 && w <= regularSeasonWeeks);
+  let result;
+  if (!played.length) result = { week: 1, source: "default" };
+  else {
+    const last = Math.max(...played);
+    const season = seasonInPlay(data);
+    const scheduled = schedule.filter((g) => !isPreseasonScheduled(g) && g.week === last && (season === null || g.season === season));
+    const logged = new Set(counted.filter((g) => g.week === last).map((g) => (g.teams || []).map((t) => t.team).sort().join("|")));
+    const finished = !scheduled.length || scheduled.every((g) => logged.has([g.away, g.home].sort().join("|")));
+    result = { week: Math.min(regularSeasonWeeks + 1, finished ? last + 1 : last), source: "games" };
+  }
+  leagueWeekCache.set(data, { games, gameCount: games.length, schedule, scheduleCount: schedule.length, result });
+  return result;
 }
 const psWeeksRemaining = (data) => Math.max(0, regularSeasonWeeks - leagueCurrentWeek(data).week + 1);
 
