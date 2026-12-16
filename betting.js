@@ -17,9 +17,9 @@ let betNbyError = "";
 function betNbyLoad() {
   return betNbyApi.load().then((r) => { betNby = r; betNbyError = ""; }, (error) => { betNbyError = error.message; }).then(renderAll);
 }
-// NB¥ betting on a week closes once any of its box scores is in, or the league has moved past it (the server's rule).
-const betNbyWeekClosed = (week) => Boolean(betNbyApi) && (week < leagueCurrentWeek(officeData).week ||
-  archivedGames(officeData).some((g) => g.season === betSeason() && g.week === week));
+// A week stays open until the league moves past it, which happens once every game of the week has its box score
+// (leagueCurrentWeek). Within the week, each game closes on its own as soon as its box score is in (renderBoard).
+const betNbyWeekClosed = (week) => Boolean(betNbyApi) && week < leagueCurrentWeek(officeData).week;
 const betNbyMine = () => (betNby && betNby.name ? betNby.bets.filter((b) => b.member === betNby.name) : []);
 // A server bet's status in the play-money shape ({ status, profit }).
 const betNbyResult = (b) => ({ status: b.status === "cancel" ? "push" : b.status, profit: b.status === "won" ? b.to_win : b.status === "lost" ? -b.stake : 0 });
@@ -327,18 +327,31 @@ function renderPickem() {
       const sel = betEl("select", "pk-select");
       sel.setAttribute("aria-label", `Choose your ${pickemLabels[slot]}`);
       sel.append(new Option(pick ? "Change…" : "Choose…", ""));
+      const playedOpts = document.createElement("optgroup");
+      playedOpts.label = "Game already played";
+      playedOpts.className = "pk-played";
       if (slot === "DST") {
-        for (const g of betGames(week)) for (const [t, o] of [[g.away, g.home], [g.home, g.away]]) if (!pickemFinal(week, t)) sel.append(new Option(`${teamName(t)} D/ST (vs ${o})`, `DST|${t}`));
+        // Teams whose game is already final stay in the list, grayed out, so it's clear why they can't be picked.
+        for (const g of betGames(week)) for (const [t, o] of [[g.away, g.home], [g.home, g.away]]) {
+          const done = pickemFinal(week, t);
+          const opt = new Option(`${teamName(t)} D/ST (vs ${o})${done ? " · played" : ""}`, `DST|${t}`);
+          opt.disabled = done;
+          (done ? playedOpts : sel).append(opt);
+        }
       } else {
         for (const p of pool) {
-          if (!positions.includes(p.pos) || pickemFinal(week, p.team)) continue;
+          if (!positions.includes(p.pos)) continue;
           const key = `${normalizePlayerName(p.name)}|${p.team}`;
           if (used.has(key) && !(pick && normalizePlayerName(pick.name) === normalizePlayerName(p.name) && pick.team === p.team)) continue;
-          sel.append(new Option(`${p.name} · ${p.pos} · ${p.team} vs ${p.opp}`, `${p.team}|${p.pos}|${p.name}`));
+          const done = pickemFinal(week, p.team);
+          const opt = new Option(`${p.name} · ${p.pos} · ${p.team} vs ${p.opp}${done ? " · played" : ""}`, `${p.team}|${p.pos}|${p.name}`);
+          opt.disabled = done;
+          (done ? playedOpts : sel).append(opt);
         }
       }
+      if (playedOpts.children.length) sel.append(playedOpts);
       sel.addEventListener("change", () => {
-        if (!sel.value) return;
+        if (!sel.value || sel.selectedOptions[0]?.disabled) return;
         const all = (officeData.lineups || []).filter((l) => !(l.member === me && l.season === season && l.week === week));
         const slots = { ...(lineup?.slots || {}) };
         if (slot === "DST") slots.DST = sel.value.split("|")[1];
@@ -469,7 +482,7 @@ if (betNbyApi) {
   document.querySelector(".bet-setup").hidden = true; // no starting balance: it's everyone's own NB¥
   document.querySelector("#bet-lb-money").closest(".management-panel").querySelector(".panel-index").textContent = "NB¥";
   document.querySelector("#bet-lb-money").closest("table").querySelector("th:nth-child(3)").textContent = "WON/LOST";
-  document.querySelector(".section-subtitle").textContent = "Lines for every game this week, worked out from this season's box scores (points scored and allowed per game, plus 1.5 points for home field). Bets are real NB¥ from your nbn.today balance, up to NB¥200 a game, and settle by themselves once the game's box score is entered. A week's betting closes once its first box score is in. Pick'em is separate: set a weekly lineup of 1 QB, 1 RB, 1 WR, 1 TE, 1 FLEX and 1 D/ST, scored from the box scores, for a season leaderboard.";
+  document.querySelector(".section-subtitle").textContent = "Lines for every game this week, worked out from this season's box scores (points scored and allowed per game, plus 1.5 points for home field). Bets are real NB¥ from your nbn.today balance, up to NB¥200 a game, and settle by themselves once the game's box score is entered. Each game's betting closes once its box score is in; the rest of the week stays open until every game of the week is logged. Pick'em is separate: set a weekly lineup of 1 QB, 1 RB, 1 WR, 1 TE, 1 FLEX and 1 D/ST, scored from the box scores, for a season leaderboard.";
   betNbyLoad();
 }
 renderAll();

@@ -114,8 +114,9 @@ team's average; Mock Drafts the first 10 picks (and the first pick image); Indep
 edited when the post changes, so new Power Rankings ballots show up. On start the bot prints where each kind goes
 ("News channels: rankings → …, mock → …"); `npm run check` lists them too.
 
-**Injuries** (`CHANNEL_INJURIES`): "✅ Back from injury" when a player comes off the injury report (a return approved on
-Injury Reviews, or marked healthy). IR players whose time is up go to their team's channel as "Eligible to return from
+**Injuries** (`CHANNEL_INJURIES`): the injury report. "🚑 Injury" when a new injury is logged, and "✅ Back from injury"
+when a player comes off the injury report (a return approved on Injury Reviews, or marked healthy). Each one tags the
+team's role (@Titans). IR players whose time is up go to their team's channel as "Eligible to return from
 IR"; once the team designates him, the commissioner's injuries channel (`CHANNEL_ADMIN_INJURIES`) gets the request.
 
 **Schedule tags:** each game reads "@Lions (5-4) vs @Packers (6-3)", away team first. The bot tags each team's role

@@ -4966,3 +4966,5 @@ body.site-view-only #release-several { display: none !important; }
 .media-collab-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border: 1px solid #31527a; border-radius: 999px; background: #0c2b50; color: #fff; font-size: 13px; }
 .media-collab-chip button { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #174477; color: #fff; cursor: pointer; }
 .media-panel-tools input { padding: 7px 9px; border: 1px solid #31527a; background: #071a33; color: #fff; font: 13px var(--body); }
+/* Pick'em: players and D/STs whose game is already final sit at the bottom of the list, grayed out */
+.pk-select optgroup.pk-played, .pk-select option:disabled { color: #7f93ad; }

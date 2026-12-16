@@ -16,6 +16,8 @@
 //   records       NBNFL single-game records broken
 //   tweets        NBNFL Twitter posts and replies (twitter.html)
 const discordKey = "nbnfl-discord-v1";
+// New injuries post to the injury report from this point on (older ones were never announced, so they stay unposted).
+const discordInjuryReportSince = "2026-12-16T02:30:00.000Z";
 const discordTypes = [
   ["schedule", "Weekly schedule", 0x1d4ed8],
   ["news", "Recent news", 0xd7ff3f],
@@ -27,7 +29,7 @@ const discordTypes = [
   ["potw", "Players of the Week", 0xeab308],
   ["records", "NBNFL records broken", 0xdc2626],
   ["tweets", "NBNFL Twitter", 0x1d9bf0],
-  ["injuries", "Injury returns", 0x22c55e]
+  ["injuries", "Injury report", 0x22c55e]
 ];
 const discordTypeLabel = (type) => discordTypes.find(([t]) => t === type)?.[1] || type;
 const discordWebhookPattern = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
@@ -258,14 +260,28 @@ function discordItems(data, type) {
         if (m.type === "rankings" && m.ballots?.length && typeof mediaRankings === "function") Object.assign(item, discordRankingsPost(data, m, base));
         return item;
       });
-    case "injuries":
-      // Players back from injury (the injury log's "healthy" entries) this season, grouped per save.
-      return (data.injuryLog || []).filter((e) => e.type === "healthy" && e.season === currentLeagueYear()).map((e) => ({ key: e.id, embed: {
-        ...discordTeamsHeader([e.teamId]),
-        title: discordClip(`✅ Back from injury: ${e.position ? `${e.position} ` : ""}${e.player}`, 250),
-        description: `The ${discordTeam(e.teamId)} get ${e.player} back${e.injury ? ` from his ${e.injury.toLowerCase()}` : ""}. He's off the injury report and cleared to play${e.week <= regularSeasonWeeks ? ` in Week ${e.week}` : ""}.`,
-        url: `${base}injuries.html`,
-        footer: { text: [discordTeam(e.teamId), String(e.at || "").slice(0, 10)].filter(Boolean).join(" · ") } } }));
+    case "injuries": {
+      // The injury report: new injuries (the injury log's "injured" entries, from when this was added on) and players
+      // back from injury ("healthy" entries) this season. Each one tags the team ({{mention:XX}} becomes its Discord
+      // role, @Titans) above the card.
+      const weeksText = (n) => `${n} ${n === 1 ? "week" : "weeks"}`;
+      return (data.injuryLog || []).filter((e) => e.season === currentLeagueYear() &&
+        (e.type === "healthy" || (e.type === "injured" && String(e.at || "") >= discordInjuryReportSince))).map((e) => {
+        const who = `${e.position ? `${e.position} ` : ""}${e.player}`;
+        const embed = e.type === "healthy" ? {
+          ...discordTeamsHeader([e.teamId]),
+          title: discordClip(`✅ Back from injury: ${who}`, 250),
+          description: `The ${discordTeam(e.teamId)} get ${e.player} back${e.injury ? ` from his ${e.injury.toLowerCase()}` : ""}. He's off the injury report and cleared to play${e.week <= regularSeasonWeeks ? ` in Week ${e.week}` : ""}.`,
+          url: `${base}injuries.html`,
+          footer: { text: [discordTeam(e.teamId), String(e.at || "").slice(0, 10)].filter(Boolean).join(" · ") } } : {
+          ...discordTeamsHeader([e.teamId]),
+          title: discordClip(`🚑 Injury: ${who}`, 250),
+          description: discordClip(`${e.player} of the ${discordTeam(e.teamId)} is out${Number.isInteger(e.weeks) ? ` ${weeksText(e.weeks)}` : ""}${e.injury ? ` with ${/^[aeiou]/i.test(e.injury) ? "an" : "a"} ${e.injury.toLowerCase()}` : ""}${e.ir ? " and goes on Injured Reserve" : ""}.${e.week <= regularSeasonWeeks ? ` (Week ${e.week})` : ""}`, 1000),
+          url: `${base}injuries.html`,
+          footer: { text: [discordTeam(e.teamId), String(e.at || "").slice(0, 10)].filter(Boolean).join(" · ") } };
+        return { key: e.id, kind: e.type, content: `{{mention:${e.teamId}}}`, attach: [embed], embed };
+      });
+    }
     case "tweets":
       return (data.tweets || []).filter((t) => !t.fan).map((t) => { // made-up fans' reactions stay on the site
         const parent = t.replyTo ? (data.tweets || []).find((x) => x.id === t.replyTo) : null;
