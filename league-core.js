@@ -6405,7 +6405,7 @@ function parlaySettle(data, p) {
 // push), and awards when the commissioner enters the winner on the Awards page.
 const futuresMaxStake = 200;
 const futuresMaxOdds = 3000;
-const futuresMargin = { team: 0.15, player: 0.25 };
+const futuresMargin = { team: 0.15, player: 0.10 };
 const futuresSims = 3000;
 const futuresLeaderStats = [
   ["passYds", "Most passing yards", "passing yards"], ["rushYds", "Most rushing yards", "rushing yards"],
@@ -6530,10 +6530,22 @@ function futuresMarkets(data, season = playoffSeason(data)) {
     // raw: [{ id, label, count|fair, ... }] → smoothed fair chance, then the house price.
     const n = raw.length;
     const total = raw.reduce((t, o) => t + (o.count ?? 0), 0);
-    const options = raw.map((o) => {
-      const fair = o.fair ?? (o.count + 0.5) / (Math.max(total, 1) + 0.5 * n);
-      const q = Math.min(0.97, Math.max(1 / (futuresMaxOdds / 100 + 1), fair * (1 + futuresMargin[kind])));
-      return { ...o, fair, odds: futuresAmerican(q) };
+    const floor = 1 / (futuresMaxOdds / 100 + 1); // the longest price offered (+3000)
+    let withFair = raw.map((o) => ({ ...o, fair: o.fair ?? (o.count + 0.5) / (Math.max(total, 1) + 0.5 * n) }));
+    // Player markets: a long shot whose price would sit below the +3000 floor isn't listed on his own (pinning him at
+    // +3000 would overcharge badly); he's part of "Anyone else" instead, which takes his chance.
+    if (kind === "player") {
+      const field = withFair.find((o) => o.id === "field");
+      const tiny = withFair.filter((o) => o.id !== "field" && o.fair * (1 + futuresMargin[kind]) < floor);
+      if (field && tiny.length && withFair.length - tiny.length >= 2) {
+        field.fair += tiny.reduce((t, o) => t + o.fair, 0);
+        field.possible = true;
+        withFair = withFair.filter((o) => !tiny.includes(o));
+      }
+    }
+    const options = withFair.map((o) => {
+      const q = Math.min(0.97, Math.max(floor, o.fair * (1 + futuresMargin[kind])));
+      return { ...o, odds: futuresAmerican(q) };
     }).filter((o) => o.possible !== false).sort((a, b) => b.fair - a.fair);
     const suspended = options.some((o) => o.fair >= 0.95);
     out.markets.push({ id, title, group, kind, suspended, options, ...extra });
