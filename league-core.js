@@ -6357,7 +6357,7 @@ function pickemPrizes(data, season = data.standings?.season || currentLeagueYear
 // compounds with every leg). One leg per game (no same-game parlays: those legs move together, which the prices
 // don't account for). The payout is capped at +2000, and a member can put at most 200 a week into parlays. A pushed leg
 // drops out (the parlay pays on the legs left); any lost leg loses it.
-const parlayMinLegs = 2, parlayMaxLegs = 6, parlayMaxOdds = 2000, parlayWeeklyStake = 200;
+const parlayMinLegs = 2, parlayMaxLegs = 6, parlayMaxOdds = 2000, parlayWeeklyStake = 50; // $50 a week in parlays, all parlays together
 const bettingDecimal = (o) => (o > 0 ? 1 + o / 100 : 1 + 100 / -o);
 // The parlay's American price from its legs' prices (rounded down, capped).
 function parlayOdds(legs) {
