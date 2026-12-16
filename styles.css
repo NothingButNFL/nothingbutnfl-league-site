@@ -5081,3 +5081,23 @@ body.site-view-only #release-several { display: none !important; }
 .ovr-edit label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .ovr-edit input { width: 90px; }
 .ovr-edit-note { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--muted); }
+
+/* Betting › commissioner: block & refund */
+.bet-manage { margin-top: 18px; }
+.bet-manage summary { display: flex; gap: 10px; align-items: baseline; cursor: pointer; }
+.bet-manage-h { margin: 16px 0 4px; font: 800 13px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.bet-block-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 14px; margin: 8px 0; }
+.bet-block-type { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid rgba(255,255,255,.12); cursor: pointer; }
+.bet-block-type input { grid-row: span 2; }
+.bet-block-type small { color: var(--muted); font-size: 11px; }
+.bet-block-type.is-all { border-color: #c2423a; }
+.bet-block-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.bet-block-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+.bet-block-toggle { margin-left: auto; padding: 2px 8px; font: 700 11px var(--mono); text-transform: uppercase; border: 1px solid #54749b; background: transparent; color: inherit; cursor: pointer; }
+.bet-block-toggle:hover { border-color: #fff; }
+.bet-block-bar { display: flex; align-items: center; gap: 8px; padding: 4px 10px; }
+.bet-block-tag { font: 700 11px var(--mono); text-transform: uppercase; color: #ff9b8f; }
+.fut-card-head { gap: 8px; }
+.bet-refund-open { flex-direction: row; display: flex !important; align-items: center; gap: 6px; }
+.bet-refund-table td:nth-child(3) { min-width: 220px; }
+.bet-refund-btn { padding: 2px 10px; min-height: 0; }

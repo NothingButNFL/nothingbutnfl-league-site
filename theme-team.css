@@ -765,3 +765,4 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-acct-list small { color: rgb(var(--tm-8fa3bf)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-acct-form label { color: rgb(var(--tm-b5c4d8)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-acct-form input { border-top-color: rgb(var(--tm-1d3a5f)); border-right-color: rgb(var(--tm-1d3a5f)); border-bottom-color: rgb(var(--tm-1d3a5f)); border-left-color: rgb(var(--tm-1d3a5f)); background-color: rgb(var(--tm-071a33)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .bet-block-toggle { border-top-color: rgb(var(--tm-54749b)); border-right-color: rgb(var(--tm-54749b)); border-bottom-color: rgb(var(--tm-54749b)); border-left-color: rgb(var(--tm-54749b)); }

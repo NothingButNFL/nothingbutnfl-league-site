@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=ce3049e0">
-    <link rel="stylesheet" href="theme-light.css?v=5a3daf02">
-    <link rel="stylesheet" href="theme-gray.css?v=d1096f5b">
-    <link rel="stylesheet" href="theme-espn.css?v=d00c7417">
-    <link rel="stylesheet" href="theme-team.css?v=7aa2a8f6">
+    <link rel="stylesheet" href="styles.css?v=9121be94">
+    <link rel="stylesheet" href="theme-light.css?v=ee912555">
+    <link rel="stylesheet" href="theme-gray.css?v=14e0f638">
+    <link rel="stylesheet" href="theme-espn.css?v=fbb68165">
+    <link rel="stylesheet" href="theme-team.css?v=a49139ec">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -42,10 +42,10 @@
     </script>
     <script src="teams.js?v=ab01e6bf" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=54578188" defer></script>
+    <script src="league-core.js?v=5f33a9c8" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="betting.js?v=2bfba3b8" defer></script>
+    <script src="betting.js?v=b638b45c" defer></script>
   </head>
   <body class="admin-page members-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -217,6 +217,20 @@
               </div>
             </div>
           </div>
+          <details class="management-panel bet-manage" id="bet-manage" hidden>
+            <summary><span class="panel-index">COMMISSIONER</span><strong>Block &amp; refund bets</strong></summary>
+            <h4 class="bet-manage-h">Block new bets</h4>
+            <p class="hs-help">Checked kinds can't be bet until you uncheck them. Bets already placed stand (refund them below if you want). To block one game or one futures market, use the Block button on it.</p>
+            <div class="bet-block-types" id="bet-block-types"></div>
+            <ul class="bet-block-list" id="bet-block-list"></ul>
+            <h4 class="bet-manage-h">Refund bets</h4>
+            <p class="hs-help">A refund gives the member their stake back and the bet counts for nothing (shown as REFUNDED).</p>
+            <div class="bet-setup-row">
+              <label>Member<select id="bet-refund-member"></select></label>
+              <label class="bet-refund-open"><input type="checkbox" id="bet-refund-open" checked> Open bets only</label>
+            </div>
+            <div class="management-table-wrap"><table class="management-table bet-refund-table"><thead><tr><th>MEMBER</th><th>WEEK</th><th>BET</th><th>STAKE</th><th>STATUS</th><th></th></tr></thead><tbody id="bet-refund-rows"></tbody></table></div>
+          </details>
           <details class="management-panel bet-setup">
             <summary><span class="panel-index">COMMISSIONER</span><strong>Betting settings</strong></summary>
             <div class="bet-setup-row">

@@ -22,7 +22,10 @@ function betNbyLoad() {
 const betNbyWeekClosed = (week) => Boolean(betNbyApi) && week < leagueCurrentWeek(officeData).week;
 const betNbyMine = () => (betNby && betNby.name ? betNby.bets.filter((b) => b.member === betNby.name) : []);
 // A server bet's status in the play-money shape ({ status, profit }).
-const betNbyResult = (b) => ({ status: b.status === "cancel" ? "push" : b.status, profit: b.status === "won" ? b.to_win : b.status === "lost" ? -b.stake : 0 });
+const betNbyResult = (b) => ({ status: b.status === "cancel" ? "push" : b.status, refunded: b.status === "cancel", profit: b.status === "won" ? b.to_win : b.status === "lost" ? -b.stake : 0 });
+// Refunds and blocks are the head commissioner's.
+const betIsCommish = () => typeof siteIsHeadCommissioner === "function" ? siteIsHeadCommissioner() : true;
+const betBlocked = (bet) => bettingBlocked(officeData, { season: betSeason(), ...bet });
 const betEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const betStatus = document.querySelector("#bet-status");
 const betMoneyNby = (n) => `NB¥${Math.round(n).toLocaleString("en-US")}`; // Pick'em prizes are always NB¥
@@ -99,6 +102,18 @@ function renderBoard() {
     const cols = head.lastChild;
     cols.append(betEl("b", "", "SPREAD"), betEl("b", "", "MONEY"), betEl("b", "", "TOTAL"));
     card.append(head);
+    const gameBlocked = (officeData.bettingSettings?.blocks?.games || []).includes(bettingGameBlockKey(season, week, key));
+    if (gameBlocked || (betIsCommish() && !res)) {
+      const bar = betEl("div", "bet-block-bar");
+      if (gameBlocked) bar.append(betEl("span", "bet-block-tag", "Betting blocked on this game"));
+      if (betIsCommish() && !res) {
+        const t = betEl("button", "bet-block-toggle", gameBlocked ? "Unblock game" : "Block game");
+        t.type = "button";
+        t.addEventListener("click", () => betToggleBlock("games", bettingGameBlockKey(season, week, key), `${g.away} @ ${g.home}`));
+        bar.append(t);
+      }
+      card.append(bar);
+    }
     const sides = [[g.away, -odds.spread, odds.mlAway, "over", res?.awayScore], [g.home, odds.spread, odds.mlHome, "under", res?.homeScore]];
     sides.forEach(([team, spread, ml, ou, score], i) => {
       const row = betEl("div", "bet-row");
@@ -112,7 +127,9 @@ function renderBoard() {
       const btn = (type, side, line, price, label, top) => {
         const b = betEl("button", "bet-price");
         b.type = "button";
-        b.disabled = Boolean(res) || betNbyWeekClosed(week);
+        const why = betBlocked(betMode === "parlay" ? { type: "parlay", week, legs: [{ type, game: key }] } : { type, week, game: key });
+        b.disabled = Boolean(res) || betNbyWeekClosed(week) || Boolean(why);
+        if (why && !res) b.title = why;
         b.append(betEl("strong", "", top), betEl("small", "", betPrice(price)));
         const picked = betMode === "parlay" ? betLegs.some((l) => l.game === key && l.type === type && l.side === side)
           : betSlip && betSlip.game === key && betSlip.type === type && betSlip.side === side;
@@ -158,7 +175,7 @@ function betDescribe(b) {
 const betGameCap = () => (betNbyApi && Number.isFinite(betNby?.max_stake) ? betNby.max_stake : 200);
 function betGameStaked(game, week) {
   const list = betNbyApi ? betNbyMine() : (officeData.bets || []).filter((b) => b.member === betMe() && b.season === betSeason());
-  return list.filter((b) => b.game === game && b.week === week && b.status !== "cancel").reduce((t, b) => t + (b.stake || 0), 0);
+  return list.filter((b) => b.game === game && b.week === week && b.status !== "cancel" && !b.refunded).reduce((t, b) => t + (b.stake || 0), 0);
 }
 const betGameLeft = (slip) => Math.max(0, betGameCap() - betGameStaked(slip.game, slip.week));
 
@@ -178,7 +195,7 @@ function renderSlipMode() {
 function betMyParlays() {
   if (betNbyApi) return betNbyMine().filter((b) => b.type === "parlay" && b.week === betWeek && b.status !== "cancel");
   const me = betMe();
-  return (officeData.parlays || []).filter((p) => p.member === me && p.season === betSeason() && p.week === betWeek);
+  return (officeData.parlays || []).filter((p) => p.member === me && p.season === betSeason() && p.week === betWeek && !p.refunded);
 }
 function renderParlaySlip(body) {
   const me = betNbyApi ? betNby?.name : betMe();
@@ -227,6 +244,8 @@ function renderParlaySlip(body) {
     event.preventDefault();
     const stake = parse();
     if (legs.length < parlayMinLegs) { betStatus.textContent = `A parlay needs at least ${parlayMinLegs} games.`; return; }
+    const blockedWhy = betBlocked({ type: "parlay", week: betWeek, legs: legs.map(({ type, game }) => ({ type, game })) });
+    if (blockedWhy) { betStatus.textContent = blockedWhy; return; }
     if (!(stake > 0)) { betStatus.textContent = "Enter how much to bet."; return; }
     if (stake > left) { betStatus.textContent = left ? `That's over the ${betMoney(parlayWeeklyStake)} weekly parlay limit: you can put in up to ${betMoney(left)}.` : `You've already put the ${betMoney(parlayWeeklyStake)} weekly limit into parlays.`; return; }
     const season = betSeason();
@@ -260,7 +279,7 @@ function betParlayItems() {
     const li = betEl("li", `is-${s.status} bet-parlay-item`);
     const legs = (p.legs || []).map((l, i) => `${betDescribe({ ...l, week: p.week })}${s.legs ? ` (${s.legs[i]})` : ""}`).join(" + ");
     li.append(betEl("span", "", `Parlay: ${p.label || legs}`), betEl("small", "", `${betMoney(p.stake)} · ${betPrice(p.odds)}`),
-      betEl("b", "", s.status === "open" ? "OPEN" : s.status === "push" ? "PUSH" : `${s.status === "won" ? "WON" : "LOST"} ${betMoney(s.profit)}`));
+      betEl("b", "", s.status === "open" ? "OPEN" : s.status === "push" ? (s.refunded ? "REFUNDED" : "PUSH") : `${s.status === "won" ? "WON" : "LOST"} ${betMoney(s.profit)}`));
     if (!betNbyApi && s.status === "open" && (s.legs || []).every((x) => x === "open")) {
       const x = betEl("button", "bet-cancel", "×");
       x.type = "button";
@@ -317,6 +336,8 @@ function renderSlip() {
       if (stake > betGameLeft(betSlip)) { betStatus.textContent = betGameLeft(betSlip) ? `That's over the ${betMoney(betGameCap())} limit for this game: you can add up to ${betMoney(betGameLeft(betSlip))}.` : `You've already bet the ${betMoney(betGameCap())} limit on this game.`; return; }
       const [away, home] = betSlip.game.split("@");
       if (bettingResult(officeData, season, betSlip.week, away, home)) { betStatus.textContent = "That game is final; betting is closed."; return; }
+      const blockedWhy = betBlocked({ type: betSlip.type, week: betSlip.week, game: betSlip.game });
+      if (blockedWhy) { betStatus.textContent = blockedWhy; return; }
       const bet = { id: newRecordId("bet"), season, week: betSlip.week, game: betSlip.game, member: me, type: betSlip.type, side: betSlip.side, odds: betSlip.odds, stake, placedAt: new Date().toISOString() };
       if (betSlip.line !== undefined) bet.line = betSlip.line;
       officeData.bets = [...(officeData.bets || []), bet];
@@ -338,7 +359,7 @@ function renderMyWeekBets() {
     const s = bettingSettle(officeData, b);
     const li = betEl("li", `is-${s.status}`);
     li.append(betEl("span", "", betDescribe(b)), betEl("small", "", `${betMoney(b.stake)} · ${betPrice(b.odds)}`),
-      betEl("b", "", s.status === "open" ? "OPEN" : s.status === "push" ? "PUSH" : `${s.status === "won" ? "WON" : "LOST"} ${betMoney(s.profit)}`));
+      betEl("b", "", s.status === "open" ? "OPEN" : s.status === "push" ? (s.refunded ? "REFUNDED" : "PUSH") : `${s.status === "won" ? "WON" : "LOST"} ${betMoney(s.profit)}`));
     if (s.status === "open") {
       const x = betEl("button", "bet-cancel", "×");
       x.type = "button";
@@ -392,6 +413,8 @@ function renderNbySlip() {
       event.preventDefault();
       const stake = Math.floor(Number(input.value.replace(/[$¥,\s]/g, "").replace(/^NB/i, "")));
       if (!(stake > 0)) { betStatus.textContent = "Enter how much NB¥ to bet."; return; }
+      const blockedWhy = betBlocked({ type: betSlip.type, week: betSlip.week, game: betSlip.game });
+      if (blockedWhy) { betStatus.textContent = blockedWhy; return; }
       if (stake > betNby.balance) { betStatus.textContent = `You only have ${betMoney(betNby.balance)}.`; return; }
       if (stake > betGameLeft(betSlip)) { betStatus.textContent = betGameLeft(betSlip) ? `That's over the ${betMoney(betGameCap())} limit for this game: you can add up to ${betMoney(betGameLeft(betSlip))}.` : `You've already bet the ${betMoney(betGameCap())} limit on this game.`; return; }
       const slip = betSlip;
@@ -416,7 +439,7 @@ function renderNbyMine() {
     const s = betNbyResult(b);
     const li = betEl("li", `is-${s.status}`);
     li.append(betEl("span", "", b.label || betDescribe(b)), betEl("small", "", `${betMoney(b.stake)} · ${betPrice(b.odds)}`),
-      betEl("b", "", s.status === "open" ? "OPEN" : s.status === "push" ? "PUSH" : `${s.status === "won" ? "WON" : "LOST"} ${betMoney(s.profit)}`));
+      betEl("b", "", s.status === "open" ? "OPEN" : s.status === "push" ? (s.refunded ? "REFUNDED" : "PUSH") : `${s.status === "won" ? "WON" : "LOST"} ${betMoney(s.profit)}`));
     if (s.status === "open") {
       const x = betEl("button", "bet-cancel", "×");
       x.type = "button";
@@ -681,7 +704,7 @@ function futMyBets() {
   const me = betMe();
   return (officeData.futureBets || []).filter((b) => b.member === me && b.season === betSeason()).map((b) => ({ ...b, settle: futuresSettle(officeData, b) }));
 }
-function futStakedOn(market) { return futMyBets().filter((b) => b.market === market && b.status !== "cancel").reduce((t, b) => t + b.stake, 0); }
+function futStakedOn(market) { return futMyBets().filter((b) => b.market === market && b.status !== "cancel" && !b.refunded).reduce((t, b) => t + b.stake, 0); }
 function futMarketTitle(id) { return futMarkets().markets.find((m) => m.id === id)?.title || id; }
 function futSideLabel(b) {
   const m = futMarkets().markets.find((x) => x.id === b.market);
@@ -704,7 +727,17 @@ function renderFutures() {
       const card = betEl("article", "fut-card");
       const h = betEl("header", "fut-card-head");
       h.append(betEl("h4", "", m.title));
+      const mWhy = betBlocked({ type: "future", market: m.id });
       if (m.suspended) h.append(betEl("span", "fut-tag", "Paused"));
+      else if (mWhy) h.append(betEl("span", "fut-tag", "Blocked"));
+      if (betIsCommish() && fm.open) {
+        const on = (officeData.bettingSettings?.blocks?.markets || []).includes(m.id);
+        const t = betEl("button", "bet-block-toggle", on ? "Unblock" : "Block");
+        t.type = "button";
+        t.title = on ? "Let members bet on this market again" : "Stop new bets on this market";
+        t.addEventListener("click", () => betToggleBlock("markets", m.id, m.title));
+        h.append(t);
+      }
       card.append(h);
       const list = betEl("ol", "fut-options");
       for (const o of m.options.slice(0, m.group === "Division" ? 4 : 14)) {
@@ -715,7 +748,8 @@ function renderFutures() {
         if (o.detail) who.append(betEl("small", "", o.detail));
         const btn = betEl("button", "bet-price fut-price", betPrice(o.odds));
         btn.type = "button";
-        btn.disabled = !fm.open || m.suspended;
+        btn.disabled = !fm.open || m.suspended || Boolean(mWhy);
+        if (mWhy) btn.title = mWhy;
         if (futSlip?.market === m.id && futSlip?.option === o.id) btn.classList.add("is-picked");
         btn.addEventListener("click", () => {
           const listed = m.options.filter((x) => x.id !== "field").map((x) => x.id);
@@ -771,6 +805,8 @@ function renderFutSlip() {
       const m = futMarkets().markets.find((x) => x.id === futSlip.market);
       const o = m?.options.find((x) => x.id === futSlip.option);
       if (!futMarkets().open || !m || m.suspended || !o) { betStatus.textContent = "That market isn't open any more."; futSlip = null; renderFutures(); return; }
+      const blockedWhy = betBlocked({ type: "future", market: m.id });
+      if (blockedWhy) { betStatus.textContent = blockedWhy; futSlip = null; renderFutures(); return; }
       if (o.odds !== futSlip.odds) { betStatus.textContent = `The price moved to ${betPrice(o.odds)}. Check it and place again.`; futSlip.odds = o.odds; renderFutures(); return; }
       if (betNbyApi) {
         if (stake > (betNby?.balance || 0)) { betStatus.textContent = `You only have ${betMoney(betNby.balance)}.`; return; }
@@ -796,10 +832,116 @@ function renderFutSlip() {
     const s = b.settle;
     const li = betEl("li", `is-${s.status}`);
     li.append(betEl("span", "", `${futSideLabel(b)} · ${futMarketTitle(b.market)}`), betEl("small", "", `${betMoney(b.stake)} · ${betPrice(b.odds)}`),
-      betEl("b", "", s.status === "open" ? "OPEN" : s.status === "push" ? "PUSH" : `${s.status === "won" ? "WON" : "LOST"} ${betMoney(s.profit)}`));
+      betEl("b", "", s.status === "open" ? "OPEN" : s.status === "push" ? (s.refunded ? "REFUNDED" : "PUSH") : `${s.status === "won" ? "WON" : "LOST"} ${betMoney(s.profit)}`));
     return li;
   }) : [betEl("li", "empty-state", "No futures bets yet.")]));
 }
+
+// ---------- Commissioner: block kinds of bets, games and markets; refund bets ----------
+function betBlocks() { return officeData.bettingSettings?.blocks || {}; }
+function betSetBlocks(blocks) {
+  const clean = Object.fromEntries(Object.entries(blocks).filter(([, v]) => Array.isArray(v) && v.length));
+  const settings = { ...(officeData.bettingSettings || {}) };
+  if (Object.keys(clean).length) settings.blocks = clean; else delete settings.blocks;
+  officeData.bettingSettings = settings;
+}
+function betToggleBlock(kind, id, label) {
+  if (!betIsCommish()) return;
+  const blocks = { ...betBlocks() };
+  const list = new Set(blocks[kind] || []);
+  const on = !list.has(id);
+  if (on) list.add(id); else list.delete(id);
+  blocks[kind] = [...list];
+  betSetBlocks(blocks);
+  if (betSave(on ? `Blocked new bets on ${label}. Bets already placed stand.` : `${label} is open for betting again.`)) renderAll();
+}
+const betMemberName = (id) => (officeData.members || []).find((m) => m.id === id)?.name || id;
+// Every bet this season, play money or NB¥, as rows the commissioner can refund.
+function betAllRows() {
+  const season = betSeason();
+  if (betNbyApi) {
+    return (betNby?.bets || []).filter((b) => b.season === season).map((b) => {
+      const s = betNbyResult(b);
+      const what = b.type === "future" ? `Future: ${futSideLabel(b)} · ${futMarketTitle(b.market)}` : b.type === "parlay" ? `Parlay: ${b.label || `${(b.legs || []).length} legs`}` : (b.label || betDescribe(b));
+      return { key: `nby:${b.id}`, nby: b, member: b.member, week: b.week, what, stake: b.stake, odds: b.odds, s, canRefund: b.status === "open" };
+    });
+  }
+  const rows = [];
+  for (const b of (officeData.bets || []).filter((x) => x.season === season)) rows.push({ key: `bets:${b.id}`, list: "bets", rec: b, week: b.week, what: betDescribe(b), s: bettingSettle(officeData, b) });
+  for (const p of (officeData.parlays || []).filter((x) => x.season === season)) rows.push({ key: `parlays:${p.id}`, list: "parlays", rec: p, week: p.week, what: `Parlay: ${p.legs.map((l) => betDescribe(l)).join(" + ")}`, s: parlaySettle(officeData, p) });
+  for (const f of (officeData.futureBets || []).filter((x) => x.season === season)) rows.push({ key: `futureBets:${f.id}`, list: "futureBets", rec: f, week: null, what: `Future: ${futSideLabel(f)} · ${futMarketTitle(f.market)}`, s: futuresSettle(officeData, f) });
+  return rows.map((r) => ({ ...r, member: betMemberName(r.rec.member), stake: r.rec.stake, odds: r.rec.odds, canRefund: !r.rec.refunded }));
+}
+async function betRefund(row) {
+  const ok = await confirmAction(`Refund ${row.member}'s bet: ${row.what} (${betMoney(row.stake)})? ${row.s.status === "open" ? "The stake goes back to them." : `It was already ${row.s.status.toUpperCase()}: that result is undone and the stake goes back.`}`, { confirmLabel: "Refund" });
+  if (!ok) return;
+  if (row.nby) {
+    try { await betNbyApi.cancel(row.nby.id); } catch (error) { betStatus.textContent = `Not refunded: ${error.message}. (The nbn.today server decides whether a commissioner may cancel someone else's NB¥ bet.)`; return; }
+    betStatus.textContent = `Refunded ${row.member}'s bet: ${row.what}.`;
+    await betNbyLoad();
+    return;
+  }
+  officeData[row.list] = (officeData[row.list] || []).map((x) => (x.id === row.rec.id ? { ...x, refunded: new Date().toISOString(), refundedBy: siteMe().name || "Commissioner" } : x));
+  if (betSave(`Refunded ${row.member}'s bet: ${row.what} (${betMoney(row.stake)}).`)) renderAll();
+}
+function renderManage() {
+  const panel = document.querySelector("#bet-manage");
+  if (!panel) return;
+  panel.hidden = !betIsCommish();
+  if (panel.hidden) return;
+  const blocks = betBlocks();
+  const types = new Set(blocks.types || []);
+  const typeBox = document.querySelector("#bet-block-types");
+  typeBox.replaceChildren(...bettingBlockTypes.map(([id, label, group]) => {
+    const l = betEl("label", `bet-block-type${id === "all" ? " is-all" : ""}`);
+    const c = betEl("input");
+    c.type = "checkbox";
+    c.checked = types.has(id);
+    c.addEventListener("change", () => {
+      const next = new Set(betBlocks().types || []);
+      if (c.checked) next.add(id); else next.delete(id);
+      betSetBlocks({ ...betBlocks(), types: [...next] });
+      if (betSave(c.checked ? `Blocked new ${id === "all" ? "bets of every kind" : label.toLowerCase()}. Bets already placed stand.` : `${label} open again.`)) renderAll();
+    });
+    l.append(c, betEl("span", "", label), betEl("small", "", group));
+    return l;
+  }));
+  const listed = [...(blocks.games || []).map((g) => ["games", g, (() => { const [season, week, game] = g.split(":"); return `${game.replace("@", " @ ")} · Week ${week}${Number(season) !== betSeason() ? ` (${season})` : ""}`; })()]),
+    ...(blocks.markets || []).map((m) => ["markets", m, `Futures: ${futMarketTitle(m)}`])];
+  document.querySelector("#bet-block-list").replaceChildren(...(listed.length ? listed.map(([kind, id, label]) => {
+    const li = betEl("li");
+    const b = betEl("button", "bet-block-toggle", "Unblock");
+    b.type = "button";
+    b.addEventListener("click", () => betToggleBlock(kind, id, label));
+    li.append(betEl("span", "", label), b);
+    return li;
+  }) : [betEl("li", "empty-state", "No single games or futures markets blocked. Use \u201cBlock game\u201d on a game or \u201cBlock\u201d on a futures market.")]));
+  // Refunds
+  const openOnly = document.querySelector("#bet-refund-open").checked;
+  const who = document.querySelector("#bet-refund-member");
+  const rows = betAllRows();
+  const names = [...new Set(rows.map((r) => r.member))].sort((a, b) => a.localeCompare(b));
+  const keep = who.value;
+  who.replaceChildren(new Option("Everyone", ""), ...names.map((n) => new Option(n, n)));
+  who.value = names.includes(keep) ? keep : "";
+  const shown = rows.filter((r) => (!openOnly || r.s.status === "open") && (!who.value || r.member === who.value))
+    .sort((a, b) => (b.week ?? 99) - (a.week ?? 99) || a.member.localeCompare(b.member));
+  document.querySelector("#bet-refund-rows").replaceChildren(...(shown.length ? shown.map((r) => {
+    const tr = document.createElement("tr");
+    const st = r.s.status === "open" ? "OPEN" : r.s.refunded ? "REFUNDED" : r.s.status.toUpperCase();
+    for (const t of [r.member, r.week ? `Wk ${r.week}` : "Season", r.what, `${betMoney(r.stake)} · ${betPrice(r.odds)}`, st]) tr.insertCell().textContent = t;
+    const cell = tr.insertCell();
+    if (r.canRefund) {
+      const b = betEl("button", "workspace-button bet-refund-btn", "Refund");
+      b.type = "button";
+      b.addEventListener("click", () => betRefund(r));
+      cell.append(b);
+    }
+    return tr;
+  }) : [(() => { const tr = document.createElement("tr"); const td = tr.insertCell(); td.colSpan = 6; td.className = "empty-state"; td.textContent = betNbyApi && !betNby ? "Loading NB¥ bets…" : "No bets to show."; return tr; })()]));
+}
+document.querySelector("#bet-refund-open")?.addEventListener("change", renderManage);
+document.querySelector("#bet-refund-member")?.addEventListener("change", renderManage);
 
 // ---------- Page ----------
 function renderAll() {
@@ -830,6 +972,7 @@ function renderAll() {
   if (betView === "pickem") renderPickem();
   if (betView === "leaders") renderLeaders();
   if (betView === "futures") renderFutures();
+  renderManage();
 }
 document.querySelector("#bet-member").addEventListener("change", (event) => {
   try { if (event.target.value) localStorage.setItem(betMemberKey, event.target.value); else localStorage.removeItem(betMemberKey); } catch { /* fine */ }

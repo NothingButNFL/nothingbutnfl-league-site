@@ -6185,12 +6185,65 @@ function validBetting(data) {
       isIntegerInRange(b.season, 2000, 2100) && isIntegerInRange(b.week, 1, 22) && gameKey(b.game) && typeof b.member === "string" &&
       ["spread", "ml", "total"].includes(b.type) && (team(b.side) || b.side === "over" || b.side === "under") &&
       (b.line === undefined || (typeof b.line === "number" && Math.abs(b.line) <= 200)) && Number.isInteger(b.odds) && Math.abs(b.odds) >= 100 && Math.abs(b.odds) <= 100000 &&
-      isIntegerInRange(b.stake, 1, 100000000)))) return false;
+      isIntegerInRange(b.stake, 1, 100000000) && validBetRefund(b)))) return false;
   if (data.pickem !== undefined && !(Array.isArray(data.pickem) && data.pickem.length <= 50000 && data.pickem.every((p) => p &&
       isIntegerInRange(p.season, 2000, 2100) && isIntegerInRange(p.week, 1, 22) && gameKey(p.game) && typeof p.member === "string" && team(p.pick)))) return false;
   if (data.bettingSettings !== undefined && !(data.bettingSettings && typeof data.bettingSettings === "object" &&
-      (data.bettingSettings.startingBalance === undefined || isIntegerInRange(data.bettingSettings.startingBalance, 0, 100000000)))) return false;
+      (data.bettingSettings.startingBalance === undefined || isIntegerInRange(data.bettingSettings.startingBalance, 0, 100000000)) &&
+      validBettingBlocks(data.bettingSettings.blocks))) return false;
   return true;
+}
+// ---- Commissioner controls: refunds and blocked bets ----
+// A refunded bet (play money) keeps its record with refunded: ISO time (and refundedBy: name); it settles as a push, so
+// the stake comes back and it counts for nothing. NB¥ bets are refunded by the nbn.today server (cancel).
+const validBetRefund = (b) => (b.refunded === undefined || (typeof b.refunded === "string" && b.refunded.length <= 40)) &&
+  (b.refundedBy === undefined || (typeof b.refundedBy === "string" && b.refundedBy.length <= 80));
+// data.bettingSettings.blocks = { types: [type ids], games: ["season:week:AWAY@HOME"], markets: [futures market ids] }:
+// the commissioner can stop new bets of a kind, on one game, or on one futures market. Bets already placed stand.
+const bettingBlockTypes = [
+  ["all", "All betting", "Every kind of bet below"],
+  ["spread", "Spreads", "Weekly games"],
+  ["ml", "Moneylines", "Weekly games"],
+  ["total", "Totals (over/under)", "Weekly games"],
+  ["parlay", "Parlays", "Weekly games"],
+  ["fut-team", "Futures: Super Bowl & conference champions", "Team futures"],
+  ["fut-div", "Futures: division winners", "Team futures"],
+  ["fut-award", "Futures: awards (MVP, OPOY, DPOY)", "Player futures"],
+  ["fut-leader", "Futures: stat leaders (yards, sacks)", "Player futures"]
+];
+function validBettingBlocks(b) {
+  if (b === undefined) return true;
+  const ids = new Set(bettingBlockTypes.map(([id]) => id));
+  const list = (x, ok, max) => x === undefined || (Array.isArray(x) && x.length <= max && x.every(ok));
+  return Boolean(b) && typeof b === "object" && !Array.isArray(b) &&
+    list(b.types, (t) => ids.has(t), 20) &&
+    list(b.games, (g) => typeof g === "string" && /^\d{4}:\d{1,2}:[A-Z]{2,3}@[A-Z]{2,3}$/.test(g), 2000) &&
+    list(b.markets, (m) => typeof m === "string" && m.length <= 60, 200);
+}
+const bettingGameBlockKey = (season, week, game) => `${season}:${week}:${game}`;
+const futuresMarketType = (market) => (market === "sb" || market.startsWith("conf-") ? "fut-team" : market.startsWith("div-") ? "fut-div" :
+  market.startsWith("award-") ? "fut-award" : market.startsWith("lead-") ? "fut-leader" : "");
+// Why a new bet isn't allowed ("" when it is). bet: { type: spread|ml|total|parlay|future, season, week, game, market }.
+// A parlay is checked as "parlay" and leg by leg (each leg's type and game).
+function bettingBlocked(data, bet) {
+  const b = data.bettingSettings?.blocks;
+  if (!b) return "";
+  const label = (id) => bettingBlockTypes.find(([t]) => t === id)?.[1] || id;
+  const types = new Set(b.types || []);
+  if (types.has("all")) return "The commissioner has paused all betting.";
+  if (bet.type === "future") {
+    const kind = futuresMarketType(bet.market || "");
+    if (types.has(kind)) return `The commissioner has blocked ${label(kind).replace(/^Futures: /, "futures on ")}.`;
+    if ((b.markets || []).includes(bet.market)) return "The commissioner has blocked this market.";
+    return "";
+  }
+  if (types.has(bet.type)) return `The commissioner has blocked ${label(bet.type).toLowerCase()}.`;
+  if (bet.game && (b.games || []).includes(bettingGameBlockKey(bet.season, bet.week, bet.game))) return `The commissioner has blocked betting on ${bet.game.replace("@", " @ ")}.`;
+  for (const l of bet.legs || []) {
+    const why = bettingBlocked(data, { ...l, season: bet.season, week: bet.week });
+    if (why) return why;
+  }
+  return "";
 }
 const bettingGameKey = (away, home) => `${away}@${home}`;
 // Points for/against per game for each team this season, from games before the given week.
@@ -6236,6 +6289,7 @@ function bettingResult(data, season, week, away, home) {
 const bettingProfit = (stake, odds) => Math.floor(odds > 0 ? (stake * odds) / 100 : (stake * 100) / -odds);
 // "won" | "lost" | "push" | "open" for a bet, with its profit (negative when lost).
 function bettingSettle(data, bet) {
+  if (bet.refunded) return { status: "push", profit: 0, refunded: true };
   const [away, home] = bet.game.split("@");
   const res = bettingResult(data, bet.season, bet.week, away, home);
   if (!res) return { status: "open", profit: 0 };
@@ -6373,9 +6427,10 @@ function validParlays(list) {
     new Set(p.legs.map((l) => l?.game)).size === p.legs.length &&
     p.legs.every((l) => l && gameKey(l.game) && ["spread", "ml", "total"].includes(l.type) && (team(l.side) || l.side === "over" || l.side === "under") &&
       (l.line === undefined || (typeof l.line === "number" && Math.abs(l.line) <= 200)) && Number.isInteger(l.odds) && Math.abs(l.odds) >= 100 && Math.abs(l.odds) <= 100000) &&
-    Number.isInteger(p.odds) && p.odds >= 100 && p.odds <= 100000 && isIntegerInRange(p.stake, 1, 100000000));
+    Number.isInteger(p.odds) && p.odds >= 100 && p.odds <= 100000 && isIntegerInRange(p.stake, 1, 100000000) && validBetRefund(p));
 }
 function parlaySettle(data, p) {
+  if (p.refunded) return { status: "push", profit: 0, refunded: true, legs: p.legs.map(() => "refunded") };
   const results = p.legs.map((l) => bettingSettle(data, { ...l, season: p.season, week: p.week, stake: 1 }).status);
   if (results.includes("lost")) return { status: "lost", profit: -p.stake, legs: results };
   if (results.includes("open")) return { status: "open", profit: 0, legs: results };
@@ -6421,7 +6476,7 @@ function validFutureBets(list) {
     isIntegerInRange(b.season, 2000, 2100) && typeof b.member === "string" && b.member.length <= 80 &&
     typeof b.market === "string" && b.market.length <= 60 && typeof b.side === "string" && b.side.length <= 1500 &&
     Number.isInteger(b.odds) && Math.abs(b.odds) >= 100 && Math.abs(b.odds) <= 100000 && isIntegerInRange(b.stake, 1, 100000000) &&
-    (b.placedAt === undefined || (typeof b.placedAt === "string" && b.placedAt.length <= 40)));
+    (b.placedAt === undefined || (typeof b.placedAt === "string" && b.placedAt.length <= 40)) && validBetRefund(b));
 }
 // Every player's regular-season totals this season (box scores plus any season-to-date baseline), by name.
 function futuresPlayerTotals(data) {
@@ -6657,6 +6712,7 @@ function futuresOutcome(data, season, marketId) {
 // "won" | "lost" | "push" | "open" with profit. "Anyone else" wins when the winner isn't a listed option at the time of the
 // bet: a field bet records the players listed then, in bet.side as "field:name1|name2…".
 function futuresSettle(data, bet) {
+  if (bet.refunded) return { status: "push", profit: 0, refunded: true };
   const o = futuresOutcome(data, bet.season, bet.market);
   if (!o.done) return { status: "open", profit: 0 };
   if (o.push) return { status: "push", profit: 0 };
@@ -6669,7 +6725,7 @@ function futuresSettle(data, bet) {
 }
 // How much a member has staked on a market (all options together).
 const futuresStaked = (data, member, season, market) => (data.futureBets || [])
-  .filter((b) => b.member === member && b.season === season && b.market === market).reduce((t, b) => t + b.stake, 0);
+  .filter((b) => b.member === member && b.season === season && b.market === market && !b.refunded).reduce((t, b) => t + b.stake, 0);
 
 // A member's play-money balance for a season: the starting balance + settled results − stakes still riding.
 function bettingBalance(data, member, season) {
