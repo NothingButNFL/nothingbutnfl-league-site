@@ -5969,6 +5969,46 @@ function pickemLineupPoints(data, lineup) {
   return { total: pickemRound(total), slots };
 }
 
+// ---- Pick'em prizes ----
+// NB¥100 to each week's top Pick'em score once every game of that week has its box score, and NB¥1,000 to the
+// season's top total (the Pick'em season standings, every week) once the Super Bowl's box score is in. Tied winners
+// each get the full prize. A score of 0 wins nothing. Each prize has a key that never changes, so whatever pays it
+// (the nfl.nbn.today server, which already prices and settles bets with league-core.js) pays each key once.
+const pickemWeeklyPrize = 100;
+const pickemSeasonPrize = 1000;
+const pickemSuperBowlWeek = 22;
+// Every game of a week of a season has its box score: all the games on the schedule, or (with no schedule for the
+// week) the league has moved past it.
+function pickemWeekComplete(data, season, week) {
+  const games = allCountedGames(data).filter((g) => Number(g.week) === week && boxSeason(data, g).season === season);
+  const scheduled = regularSchedule(data).filter((g) => g.season === season && g.week === week);
+  if (!scheduled.length) return games.length > 0 && (season < (data.standings?.season || currentLeagueYear()) || week < leagueCurrentWeek(data).week);
+  const logged = new Set(games.map((g) => (g.teams || []).map((t) => t.team).sort().join("|")));
+  return scheduled.every((g) => logged.has([g.away, g.home].sort().join("|")));
+}
+function pickemPrizes(data, season = data.standings?.season || currentLeagueYear()) {
+  const lineups = (data.lineups || []).filter((l) => l.season === season);
+  const memberName = (id) => (data.members || []).find((m) => m.id === id)?.name || id;
+  const top = (rows) => { const best = Math.max(0, ...rows.map((r) => r.points)); return best > 0 ? rows.filter((r) => r.points === best) : []; };
+  const prizes = [];
+  const totals = new Map();
+  for (const week of [...new Set(lineups.map((l) => l.week))].sort((a, b) => a - b)) {
+    const rows = lineups.filter((l) => l.week === week).map((l) => ({ member: l.member, points: pickemLineupPoints(data, l).total }));
+    for (const r of rows) totals.set(r.member, pickemRound((totals.get(r.member) || 0) + r.points));
+    if (!pickemWeekComplete(data, season, week)) continue;
+    for (const r of top(rows)) prizes.push({ key: `pickem-${season}-w${week}-${r.member}`, kind: "week", season, week, member: r.member,
+      memberName: memberName(r.member), points: r.points, amount: pickemWeeklyPrize, tied: top(rows).length > 1 });
+  }
+  const seasonOver = allCountedGames(data).some((g) => Number(g.week) === pickemSuperBowlWeek && boxSeason(data, g).season === season);
+  if (seasonOver) {
+    const rows = [...totals].map(([member, points]) => ({ member, points }));
+    const winners = top(rows);
+    for (const r of winners) prizes.push({ key: `pickem-${season}-season-${r.member}`, kind: "season", season, week: null, member: r.member,
+      memberName: memberName(r.member), points: r.points, amount: pickemSeasonPrize, tied: winners.length > 1 });
+  }
+  return prizes;
+}
+
 // A member's play-money balance for a season: the starting balance + settled results − stakes still riding.
 function bettingBalance(data, member, season) {
   const start = data.bettingSettings?.startingBalance ?? bettingDefaultBalance;

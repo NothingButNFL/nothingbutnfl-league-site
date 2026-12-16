@@ -4968,3 +4968,4 @@ body.site-view-only #release-several { display: none !important; }
 .media-panel-tools input { padding: 7px 9px; border: 1px solid #31527a; background: #071a33; color: #fff; font: 13px var(--body); }
 /* Pick'em: players and D/STs whose game is already final sit at the bottom of the list, grayed out */
 .pk-select optgroup.pk-played, .pk-select option:disabled { color: #7f93ad; }
+.pk-prize { margin: 12px 0 0; font-weight: 700; }

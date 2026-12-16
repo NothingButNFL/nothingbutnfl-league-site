@@ -25,6 +25,7 @@ const betNbyMine = () => (betNby && betNby.name ? betNby.bets.filter((b) => b.me
 const betNbyResult = (b) => ({ status: b.status === "cancel" ? "push" : b.status, profit: b.status === "won" ? b.to_win : b.status === "lost" ? -b.stake : 0 });
 const betEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const betStatus = document.querySelector("#bet-status");
+const betMoneyNby = (n) => `NB¥${Math.round(n).toLocaleString("en-US")}`; // Pick'em prizes are always NB¥
 const betMoney = (n) => `${n < 0 ? "−" : ""}${betNbyApi ? "NB¥" : "$"}${Math.abs(Math.round(n)).toLocaleString("en-US")}`;
 const betPrice = (o) => (o > 0 ? `+${o}` : String(o));
 const betLine = (l) => (l > 0 ? `+${l}` : l === 0 ? "PK" : String(l));
@@ -35,6 +36,8 @@ let betSlip = null; // { game, type, side, line, odds, label }
 function betSeason() { return officeData.standings?.season || currentLeagueYear(); }
 function betMembers() { return (officeData.members || []).slice().sort((a, b) => a.name.localeCompare(b.name)); }
 function betMe() {
+  // On nfl.nbn.today Pick'em lineups (and their NB¥ prizes) belong to the signed-in person's Members entry.
+  if (betNbyApi) { const id = window.nbnfl?.member?.id || ""; return betMembers().some((m) => m.id === id) ? id : ""; }
   let id = "";
   try { id = localStorage.getItem(betMemberKey) || ""; } catch { /* fine */ }
   return betMembers().some((m) => m.id === id) ? id : "";
@@ -299,7 +302,8 @@ function renderPickem() {
   const week = betWeek, season = betSeason(), me = betMe();
   const grid = document.querySelector("#bet-pick-grid");
   if (!betGames(week).length) { grid.replaceChildren(betEl("p", "empty-state", `No games for week ${week}.`)); return; }
-  if (!me) { grid.replaceChildren(betEl("p", "empty-state", betMembers().length ? "Choose who you are at the top to set your lineup." : "Add people on the Members page first; they set the lineups.")); return; }
+  if (!me) { grid.replaceChildren(betEl("p", "empty-state", betNbyApi ? (window.nbnfl?.name ? "Your nbn.today account isn't on the league's Members list yet, so you can't set a Pick'em lineup. Ask the commissioner to add you." : "Sign in on nbn.today to set your Pick'em lineup.")
+    : betMembers().length ? "Choose who you are at the top to set your lineup." : "Add people on the Members page first; they set the lineups.")); return; }
   const lineup = pickemLineup(me, week);
   const scored = pickemLineupPoints(officeData, lineup || { season, week, slots: {} });
   const pool = pickemPool(week);
@@ -372,6 +376,10 @@ function renderPickem() {
   const ol = betEl("ol", "pk-week-list");
   ol.append(...(others.length ? others.map((x) => { const li = betEl("li", x.m.id === me ? "is-me" : ""); li.append(betEl("span", "", x.m.name), betEl("b", "", x.pts.toFixed(2))); return li; }) : [betEl("li", "bet-none", "No lineups yet.")]));
   side.append(ol);
+  const winners = pickemPrizes(officeData, season).filter((p) => p.kind === "week" && p.week === week);
+  side.append(betEl("p", "pk-prize", winners.length
+    ? `🏆 ${winners.map((p) => p.memberName).join(" & ")} ${winners.length > 1 ? "tie and each win" : "wins"} ${betMoneyNby(pickemWeeklyPrize)}.`
+    : `This week's top score wins ${betMoneyNby(pickemWeeklyPrize)} once all of the week's box scores are in.`));
   grid.replaceChildren(card, side);
 }
 
@@ -397,6 +405,7 @@ function renderNbyLeaders() {
 }
 function renderLeaders() {
   const season = betSeason();
+  const me = betMe();
   const members = betMembers();
   if (betNbyApi) renderNbyLeaders();
   else {
@@ -418,6 +427,20 @@ function renderLeaders() {
     }
     return { m, total: Math.round(total * 100) / 100, weeks, week };
   }).sort((a, b) => b.total - a.total);
+  const prizes = pickemPrizes(officeData, season);
+  const seasonDone = prizes.some((p) => p.kind === "season");
+  const prizeRows = prizes.slice().sort((a, b) => (a.kind === "season" ? -1 : b.kind === "season" ? 1 : b.week - a.week)).map((p) => {
+    const tr = document.createElement("tr");
+    for (const v of [p.kind === "season" ? `${season} season` : `Week ${p.week}`, `${p.memberName}${p.tied ? " (tie)" : ""}`, p.points.toFixed(2), betMoneyNby(p.amount)]) tr.insertCell().textContent = v;
+    if (p.member === me) tr.className = "is-me";
+    return tr;
+  });
+  if (!seasonDone) {
+    const tr = document.createElement("tr");
+    for (const v of [`${season} season`, "Decided once the Super Bowl is logged", "—", betMoneyNby(pickemSeasonPrize)]) tr.insertCell().textContent = v;
+    prizeRows.unshift(tr);
+  }
+  document.querySelector("#bet-lb-prizes").replaceChildren(...prizeRows);
   document.querySelector("#bet-lb-picks").replaceChildren(...(picks.length ? picks.map((r, i) => {
     const tr = document.createElement("tr");
     for (const v of [String(i + 1), r.m.name, r.total.toFixed(2), String(r.weeks), r.week ? r.week.toFixed(2) : "—"]) tr.insertCell().textContent = v;
@@ -432,6 +455,7 @@ function renderAll() {
   const me = betMe();
   sel.replaceChildren(new Option(members.length ? "Choose your name" : "No members yet", ""), ...members.map((m) => new Option(`${m.name}${m.teamId ? ` (${m.teamId})` : ""}`, m.id)));
   sel.value = me;
+  sel.disabled = Boolean(betNbyApi); // nfl.nbn.today: you are who you're signed in as
   const balance = document.querySelector("#bet-balance");
   if (betNbyApi) {
     const riding = betNbyMine().filter((b) => b.status === "open").reduce((t, b) => t + b.stake, 0);
