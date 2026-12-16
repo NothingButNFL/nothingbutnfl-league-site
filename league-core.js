@@ -408,6 +408,26 @@ function releaseCashFor(data, entry, year) {
   return Math.min(paid, Math.max(0, (entry.baseSalary || 0) - baseGtd));
 }
 
+// Base salary already paid this season that stays behind if he's traded (not practice squad pay, which is weekly).
+function tradeCashPaid(data, entry, year) {
+  if (!entry || isPracticeSquad(entry)) return 0;
+  return Math.min(cashPaidFor(data, entry, year)?.cash || 0, entry.baseSalary || 0);
+}
+// His season after the weeks already paid: what's left of his base salary (and of its guarantee), counted from the
+// next week. Used when he's traded or claimed mid-season.
+function remainingSeasonAfterPaid(data, entry, year) {
+  const cash = !isPracticeSquad(entry) ? cashPaidFor(data, entry, year) : null;
+  const paid = Math.min(cash?.cash || 0, entry.baseSalary || 0);
+  if (!paid) return null;
+  const rbGtd = entry.rosterBonusGuaranteed ? entry.rosterBonus || 0 : 0;
+  const baseGtd = Math.max(0, (entry.guaranteedSalary || 0) - rbGtd);
+  const gtdPaid = Math.max(0, paid - Math.max(0, (entry.baseSalary || 0) - baseGtd));
+  const joined = isIntegerInRange(entry.joinedWeek, 1, regularSeasonWeeks) ? entry.joinedWeek : 1;
+  const through = Math.min(regularSeasonWeeks, joined + cash.weeks - 1);
+  return { paid, weeks: cash.weeks, baseSalary: entry.baseSalary - paid, guaranteedSalary: Math.max(0, (entry.guaranteedSalary || 0) - gtdPaid),
+    joinedWeek: through < regularSeasonWeeks ? through + 1 : undefined };
+}
+
 function calculatedPenaltiesFor(player, year, date = new Date(), data = fallbackOfficeData()) {
   if (year !== currentLeagueYear(date)) return null;
   const currentEntry = seasonEntry(player, year);
@@ -415,8 +435,12 @@ function calculatedPenaltiesFor(player, year, date = new Date(), data = fallback
     season > year && isPlayerOnSeason(player, season)
   );
   const includeFutureInCurrent = isEarlyLeagueWindow(date);
+  // Traded mid-season: the base salary already paid for the weeks played stays with the team that trades him (dead
+  // cap), and the team that gets him only takes on what's left of it (applyTradeAssets).
+  const tradePaid = tradeCashPaid(data, currentEntry, year);
   return {
-    tradePenalty: currentEntry.proratedBonus + (includeFutureInCurrent
+    tradeCashPaid: tradePaid,
+    tradePenalty: currentEntry.proratedBonus + tradePaid + (includeFutureInCurrent
       ? futureSeasons.reduce((total, season) => total + seasonEntry(player, season).proratedBonus, 0)
       : 0),
     releasePenalty: currentEntry.proratedBonus + releaseBaseFor(data, currentEntry, year) + (includeFutureInCurrent
@@ -712,10 +736,11 @@ function calculateTradeImpacts(data, lines, participants, year = currentLeagueYe
     if (!player || !isPlayerOnSeason(player, year)) continue;
     const entry = seasonEntry(player, year);
     const capHit = capHitFor(entry);
-    const penalty = calculatedPenaltiesFor(player, year)?.tradePenalty || 0;
+    const pens = calculatedPenaltiesFor(player, year, new Date(), data);
+    const penalty = pens?.tradePenalty || 0;
     impacts[line.fromTeamId].outgoing += capHit;
     impacts[line.fromTeamId].deadCap += penalty;
-    impacts[line.destinationId].incoming += capHit - entry.proratedBonus;
+    impacts[line.destinationId].incoming += capHit - entry.proratedBonus - (pens?.tradeCashPaid || 0);
   }
   for (const impact of Object.values(impacts)) {
     impact.net = impact.outgoing - impact.deadCap - impact.incoming;
@@ -747,7 +772,7 @@ function validateTradeAssets(data, lines, participants, year = currentLeagueYear
       if (!player || !isPlayerOnSeason(player, year)) {
         return { error: `A player sent by ${teamName(line.fromTeamId)} is no longer on its ${year} salary sheet.` };
       }
-      const penalties = calculatedPenaltiesFor(player, year);
+      const penalties = calculatedPenaltiesFor(player, year, new Date(), data);
       if (!penalties) return { error: `Could not calculate trade dead cap for ${player.name}.` };
       incomingPlayers[line.destinationId] += 1;
       deadCapAdds[line.fromTeamId].current += 1;
@@ -812,6 +837,18 @@ function applyTradeAssets(data, assets, year = currentLeagueYear()) {
     }
     sourceTeam.roster = sourceTeam.roster.filter(({ id }) => id !== asset.id);
     const position = seasonEntry(asset.player, year).position;
+    // Mid-season: the new team takes on only what's left of this season's base salary (the paid part is in the trade
+    // penalty, so it's dead cap for the team that traded him).
+    if (isPlayerOnSeason(asset.player, year) && (asset.penalties.tradeCashPaid || 0) > 0) {
+      const cur = asset.player.seasons[year];
+      const left = remainingSeasonAfterPaid(data, cur, year);
+      if (left) {
+        cur.baseSalary = left.baseSalary;
+        cur.guaranteedSalary = left.guaranteedSalary;
+        if (left.joinedWeek) cur.joinedWeek = left.joinedWeek; else delete cur.joinedWeek;
+        delete cur.psEarned;
+      }
+    }
     for (const season of seasons) {
       if (season >= year && isPlayerOnSeason(asset.player, season)) {
         asset.player.seasons[season].proratedBonus = 0;

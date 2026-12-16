@@ -1416,7 +1416,7 @@ function penaltyCellTitle(field, rule) {
   if (field.endsWith("NetSavings")) {
     return `Cap hit minus the ${field === "tradeNetSavings" ? "trade" : "release"} penalty: what this season's cap gains if he's ${field === "tradeNetSavings" ? "traded" : "released"}.`;
   }
-  const what = field === "tradePenalty" ? "prorated signing bonus" : "prorated signing bonus and guaranteed salary";
+  const what = field === "tradePenalty" ? "prorated signing bonus (plus, mid-season, the base salary already paid for the weeks played; the new team takes on only what's left)" : "prorated signing bonus and guaranteed salary";
   if (rule === "projected") return `As a March 1 – May 31 move in ${activeSeason}: this season's and later seasons' ${what}.`;
   if (rule === "current-early") return `March 1 – May 31 rules: this season's and later seasons' ${what} all count now.`;
   return `After June 1: only this season's ${what} counts now; later seasons' lands on next year's dead cap.`;
@@ -1450,7 +1450,7 @@ function updateComputedCells() {
         const counted = paid ? releaseCashFor(officeData, entry, activeSeason) : 0;
         cell.classList.toggle("has-cash-paid", Boolean(paid));
         if (paid) cell.title += ` ${isPracticeSquad(entry) ? "Practice squad pay" : "Base salary"} already paid: ${formatCurrency(paid.cash)} (${paid.weeks} of ${paid.of} week${paid.of === 1 ? "" : "s"}). ` +
-          (counted === paid.cash ? `It's included in this penalty and follows him if he's traded.`
+          (counted === paid.cash ? `It's included in this penalty, and if he's traded it stays here as dead cap (the new team takes on only what's left).`
             : counted ? `Only ${formatCurrency(counted)} of it counts on top of his guaranteed salary: the part of his base salary that isn't guaranteed.`
             : `His base salary is fully guaranteed, so it doesn't add anything on top of the guarantee.`) +
           (skipsWaivers(player, activeSeason) ? "" : " If he's waived and claimed, only his unpaid guaranteed salary comes off your dead cap; the cash already paid stays.");
