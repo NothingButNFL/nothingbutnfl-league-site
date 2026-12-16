@@ -62,8 +62,19 @@ function teamCell(teamId, extra = "") {
   return wrap;
 }
 
+// NFL tiebreakers (league-core.js): a division in division order; any other group the wild-card way.
+let tiebreakCtx = null;
+function standingsTiebreaks() {
+  if (!tiebreakCtx) {
+    const records = Object.fromEntries(nflTeams.map(({ id }) => [id, teamRecord(officeData, id)]));
+    tiebreakCtx = nflSeedsFromRecords(officeData, records, ensureStandings().season);
+  }
+  return tiebreakCtx;
+}
 function rankedTeams(teamIds) {
-  return teamIds.map((teamId) => ({ teamId, record: teamRecord(officeData, teamId) })).sort(compareRecords);
+  const { ctx } = standingsTiebreaks();
+  const oneDivision = teamIds.every((t) => ctx.divOf[t] === ctx.divOf[teamIds[0]]);
+  return nflRankGroup(ctx, teamIds, oneDivision ? "division" : "wildcard").map((teamId) => ({ teamId, record: teamRecord(officeData, teamId) }));
 }
 
 // Columns: [key, label, render]. Edit mode turns record cells into inputs.
@@ -149,12 +160,11 @@ function buildTable(rows, { caption, firstLabel = "#", rankText, extraColumn, ro
   return wrap;
 }
 
-// Simplified seeding: division winners 1–4, then the three best other records.
+// Seeding with NFL tiebreakers: division winners 1–4, then the three best other clubs.
 function conferenceSeeds(conference) {
-  const divisions = nflDivisions.filter((division) => division.conference === conference);
-  const winners = divisions.map((division) => rankedTeams(division.teams)[0]).sort(compareRecords);
-  const winnerIds = new Set(winners.map(({ teamId }) => teamId));
-  const others = rankedTeams(divisions.flatMap((division) => division.teams)).filter(({ teamId }) => !winnerIds.has(teamId));
+  const order = standingsTiebreaks().order[conference].map((teamId) => ({ teamId, record: teamRecord(officeData, teamId) }));
+  const winners = order.slice(0, 4);
+  const others = order.slice(4);
   return [
     ...winners.map((entry, index) => ({ ...entry, seed: index + 1, tag: "DIV" })),
     ...others.map((entry, index) => ({ ...entry, seed: index < 3 ? index + 5 : null, tag: index < 3 ? "WC" : "" }))
@@ -202,6 +212,7 @@ function divisionBoard() {
 
 function renderStandingsView() {
   const standings = ensureStandings();
+  tiebreakCtx = null; // records may have changed
   document.querySelector("#standings-season")?.replaceChildren(String(standings.season));
   seasonInput.value = String(standings.season);
   standingsPanel.replaceChildren();
@@ -233,7 +244,7 @@ function renderStandingsView() {
       }));
     }
     standingsPanel.append(grid);
-    standingsFootnote.innerHTML = '<span><i class="legend-dot"></i> Seeds 1–4: division winners (DIV) · 5–7: wild cards (WC)</span><span>Simplified tiebreakers: win %, wins, point differential</span>' + chanceNote();
+    standingsFootnote.innerHTML = '<span><i class="legend-dot"></i> Seeds 1–4: division winners (DIV) · 5–7: wild cards (WC)</span><span>NFL tiebreakers: head-to-head, division and conference record, common games, strength of victory and schedule</span>' + chanceNote();
   } else {
     // Same AFC-left / NFC-right layout, with every stat column.
     const grid = document.createElement("div");
@@ -251,7 +262,7 @@ function renderStandingsView() {
       grid.append(column);
     }
     standingsPanel.append(grid);
-    standingsFootnote.innerHTML = '<span><i class="legend-dot"></i> Division leader highlighted</span><span>Simplified tiebreakers: win %, wins, point differential</span>' + chanceNote();
+    standingsFootnote.innerHTML = '<span><i class="legend-dot"></i> Division leader highlighted</span><span>NFL tiebreakers: head-to-head, division and conference record, common games, strength of victory and schedule</span>' + chanceNote();
   }
 
   document.querySelectorAll(".standings-section .tab-button").forEach((tab) => {

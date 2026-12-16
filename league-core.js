@@ -2467,7 +2467,8 @@ function winPct({ w, l, t }) {
   return games ? (w + t / 2) / games : 0;
 }
 
-// Simplified ordering: win percentage, then wins, then point differential.
+// Simplified ordering: win percentage, then wins, then point differential (quick sorts; the standings and playoff
+// seeds use the NFL tiebreakers below).
 function compareRecords(a, b) {
   return winPct(b.record) - winPct(a.record) || b.record.w - a.record.w ||
     (b.record.pf - b.record.pa) - (a.record.pf - a.record.pa) || teamName(a.teamId).localeCompare(teamName(b.teamId));
@@ -4650,17 +4651,117 @@ function playoffSeeds(data) {
   if (validPlayoffSeeds(data.playoffSeeds) && data.playoffSeeds?.season === season)
     return { AFC: [...data.playoffSeeds.AFC], NFC: [...data.playoffSeeds.NFC], source: data.playoffSeeds.auto ? "locked" : "set" };
   const games = playoffGamesFor(data, season);
-  const ranked = (ids) => ids.map((teamId) => ({ teamId, record: regularSeasonRecord(data, teamId, games) })).sort(compareRecords);
-  const out = { source: "standings" };
-  for (const conf of ["AFC", "NFC"]) {
-    const divisions = nflDivisions.filter((d) => d.conference === conf);
-    const winners = ranked(divisions.map((d) => ranked(d.teams)[0].teamId));
-    const winnerIds = new Set(winners.map(({ teamId }) => teamId));
-    const others = ranked(divisions.flatMap((d) => d.teams)).filter(({ teamId }) => !winnerIds.has(teamId));
-    out[conf] = [...winners, ...others.slice(0, 3)].map(({ teamId }) => teamId);
+  const records = Object.fromEntries(nflTeams.map(({ id }) => [id, regularSeasonRecord(data, id, games)]));
+  const seeds = nflSeedsFromRecords(data, records, season);
+  return { source: "standings", AFC: seeds.AFC, NFC: seeds.NFC };
+}
+// ---- NFL tiebreakers ----
+// Ties in win percentage are broken the NFL's way, from this season's regular-season results (box scores and logged
+// scores, weeks 1–18) and the standings records:
+//  Division:  head-to-head · division record · common games · conference record · strength of victory · strength of
+//             schedule · combined rank in points scored and allowed (conference, then league) · net points in common
+//             games · net points in all games · coin toss (here: alphabetical).
+//  Wild card and seeding: first only the top club of each division stays in (the division tiebreak), then
+//             head-to-head (two clubs who played; with three or more, only a sweep) · conference record · common games
+//             (at least 4) · strength of victory · strength of schedule · points ranks · net points in conference
+//             games · net points in all games · coin toss.
+// Once a step separates any club, the procedure starts over for the clubs still tied (as the NFL does).
+function nflTiebreakContext(data, records, season = playoffSeason(data)) {
+  const games = archivedGames(data).filter((g) => g.season === season && Number.isInteger(g.week) && g.week >= 1 && g.week <= 18 &&
+    Number.isFinite(g.awayScore) && Number.isFinite(g.homeScore) && g.away !== g.home);
+  const byTeam = {};
+  for (const g of games) for (const [me, them, mine, theirs] of [[g.away, g.home, g.awayScore, g.homeScore], [g.home, g.away, g.homeScore, g.awayScore]])
+    (byTeam[me] ||= []).push({ opp: them, pf: mine, pa: theirs, r: mine > theirs ? 1 : mine < theirs ? 0 : 0.5 });
+  const divOf = {}, confOf = {};
+  for (const d of nflDivisions) for (const t of d.teams) { divOf[t] = d.name; confOf[t] = d.conference; }
+  const ctx = { records, byTeam, divOf, confOf, divRank: {} };
+  for (const d of nflDivisions) nflRankGroup(ctx, d.teams, "division").forEach((t, i) => { ctx.divRank[t] = i; });
+  return ctx;
+}
+function nflRankGroup(ctx, teams, kind) {
+  const pct = (t) => winPct(ctx.records[t] || { w: 0, l: 0, t: 0 });
+  const left = [...teams].sort((a, b) => pct(b) - pct(a));
+  const out = [];
+  while (left.length) {
+    const tied = left.filter((t) => Math.abs(pct(t) - pct(left[0])) < 1e-9);
+    const best = nflPickBest(ctx, tied, kind);
+    out.push(best);
+    left.splice(left.indexOf(best), 1);
   }
   return out;
 }
+function nflPickBest(ctx, group, kind) {
+  if (group.length === 1) return group[0];
+  if (kind === "wildcard") {
+    // Only the highest-ranked club of each division stays in.
+    const top = {};
+    for (const t of group) if (!(ctx.divOf[t] in top) || ctx.divRank[t] < ctx.divRank[top[ctx.divOf[t]]]) top[ctx.divOf[t]] = t;
+    const kept = group.filter((t) => top[ctx.divOf[t]] === t);
+    if (kept.length < group.length) return nflPickBest(ctx, kept, kind);
+  }
+  const games = (t, oppOk) => (ctx.byTeam[t] || []).filter((g) => oppOk(g.opp));
+  const pctIn = (list) => list.length ? list.reduce((n, g) => n + g.r, 0) / list.length : null;
+  const net = (list) => list.reduce((n, g) => n + g.pf - g.pa, 0);
+  const recPct = (opp) => winPct(ctx.records[opp] || { w: 0, l: 0, t: 0 });
+  const inGroup = new Set(group);
+  const commonOpps = (() => {
+    const sets = group.map((t) => new Set((ctx.byTeam[t] || []).map((g) => g.opp).filter((o) => !inGroup.has(o))));
+    return new Set([...sets[0]].filter((o) => sets.every((s) => s.has(o))));
+  })();
+  const ptsRank = (pool) => {
+    const ids = pool.filter((t) => ctx.records[t]);
+    const rankBy = (f, asc) => { const sorted = [...ids].sort((a, b) => asc ? f(a) - f(b) : f(b) - f(a)); return (t) => sorted.findIndex((x) => f(x) === f(t)) + 1; };
+    const pfR = rankBy((t) => ctx.records[t].pf || 0, false), paR = rankBy((t) => ctx.records[t].pa || 0, true);
+    return (t) => -(pfR(t) + paR(t)); // higher is better
+  };
+  const confPool = Object.keys(ctx.confOf).filter((t) => ctx.confOf[t] === ctx.confOf[group[0]]);
+  const leaguePool = Object.keys(ctx.confOf);
+  const steps = [];
+  // Head-to-head
+  if (kind === "division" || group.length === 2) {
+    steps.push((t) => pctIn(games(t, (o) => inGroup.has(o) && o !== t)));
+  } else {
+    // Three or more wild-card clubs: only a sweep counts (one beat all the others, or one lost to all the others).
+    const sweep = (t, want) => group.every((o) => o === t || ((ctx.byTeam[t] || []).some((g) => g.opp === o) && (ctx.byTeam[t] || []).filter((g) => g.opp === o).every((g) => g.r === want)));
+    const winner = group.find((t) => sweep(t, 1));
+    if (winner) return winner;
+    const loser = group.find((t) => sweep(t, 0));
+    if (loser) return nflPickBest(ctx, group.filter((t) => t !== loser), kind);
+  }
+  const division = (t) => pctIn(games(t, (o) => ctx.divOf[o] === ctx.divOf[t]));
+  const conference = (t) => pctIn(games(t, (o) => ctx.confOf[o] === ctx.confOf[t]));
+  const common = (min) => (t) => { const l = games(t, (o) => commonOpps.has(o)); return l.length >= min ? pctIn(l) : null; };
+  const sov = (t) => { const beat = (ctx.byTeam[t] || []).filter((g) => g.r === 1); return beat.length ? beat.reduce((n, g) => n + recPct(g.opp), 0) / beat.length : 0; };
+  const sos = (t) => { const l = ctx.byTeam[t] || []; return l.length ? l.reduce((n, g) => n + recPct(g.opp), 0) / l.length : null; };
+  if (kind === "division") steps.push(division, common(1), conference);
+  else steps.push(conference, common(4));
+  steps.push(sov, sos, ptsRank(confPool), ptsRank(leaguePool), (t) => commonOpps.size ? net(games(t, (o) => commonOpps.has(o))) : null);
+  if (kind !== "division") steps.push((t) => net(games(t, (o) => ctx.confOf[o] === ctx.confOf[t])));
+  steps.push((t) => net(ctx.byTeam[t] || []));
+  for (const step of steps) {
+    const vals = group.map((t) => step(t));
+    if (vals.some((v) => v === null || v === undefined || !Number.isFinite(v))) continue; // the step doesn't apply to everyone
+    const best = Math.max(...vals);
+    const survivors = group.filter((t, i) => Math.abs(vals[i] - best) < 1e-9);
+    if (survivors.length < group.length) return survivors.length === 1 ? survivors[0] : nflPickBest(ctx, survivors, kind);
+  }
+  return [...group].sort((a, b) => teamName(a).localeCompare(teamName(b)))[0]; // coin toss
+}
+// Seeds 1–7 per conference with NFL tiebreakers: { AFC: [...], NFC: [...], order: { AFC: all 16 in seed order, NFC } }.
+function nflSeedsFromRecords(data, records, season = playoffSeason(data)) {
+  const ctx = nflTiebreakContext(data, records, season);
+  const out = { order: {} };
+  for (const conf of ["AFC", "NFC"]) {
+    const divisions = nflDivisions.filter((d) => d.conference === conf);
+    const winners = nflRankGroup(ctx, divisions.map((d) => d.teams.find((t) => ctx.divRank[t] === 0)), "wildcard");
+    const others = nflRankGroup(ctx, divisions.flatMap((d) => d.teams).filter((t) => !winners.includes(t)), "wildcard");
+    out[conf] = [...winners, ...others.slice(0, 3)];
+    out.order[conf] = [...winners, ...others];
+  }
+  out.ctx = ctx;
+  return out;
+}
+
 // ---- Playoff chances ----
 // Seeds from a { teamId: record } map, the same way as playoffSeeds (division winners 1–4, then the best 3 others).
 function seedsFromRecords(records) {
