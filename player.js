@@ -71,6 +71,20 @@ function currentPosition(entry) {
   return entry.player.position || "";
 }
 
+// Experience (accrued seasons): what's been entered, or else filled in automatically from the NFL's roster data, or
+// else from his draft year (a player drafted last season has 1). A Draft Pool prospect is a rookie-to-be: none.
+function shownExperience(entry) {
+  const { player } = entry;
+  if (player.experience != null) return { value: player.experience, auto: false };
+  if (entry.source === "prospect") return { value: null, auto: false };
+  const record = typeof nflExperienceSnapshot !== "undefined" ? nflRecordFor(entry) : null;
+  if (record?.experience != null) return { value: record.experience, auto: "NFL roster data" };
+  const draftYear = shownProfile(entry).draftYear;
+  if (Number.isInteger(draftYear) && draftYear <= currentLeagueYear()) return { value: Math.max(0, currentLeagueYear() - draftYear), auto: "his draft year" };
+  return { value: null, auto: false };
+}
+const experienceText = (n) => (n === 0 ? "Rookie" : `${n} accrued ${n === 1 ? "season" : "seasons"}`);
+
 function nflRecordFor(entry) {
   if (entry.source === "prospect") return matchNflProspect(entry.player);
   const match = matchNflExperience(entry.player.name, currentPosition(entry), entry.teamId && entry.teamId !== freeAgentTeamId ? entry.teamId : null);
@@ -123,7 +137,7 @@ function renderHero(entry) {
     position,
     ovr !== null ? `${ovr} OVR` : "",
     age !== null ? `Age ${age}` : "",
-    player.experience != null ? (player.experience === 0 ? "Rookie" : `${player.experience} accrued ${player.experience === 1 ? "season" : "seasons"}`) : "",
+    shownExperience(entry).value != null ? experienceText(shownExperience(entry).value) : "",
     profile.height, profile.weight ? `${profile.weight} lbs` : "", profile.college
   ].filter(Boolean);
   facts.textContent = bits.join(" · ");
@@ -255,7 +269,7 @@ function renderBioCard(entry) {
     ["Weight", profile.weight ? `${profile.weight} lbs` : ""],
     ["College", profile.college || ""],
     ["Draft", draft],
-    ["Experience", player.experience != null ? (player.experience === 0 ? "Rookie" : `${player.experience} accrued ${player.experience === 1 ? "season" : "seasons"}`) : ""],
+    ["Experience", (() => { const x = shownExperience(entry); return x.value == null ? "" : `${experienceText(x.value)}${x.auto ? ` (from ${x.auto})` : ""}`; })()],
     ["Team", entry.teamId && entry.teamId !== freeAgentTeamId ? teamName(entry.teamId) : teamLabel(entry.teamId)],
     ["Status", profile.retired ? `Retired${profile.retiredYear ? ` (${profile.retiredYear})` : ""}` : "Active"],
     ["Madden ID", profile.maddenId || ""],
@@ -295,6 +309,9 @@ function fillBioForm(entry) {
   f.positions.placeholder = currentPosition(entry) ? `${currentPosition(entry)} (from ${entry.source === "sheet" ? "the salary sheet" : entry.source === "prospect" ? "the Draft Pool" : "Player Contracts"})` : "e.g. QB or CB / S";
   f.birthDate.value = shownBirthDate(entry);
   f.college.value = profile.college;
+  const exp = shownExperience(entry);
+  f.experience.value = player.experience ?? "";
+  f.experience.placeholder = exp.auto ? `${exp.value} (from ${exp.auto})` : entry.source === "prospect" ? "Rookie once he's drafted" : "0 for a rookie";
   f.maddenId.value = profile.maddenId || "";
   f.draftYear.value = profile.draftYear ?? "";
   f.draftRound.value = profile.draftRound ?? "";
@@ -308,6 +325,7 @@ function fillBioForm(entry) {
   f.retiredYear.closest("label").hidden = !profile.retired;
   f.notes.value = profile.notes;
   for (const element of bioForm.elements) element.disabled = !canSave;
+  f.experience.disabled = !canSave || entry.source === "prospect"; // a prospect is a rookie once he's drafted
 }
 
 bioForm.addEventListener("change", (event) => {
@@ -361,6 +379,13 @@ bioForm.addEventListener("change", (event) => {
       if (value && !/^\d{1,20}$/.test(value)) return fail("A Madden ID is the number in the player's EA ratings page.");
       if (value) profile.maddenId = value; else delete profile.maddenId;
       break;
+    case "experience": {
+      // Accrued seasons, typed in; blank goes back to filling it in automatically.
+      const n = value === "" ? null : Number(value);
+      if (n !== null && !isIntegerInRange(n, 0, 30)) return fail("Enter the accrued seasons as a whole number from 0 (rookie) to 30, or leave it blank to fill it in automatically.");
+      player.experience = n;
+      break;
+    }
     case "positions": case "college": case "notes":
       profile[input.name] = value.slice(0, profileTextLimits[input.name]);
       if (entry.source === "prospect" && input.name === "college") { if (value) player.college = value.slice(0, 80); else delete player.college; }
@@ -371,7 +396,8 @@ bioForm.addEventListener("change", (event) => {
   player.profile = profile;
   save(input.name === "retired" ? (profile.retired ? `${player.name} is marked as retired (${profile.retiredYear}).` : `${player.name} is marked as active again.`) : `${player.name}'s profile saved.`);
   renderHero(entry);
-  if (input.name === "name" || input.name === "retired") fillBioForm(entry);
+  if (input.name === "name" || input.name === "retired" || input.name === "experience") fillBioForm(entry);
+  if (input.name === "experience") renderBioCard(entry);
 });
 
 // ---------- uploaded photo (older saves) ----------
