@@ -5053,3 +5053,6 @@ body.site-view-only #release-several { display: none !important; }
 .av-form input, .av-form select { width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid #1d3a5f; border-radius: 4px; background: #071a33; color: #fff; font: 14px var(--body); color-scheme: dark; }
 .av-form input:focus, .av-form select:focus { border-color: #8ca5c5; outline: none; }
 .av-form .button { justify-self: start; }
+/* Season Stats: rookie leaders */
+.stats-rookie-leaders { margin: 22px 0 18px; }
+.stats-rookie-title { margin: 0 0 10px; font: 800 14px/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #d7ff3f; }

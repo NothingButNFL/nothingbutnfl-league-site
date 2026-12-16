@@ -153,7 +153,42 @@ function teamGamesPlayed() {
   return out;
 }
 
-function leaderCards(table) {
+// Rookies this season (normalized names): a player with 0 accrued seasons on his sheet or in Player Contracts, anyone
+// taken in this season's draft, or (with neither) a rookie on the NFL's roster feed.
+function seasonRookies() {
+  const season = ensureStats().season;
+  const year = seasons.includes(season) ? season : currentLeagueYear();
+  // Keyed by name and team, since two players can share a name (a veteran WR and a rookie LB, say).
+  const rookies = new Set(), vets = new Set(), rookieNames = new Set(), vetNames = new Set();
+  const mark = (name, team, exp) => {
+    const k = normalizePlayerName(name);
+    if (exp === 0) { rookies.add(`${k}|${team || ""}`); rookieNames.add(k); }
+    else if (Number.isInteger(exp)) { vets.add(`${k}|${team || ""}`); vetNames.add(k); }
+  };
+  for (const { id } of nflTeams) for (const p of officeData.teams?.[id]?.roster || []) {
+    if (!isPlayerOnSeason(p, year)) continue;
+    const exp = Number.isInteger(seasonEntry(p, year).experience) ? seasonEntry(p, year).experience : p.experience;
+    mark(p.name, id, exp);
+  }
+  for (const p of officeData.contractPlayers || []) mark(p.name, p.team, p.experience);
+  for (const d of officeData.draftHistory || []) if (d.year === season && d.player) { rookies.add(`${normalizePlayerName(d.player)}|${d.teamId}`); rookieNames.add(normalizePlayerName(d.player)); }
+  return {
+    has: (name, teamCell) => {
+      const k = normalizePlayerName(name);
+      const team = typeof teamIdForCell === "function" ? teamIdForCell(teamCell || "") : "";
+      if (team) {
+        if (rookies.has(`${k}|${team}`)) return true;
+        if (vets.has(`${k}|${team}`)) return false;
+      }
+      if (rookieNames.has(k) && !vetNames.has(k)) return true;
+      if (vetNames.has(k) && !rookieNames.has(k)) return false;
+      if (typeof matchNflExperience !== "function") return false;
+      return matchNflExperience(name, "", team || null).experience === 0;
+    }
+  };
+}
+
+function leaderCards(table, rowFilter = null) {
   const nameIndex = nameColumn(table);
   const teamIndex = teamColumn(table);
   let specs = leaderSpecs[category]
@@ -182,7 +217,7 @@ function leaderCards(table) {
     };
     const ranked = table.rows
       .map((row) => ({ row, value: parseNumber(row[index] ?? "") }))
-      .filter(({ value, row }) => value !== null && qualifies(row))
+      .filter(({ value, row }) => value !== null && qualifies(row) && (!rowFilter || rowFilter(row)))
       .sort((a, b) => (ascending ? a.value - b.value : b.value - a.value))
       .slice(0, 5);
     const card = document.createElement("article");
@@ -225,6 +260,7 @@ function renderStats() {
   statsSeasonInput.value = String(stats.season);
   const scoresView = document.querySelector("#scores-view");
   const showScores = category === "scores";
+  if (showScores) document.querySelector("#stats-rookie-leaders").hidden = true;
   for (const selector of ["#stats-leaders", ".stats-filters", ".stats-table-wrap", "#stats-import-panel"]) {
     document.querySelector(selector).hidden = showScores;
   }
@@ -260,6 +296,7 @@ function renderStats() {
 
   if (!table || !table.rows.length) {
     statsLeaders.replaceChildren();
+    document.querySelector("#stats-rookie-leaders").hidden = true;
     statsTable.replaceChildren();
     statsCount.textContent = "0";
     statsEmpty.hidden = false;
@@ -270,6 +307,17 @@ function renderStats() {
   }
   statsEmpty.hidden = true;
   statsLeaders.replaceChildren(...leaderCards(category === "team" ? tableFor("team") : table));
+  // Rookie leaders: the same leader boards, rookies only.
+  const rookieBox = document.querySelector("#stats-rookie-leaders");
+  if (category === "team") rookieBox.hidden = true;
+  else {
+    const rookies = seasonRookies();
+    const nameIdx = nameColumn(table);
+    const teamIdx = teamColumn(table);
+    const cards = nameIdx === -1 ? [] : leaderCards(table, (row) => rookies.has(row[nameIdx] || "", teamIdx === -1 ? "" : row[teamIdx])).filter((card) => card.querySelector("li"));
+    rookieBox.hidden = !cards.length;
+    document.querySelector("#stats-rookie-cards").replaceChildren(...cards);
+  }
 
   const query = statsSearch.value.trim().toLowerCase();
   let rows = table.rows.filter((row) =>
