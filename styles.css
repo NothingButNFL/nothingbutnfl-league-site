@@ -4060,6 +4060,9 @@ main .dc-spec-table td.is-up { color: #7fd19b; font-weight: 700; } main .dc-spec
   .salary-table tbody tr:not(.salary-section-row) > td[data-label="Position"] input { min-height: 30px; padding: 4px; text-align: center; }
   .salary-table tbody tr.is-open > td { display: grid; border-top: 1px solid #31527a; }
   .salary-table tbody tr.is-open > td:not(.salary-name-cell):not([data-label="Position"]):not([data-label="Cap hit"]) { grid-column: 1 / -1; grid-template-columns: 1fr 1.3fr; align-items: center; }
+  /* (The years column's fixed desktop width would squeeze its row in the open card.) */
+  .salary-table tbody tr.is-open > td.years-cell { width: auto; }
+  .salary-table tbody tr.is-open > td.years-cell input { width: 100%; text-align: center; }
   .salary-expand { display: inline-grid !important; place-items: center; margin-left: auto; width: 30px; height: 30px; border: 1px solid #54749b; border-radius: 6px; background: #071a33; color: inherit; font-size: 14px; cursor: pointer; flex: 0 0 auto; }
 }
 @media (max-width: 760px) {
