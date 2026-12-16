@@ -6448,6 +6448,7 @@ function futuresPlayerTotals(data) {
       else {
         const gp = Math.max(0, ...Object.values(src.players).flat().filter((l) => l && normalizePlayerName(l.player) === key).map((l) => Number(l.gp) || 0));
         t.games += gp;
+        if (!gp) t.noGp = true; // season-to-date numbers entered without games played
       }
       for (const [k, v] of Object.entries(found.values)) t.values[k] = (t.values[k] || 0) + v;
       totals.set(key, t);
@@ -6550,6 +6551,9 @@ function futuresMarkets(data, season = playoffSeason(data)) {
   // ---- Player markets: project each candidate's season from his pace ----
   const totals = futuresPlayerTotals(data);
   const teamLeft = (team) => (base[team] ? Math.max(0, regularSeasonGames - played(base[team])) : 0);
+  // Games behind his totals: counted games, or his team's games played when his season-to-date numbers came without a
+  // games-played count (else a whole season's total would read as one game's pace).
+  const gamesOf = (t) => (t.noGp || !t.games) && base[t.team] ? Math.max(t.games, played(base[t.team])) : t.games;
   const simulateMax = (cands, scoreOf, sdShare) => {
     // cands: [{ key, label, team, now, perGame, left }]; returns counts of who finishes on top.
     const wins = Object.fromEntries(cands.map((c) => [c.key, 0]));
@@ -6564,7 +6568,7 @@ function futuresMarkets(data, season = playoffSeason(data)) {
     }
     return wins;
   };
-  const candidates = (score, minGames = 1) => [...totals.entries()].map(([key, t]) => ({ key, label: t.name, team: t.team, now: score(t.values), games: t.games }))
+  const candidates = (score, minGames = 1) => [...totals.entries()].map(([key, t]) => ({ key, label: t.name, team: t.team, now: score(t.values), games: gamesOf(t) }))
     .filter((c) => c.games >= minGames && c.now > 0).map((c) => ({ ...c, perGame: c.now / Math.max(1, c.games), left: teamLeft(c.team) }))
     .sort((a, b) => (b.now + b.perGame * b.left) - (a.now + a.perGame * a.left));
   const playerMarket = (id, title, group, score, sdShare, settleText) => {
@@ -6590,7 +6594,7 @@ function futuresMarkets(data, season = playoffSeason(data)) {
   };
   for (const [award, title, key] of futuresAwards) {
     const fn = scores[key];
-    const cands = [...totals.entries()].map(([k, t]) => ({ key: k, label: t.name, team: t.team, now: fn(t.values, t.team), games: t.games }))
+    const cands = [...totals.entries()].map(([k, t]) => ({ key: k, label: t.name, team: t.team, now: fn(t.values, t.team), games: gamesOf(t) }))
       .filter((c) => c.now > 0).map((c) => ({ ...c, perGame: c.now / Math.max(1, c.games), left: teamLeft(c.team) }))
       .sort((a, b) => (b.now + b.perGame * b.left) - (a.now + a.perGame * a.left)).slice(0, 25);
     if (cands.length < 2) continue;
