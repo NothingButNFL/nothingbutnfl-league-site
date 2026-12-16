@@ -61,7 +61,7 @@ function applyRosterMove(player, transaction, plan, { toPracticeSquad = false, b
   accelerateVoidDeadCap(team, player, year);
   // A released player goes on the Waiver Wire (or straight to free agency if he's a vested veteran).
   const waiverOutcome = transaction === "release" ? releaseToWaiversOrFreeAgency(officeData, player, activeTeamId, year, { practiceSquad: toPracticeSquad }) : null;
-  // If he's claimed, his guaranteed salary and base salary already paid come back off these dead-cap entries.
+  // If he's claimed, the guaranteed salary he hasn't been paid yet comes back off these dead-cap entries.
   if (waiverOutcome?.waived) {
     const relief = [];
     if (penalties.claimRelief > 0) relief.push({ year, recordId: currentRecord.id, amount: Math.min(currentAmount, penalties.claimRelief) });
@@ -106,7 +106,7 @@ async function recordRosterTransaction(player, transaction, { toPracticeSquad = 
     (futureIsTrackable ? ` and ${formatCurrency(futureAmount)} on the ${nextYear} dead-cap table` :
       futureAmount > 0 ? `; future dead cap is not tracked because the ledger covers only ${deadCapSeasons.join(" and ")}` : "") +
     `. Their ${year} and later salary sheets will be removed.` +
-    (claimBack ? ` If another team claims him off waivers, ${formatCurrency(claimBack)} of that (guaranteed salary and base salary already paid) comes back off your dead cap; only his prorated bonus would stay.` : "");
+    (claimBack ? ` If another team claims him off waivers, ${formatCurrency(claimBack)} of that (guaranteed salary not yet paid) comes back off your dead cap. His prorated bonus and the base salary already paid for the weeks played would stay; the claiming team only takes on what's left of his base salary.` : "");
   const question = transaction === "release" ? `Are you sure you want to ${verb.toLowerCase()} ${player.name}${toPracticeSquad ? " to the practice squad" : ""}? ` : "";
   let psNote = "";
   if (toPracticeSquad) {
@@ -1453,7 +1453,7 @@ function updateComputedCells() {
           (counted === paid.cash ? `It's included in this penalty and follows him if he's traded.`
             : counted ? `Only ${formatCurrency(counted)} of it counts on top of his guaranteed salary: the part of his base salary that isn't guaranteed.`
             : `His base salary is fully guaranteed, so it doesn't add anything on top of the guarantee.`) +
-          (skipsWaivers(player, activeSeason) ? "" : " If he's waived and claimed, his guaranteed salary and cash paid come off your dead cap.");
+          (skipsWaivers(player, activeSeason) ? "" : " If he's waived and claimed, only his unpaid guaranteed salary comes off your dead cap; the cash already paid stays.");
       }
       if (savings) updateSavingsAppearance(cell, sheet[field]);
     }

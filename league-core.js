@@ -431,9 +431,10 @@ function calculatedPenaltiesFor(player, year, date = new Date(), data = fallback
       const entry = seasonEntry(player, season);
       return total + entry.proratedBonus + entry.guaranteedSalary;
     }, 0),
-    // The part of the release dead cap that goes away if he's waived and claimed (guaranteed salary and cash paid;
-    // the prorated bonus always stays with the team that let him go).
-    claimRelief: releaseBaseFor(data, currentEntry, year) + (includeFutureInCurrent ? futureSeasons.reduce((t, s) => t + seasonEntry(player, s).guaranteedSalary, 0) : 0),
+    // The part of the release dead cap that goes away if he's waived and claimed: the guaranteed salary he hasn't been
+    // paid yet (the claiming team takes that on). The base salary already paid for the weeks played and the prorated
+    // bonus stay with the team that let him go.
+    claimRelief: Math.max(0, releaseBaseFor(data, currentEntry, year) - (cashPaidFor(data, currentEntry, year)?.cash || 0)) + (includeFutureInCurrent ? futureSeasons.reduce((t, s) => t + seasonEntry(player, s).guaranteedSalary, 0) : 0),
     futureClaimRelief: includeFutureInCurrent ? 0 : futureSeasons.reduce((t, s) => t + seasonEntry(player, s).guaranteedSalary, 0)
   };
 }
@@ -5235,7 +5236,8 @@ function validWaivers(waivers) {
         !Array.isArray(w.seasons) || w.seasons.length > seasonCount ||
         !w.seasons.every((x) => x && isIntegerInRange(x.year, 2000, 2100) && ["baseSalary", "rosterBonus", "guaranteedSalary", "proratedBonus"].every((k) => isIntegerInRange(x[k] ?? 0)) &&
           (x.rosterBonusDue === undefined || validRosterBonusDue(x.rosterBonusDue)) && (x.rosterBonusGuaranteed === undefined || x.rosterBonusGuaranteed === true) &&
-          (x.joinedWeek === undefined || isIntegerInRange(x.joinedWeek, 1, regularSeasonWeeks))) ||
+          (x.joinedWeek === undefined || isIntegerInRange(x.joinedWeek, 1, regularSeasonWeeks)) &&
+          (x.paid === undefined || isIntegerInRange(x.paid, 0, x.baseSalary || 0)) && (x.paidThrough === undefined || isIntegerInRange(x.paidThrough, 1, regularSeasonWeeks))) ||
         (w.claimRelief !== undefined && (!Array.isArray(w.claimRelief) || w.claimRelief.length > 2 ||
           !w.claimRelief.every((r) => r && isIntegerInRange(r.year, 2000, 2100) && typeof r.recordId === "string" && isIntegerInRange(r.amount, 0, 999999999)))) ||
         !Array.isArray(w.claims) || w.claims.length > 32 || new Set(w.claims.map((c) => c?.teamId)).size !== w.claims.length ||
@@ -5279,6 +5281,9 @@ function releaseToWaiversOrFreeAgency(data, player, teamId, year, { practiceSqua
       if (s.rosterBonus > 0 && validRosterBonusDue(s.rosterBonusDue)) out.rosterBonusDue = s.rosterBonusDue;
       if (s.rosterBonusGuaranteed) out.rosterBonusGuaranteed = true;
       if (isIntegerInRange(s.joinedWeek, 1, regularSeasonWeeks)) out.joinedWeek = s.joinedWeek;
+      // Base salary already paid this season (weeks played); a claiming team only takes on what's left of it.
+      const cash = !practiceSquad ? cashPaidFor(data, s, y) : null;
+      if (cash?.cash > 0) { out.paid = Math.min(cash.cash, out.baseSalary); out.paidThrough = Math.min(regularSeasonWeeks, (out.joinedWeek || 1) + cash.weeks - 1); }
       return out;
     }),
     claims: [], status: "open"
@@ -5370,11 +5375,19 @@ function waiverPriority(data) {
 // Awards an open waiver to the highest-priority claimant, or clears him to free agency. Returns a status message.
 // A claimed player's season on his new team: the same base salary, roster bonus and guarantees (his prorated bonus stays
 // with the team that waived him). The week he joined his old team carries over, so base salary already paid follows him.
+// The season a claiming team takes on. Mid-season it's only what's left of his base salary (the weeks already played
+// were paid by, and stay on the cap of, the team that waived him), with the guarantee on what's left; the rest of the
+// contract comes over whole.
 function claimedSeason(waiver, s) {
-  const season = { ...emptySeasonData(waiver.position, "Active"), baseSalary: s?.baseSalary || 0, guaranteedSalary: s?.guaranteedSalary || 0 };
+  const paid = Math.min(s?.paid || 0, s?.baseSalary || 0);
+  const rbGtd = s?.rosterBonusGuaranteed ? s?.rosterBonus || 0 : 0;
+  const baseGtd = Math.max(0, (s?.guaranteedSalary || 0) - rbGtd);
+  const gtdPaid = Math.max(0, paid - Math.max(0, (s?.baseSalary || 0) - baseGtd)); // paid out of the guaranteed part
+  const season = { ...emptySeasonData(waiver.position, "Active"), baseSalary: (s?.baseSalary || 0) - paid, guaranteedSalary: Math.max(0, (s?.guaranteedSalary || 0) - gtdPaid) };
   setSeasonRosterBonus(season, s?.rosterBonus || 0, s?.rosterBonusDue);
   if (season.rosterBonusDue && s?.rosterBonusGuaranteed) season.rosterBonusGuaranteed = true;
-  if (s?.joinedWeek) season.joinedWeek = s.joinedWeek;
+  if (paid > 0 && s?.paidThrough < regularSeasonWeeks) season.joinedWeek = s.paidThrough + 1;
+  else if (s?.joinedWeek) season.joinedWeek = s.joinedWeek;
   return season;
 }
 
@@ -5432,10 +5445,12 @@ function processWaiver(data, waiver) {
   waiver.status = "claimed";
   waiver.awardedTo = to;
   const first = byYear[years[0]];
-  const hit = first ? (first.baseSalary || 0) + (first.rosterBonus || 0) : 0;
+  const firstClaimed = first ? claimedSeason(waiver, first) : null;
+  const hit = firstClaimed ? firstClaimed.baseSalary + firstClaimed.rosterBonus : 0;
+  const paidNote = first?.paid > 0 ? ` (what's left of his ${formatCurrency(first.baseSalary)} base salary after ${first.paidThrough} week${first.paidThrough === 1 ? "" : "s"}; the ${formatCurrency(first.paid)} already paid stays on the ${waiver.fromTeam} cap)` : "";
   const others = claims.length > 1 ? ` Other claims: ${claims.slice(1).map((c) => c.teamId).join(", ")}.` : "";
   logTransaction(data, { type: "waiver", teams: [to, waiver.fromTeam], player: waiver.playerName, auto: true,
-    details: `${teamName(to)} claimed ${waiver.playerName}${pos} off waivers from ${teamName(waiver.fromTeam)}. Takes on his base salary, roster bonuses and guarantees for ${years.length} season${years.length === 1 ? "" : "s"}: ${formatCurrency(hit)} cap hit in ${years[0]}. ${relieved ? `${formatCurrency(relieved)} of guaranteed salary and base salary already paid came off the ${waiver.fromTeam} dead cap; only his prorated bonus stays there.` : `Any prorated bonus stays with ${waiver.fromTeam} as dead cap.`}${others}` });
+    details: `${teamName(to)} claimed ${waiver.playerName}${pos} off waivers from ${teamName(waiver.fromTeam)}. Takes on his remaining base salary, roster bonuses and guarantees for ${years.length} season${years.length === 1 ? "" : "s"}: ${formatCurrency(hit)} cap hit in ${years[0]}${paidNote}. ${relieved ? `${formatCurrency(relieved)} of unpaid guaranteed salary came off the ${waiver.fromTeam} dead cap; his prorated bonus and the base salary already paid stay there.` : `His prorated bonus${first?.paid > 0 ? " and the base salary already paid stay" : " stays"} with ${waiver.fromTeam} as dead cap.`}${others}` });
   return `${teamName(to)} were awarded ${waiver.playerName} off waivers${claims.length > 1 ? ` (${claims.length} claims)` : ""}.`;
 }
 
