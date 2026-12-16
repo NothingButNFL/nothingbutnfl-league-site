@@ -5238,6 +5238,7 @@ function validWaivers(waivers) {
           (x.rosterBonusDue === undefined || validRosterBonusDue(x.rosterBonusDue)) && (x.rosterBonusGuaranteed === undefined || x.rosterBonusGuaranteed === true) &&
           (x.joinedWeek === undefined || isIntegerInRange(x.joinedWeek, 1, regularSeasonWeeks)) &&
           (x.paid === undefined || isIntegerInRange(x.paid, 0, x.baseSalary || 0)) && (x.paidThrough === undefined || isIntegerInRange(x.paidThrough, 1, regularSeasonWeeks))) ||
+        (w.repriced !== undefined && w.repriced !== true) ||
         (w.claimRelief !== undefined && (!Array.isArray(w.claimRelief) || w.claimRelief.length > 2 ||
           !w.claimRelief.every((r) => r && isIntegerInRange(r.year, 2000, 2100) && typeof r.recordId === "string" && isIntegerInRange(r.amount, 0, 999999999)))) ||
         !Array.isArray(w.claims) || w.claims.length > 32 || new Set(w.claims.map((c) => c?.teamId)).size !== w.claims.length ||
@@ -5389,6 +5390,64 @@ function claimedSeason(waiver, s) {
   if (paid > 0 && s?.paidThrough < regularSeasonWeeks) season.joinedWeek = s.paidThrough + 1;
   else if (s?.joinedWeek) season.joinedWeek = s.joinedWeek;
   return season;
+}
+
+// ---- Re-pricing claims made before the "remaining base salary" rule ----
+// Weeks of the regular season already paid at a moment in the past: the league week then, from the box scores logged
+// by that time (a box score with no logged time counts as earlier).
+function regularSeasonWeeksPaidAt(data, iso) {
+  const then = { ...data, games: (data.games || []).filter((g) => !g.addedAt || String(g.addedAt) <= iso) };
+  return regularSeasonWeeksPaid(then);
+}
+// This season's claims made under the old rule (the claiming team took his whole base salary). Each item says what
+// re-pricing it would change; `skip` says why one can't be (he has since moved on, or his salary was changed).
+function earlierClaimsToReprice(data) {
+  const year = currentLeagueYear();
+  const out = [];
+  for (const w of data.waivers || []) {
+    if (w.status !== "claimed" || !w.awardedTo || w.repriced) continue;
+    const snap = (w.seasons || []).find((x) => x.year === year);
+    if (!snap || snap.paid !== undefined || !(snap.baseSalary > 0)) continue;
+    const done = regularSeasonWeeksPaidAt(data, w.releasedAt);
+    const joined = isIntegerInRange(snap.joinedWeek, 1, regularSeasonWeeks) ? snap.joinedWeek : 1;
+    const of = regularSeasonWeeks - joined + 1;
+    const weeks = Math.max(0, Math.min(of, done - joined + 1));
+    if (!weeks) continue;
+    const paid = Math.round((snap.baseSalary * weeks) / of);
+    const item = { waiver: w, year, paid, paidThrough: joined + weeks - 1, weeks, from: w.fromTeam, to: w.awardedTo, name: w.playerName };
+    const roster = data.teams[w.awardedTo]?.roster || [];
+    const player = roster.find((p) => w.playerId && p.id === w.playerId) ||
+      roster.find((p) => normalizePlayerName(p.name) === normalizePlayerName(w.playerName) && isPlayerOnSeason(p, year));
+    const entry = player && isPlayerOnSeason(player, year) ? seasonEntry(player, year) : null;
+    if (!entry) item.skip = `he's no longer on the ${w.awardedTo} roster`;
+    else if (entry.baseSalary !== snap.baseSalary || entry.joinedWeek !== undefined) item.skip = "his salary has been changed since the claim";
+    else { item.player = player; item.newSeason = claimedSeason(w, { ...snap, paid, paidThrough: item.paidThrough }); }
+    out.push(item);
+  }
+  return out;
+}
+// Applies the re-pricing to every claim it can: the claiming team's season becomes what's left of his base salary
+// (from the week after the last one paid), and the base salary already paid goes back on the waiving team's dead cap.
+function repriceEarlierClaims(data) {
+  const done = [];
+  for (const item of earlierClaimsToReprice(data)) {
+    if (item.skip) continue;
+    const entry = item.player.seasons[item.year];
+    entry.baseSalary = item.newSeason.baseSalary;
+    entry.guaranteedSalary = item.newSeason.guaranteedSalary;
+    entry.joinedWeek = item.newSeason.joinedWeek;
+    const from = data.teams[item.from];
+    if (from) {
+      from.deadCap ||= {};
+      (from.deadCap[item.year] ||= []).push({ id: newRecordId("dead-cap"), playerName: item.name.slice(0, 70), position: String(item.waiver.position || "").slice(0, 8),
+        transaction: "release", transactionYear: item.year, amount: item.paid, date: new Date().toISOString() });
+    }
+    item.waiver.repriced = true;
+    logTransaction(data, { type: "other", teams: [item.to, item.from], player: item.name,
+      details: `Waiver claim re-priced: ${teamName(item.to)} now carry only what's left of ${item.name}'s base salary after ${item.weeks} week${item.weeks === 1 ? "" : "s"} (${formatCurrency(entry.baseSalary)} in ${item.year}); the ${formatCurrency(item.paid)} already paid is back on the ${item.from} dead cap.` });
+    done.push(item);
+  }
+  return done;
 }
 
 function processWaiver(data, waiver) {

@@ -172,6 +172,13 @@ function wwRender() {
   const all = document.querySelector("#ww-process-all");
   all.hidden = !expired.length || !canSave || !siteIsCommissioner();
   all.textContent = `Process all expired waivers (${expired.length})`;
+  // Claims from before the "remaining base salary" rule (commissioners)
+  const reprice = siteIsCommissioner() && canSave ? earlierClaimsToReprice(officeData) : [];
+  document.querySelector("#ww-reprice").hidden = !reprice.length;
+  document.querySelector("#ww-reprice-go").hidden = !reprice.some((i) => !i.skip);
+  document.querySelector("#ww-reprice-list").replaceChildren(...reprice.map((i) => wwEl("li", i.skip ? "is-skip" : "",
+    i.skip ? `${i.name} (${i.from} → ${i.to}): can't re-price, ${i.skip}.`
+      : `${i.name} (${i.from} → ${i.to}): waived after ${i.weeks} week${i.weeks === 1 ? "" : "s"} paid. ${i.to} cap hit ${formatCurrency(i.waiver.seasons.find((x) => x.year === i.year).baseSalary)} → ${formatCurrency(i.newSeason.baseSalary)}; ${formatCurrency(i.paid)} goes on the ${i.from} dead cap.`)));
 
   // Waiver order
   const claimsFor = new Map();
@@ -238,6 +245,15 @@ wwOpen.addEventListener("click", async (event) => {
     entry.processedAt = new Date().toISOString();
     wwSave(`${entry.playerName} was taken off waivers.`);
   }
+  wwRender();
+});
+
+document.querySelector("#ww-reprice-go").addEventListener("click", async () => {
+  const items = earlierClaimsToReprice(officeData).filter((i) => !i.skip);
+  if (!items.length || !canSave) return;
+  if (!await confirmAction(`Re-price ${items.length} earlier waiver claim${items.length === 1 ? "" : "s"}? Each claiming team keeps only what's left of the player's base salary, and the salary already paid goes on the waiving team's dead cap. Each one is logged as a transaction.`, { confirmLabel: "Re-price" })) return;
+  const done = repriceEarlierClaims(officeData);
+  wwSave(`Re-priced ${done.length} waiver claim${done.length === 1 ? "" : "s"}.`);
   wwRender();
 });
 
