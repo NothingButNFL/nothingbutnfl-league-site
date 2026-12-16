@@ -4408,6 +4408,29 @@ function contractSeasonBreakdown(contract, startYear = contract.startYear ?? cur
   }).filter(({ year }) => seasons.includes(year));
 }
 
+// A free agent signed mid-season: year 1's base salary (its cap figure, and the guarantee on it) is prorated by the
+// regular-season weeks left, counting the week he signs (Week 10 of 18 → 9/18). Later years are full. Then he's paid
+// that prorated salary week by week from the week he joined (cashPaidFor).
+function midSeasonWeeksLeft(data, year) {
+  if (year !== currentLeagueYear()) return null;
+  const done = regularSeasonWeeksPaid(data);
+  return done >= 1 && done < regularSeasonWeeks ? regularSeasonWeeks - done : null;
+}
+function faSigningBreakdown(data, contract, start = contract.startYear ?? currentLeagueYear()) {
+  const rows = contractSeasonBreakdown(contract, start);
+  const left = midSeasonWeeksLeft(data, start);
+  const r = rows[0];
+  if (left && r && r.year === start) {
+    const part = (n) => Math.round(((n || 0) * left) / regularSeasonWeeks);
+    const baseGtd = Math.min(r.guaranteedSalary || 0, r.baseSalary || 0);
+    r.fullBaseSalary = r.baseSalary;
+    r.proratedWeeks = left;
+    r.guaranteedSalary = (r.guaranteedSalary || 0) - baseGtd + part(baseGtd);
+    r.baseSalary = part(r.baseSalary);
+    if (r.capBase !== undefined) r.capBase = part(r.capBase);
+  }
+  return rows;
+}
 const breakdownCapHit = (b) => (b.capBase ?? b.baseSalary) + b.proratedBonus + (b.rosterBonus || 0);
 
 // The signing bonus sitting on void years, and the season it accelerates into (the season after the last real year).
@@ -4533,7 +4556,8 @@ function signFreeAgent(data, playerId, teamId, contract, date = localDateString(
   const entry = (data.contractPlayers || []).find((p) => p.id === playerId && p.team === freeAgentTeamId);
   if (!entry || isRetiredPlayer(entry) || !data.teams[teamId]) return null;
   const start = faSigningYear(data);
-  const breakdown = contractSeasonBreakdown(contract, start);
+  const breakdown = faSigningBreakdown(data, contract, start);
+  const midSeason = breakdown[0]?.proratedWeeks ? breakdown[0] : null;
   const position = String(entry.position || "").trim().toUpperCase().slice(0, 8);
   const { team, position: _position, faType, restricted: _restricted, ...details } = entry;
   const player = {
@@ -4544,7 +4568,7 @@ function signFreeAgent(data, playerId, teamId, contract, date = localDateString(
       const row = breakdown.find((b) => b.year === year);
       const season = row || year === start ? emptySeasonData(position, "Active") : emptySeasonData();
       if (row) { Object.assign(season, { baseSalary: row.baseSalary, proratedBonus: row.proratedBonus, guaranteedSalary: row.guaranteedSalary }); setSeasonRosterBonus(season, row.rosterBonus, row.rosterBonusDue); }
-      if (row && contract.vmbCapBase !== undefined) season.vmbCapBase = contract.vmbCapBase;
+      if (row && contract.vmbCapBase !== undefined) season.vmbCapBase = row.capBase ?? contract.vmbCapBase;
       return [year, season];
     }))
   };
@@ -4560,7 +4584,7 @@ function signFreeAgent(data, playerId, teamId, contract, date = localDateString(
     voidNote = `; ${formatCurrency(voided.amount)} of signing bonus on ${voided.voidYears} void year${voided.voidYears === 1 ? "" : "s"} (from ${voided.year}), dead cap then unless he's extended`;
   }
   return logTransaction(data, { date, type: "signing", teams: [freeAgentTeamId, teamId], player: entry.name,
-    details: `${signingAnnouncement(teamId, position, entry.name, contract)}\nOn the ${teamId} salary sheet ${start}${lastYear > start ? `–${lastYear}` : ""}${voidNote}${extraDetails}.` });
+    details: `${signingAnnouncement(teamId, position, entry.name, contract)}\nOn the ${teamId} salary sheet ${start}${lastYear > start ? `–${lastYear}` : ""}${voidNote}${midSeason ? `; signed mid-season, so his ${start} base salary is prorated to ${formatCurrency(midSeason.baseSalary)} (${midSeason.proratedWeeks} of ${regularSeasonWeeks} weeks of ${formatCurrency(midSeason.fullBaseSalary)})` : ""}${extraDetails}.` });
 }
 
 // ---- Game Log Archives ----

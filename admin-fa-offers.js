@@ -41,11 +41,12 @@ function contractTable(offer) {
   const head = table.createTHead().insertRow();
   for (const label of ["YEAR", "BASE SALARY", "SIGNING BONUS", "ROSTER BONUS", "GTD SALARY", "CAP HIT"]) head.append(textEl("th", "", label));
   const body = table.createTBody();
-  const rows = contractSeasonBreakdown(offer, start);
+  const rows = faSigningBreakdown(officeData, offer, start);
   for (const r of rows) {
     const tr = body.insertRow();
     tr.insertCell().textContent = String(r.year);
     for (const v of [r.baseSalary, r.proratedBonus, r.rosterBonus || 0, r.guaranteedSalary, breakdownCapHit(r)]) tr.insertCell().textContent = formatCurrency(v);
+    if (r.proratedWeeks) tr.cells[1].append(textEl("small", "rb-due-note", `Prorated: ${r.proratedWeeks} of ${regularSeasonWeeks} weeks of ${formatCurrency(r.fullBaseSalary)}`));
     if (r.rosterBonus > 0 && r.rosterBonusDue) tr.cells[3].append(textEl("small", "rb-due-note", `Guaranteed at ${rosterBonusDueLabel(r.rosterBonusDue)}`));
     if (offer.vmbCapBase !== undefined) tr.cells[1].textContent = `${formatCurrency(r.baseSalary)} paid · ${formatCurrency(r.capBase)} on the cap`;
   }
@@ -79,7 +80,7 @@ function offerRow(offer) {
   team.append(textEl("b", "", offer.teamId), teamName(offer.teamId));
   const terms = textEl("p", "fa-offer-terms", faOfferTerms(offer));
   const aav = Math.round(offer.totalValue / offer.years);
-  const first = contractSeasonBreakdown(offer)[0];
+  const first = faSigningBreakdown(officeData, offer, faSigningYear(officeData))[0];
   const firstHit = first ? breakdownCapHit(first) : aav;
   const facts = document.createElement("p");
   facts.className = "fa-offer-meta";
