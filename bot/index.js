@@ -288,10 +288,26 @@ async function postUpgrades(client, state, items) {
 // this week's schedule counts as both of its teams when one of them is named. With a YouTube API key (Set channel on
 // Home, or YOUTUBE_API_KEY in .env) the bot asks YouTube; without one it reads the channel's public /live page.
 let lastLiveCheck = 0;
+let youtubeKeyProblem = "";
 async function youtubeLiveNow(channelId, apiKey) {
+  // The API key first; if YouTube turns it down (e.g. "Permission denied on the service": the key is limited to the
+  // website, or the YouTube Data API isn't turned on for it), the channel's public page instead. Said once in the log.
   if (apiKey) {
+    try { return await youtubeLiveByApi(channelId, apiKey); }
+    catch (error) {
+      if (youtubeKeyProblem !== error.message) {
+        youtubeKeyProblem = error.message;
+        log(`The YouTube API key didn't work (${error.message}); checking the channel's public page instead. Set YOUTUBE_API_KEY=off in .env to skip the key.`);
+      }
+    }
+  }
+  return youtubeLiveByPage(channelId);
+}
+async function youtubeLiveByApi(channelId, apiKey) {
+  {
     const api = async (path) => {
-      const res = await fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${encodeURIComponent(apiKey)}`);
+      // Sent as from the league site, so a key limited to the website (as the home page's Latest Stream uses it) works.
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${encodeURIComponent(apiKey)}`, { headers: { referer: new URL("/", SITE_URL).href } });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body?.error?.message || `YouTube ${res.status}`);
       return body;
@@ -302,6 +318,8 @@ async function youtubeLiveNow(channelId, apiKey) {
     const video = (await api(`videos?part=snippet&id=${videoId}`)).items?.[0];
     return video?.snippet?.liveBroadcastContent === "live" ? { videoId, title: video.snippet.title || "", description: video.snippet.description || "" } : null;
   }
+}
+async function youtubeLiveByPage(channelId) {
   const res = await fetch(`https://www.youtube.com/channel/${channelId}/live`, { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36", "accept-language": "en-US,en" } });
   if (!res.ok) return null;
   const html = await res.text();
@@ -343,7 +361,8 @@ async function postStreamLive(client, state, items) {
   if (Date.now() - lastLiveCheck < 60 * 1000) return;
   lastLiveCheck = Date.now();
   let live = null;
-  try { live = await youtubeLiveNow(yt.id, env("YOUTUBE_API_KEY") || yt.apiKey || ""); }
+  const keySetting = String(env("YOUTUBE_API_KEY") || "").trim();
+  try { live = await youtubeLiveNow(yt.id, keySetting.toLowerCase() === "off" ? "" : keySetting || yt.apiKey || ""); }
   catch (error) { log(`Couldn't check the YouTube channel: ${error.message}`); return; }
   state.liveAnnounced ||= [];
   if (!live || state.liveAnnounced.includes(live.videoId)) return;
