@@ -4969,3 +4969,6 @@ body.site-view-only #release-several { display: none !important; }
 /* Pick'em: players and D/STs whose game is already final sit at the bottom of the list, grayed out */
 .pk-select optgroup.pk-played, .pk-select option:disabled { color: #7f93ad; }
 .pk-prize { margin: 12px 0 0; font-weight: 700; }
+.pk-lockbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex-basis: 100%; margin-top: 8px; }
+.pk-lockbar small { opacity: .8; }
+.pk-lockedin { font-weight: 800; color: #d7ff3f; }

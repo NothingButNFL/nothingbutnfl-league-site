@@ -342,6 +342,36 @@ function renderPickem() {
   const card = betEl("div", "management-panel pk-card");
   const head = betEl("div", "pk-head");
   head.append(betEl("h3", "", `Week ${week} lineup`), betEl("strong", "pk-total", `${scored.total.toFixed(2)} pts`));
+  // Lock in: once a lineup is locked in for the week, none of its spots can change (the commissioner can unlock it).
+  const lockedIn = Boolean(lineup?.lockedAt);
+  const lockBar = betEl("div", "pk-lockbar");
+  if (lockedIn) {
+    lockBar.append(betEl("span", "pk-lockedin", `🔒 Picks locked in ${new Date(lineup.lockedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`));
+    if (siteIsCommissioner()) {
+      const un = betEl("button", "workspace-button", "Unlock (commissioner)");
+      un.type = "button";
+      un.addEventListener("click", () => {
+        const l = pickemLineup(me, week);
+        if (!l) return;
+        delete l.lockedAt;
+        if (betSave("Lineup unlocked.")) renderPickem();
+      });
+      lockBar.append(un);
+    }
+  } else if (lineup && Object.keys(lineup.slots || {}).length) {
+    const lock = betEl("button", "button button-lime", "Lock in picks");
+    lock.type = "button";
+    lock.addEventListener("click", async () => {
+      const empty = pickemSlots.filter(([k]) => !lineup.slots?.[k]).map(([k]) => pickemLabels[k]);
+      if (!await confirmAction(`Lock in your Week ${week} picks? You won't be able to change them this week.${empty.length ? ` ${empty.join(", ")} ${empty.length === 1 ? "is" : "are"} still empty and will stay empty.` : ""}`, { confirmLabel: "Lock in" })) return;
+      const l = pickemLineup(me, week);
+      if (!l) return;
+      l.lockedAt = new Date().toISOString();
+      if (betSave(`Week ${week} picks locked in.`)) renderPickem();
+    });
+    lockBar.append(lock, betEl("small", "", "Once locked in, your lineup can't be changed this week."));
+  }
+  head.append(lockBar);
   card.append(head, betEl("p", "hs-help", "Pick 1 QB, 1 RB, 1 WR, 1 TE, 1 FLEX (RB, WR or TE) and 1 D/ST from teams playing this week. Each spot locks once that player's game is final. Scoring: half-point PPR (passing yard 0.04, TD 4, INT −2; rushing/receiving yard 0.1, TD 6, catch 0.5); D/ST gets sacks, takeaways, TDs and points allowed."));
   const list = betEl("div", "pk-slots");
   for (const [slot, positions] of pickemSlots) {
@@ -349,7 +379,7 @@ function renderPickem() {
     row.append(betEl("b", "pk-slot-label", pickemLabels[slot]));
     const pick = lineup?.slots?.[slot];
     const pickTeam = slot === "DST" ? pick : pick?.team;
-    const locked = pickemFinal(week, pickTeam);
+    const locked = lockedIn || pickemFinal(week, pickTeam);
     const info = betEl("div", "pk-slot-info");
     if (pick) {
       const s = scored.slots[slot];

@@ -5919,7 +5919,7 @@ function validLineups(list) {
   if (list === undefined) return true;
   const team = (id) => nflTeams.some((t) => t.id === id);
   return Array.isArray(list) && list.length <= 20000 && list.every((l) => l && isIntegerInRange(l.season, 2000, 2100) && isIntegerInRange(l.week, 1, 22) &&
-    typeof l.member === "string" && l.slots && typeof l.slots === "object" && Object.entries(l.slots).every(([slot, v]) =>
+    typeof l.member === "string" && (l.lockedAt === undefined || (typeof l.lockedAt === "string" && l.lockedAt.length <= 40)) && l.slots && typeof l.slots === "object" && Object.entries(l.slots).every(([slot, v]) =>
       slot === "DST" ? team(v) : pickemSlots.some(([k]) => k === slot) && v && typeof v.name === "string" && v.name.length <= 70 && team(v.team) && (v.pos === undefined || (typeof v.pos === "string" && v.pos.length <= 10))));
 }
 // The box-score game a team played in a week of a season (data.games), or null.
