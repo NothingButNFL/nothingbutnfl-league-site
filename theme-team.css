@@ -740,3 +740,4 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .md
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mdp-ts-group { color: rgb(var(--tm-9fb0c8)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mdp-ts-row { border-top-color: rgb(var(--tm-22385c)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mdp-ts-rank { color: rgb(var(--tm-c8d3e3)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .bet-cap-left { color: rgb(var(--tm-9fb0c8)); }

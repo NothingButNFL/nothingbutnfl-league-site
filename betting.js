@@ -137,17 +137,28 @@ function betDescribe(b) {
   if (b.type === "ml") return `${b.side} ML ${betPrice(b.odds)}`;
   return `${b.side} ${betLine(b.line)}`;
 }
+// Bets are capped at NB¥200 per game per member: every bet on one game counts toward it together (spread, moneyline
+// and total; cancelled bets don't). On nfl.nbn.today the server sets the cap (max_stake) and enforces it.
+const betGameCap = () => (betNbyApi && Number.isFinite(betNby?.max_stake) ? betNby.max_stake : 200);
+function betGameStaked(game, week) {
+  const list = betNbyApi ? betNbyMine() : (officeData.bets || []).filter((b) => b.member === betMe() && b.season === betSeason());
+  return list.filter((b) => b.game === game && b.week === week && b.status !== "cancel").reduce((t, b) => t + (b.stake || 0), 0);
+}
+const betGameLeft = (slip) => Math.max(0, betGameCap() - betGameStaked(slip.game, slip.week));
+
 function renderSlip() {
   if (betNbyApi) return renderNbySlip();
   const body = document.querySelector("#bet-slip-body");
   const me = betMe();
   const season = betSeason();
   if (!me) { body.replaceChildren(betEl("p", "empty-state", betMembers().length ? "Choose who you are at the top to place bets." : "Add people on the Members page first; they're the bettors.")); }
-  else if (!betSlip) { body.replaceChildren(betEl("p", "empty-state", "Click a spread, moneyline or total to add it here.")); }
+  else if (!betSlip) { body.replaceChildren(betEl("p", "empty-state", `Click a spread, moneyline or total to add it here. Up to ${betMoney(betGameCap())} a game, all your bets on it together.`)); }
   else {
     const wrap = betEl("div", "bet-slip-pick");
     wrap.append(betEl("strong", "", betSlip.label), betEl("span", "", `${betSlip.type === "ml" ? "Moneyline" : betSlip.type === "spread" ? "Spread" : "Total"} · ${betPrice(betSlip.odds)}`));
     const bal = bettingBalance(officeData, me, season);
+    const left = betGameLeft(betSlip);
+    wrap.append(betEl("small", "bet-cap-left", left > 0 ? `${betMoney(left)} left to bet on this game (${betMoney(betGameCap())} a game)` : `You've bet the ${betMoney(betGameCap())} limit on this game.`));
     const form = betEl("form", "bet-slip-form");
     const input = betEl("input");
     input.id = "bet-stake";
@@ -170,6 +181,7 @@ function renderSlip() {
       const stake = Math.floor(Number(input.value.replace(/[$,\s]/g, "")));
       if (!(stake > 0)) { betStatus.textContent = "Enter how much to bet."; return; }
       if (stake > bal.balance) { betStatus.textContent = `You only have ${betMoney(bal.balance)} available.`; return; }
+      if (stake > betGameLeft(betSlip)) { betStatus.textContent = betGameLeft(betSlip) ? `That's over the ${betMoney(betGameCap())} limit for this game: you can add up to ${betMoney(betGameLeft(betSlip))}.` : `You've already bet the ${betMoney(betGameCap())} limit on this game.`; return; }
       const [away, home] = betSlip.game.split("@");
       if (bettingResult(officeData, season, betSlip.week, away, home)) { betStatus.textContent = "That game is final; betting is closed."; return; }
       const bet = { id: newRecordId("bet"), season, week: betSlip.week, game: betSlip.game, member: me, type: betSlip.type, side: betSlip.side, odds: betSlip.odds, stake, placedAt: new Date().toISOString() };
@@ -214,10 +226,12 @@ function renderNbySlip() {
     a.rel = "noopener";
     p.append(a, " to bet.");
     body.replaceChildren(p);
-  } else if (!betSlip) body.replaceChildren(betEl("p", "empty-state", `Click a spread, moneyline or total to add it here. Up to ${betMoney(betNby.max_stake)} a game.`));
+  } else if (!betSlip) body.replaceChildren(betEl("p", "empty-state", `Click a spread, moneyline or total to add it here. Up to ${betMoney(betGameCap())} a game, all your bets on it together.`));
   else {
     const wrap = betEl("div", "bet-slip-pick");
     wrap.append(betEl("strong", "", betSlip.label), betEl("span", "", `${betSlip.type === "ml" ? "Moneyline" : betSlip.type === "spread" ? "Spread" : "Total"} · ${betPrice(betSlip.odds)}`));
+    const leftNby = betGameLeft(betSlip);
+    wrap.append(betEl("small", "bet-cap-left", leftNby > 0 ? `${betMoney(leftNby)} left to bet on this game (${betMoney(betGameCap())} a game, all your bets on it together)` : `You've bet the ${betMoney(betGameCap())} limit on this game.`));
     const form = betEl("form", "bet-slip-form");
     const input = betEl("input");
     input.id = "bet-stake";
@@ -240,6 +254,7 @@ function renderNbySlip() {
       const stake = Math.floor(Number(input.value.replace(/[$¥,\s]/g, "").replace(/^NB/i, "")));
       if (!(stake > 0)) { betStatus.textContent = "Enter how much NB¥ to bet."; return; }
       if (stake > betNby.balance) { betStatus.textContent = `You only have ${betMoney(betNby.balance)}.`; return; }
+      if (stake > betGameLeft(betSlip)) { betStatus.textContent = betGameLeft(betSlip) ? `That's over the ${betMoney(betGameCap())} limit for this game: you can add up to ${betMoney(betGameLeft(betSlip))}.` : `You've already bet the ${betMoney(betGameCap())} limit on this game.`; return; }
       const slip = betSlip;
       place.disabled = true;
       betNbyApi.place({ week: slip.week, game: slip.game, type: slip.type, side: slip.side, stake }).then((bet) => {

@@ -5004,3 +5004,4 @@ body.site-view-only #release-several { display: none !important; }
   .mdp-ts-mid { display: none; }
   .mdp-ts-side { grid-template-columns: 44px 1fr 40px; }
 }
+.bet-cap-left { display: block; margin-top: 4px; color: #9fb0c8; }
