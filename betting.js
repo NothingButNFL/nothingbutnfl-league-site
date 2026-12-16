@@ -283,9 +283,13 @@ function pickemPool(week) {
   const playing = new Map();
   for (const g of betGames(week)) { playing.set(g.away, g.home); playing.set(g.home, g.away); }
   const pool = [];
+  // Players on the injury report can't be picked.
+  const hurtIds = new Set((officeData.injuries || []).map((e) => e.playerId).filter(Boolean));
+  const hurtNames = new Set((officeData.injuries || []).map((e) => `${normalizePlayerName(e.player)}|${e.teamId}`));
   for (const [team, opp] of playing) {
     for (const player of officeData.teams[team]?.roster || []) {
       if (!isPlayerOnSeason(player, season)) continue;
+      if (hurtIds.has(player.id) || hurtNames.has(`${normalizePlayerName(player.name)}|${team}`)) continue;
       const entry = seasonEntry(player, season);
       if (isOnCel(entry) || (isPracticeSquad(entry) && !isPsElevated(entry))) continue;
       const pos = pickemFirstPos(entry.position);
