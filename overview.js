@@ -119,7 +119,7 @@ function renderLeaders() {
   }));
 }
 
-// Top 7 teams per conference by record (same order as the Standings page).
+// The 7 playoff seeds per conference (same order as the Standings page).
 function renderConferenceLeaders() {
   let data = emptyOfficeData();
   try {
@@ -130,12 +130,17 @@ function renderConferenceLeaders() {
   const season = data.standings?.season;
   const anyGames = nflTeams.some(({ id }) => { const r = teamRecord(data, id); return r.w + r.l + r.t > 0; });
   document.querySelector("#top-teams-subtitle").textContent = anyGames
-    ? `Top 7 teams in each conference${season ? ` · ${season} season` : ""}.`
+    ? `Playoff picture: division leaders 1–4, then the wild cards${season ? ` · ${season} season` : ""}.`
     : "No records entered yet. Add them on the Standings page.";
   const grid = document.querySelector("#conference-grid");
+  // Playoff seeding, as on the Standings page: division leaders 1–4, then the 3 wild cards (NFL tiebreakers).
+  const records = Object.fromEntries(nflTeams.map(({ id }) => [id, teamRecord(data, id)]));
+  let seeds = null;
+  try { seeds = nflSeedsFromRecords(data, records, season); } catch { seeds = null; }
   grid.replaceChildren(...["AFC", "NFC"].map((conference) => {
     const teamIds = nflDivisions.filter((division) => division.conference === conference).flatMap((division) => division.teams);
-    const ranked = teamIds.map((teamId) => ({ teamId, record: teamRecord(data, teamId) })).sort(compareRecords).slice(0, 7);
+    const ranked = (seeds?.[conference] || teamIds.map((teamId) => ({ teamId, record: records[teamId] })).sort(compareRecords).map((e) => e.teamId))
+      .slice(0, 7).map((teamId) => ({ teamId, record: records[teamId] }));
     const card = document.createElement("article");
     card.className = `conference-card is-${conference.toLowerCase()}`; // the conference logo sits faintly behind the table
     const title = document.createElement("h3");
