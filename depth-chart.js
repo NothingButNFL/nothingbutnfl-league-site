@@ -517,12 +517,13 @@ function slotSelect(slot, index, chosen, roster, short = false, taken = null) {
   const fits = roster.filter((p) => fitRank(slot, p.position) < 99).sort((a, b) => fitRank(slot, a.position) - fitRank(slot, b.position) || (ovr(b.id) ?? -1) - (ovr(a.id) ?? -1) || (dcOverall(b.id) ?? -1) - (dcOverall(a.id) ?? -1) || b.cap - a.cap || a.name.localeCompare(b.name));
   const label = (p) => `${short ? dcShortName(p.name) : p.name}${p.position ? ` (${p.position})` : ""}${ovr(p.id) !== null ? ` · ${ovr(p.id)}` : ""}`;
   // Only positions the league allows here (see depthFits).
-  // A player already listed at this position (starter or backup) can't be listed there a second time.
+  // A player already listed at this position (starter or backup) is never listed there twice: picking him swaps.
   const sameSlot = new Map((depthChartFor(activeTeamId).slots[slot] || []).map((id, i) => [id, i]).filter(([id, i]) => id && i !== index && id !== chosen));
   select.append(...fits.map((p) => {
     const option = new Option(label(p), p.id);
-    if (sameSlot.has(p.id)) { option.disabled = true; option.textContent += ` — already ${slot} ${sameSlot.get(p.id) + 1}`; }
-    else if (taken?.has(p.id)) { option.disabled = true; option.textContent += ` — starts at ${taken.get(p.id)}`; }
+    // Picking someone already listed swaps the two players (see the change handler).
+    if (sameSlot.has(p.id)) option.textContent += ` — ${slot} ${sameSlot.get(p.id) + 1} (swap)`;
+    else if (taken?.has(p.id)) option.textContent += ` — starts at ${taken.get(p.id)} (swap)`;
     return option;
   }));
   const saved = chosen && roster.find((p) => p.id === chosen);
@@ -743,19 +744,41 @@ depthPanel?.addEventListener("change", (event) => {
   if (select) {
     const slot = select.dataset.slot;
     const before = copySlots(chart);
-    const ids = [...(chart.slots[slot] || [])];
-    while (ids.length < depthSlotSizes[slot]) ids.push("");
-    if (select.value && ids.some((id, i) => id === select.value && i !== Number(select.dataset.index))) {
-      saveOfficeData(`That player is already listed at ${slot}. Pick someone else.`);
-      renderDepthChart();
-      return;
+    const index = Number(select.dataset.index);
+    const list = (name) => { const ids = [...(chart.slots[name] || [])]; while (ids.length < depthSlotSizes[name]) ids.push(""); return ids; };
+    const store = (name, ids) => { while (ids.length && !ids[ids.length - 1]) ids.pop(); if (ids.length) chart.slots[name] = ids; else delete chart.slots[name]; };
+    const ids = list(slot);
+    const picked = select.value;
+    const replaced = ids[index] || "";
+    const nameOf = (id) => findPlayerById(officeData, id)?.player.name || "";
+    let swapped = "";
+    // Already listed at this position: the two swap places.
+    const j = picked ? ids.findIndex((id, i) => id === picked && i !== index) : -1;
+    if (j >= 0) {
+      ids[j] = replaced;
+      swapped = replaced ? ` ${nameOf(replaced)} moves to ${slot} ${j + 1}.` : ` ${slot} ${j + 1} is now empty.`;
     }
-    ids[Number(select.dataset.index)] = select.value;
-    while (ids.length && !ids[ids.length - 1]) ids.pop();
-    if (ids.length) chart.slots[slot] = ids; else delete chart.slots[slot];
-    const player = select.value ? (findPlayerById(officeData, select.value)?.player.name || select.selectedOptions[0].textContent.replace(/ · \d+$/, "")) : "empty";
+    ids[index] = picked;
+    store(slot, ids);
+    // A starting spot taking someone who starts at another Offense/Defense spot: the one replaced here takes his old spot
+    // (if his position is allowed there; otherwise that spot is left empty).
+    const starterSpots = dcStarterSpots(chart);
+    if (picked && j < 0 && starterSpots.has(`${slot}:${index}`)) {
+      for (const [key, label] of starterSpots) {
+        const [other, k] = key.split(":");
+        if (key === `${slot}:${index}`) continue;
+        const otherIds = list(other);
+        if (otherIds[Number(k)] !== picked) continue;
+        const roster = depthRoster();
+        const fits = replaced && roster.some((p) => p.id === replaced && fitRank(other, p.position) < 99);
+        otherIds[Number(k)] = fits ? replaced : "";
+        store(other, otherIds);
+        swapped += fits ? ` ${nameOf(replaced)} moves to ${label}.` : ` ${label} is now empty${replaced ? ` (${nameOf(replaced)} can't play there)` : ""}.`;
+      }
+    }
+    const player = picked ? (nameOf(picked) || select.selectedOptions[0].textContent.replace(/ · \d+$/, "")) : "empty";
     queueStream(slotChanges(before, chart.slots));
-    saveOfficeData(`${slot} ${Number(select.dataset.index) + 1}: ${player}. Sent to the commissioner's stream updates.`);
+    saveOfficeData(`${slot} ${index + 1}: ${player}.${swapped} Sent to the commissioner's stream updates.`);
     renderDepthChart();
     return;
   }
