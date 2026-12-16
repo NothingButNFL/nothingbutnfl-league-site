@@ -4,11 +4,12 @@ let ppeCanSave = siteMayEditPage();
 try { officeData = readStoredOffice() || officeData; } catch { ppeCanSave = false; }
 const ppeStatus = document.querySelector("#ppe-status");
 const ppeEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const ppeCommish = () => ppeCanSave && siteIsCommissioner();
+// Only the Commissioner (not a Co-Commissioner or anyone else) can change this page.
+const ppeCommish = () => ppeCanSave && typeof siteIsHeadCommissioner === "function" && siteIsHeadCommissioner();
 let ppeYear = null;
 
 function ppeSave(message) {
-  if (!ppeCanSave) { ppeStatus.textContent = "You can't save here."; return false; }
+  if (!ppeCommish()) { ppeStatus.textContent = "Only the Commissioner can change this page."; return false; }
   try { writeStoredOffice(officeData); } catch (error) { ppeStatus.textContent = `Could not save: ${error.message}.`; return false; }
   if (message) ppeStatus.textContent = message;
   return true;

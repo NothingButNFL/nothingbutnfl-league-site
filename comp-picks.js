@@ -7,7 +7,8 @@ const cpStatus = document.querySelector("#cp-status");
 const cpEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const cpMoney = (n) => (n >= 1e6 ? `$${(n / 1e6).toFixed(n % 1e6 === 0 ? 0 : 2).replace(/\.?0+$/, "")}M` : formatCurrency(n));
 const cpOrdinal = (n) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
-const cpCommish = () => cpCanSave && siteIsCommissioner();
+// Only the Commissioner (not a Co-Commissioner or anyone else) can change this page.
+const cpCommish = () => cpCanSave && typeof siteIsHeadCommissioner === "function" && siteIsHeadCommissioner();
 let cpYear = null;
 let cpEditing = null;
 
@@ -33,7 +34,7 @@ function cpTeam(teamId, short = false) {
   return span;
 }
 function cpSave(message) {
-  if (!cpCanSave) { cpStatus.textContent = "You can't save here."; return false; }
+  if (!cpCommish()) { cpStatus.textContent = "Only the Commissioner can change this page."; return false; }
   try { writeStoredOffice(officeData); } catch (error) { cpStatus.textContent = `Could not save: ${error.message}.`; return false; }
   if (message) cpStatus.textContent = message;
   return true;
