@@ -4975,3 +4975,32 @@ body.site-view-only #release-several { display: none !important; }
 .ww-reprice { margin: 14px 0; }
 .ww-reprice-list { margin: 8px 0 14px; padding-left: 18px; display: grid; gap: 6px; }
 .ww-reprice-list .is-skip { opacity: .65; }
+/* Game preview: team stats, per game with league ranks */
+.mdp-tstats { display: grid; gap: 4px; }
+.mdp-tstats h3 { margin: 0 0 6px; }
+.mdp-ts-head, .mdp-ts-row { display: grid; grid-template-columns: 1fr minmax(120px, 190px) 1fr; align-items: center; gap: 12px; }
+.mdp-ts-head { margin-bottom: 4px; font-size: 13px; }
+.mdp-ts-team { display: flex; align-items: center; gap: 8px; }
+.mdp-ts-team:last-child { justify-content: flex-end; flex-direction: row-reverse; }
+.mdp-ts-team img, .mdp-ts-team svg { width: 26px; height: 26px; }
+.mdp-ts-mid { text-align: center; color: #9fb0c8; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.mdp-ts-group { margin: 10px 0 2px; color: #9fb0c8; font: 800 12px/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: .12em; }
+.mdp-ts-row { padding: 7px 0; border-top: 1px solid #22385c; }
+.mdp-ts-label { text-align: center; font-size: 14px; }
+.mdp-ts-side { display: grid; grid-template-columns: 52px 1fr 46px; align-items: center; gap: 8px; }
+.mdp-ts-row > .mdp-ts-side:last-child { direction: rtl; }
+.mdp-ts-row > .mdp-ts-side:last-child > * { direction: ltr; }
+.mdp-ts-side strong { font-variant-numeric: tabular-nums; text-align: right; }
+.mdp-ts-row > .mdp-ts-side:last-child strong { text-align: left; }
+.mdp-ts-bar { height: 7px; border-radius: 4px; background: #1b2d4d; overflow: hidden; }
+.mdp-ts-bar i { display: block; height: 100%; border-radius: 4px; background: var(--mdp-team, #4f7cff); }
+.mdp-ts-row > .mdp-ts-side:last-child .mdp-ts-bar i { margin-left: auto; }
+.mdp-ts-rank { justify-self: center; padding: 3px 8px; border-radius: 999px; background: #1b2a44; color: #c8d3e3; font-size: 12px; font-weight: 800; }
+.mdp-ts-rank.is-good { background: #12321f; color: #7ee2a0; }
+.mdp-ts-rank.is-bad { background: #3a1717; color: #ff9b9b; }
+@media (max-width: 640px) {
+  .mdp-ts-head, .mdp-ts-row { grid-template-columns: 1fr 1fr; }
+  .mdp-ts-label { grid-column: 1 / -1; grid-row: 1; }
+  .mdp-ts-mid { display: none; }
+  .mdp-ts-side { grid-template-columns: 44px 1fr 40px; }
+}

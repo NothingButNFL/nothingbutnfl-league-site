@@ -736,3 +736,7 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .me
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .media-collab-chip button { background-color: rgb(var(--tm-174477)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .media-panel-tools input { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-071a33)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .pk-select optgroup.pk-played, html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .pk-select option:disabled { color: rgb(var(--tm-7f93ad)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mdp-ts-mid { color: rgb(var(--tm-9fb0c8)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mdp-ts-group { color: rgb(var(--tm-9fb0c8)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mdp-ts-row { border-top-color: rgb(var(--tm-22385c)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mdp-ts-rank { color: rgb(var(--tm-c8d3e3)); }

@@ -850,6 +850,108 @@ function mdStarterColumn(teamId, side) {
   return col;
 }
 
+// ---------- Team stats (per game this season, with league ranks) ----------
+// Each team's per-game averages from the box scores logged this season before the week, ranked 1–32 (lower is better
+// for what a team allows, its sacks allowed and its giveaways).
+const mdTeamStatRows = [
+  ["OFFENSE", [["pts", "Points per game"], ["yds", "Yards per game"], ["pass", "Passing yards per game"], ["rush", "Rushing yards per game"],
+    ["sacked", "Sacks allowed per game", true], ["give", "Giveaways per game", true]]],
+  ["DEFENSE", [["ptsA", "Points allowed per game", true], ["ydsA", "Yards allowed per game", true], ["passA", "Passing yards allowed", true],
+    ["rushA", "Rushing yards allowed", true], ["sacks", "Sacks per game"], ["take", "Takeaways per game"]]]
+];
+function mdTeamProfiles(beforeWeek) {
+  const season = mdSeason(mdData);
+  const sums = {};
+  const add = (team, key, v) => {
+    if (!Number.isFinite(v)) return;
+    const t = (sums[team] ||= {});
+    (t[key] ||= { total: 0, n: 0 }).total += v;
+    t[key].n += 1;
+  };
+  for (const g of countedGames(mdData)) {
+    if (g.teams?.length !== 2 || (season && boxSeason(mdData, g).season !== season) || (beforeWeek != null && (g.week ?? 0) >= beforeWeek)) continue;
+    // Sacks: from the defense lines (each team's sacks), else from the passers (times each team was sacked).
+    const sackedBy = {};
+    const defSacks = (g.players?.defense || []).filter((r) => Number.isFinite(r.sacks));
+    const passSacks = (g.players?.passing || []).filter((r) => Number.isFinite(r.sacks));
+    const haveSacks = defSacks.length > 0 || passSacks.length > 0;
+    if (defSacks.length) for (const r of defSacks) { const opp = g.teams.find((t) => t.team !== r.team)?.team; if (opp) sackedBy[opp] = (sackedBy[opp] || 0) + r.sacks; }
+    else for (const r of passSacks) sackedBy[r.team] = (sackedBy[r.team] || 0) + r.sacks;
+    for (const [me, them] of [[g.teams[0], g.teams[1]], [g.teams[1], g.teams[0]]]) {
+      const ts = g.teamStats?.[me.team] || {}, os = g.teamStats?.[them.team] || {};
+      const yds = (s) => Number.isFinite(s.totalOffense) ? s.totalOffense : Number.isFinite(s.passYds) && Number.isFinite(s.rushYds) ? s.passYds + s.rushYds : NaN;
+      add(me.team, "pts", me.score); add(me.team, "ptsA", them.score);
+      add(me.team, "yds", yds(ts)); add(me.team, "ydsA", yds(os));
+      add(me.team, "pass", ts.passYds); add(me.team, "passA", os.passYds);
+      add(me.team, "rush", ts.rushYds); add(me.team, "rushA", os.rushYds);
+      add(me.team, "give", ts.turnovers); add(me.team, "take", os.turnovers);
+      if (haveSacks) { add(me.team, "sacked", sackedBy[me.team] || 0); add(me.team, "sacks", sackedBy[them.team] || 0); }
+      if (Number.isFinite(ts.rushAtt) && Number.isFinite(ts.att)) { add(me.team, "runs", ts.rushAtt); add(me.team, "dropbacks", ts.att + (sackedBy[me.team] || 0)); }
+    }
+  }
+  const avg = Object.fromEntries(Object.entries(sums).map(([team, t]) => [team, Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.total / v.n]))]));
+  const rank = (key, lowerBetter) => {
+    const list = Object.entries(avg).filter(([, a]) => Number.isFinite(a[key])).sort((x, y) => lowerBetter ? x[1][key] - y[1][key] : y[1][key] - x[1][key]);
+    const out = {};
+    list.forEach(([team, a], i) => { out[team] = i > 0 && a[key] === list[i - 1][1][key] ? out[list[i - 1][0]] : i + 1; });
+    return { ranks: out, n: list.length };
+  };
+  const ranks = {};
+  for (const [, rows] of mdTeamStatRows) for (const [key, , lowerBetter] of rows) ranks[key] = rank(key, lowerBetter);
+  // Run share, most run-heavy first
+  const runShare = Object.fromEntries(Object.entries(avg).filter(([, a]) => a.runs + a.dropbacks > 0).map(([t, a]) => [t, a.runs / (a.runs + a.dropbacks)]));
+  const runOrder = Object.entries(runShare).sort((a, b) => b[1] - a[1]).map(([t]) => t);
+  return { avg, ranks, runShare, runOrder };
+}
+// The team's brightest color, so its bars show on the dark card (Atlanta's black → its red).
+function mdBrightTeamColor(team) {
+  const lum = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex)); if (!m) return 0; const n = parseInt(m[1], 16); return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255); };
+  const usable = (teamThemePalettes[team] || []).filter((c) => { const l = lum(c); return l > 45 && l < 235; });
+  return usable.sort((a, b) => lum(b) - lum(a))[0] || "#4f7cff";
+}
+const mdOrdinal = (n) => { const v = n % 100; return `${n}${v >= 11 && v <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`; };
+function mdTeamStatsCard(away, home, beforeWeek) {
+  const prof = mdTeamProfiles(beforeWeek);
+  const box = mdEl("section", "mdp-card mdp-tstats");
+  box.append(mdEl("h3", "", "TEAM STATS"));
+  if (!prof.avg[away] && !prof.avg[home]) { box.append(mdEl("p", "mdp-muted", "No box scores yet this season.")); return box; }
+  const head = mdEl("div", "mdp-ts-head");
+  for (const id of [away, home]) { const t = mdEl("span", "mdp-ts-team"); t.append(overviewLogo(id), mdEl("b", "", id)); head.append(t); }
+  head.insertBefore(mdEl("span", "mdp-ts-mid", "Per game · league rank"), head.children[1]);
+  box.append(head);
+  const side = (team, key) => {
+    const cell = mdEl("div", "mdp-ts-side");
+    const v = prof.avg[team]?.[key];
+    const { ranks, n } = prof.ranks[key];
+    const r = ranks[team];
+    cell.style.setProperty("--mdp-team", mdBrightTeamColor(team));
+    const bar = mdEl("span", "mdp-ts-bar");
+    const fill = mdEl("i");
+    fill.style.width = r ? `${Math.round(((n - r + 1) / n) * 100)}%` : "0%";
+    bar.append(fill);
+    const pill = mdEl("span", `mdp-ts-rank${r && r <= 10 ? " is-good" : r && r > n - 10 ? " is-bad" : ""}`, r ? mdOrdinal(r) : "—");
+    cell.append(mdEl("strong", "", Number.isFinite(v) ? v.toFixed(1) : "—"), bar, pill);
+    return cell;
+  };
+  for (const [group, rows] of mdTeamStatRows) {
+    box.append(mdEl("p", "mdp-ts-group", group));
+    for (const [key, label] of rows) {
+      const row = mdEl("div", "mdp-ts-row");
+      row.append(side(away, key), mdEl("span", "mdp-ts-label", label), side(home, key));
+      box.append(row);
+    }
+  }
+  const mix = (team) => {
+    const share = prof.runShare[team];
+    if (!Number.isFinite(share)) return "";
+    const runs = Math.round(share * 100);
+    return `${team}: ${runs}% runs, ${100 - runs}% passes (${mdOrdinal(prof.runOrder.indexOf(team) + 1)} most run-heavy)`;
+  };
+  const mixes = [mix(away), mix(home)].filter(Boolean);
+  if (mixes.length) box.append(mdEl("p", "mdp-note", `Play mix: ${mixes.join(" · ")}.`));
+  return box;
+}
+
 function openGamePreview(item, week) {
   document.querySelector("#md-preview")?.remove();
   const records = mdRecords(mdData);
@@ -892,7 +994,7 @@ function openGamePreview(item, week) {
   input.addEventListener("change", drawStarters);
   drawStarters();
   const body = mdEl("div", "mdp-body");
-  body.append(title, teams, mdHeadToHead(away, home, g ? g.week : week), startersHead, starters);
+  body.append(title, teams, mdTeamStatsCard(away, home, g ? g.week : week), mdHeadToHead(away, home, g ? g.week : week), startersHead, starters);
   dialog.append(close, body);
   dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
   dialog.addEventListener("close", () => dialog.remove());
