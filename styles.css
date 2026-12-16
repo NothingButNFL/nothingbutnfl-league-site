@@ -5005,3 +5005,23 @@ body.site-view-only #release-several { display: none !important; }
   .mdp-ts-side { grid-template-columns: 44px 1fr 40px; }
 }
 .bet-cap-left { display: block; margin-top: 4px; color: #9fb0c8; }
+/* Betting › Futures */
+.fut-markets { display: grid; gap: 18px; min-width: 0; }
+.fut-head p { margin: 0; font-weight: 700; }
+.fut-closed { color: #ff9b9b; }
+.fut-group-title { margin: 0 0 8px; font: 800 13px/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #9fb0c8; }
+.fut-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.fut-card { padding: 12px 14px; border: 1px solid #263a5c; border-radius: 6px; background: #101f3d; display: grid; gap: 8px; align-content: start; }
+.fut-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fut-card-head h4 { margin: 0; font-size: 15px; }
+.fut-tag { padding: 2px 8px; border-radius: 999px; background: #3a2a10; color: #ffc46b; font-size: 11px; font-weight: 800; }
+.fut-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.fut-options li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px solid #1d3152; }
+.fut-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fut-who img, .fut-who svg { width: 22px; height: 22px; flex: none; }
+.fut-who span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fut-who small { color: #8fa3bf; white-space: nowrap; }
+.fut-price { min-width: 70px; }
+.fut-settle { margin: 0; color: #8fa3bf; font-size: 12px; }
+.fut-how { margin-top: 12px; font-size: 13px; color: #b5c4d8; }
+.fut-how summary { cursor: pointer; font-weight: 700; }

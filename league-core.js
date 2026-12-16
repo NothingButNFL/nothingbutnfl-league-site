@@ -187,7 +187,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -6247,12 +6247,284 @@ function pickemPrizes(data, season = data.standings?.season || currentLeagueYear
   return prizes;
 }
 
+// ---- Futures (season-long bets: Super Bowl, conferences, divisions, awards, stat leaders) ----
+// data.futureBets = [{ id, season, member, market, side, odds, stake, placedAt }]: the price is locked when the bet is
+// placed. How the prices are made, and why they hold up:
+//  • Fair chances come from simulating the rest of the season 3,000 times from this season's logged results (each
+//    team's point differential per game, shrunk toward average early on, 1.5 points for home field, NFL-size game to
+//    game randomness), then the playoffs. Player markets project each candidate's season totals from his per-game pace
+//    with week-to-week randomness. The simulation is seeded from the logged results, so the odds only move when a new
+//    result is logged: refreshing the page can't fish for a better price.
+//  • The house margin is built in: every option's price includes 15% (team markets) or 25% (player markets, which
+//    are harder to model) on top of its fair chance, so a market's prices always add up to more than 100%: backing
+//    every option always loses. Long shots carry the most margin (a floor of about 3% per option, which also caps the
+//    payout at +3000), as at a real sportsbook.
+//  • A market closes before its answer is close to known: all futures close when Week 18 starts, and a market is
+//    suspended as soon as any option is at 95% or more. An option that can no longer win isn't offered.
+//  • Each member can stake at most 200 per market (all options in it together), like the per-game limit.
+// Markets settle from the league: division winners when the regular season ends (NFL tiebreakers), conference and
+// Super Bowl winners from the playoff bracket, stat leaders from the regular-season totals (a tie for the lead is a
+// push), and awards when the commissioner enters the winner on the Awards page.
+const futuresMaxStake = 200;
+const futuresMaxOdds = 3000;
+const futuresMargin = { team: 0.15, player: 0.25 };
+const futuresSims = 3000;
+const futuresLeaderStats = [
+  ["passYds", "Most passing yards", "passing yards"], ["rushYds", "Most rushing yards", "rushing yards"],
+  ["recYds", "Most receiving yards", "receiving yards"], ["sacks", "Most sacks", "sacks"]
+];
+const futuresAwards = [
+  ["Most Valuable Player", "MVP", "mvp"], ["Offensive Player Of The Year", "Offensive Player of the Year", "opoy"],
+  ["Defensive Player Of The Year", "Defensive Player of the Year", "dpoy"]
+];
+function validFutureBets(list) {
+  if (list === undefined) return true;
+  return Array.isArray(list) && list.length <= 20000 && list.every((b) => b && typeof b.id === "string" && b.id.length <= 80 &&
+    isIntegerInRange(b.season, 2000, 2100) && typeof b.member === "string" && b.member.length <= 80 &&
+    typeof b.market === "string" && b.market.length <= 60 && typeof b.side === "string" && b.side.length <= 1500 &&
+    Number.isInteger(b.odds) && Math.abs(b.odds) >= 100 && Math.abs(b.odds) <= 100000 && isIntegerInRange(b.stake, 1, 100000000) &&
+    (b.placedAt === undefined || (typeof b.placedAt === "string" && b.placedAt.length <= 40)));
+}
+// Every player's regular-season totals this season (box scores plus any season-to-date baseline), by name.
+function futuresPlayerTotals(data) {
+  const bases = {};
+  for (const k of boxScoreCategories) { const b = statBaselineLines(data, k); if (b) bases[k] = b; }
+  const sources = [];
+  if (Object.keys(bases).length) sources.push({ players: Object.fromEntries(Object.entries(bases).map(([k, b]) => [k, b.lines])), baseline: true });
+  for (const game of countedGames(data)) {
+    if (game.week != null && (game.week < 1 || game.week > 18)) continue;
+    const players = {};
+    for (const [k, lines] of Object.entries(game.players || {})) if (gameAfterBaseline(game, bases[k])) players[k] = lines;
+    sources.push({ players, teams: game.teams });
+  }
+  const totals = new Map();
+  for (const src of sources) {
+    const names = new Set();
+    for (const lines of Object.values(src.players)) for (const l of lines || []) if (l?.player) names.add(l.player);
+    for (const name of names) {
+      const found = boxScoreStats({ players: src.players }, name);
+      if (!found) continue;
+      const key = normalizePlayerName(name);
+      const t = totals.get(key) || { name, team: found.team, values: {}, games: 0 };
+      if (!src.baseline) { t.games += 1; t.team = found.team || t.team; }
+      else {
+        const gp = Math.max(0, ...Object.values(src.players).flat().filter((l) => l && normalizePlayerName(l.player) === key).map((l) => Number(l.gp) || 0));
+        t.games += gp;
+      }
+      for (const [k, v] of Object.entries(found.values)) t.values[k] = (t.values[k] || 0) + v;
+      totals.set(key, t);
+    }
+  }
+  return totals;
+}
+// Is the regular season over (every team has 17 games, or the league is past Week 18, or the playoffs have begun)?
+function futuresRegularSeasonOver(data, season) {
+  if (playoffGamesFor(data, season).length) return true;
+  if (leagueCurrentWeek(data).week > regularSeasonWeeks) return true;
+  const pGames = playoffGamesFor(data, season);
+  return nflTeams.every(({ id }) => { const r = regularSeasonRecord(data, id, pGames); return r.w + r.l + r.t >= regularSeasonGames; });
+}
+// American odds from the house's price (implied chance q), rounded in the house's favor.
+function futuresAmerican(q) {
+  if (q >= 0.5) { const o = (100 * q) / (1 - q); return -Math.max(105, Math.ceil(o / 5) * 5); }
+  const o = (100 * (1 - q)) / q;
+  const step = o >= 1000 ? 50 : o >= 500 ? 25 : 5;
+  return Math.max(105, Math.min(futuresMaxOdds, Math.floor(o / step) * step));
+}
+// All markets for a season: { season, open, reason, markets: [{ id, title, group, kind, suspended, options: [{ id, label,
+// team?, fair, odds, detail? }] }] }. Worked out fresh from the league (it takes a moment: cache it per page view).
+function futuresMarkets(data, season = playoffSeason(data)) {
+  const over = futuresRegularSeasonOver(data, season);
+  const week = leagueCurrentWeek(data).week;
+  const open = !over && week < regularSeasonWeeks;
+  const out = { season, open, reason: over ? "The regular season is over: futures are closed." : week >= regularSeasonWeeks ? "Futures closed when Week 18 started." : "", markets: [] };
+  // ---- Team simulation: rest of the regular season, then the playoffs ----
+  const pGames = playoffGamesFor(data, season);
+  const base = Object.fromEntries(nflTeams.map(({ id }) => [id, regularSeasonRecord(data, id, pGames)]));
+  const played = (r) => r.w + r.l + r.t;
+  const left = Object.fromEntries(nflTeams.map(({ id }) => [id, Math.max(0, regularSeasonGames - played(base[id]))]));
+  const games = [];
+  const unplayed = (data.schedule || []).filter((g) => !isPreseasonScheduled(g) && g.season === season && g.week >= 1 && g.week <= regularSeasonWeeks && !resultForScheduled(data, g));
+  for (const g of unplayed) if (left[g.away] > 0 && left[g.home] > 0) { games.push([g.away, g.home]); left[g.away] -= 1; left[g.home] -= 1; }
+  for (const { id } of nflTeams) for (let i = 0; i < left[id]; i += 1) games.push([id, null]);
+  const rating = Object.fromEntries(nflTeams.map(({ id }) => { const r = base[id], g = played(r); return [id, g ? ((r.pf - r.pa) / g) * (g / (g + 4)) : 0]; }));
+  let seed = 0x51ed27 ^ (season * 2654435761) ^ nflTeams.reduce((n, { id }) => n + base[id].w * 31 + base[id].l * 17 + base[id].pf * 3 + base[id].pa, 0);
+  const rand = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(rand() || 1e-9)) * Math.cos(2 * Math.PI * rand());
+  const beats = (a, b, homeTeam) => { // does a beat b? (home field to homeTeam, none on a neutral field)
+    const m = (rating[a] - rating[b]) / 2 + (homeTeam === a ? bettingHomeEdge : homeTeam === b ? -bettingHomeEdge : 0) + gauss() * bettingSpreadSd;
+    return m === 0 ? rand() < 0.5 : m > 0;
+  };
+  const count = { div: {}, conf: {}, sb: {} };
+  const bump = (k, id) => { count[k][id] = (count[k][id] || 0) + 1; };
+  for (let s = 0; s < futuresSims; s += 1) {
+    const rec = Object.fromEntries(nflTeams.map(({ id }) => [id, { ...base[id] }]));
+    for (const [a, h] of games) {
+      if (h) {
+        const hw = beats(h, a, h);
+        rec[h][hw ? "w" : "l"] += 1; rec[a][hw ? "l" : "w"] += 1;
+        rec[h].pf += hw ? 24 : 17; rec[h].pa += hw ? 17 : 24; rec[a].pf += hw ? 17 : 24; rec[a].pa += hw ? 24 : 17;
+      } else {
+        const m = rating[a] / 2 + gauss() * bettingSpreadSd;
+        rec[a][m > 0 ? "w" : "l"] += 1; rec[a].pf += m > 0 ? 24 : 17; rec[a].pa += m > 0 ? 17 : 24;
+      }
+    }
+    const seeds = seedsFromRecords(rec);
+    const champ = {};
+    for (const conf of ["AFC", "NFC"]) {
+      const sd = seeds[conf];
+      sd.slice(0, 4).forEach((id) => bump("div", id));
+      // Wild Card: 2v7, 3v6, 4v5 (1 rests); Divisional: 1 hosts the lowest seed left; Conference: higher seed hosts.
+      let alive = [sd[0]];
+      for (const [hi, lo] of [[1, 6], [2, 5], [3, 4]]) alive.push(beats(sd[hi], sd[lo], sd[hi]) ? sd[hi] : sd[lo]);
+      alive.sort((a, b) => sd.indexOf(a) - sd.indexOf(b));
+      const d1 = beats(alive[0], alive[3], alive[0]) ? alive[0] : alive[3];
+      const d2 = beats(alive[1], alive[2], alive[1]) ? alive[1] : alive[2];
+      const [top, bottom] = [d1, d2].sort((a, b) => sd.indexOf(a) - sd.indexOf(b));
+      champ[conf] = beats(top, bottom, top) ? top : bottom;
+      bump("conf", champ[conf]);
+    }
+    bump("sb", beats(champ.AFC, champ.NFC, null) ? champ.AFC : champ.NFC);
+  }
+  const teamLabel = (id) => teamName(id) || id;
+  const priced = (id, title, group, kind, raw, extra = {}) => {
+    // raw: [{ id, label, count|fair, ... }] → smoothed fair chance, then the house price.
+    const n = raw.length;
+    const total = raw.reduce((t, o) => t + (o.count ?? 0), 0);
+    const options = raw.map((o) => {
+      const fair = o.fair ?? (o.count + 0.5) / (Math.max(total, 1) + 0.5 * n);
+      const q = Math.min(0.97, Math.max(1 / (futuresMaxOdds / 100 + 1), fair * (1 + futuresMargin[kind])));
+      return { ...o, fair, odds: futuresAmerican(q) };
+    }).filter((o) => o.possible !== false).sort((a, b) => b.fair - a.fair);
+    const suspended = options.some((o) => o.fair >= 0.95);
+    out.markets.push({ id, title, group, kind, suspended, options, ...extra });
+    return total;
+  };
+  // Super Bowl and conferences: every team still alive in the simulation (one that never won in 3,000 runs isn't offered).
+  priced("sb", "Super Bowl winner", "Team", "team", nflTeams.map(({ id }) => ({ id, label: teamLabel(id), team: id, count: count.sb[id] || 0, possible: (count.sb[id] || 0) > 0 })));
+  for (const conf of ["AFC", "NFC"]) {
+    const ids = nflDivisions.filter((d) => d.conference === conf).flatMap((d) => d.teams);
+    priced(`conf-${conf}`, `${conf} champion`, "Team", "team", ids.map((id) => ({ id, label: teamLabel(id), team: id, count: count.conf[id] || 0, possible: (count.conf[id] || 0) > 0 })));
+  }
+  for (const d of nflDivisions) {
+    priced(`div-${d.name.replace(/\s+/g, "-")}`, `${d.name} winner`, "Division", "team", d.teams.map((id) => ({ id, label: teamLabel(id), team: id, count: count.div[id] || 0, possible: (count.div[id] || 0) > 0 })));
+  }
+  // ---- Player markets: project each candidate's season from his pace ----
+  const totals = futuresPlayerTotals(data);
+  const teamLeft = (team) => (base[team] ? Math.max(0, regularSeasonGames - played(base[team])) : 0);
+  const simulateMax = (cands, scoreOf, sdShare) => {
+    // cands: [{ key, label, team, now, perGame, left }]; returns counts of who finishes on top.
+    const wins = Object.fromEntries(cands.map((c) => [c.key, 0]));
+    for (let s = 0; s < futuresSims; s += 1) {
+      let best = -Infinity, who = null;
+      for (const c of cands) {
+        const mean = c.now + c.perGame * c.left;
+        const v = mean + gauss() * Math.sqrt(c.left) * Math.max(1, c.perGame) * sdShare;
+        if (v > best) { best = v; who = c.key; }
+      }
+      if (who) wins[who] += 1;
+    }
+    return wins;
+  };
+  const candidates = (score, minGames = 1) => [...totals.entries()].map(([key, t]) => ({ key, label: t.name, team: t.team, now: score(t.values), games: t.games }))
+    .filter((c) => c.games >= minGames && c.now > 0).map((c) => ({ ...c, perGame: c.now / Math.max(1, c.games), left: teamLeft(c.team) }))
+    .sort((a, b) => (b.now + b.perGame * b.left) - (a.now + a.perGame * a.left));
+  const playerMarket = (id, title, group, score, sdShare, settleText) => {
+    const cands = candidates(score).slice(0, 25);
+    if (cands.length < 2) return;
+    const wins = simulateMax(cands, score, sdShare);
+    const shown = cands.slice(0, 12);
+    const field = cands.slice(12).reduce((t, c) => t + wins[c.key], 0);
+    const raw = shown.map((c) => ({ id: c.key, label: c.label, team: c.team, count: wins[c.key], detail: `${Math.round(c.now).toLocaleString("en-US")} so far`, possible: wins[c.key] > 0 }));
+    raw.push({ id: "field", label: "Anyone else", count: field, possible: field > 0, detail: "Every player not listed" });
+    priced(id, title, group, "player", raw, { settleText });
+  };
+  for (const [stat, title, what] of futuresLeaderStats) {
+    playerMarket(`lead-${stat}`, title, "Stat leader", (v) => Number(v[stat]) || 0, 0.55, `Settles on the regular-season ${what} leader once the regular season is over (a tie for the lead is a push).`);
+  }
+  // Awards: a projected award score (production, plus team success for MVP) stands in for the vote.
+  const winPctOf = (team) => (base[team] && played(base[team]) ? winPct(base[team]) : 0.5);
+  const off = (v) => potwOffScore(v);
+  const scores = {
+    mvp: (v, team) => (Number(v.att) >= 10 ? off(v) * 1.15 : off(v) * 0.75) * (0.55 + winPctOf(team)),
+    opoy: (v) => (Number(v.att) >= 10 ? off(v) * 0.6 : off(v)),
+    dpoy: (v) => potwDefScore(v)
+  };
+  for (const [award, title, key] of futuresAwards) {
+    const fn = scores[key];
+    const cands = [...totals.entries()].map(([k, t]) => ({ key: k, label: t.name, team: t.team, now: fn(t.values, t.team), games: t.games }))
+      .filter((c) => c.now > 0).map((c) => ({ ...c, perGame: c.now / Math.max(1, c.games), left: teamLeft(c.team) }))
+      .sort((a, b) => (b.now + b.perGame * b.left) - (a.now + a.perGame * a.left)).slice(0, 25);
+    if (cands.length < 2) continue;
+    const wins = simulateMax(cands, null, 0.9); // awards are a vote: much more uncertainty than a stat
+    const shown = cands.slice(0, 12);
+    const field = cands.slice(12).reduce((t, c) => t + wins[c.key], 0) + Math.round(futuresSims * 0.04); // voters surprise
+    const raw = shown.map((c) => ({ id: c.key, label: c.label, team: c.team, count: wins[c.key], possible: wins[c.key] > 0 }));
+    raw.push({ id: "field", label: "Anyone else", count: field, possible: true, detail: "Every player not listed" });
+    priced(`award-${key}`, title, "Award", "player", raw, { award, settleText: `Settles when the commissioner enters the ${season} ${award} on the Awards page.` });
+  }
+  return out;
+}
+// The winning option ids of a market once it's decided: { done: true, winners: [ids], push?: true } or { done: false }.
+function futuresOutcome(data, season, marketId) {
+  const pGames = playoffGamesFor(data, season);
+  if (marketId === "sb" || marketId.startsWith("conf-")) {
+    if (season !== playoffSeason(data)) return { done: false };
+    const bracket = playoffBracket(data);
+    if (marketId === "sb") return bracket.champion ? { done: true, winners: [bracket.champion.team || bracket.champion] } : { done: false };
+    const conf = marketId.slice(5);
+    const w = bracket[conf]?.championship?.winner;
+    return w ? { done: true, winners: [w.team] } : { done: false };
+  }
+  if (marketId.startsWith("div-")) {
+    if (!futuresRegularSeasonOver(data, season)) return { done: false };
+    const name = marketId.slice(4).replace(/-/g, " ");
+    const div = nflDivisions.find((d) => d.name === name);
+    if (!div) return { done: false };
+    const records = Object.fromEntries(nflTeams.map(({ id }) => [id, regularSeasonRecord(data, id, pGames)]));
+    const ctx = nflTiebreakContext(data, records, season);
+    return { done: true, winners: div.teams.filter((t) => ctx.divRank[t] === 0) };
+  }
+  if (marketId.startsWith("lead-")) {
+    if (!futuresRegularSeasonOver(data, season)) return { done: false };
+    const stat = marketId.slice(5);
+    const totals = futuresPlayerTotals(data);
+    let best = -Infinity, leaders = [];
+    for (const [key, t] of totals) { const v = Number(t.values[stat]) || 0; if (v > best) { best = v; leaders = [key]; } else if (v === best) leaders.push(key); }
+    return leaders.length > 1 ? { done: true, winners: [], push: true } : { done: true, winners: leaders, field: true };
+  }
+  if (marketId.startsWith("award-")) {
+    const info = futuresAwards.find(([, , k]) => `award-${k}` === marketId);
+    const a = info && (data.awards || []).find((x) => x.season === season && x.award === info[0] && x.winner);
+    return a ? { done: true, winners: [normalizePlayerName(a.winner)], field: true } : { done: false };
+  }
+  return { done: false };
+}
+// "won" | "lost" | "push" | "open" with profit. "Anyone else" wins when the winner isn't a listed option at the time of the
+// bet: a field bet records the players listed then, in bet.side as "field:name1|name2…".
+function futuresSettle(data, bet) {
+  const o = futuresOutcome(data, bet.season, bet.market);
+  if (!o.done) return { status: "open", profit: 0 };
+  if (o.push) return { status: "push", profit: 0 };
+  let won;
+  if (bet.side.startsWith("field")) {
+    const listed = new Set(bet.side.slice(6).split("|").filter(Boolean));
+    won = o.winners.length > 0 && o.winners.every((w) => !listed.has(w));
+  } else won = o.winners.includes(bet.side);
+  return { status: won ? "won" : "lost", profit: won ? bettingProfit(bet.stake, bet.odds) : -bet.stake };
+}
+// How much a member has staked on a market (all options together).
+const futuresStaked = (data, member, season, market) => (data.futureBets || [])
+  .filter((b) => b.member === member && b.season === season && b.market === market).reduce((t, b) => t + b.stake, 0);
+
 // A member's play-money balance for a season: the starting balance + settled results − stakes still riding.
 function bettingBalance(data, member, season) {
   const start = data.bettingSettings?.startingBalance ?? bettingDefaultBalance;
   let balance = start, open = 0, won = 0, lost = 0, pushes = 0;
-  for (const b of (data.bets || []).filter((x) => x.member === member && x.season === season)) {
-    const s = bettingSettle(data, b);
+  const all = [...(data.bets || []).filter((x) => x.member === member && x.season === season).map((b) => [b, bettingSettle]),
+    ...(data.futureBets || []).filter((x) => x.member === member && x.season === season).map((b) => [b, futuresSettle])];
+  for (const [b, settle] of all) {
+    const s = settle(data, b);
     if (s.status === "open") { open += b.stake; continue; }
     balance += s.profit;
     if (s.status === "won") won += 1; else if (s.status === "lost") lost += 1; else pushes += 1;

@@ -524,6 +524,139 @@ function renderLeaders() {
   }) : [Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="5" class="empty-state">No members yet.</td>' })]));
 }
 
+// ---------- Futures ----------
+let futSlip = null; // { market, marketTitle, option, label, odds, side }
+let futCache = null;
+function futMarkets() {
+  const stamp = `${betSeason()}|${countedGames(officeData).length}|${(officeData.gameArchive || []).length}|${(officeData.awards || []).length}|${leagueCurrentWeek(officeData).week}`;
+  if (futCache?.stamp !== stamp) futCache = { stamp, data: futuresMarkets(officeData, betSeason()) };
+  return futCache.data;
+}
+function futMyBets() {
+  if (betNbyApi) return betNbyMine().filter((b) => b.type === "future").map((b) => ({ ...b, settle: betNbyResult(b) }));
+  const me = betMe();
+  return (officeData.futureBets || []).filter((b) => b.member === me && b.season === betSeason()).map((b) => ({ ...b, settle: futuresSettle(officeData, b) }));
+}
+function futStakedOn(market) { return futMyBets().filter((b) => b.market === market && b.status !== "cancel").reduce((t, b) => t + b.stake, 0); }
+function futMarketTitle(id) { return futMarkets().markets.find((m) => m.id === id)?.title || id; }
+function futSideLabel(b) {
+  const m = futMarkets().markets.find((x) => x.id === b.market);
+  if (String(b.side).startsWith("field")) return "Anyone else";
+  return m?.options.find((o) => o.id === b.side)?.label || b.label || b.side;
+}
+function renderFutures() {
+  const box = document.querySelector("#fut-markets");
+  const fm = futMarkets();
+  const head = betEl("div", "fut-head");
+  head.append(betEl("p", fm.open ? "fut-open" : "fut-closed", fm.open ? `${fm.season} futures are open. Prices lock in when you place the bet.` : fm.reason));
+  const groups = ["Team", "Division", "Award", "Stat leader"];
+  const sections = groups.map((g) => {
+    const markets = fm.markets.filter((m) => m.group === g);
+    if (!markets.length) return null;
+    const sec = betEl("section", "fut-group");
+    sec.append(betEl("h3", "fut-group-title", g === "Team" ? "Champions" : g === "Division" ? "Division winners" : g === "Award" ? "Awards" : "Stat leaders"));
+    const grid = betEl("div", "fut-grid");
+    for (const m of markets) {
+      const card = betEl("article", "fut-card");
+      const h = betEl("header", "fut-card-head");
+      h.append(betEl("h4", "", m.title));
+      if (m.suspended) h.append(betEl("span", "fut-tag", "Paused"));
+      card.append(h);
+      const list = betEl("ol", "fut-options");
+      for (const o of m.options.slice(0, m.group === "Division" ? 4 : 14)) {
+        const li = betEl("li");
+        const who = betEl("span", "fut-who");
+        if (o.team && typeof overviewLogo === "function") who.append(overviewLogo(o.team));
+        who.append(betEl("span", "", o.label));
+        if (o.detail) who.append(betEl("small", "", o.detail));
+        const btn = betEl("button", "bet-price fut-price", betPrice(o.odds));
+        btn.type = "button";
+        btn.disabled = !fm.open || m.suspended;
+        if (futSlip?.market === m.id && futSlip?.option === o.id) btn.classList.add("is-picked");
+        btn.addEventListener("click", () => {
+          const listed = m.options.filter((x) => x.id !== "field").map((x) => x.id);
+          futSlip = { market: m.id, marketTitle: m.title, option: o.id, label: o.label, odds: o.odds, side: o.id === "field" ? `field:${listed.join("|")}` : o.id };
+          renderFutures();
+          document.querySelector("#fut-stake")?.focus();
+        });
+        li.append(who, btn);
+        list.append(li);
+      }
+      card.append(list);
+      if (m.settleText) card.append(betEl("p", "fut-settle", m.settleText));
+      grid.append(card);
+    }
+    sec.append(grid);
+    return sec;
+  }).filter(Boolean);
+  box.replaceChildren(head, ...sections);
+  renderFutSlip();
+}
+function renderFutSlip() {
+  const body = document.querySelector("#fut-slip-body");
+  const fm = futMarkets();
+  const me = betNbyApi ? betNby?.name : betMe();
+  if (!me) body.replaceChildren(betEl("p", "empty-state", betNbyApi ? "Sign in on nbn.today to bet NB¥." : "Choose who you are at the top to bet."));
+  else if (!futSlip) body.replaceChildren(betEl("p", "empty-state", `Pick a price to add it here. Up to ${betMoney(futuresMaxStake)} a market.`));
+  else {
+    const left = Math.max(0, futuresMaxStake - futStakedOn(futSlip.market));
+    const wrap = betEl("div", "bet-slip-pick");
+    wrap.append(betEl("strong", "", futSlip.label), betEl("span", "", `${futSlip.marketTitle} · ${betPrice(futSlip.odds)}`),
+      betEl("small", "bet-cap-left", left ? `${betMoney(left)} left on this market (${betMoney(futuresMaxStake)} a market)` : `You've bet the ${betMoney(futuresMaxStake)} limit on this market.`));
+    const form = betEl("form", "bet-slip-form");
+    const input = betEl("input");
+    input.id = "fut-stake";
+    input.inputMode = "numeric";
+    input.placeholder = betNbyApi ? "NB¥" : "Stake";
+    input.setAttribute("aria-label", "Stake");
+    const towin = betEl("span", "bet-towin", "To win —");
+    const parse = () => Math.floor(Number(input.value.replace(/[$¥,\s]/g, "").replace(/^NB/i, "")));
+    input.addEventListener("input", () => { const v = parse(); towin.textContent = v > 0 ? `To win ${betMoney(bettingProfit(v, futSlip.odds))}` : "To win —"; });
+    const place = betEl("button", "button button-lime", "Place bet");
+    place.type = "submit";
+    const clear = betEl("button", "workspace-button", "Clear");
+    clear.type = "button";
+    clear.addEventListener("click", () => { futSlip = null; renderFutures(); });
+    form.append(input, towin, place, clear);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const stake = parse();
+      if (!(stake > 0)) { betStatus.textContent = "Enter how much to bet."; return; }
+      if (stake > Math.max(0, futuresMaxStake - futStakedOn(futSlip.market))) { betStatus.textContent = `That's over the ${betMoney(futuresMaxStake)} limit for this market.`; return; }
+      // Re-price right before placing: the price must still be on offer.
+      const m = futMarkets().markets.find((x) => x.id === futSlip.market);
+      const o = m?.options.find((x) => x.id === futSlip.option);
+      if (!futMarkets().open || !m || m.suspended || !o) { betStatus.textContent = "That market isn't open any more."; futSlip = null; renderFutures(); return; }
+      if (o.odds !== futSlip.odds) { betStatus.textContent = `The price moved to ${betPrice(o.odds)}. Check it and place again.`; futSlip.odds = o.odds; renderFutures(); return; }
+      if (betNbyApi) {
+        if (stake > (betNby?.balance || 0)) { betStatus.textContent = `You only have ${betMoney(betNby.balance)}.`; return; }
+        place.disabled = true;
+        betNbyApi.place({ type: "future", season: betSeason(), market: futSlip.market, side: futSlip.side, stake }).then((bet) => {
+          betStatus.textContent = `Bet placed: ${futSlip.label} (${futSlip.marketTitle}) for ${betMoney(bet.stake ?? stake)}.`;
+          futSlip = null;
+          return betNbyLoad();
+        }, (error) => { betStatus.textContent = `Not placed: ${error.message}.`; place.disabled = false; });
+        return;
+      }
+      const bal = bettingBalance(officeData, betMe(), betSeason());
+      if (stake > bal.balance) { betStatus.textContent = `You only have ${betMoney(bal.balance)} available.`; return; }
+      officeData.futureBets = [...(officeData.futureBets || []), { id: newRecordId("future"), season: betSeason(), member: betMe(), market: futSlip.market,
+        side: futSlip.side, odds: futSlip.odds, stake, placedAt: new Date().toISOString() }];
+      const label = `${futSlip.label} (${futSlip.marketTitle})`;
+      if (betSave(`Futures bet placed: ${label} for ${betMoney(stake)} at ${betPrice(futSlip.odds)} (to win ${betMoney(bettingProfit(stake, futSlip.odds))}).`)) { futSlip = null; renderAll(); }
+    });
+    body.replaceChildren(wrap, form);
+  }
+  const mine = futMyBets();
+  document.querySelector("#fut-mine").replaceChildren(...(mine.length ? mine.map((b) => {
+    const s = b.settle;
+    const li = betEl("li", `is-${s.status}`);
+    li.append(betEl("span", "", `${futSideLabel(b)} · ${futMarketTitle(b.market)}`), betEl("small", "", `${betMoney(b.stake)} · ${betPrice(b.odds)}`),
+      betEl("b", "", s.status === "open" ? "OPEN" : s.status === "push" ? "PUSH" : `${s.status === "won" ? "WON" : "LOST"} ${betMoney(s.profit)}`));
+    return li;
+  }) : [betEl("li", "empty-state", "No futures bets yet.")]));
+}
+
 // ---------- Page ----------
 function renderAll() {
   const members = betMembers();
@@ -552,6 +685,7 @@ function renderAll() {
   if (betView === "board") renderBoard();
   if (betView === "pickem") renderPickem();
   if (betView === "leaders") renderLeaders();
+  if (betView === "futures") renderFutures();
 }
 document.querySelector("#bet-member").addEventListener("change", (event) => {
   try { if (event.target.value) localStorage.setItem(betMemberKey, event.target.value); else localStorage.removeItem(betMemberKey); } catch { /* fine */ }
@@ -564,7 +698,7 @@ document.querySelector(".bet-tabs").addEventListener("click", (event) => {
   if (!tab) return;
   betView = tab.dataset.view;
   document.querySelectorAll(".bet-tabs [data-view]").forEach((t) => { t.classList.toggle("is-active", t === tab); t.setAttribute("aria-selected", String(t === tab)); });
-  for (const v of ["board", "pickem", "leaders"]) document.querySelector(`#bet-view-${v}`).hidden = v !== betView;
+  for (const v of ["board", "futures", "pickem", "leaders"]) document.querySelector(`#bet-view-${v}`).hidden = v !== betView;
   renderAll();
 });
 document.querySelector("#bet-start-save").addEventListener("click", () => {
