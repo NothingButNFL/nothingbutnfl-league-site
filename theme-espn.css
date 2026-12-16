@@ -1353,3 +1353,10 @@ html[data-theme="espn"] .bet-block-type { border-top-color: rgba(18, 18, 19, 0.1
 html[data-theme="espn"] .bet-block-list li { border-bottom-color: rgba(18, 18, 19, 0.112); }
 html[data-theme="espn"] .bet-block-toggle { border-top-color: #c8cacd; border-right-color: #c8cacd; border-bottom-color: #c8cacd; border-left-color: #c8cacd; }
 html[data-theme="espn"] .bet-block-toggle:hover { border-top-color: #121213; border-right-color: #121213; border-bottom-color: #121213; border-left-color: #121213; }
+html[data-theme="espn"] .cp-year select { border-top-color: #c8cacd; border-right-color: #c8cacd; border-bottom-color: #c8cacd; border-left-color: #c8cacd; background-color: #edeef0; color: #121213; }
+html[data-theme="espn"] .cp-tile { border-top-color: rgba(18, 18, 19, 0.168); border-right-color: rgba(18, 18, 19, 0.168); border-bottom-color: rgba(18, 18, 19, 0.168); border-left-color: rgba(18, 18, 19, 0.168); background-color: rgba(18, 18, 19, 0.042); }
+html[data-theme="espn"] .cp-round { color: #121213; }
+html[data-theme="espn"] .cp-team-card { border-top-color: rgba(18, 18, 19, 0.168); border-right-color: rgba(18, 18, 19, 0.168); border-bottom-color: rgba(18, 18, 19, 0.168); border-left-color: rgba(18, 18, 19, 0.168); background-color: rgba(18, 18, 19, 0.028); }
+html[data-theme="espn"] .cp-team-foot { border-top-color: rgba(18, 18, 19, 0.112); }
+html[data-theme="espn"] .cp-form input, html[data-theme="espn"] .cp-form select { border-top-color: #c8cacd; border-right-color: #c8cacd; border-bottom-color: #c8cacd; border-left-color: #c8cacd; background-color: #edeef0; color: #121213; }
+html[data-theme="espn"] #cp-paste { border-top-color: #c8cacd; border-right-color: #c8cacd; border-bottom-color: #c8cacd; border-left-color: #c8cacd; background-color: #edeef0; color: #121213; }

@@ -187,7 +187,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -7440,3 +7440,172 @@ function fanTweets(data) {
   }
   return out;
 }
+
+// ---- Compensatory picks (CBA Appendix V, as Over The Cap projects them; NBNFL signing deadline June 1) ----
+// data.compPicks = { [draftYear]: { cfas: [{ id, player, playerId?, pos, lostBy, gainedBy, apy, years, signed?, accrued?,
+//   snaps?, honors?, exclude? }] } }: the unrestricted free agents who left one team for another in the offseason before
+// that draft. Everything else is worked out:
+//  • A CFA must sign by June 1 of that offseason (NBNFL deadline), must not have re-signed with his own team, and a 1-year
+//    deal at or under the minimum-salary line ($1.75M in 2020, +$20,000 every two years) doesn't count. The commissioner
+//    can exclude a player for any other reason (released, option declined, Veteran Salary Benefit deal…).
+//  • Final Numerical Value = APY ranking points (every rostered player that season ranked by APY: the lowest gets 1, the
+//    next 2…) + playing-time points (1 per % of his team's games he played, if 25% or more; kickers: 2 per FG attempt
+//    + 1 per FG made) + honors (20 for 1st-team All-Pro, 5 for All-Conference). Snap counts aren't tracked, so games
+//    played in the box scores stand in for snaps unless the commissioner enters his snap %.
+//  • His percentile among every rostered player sets the round: top 5% → 3rd, top 10% → 4th, top 15% → 5th, top 25% →
+//    6th, top 35% → 7th; below that he isn't a CFA. A non-QB with 10+ accrued seasons is worth a 5th at best.
+//  • Cancellations (§3a): each CFA gained, highest value first, cancels the highest-valued CFA lost in the same round;
+//    if none, the highest-valued one in a lower round; only if none of those, one in a higher round (the closest).
+//  • A team with more CFAs lost than gained gets a pick for each one left, 4 at most (the best 4). A team with as many
+//    lost as gained gets a 7th (after the other 7ths) if its lost CFAs' values beat its gained by more than 300 points.
+//  • 32 comp picks a year: ordered by round, then the value of the CFA lost; past 32 none are awarded. Fewer than 32:
+//    supplemental picks fill up to 32 in draft order (as an 8th round would go).
+const compRounds = [[95, 3], [90, 4], [85, 5], [75, 6], [65, 7]];
+const compMaxPicks = 32, compMaxPerTeam = 4, compNetValueGap = 300;
+const compDeadline = (draftYear) => `${draftYear - 1}-06-01`;
+const compMinSalaryLine = (season) => 1750000 + 20000 * Math.floor(Math.max(0, season - 2020) / 2);
+function validCompPicks(v) {
+  if (v === undefined) return true;
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  const team = (id) => nflTeams.some((t) => t.id === id);
+  const str = (x, max) => typeof x === "string" && x.length <= max;
+  return Object.entries(v).every(([year, y]) => isIntegerInRange(Number(year), 2000, 2100) && y && typeof y === "object" && Array.isArray(y.cfas) && y.cfas.length <= 400 &&
+    y.cfas.every((c) => c && str(c.id, 80) && str(c.player, 80) && c.player.trim() && (c.playerId === undefined || str(c.playerId, 80)) && (c.pos === undefined || str(c.pos, 10)) &&
+      team(c.lostBy) && team(c.gainedBy) && isIntegerInRange(c.apy, 0, 1000000000) && isIntegerInRange(c.years, 1, 10) &&
+      (c.signed === undefined || (typeof c.signed === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.signed))) &&
+      (c.accrued === undefined || isIntegerInRange(c.accrued, 0, 30)) && (c.snaps === undefined || (typeof c.snaps === "number" && c.snaps >= 0 && c.snaps <= 100)) &&
+      (c.honors === undefined || [0, 5, 20].includes(c.honors)) && (c.exclude === undefined || str(c.exclude, 160))));
+}
+// Games each player appeared in (any box score line) that regular season, plus kicking attempts, by name.
+function compAppearances(data, season) {
+  const out = new Map();
+  const add = (name, team, k) => {
+    const key = normalizePlayerName(name);
+    const t = out.get(key) || { games: 0, team, fga: 0, fgm: 0 };
+    t.games += 1; t.team = team || t.team;
+    if (k) { t.fga += Number(k.fga) || 0; t.fgm += Number(k.fgm) || 0; }
+    out.set(key, t);
+  };
+  const live = seasonInPlay(data) === season;
+  const bases = {};
+  if (live) for (const k of boxScoreCategories) { const b = statBaselineLines(data, k); if (b) bases[k] = b; }
+  // Season-to-date totals entered before the box scores: their games played count.
+  const baseNames = new Map();
+  for (const [k, b] of Object.entries(bases)) for (const l of b.lines || []) {
+    if (!l?.player) continue;
+    const key = normalizePlayerName(l.player);
+    const cur = baseNames.get(key) || { games: 0, team: l.team, fga: 0, fgm: 0 };
+    cur.games = Math.max(cur.games, Number(l.gp) || 0);
+    if (k === "kicking") { cur.fga += Number(l.fga) || 0; cur.fgm += Number(l.fgm) || 0; }
+    baseNames.set(key, cur);
+  }
+  for (const [key, v] of baseNames) out.set(key, v);
+  for (const game of allCountedGames(data)) {
+    if (boxSeason(data, game).season !== season || (game.week != null && (game.week < 1 || game.week > 18))) continue;
+    const seen = new Map();
+    for (const [k, lines] of Object.entries(game.players || {})) {
+      if (live && bases[k] && !gameAfterBaseline(game, bases[k])) continue;
+      for (const l of lines || []) {
+        if (!l?.player) continue;
+        const key = normalizePlayerName(l.player);
+        const s0 = seen.get(key) || { name: l.player, team: l.team, k: null };
+        if (k === "kicking") s0.k = l;
+        seen.set(key, s0);
+      }
+    }
+    for (const v of seen.values()) add(v.name, v.team, v.k);
+  }
+  return out;
+}
+// Every rostered player that season (active, IR, CEL; not the practice squad) with his APY and playing-time points.
+function compPool(data, season) {
+  const apps = compAppearances(data, season);
+  const teamGames = {};
+  for (const { id } of nflTeams) { const r = regularSeasonRecord(data, id); teamGames[id] = r.w + r.l + r.t; }
+  const pool = [];
+  for (const teamId of Object.keys(data.teams || {})) for (const p of data.teams[teamId].roster || []) {
+    const e = p.seasons?.[season];
+    if (!e || isPracticeSquad(e)) continue;
+    const aav = contractAav(playerContract(p));
+    const apy = aav > 0 ? aav : (Number(e.baseSalary) || 0) + (Number(e.proratedBonus) || 0) + (Number(e.rosterBonus) || 0);
+    pool.push({ id: p.id, name: p.name, teamId, pos: e.position || "", apy, play: compPlayPoints(apps.get(normalizePlayerName(p.name)), teamGames[teamId], e.position) });
+  }
+  return { pool, apps, teamGames };
+}
+function compPlayPoints(app, teamGames, pos, snaps) {
+  if (/^(K|PK)$/i.test(pos || "") && app && (app.fga || app.fgm)) return { points: app.fga * 2 + app.fgm, pct: null, kicker: true };
+  const pct = typeof snaps === "number" ? snaps : app && teamGames ? Math.min(100, Math.round((app.games / teamGames) * 100)) : 0;
+  return { points: pct >= 25 ? pct : 0, pct, games: app?.games ?? 0, entered: typeof snaps === "number" };
+}
+function compCalc(data, draftYear) {
+  const season = draftYear - 1;
+  const cfas = data.compPicks?.[draftYear]?.cfas || [];
+  const { pool, apps, teamGames } = compPool(data, season);
+  const apys = pool.map((x) => x.apy).sort((a, b) => a - b);
+  const below = (sorted, v) => { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < v) lo = m + 1; else hi = m; } return lo; };
+  const rankPts = (apy) => below(apys, apy) + 1;
+  const fnvs = pool.map((x) => rankPts(x.apy) + x.play.points).sort((a, b) => a - b);
+  const pctOf = (fnv) => (fnvs.length ? (below(fnvs, fnv) / fnvs.length) * 100 : 0);
+  const deadline = compDeadline(draftYear);
+  const line = compMinSalaryLine(season);
+  const rows = cfas.map((c) => {
+    const app = apps.get(normalizePlayerName(c.player));
+    const play = compPlayPoints(app, teamGames[c.gainedBy], c.pos, c.snaps);
+    const rank = rankPts(c.apy);
+    const honors = c.honors || 0;
+    const fnv = rank + play.points + honors;
+    const pct = pctOf(fnv);
+    let round = compRounds.find(([cut]) => pct >= cut)?.[1] ?? null;
+    let capped = false;
+    if (round && Number.isInteger(c.accrued) && c.accrued >= 10 && !/^QB$/i.test(c.pos || "") && round < 5) { round = 5; capped = true; }
+    let why = "";
+    if (c.exclude) why = c.exclude;
+    else if (c.lostBy === c.gainedBy) why = "Re-signed with his own team";
+    else if (c.signed && c.signed > deadline) why = `Signed after the ${formatDeadline(deadline)} deadline`;
+    else if (c.years === 1 && c.apy <= line) why = `1-year deal at or under ${formatCurrency(line)}`;
+    else if (!round) why = "Outside the top 35%";
+    return { ...c, rank, play, honors, fnv, pct, round: why ? null : round, capped, qualifies: !why, why };
+  });
+  // Per team: lost and gained CFAs, cancellations, picks.
+  const teams = {};
+  const T = (id) => (teams[id] ||= { teamId: id, lost: [], gained: [], cancels: [], picks: [], netValue: null });
+  for (const r of rows.filter((x) => x.qualifies)) { T(r.lostBy).lost.push(r); T(r.gainedBy).gained.push(r); }
+  const byValue = (a, b) => b.fnv - a.fnv;
+  for (const t of Object.values(teams)) {
+    t.lost.sort((a, b) => a.round - b.round || byValue(a, b));
+    t.gained.sort((a, b) => a.round - b.round || byValue(a, b));
+    const open = [...t.lost];
+    for (const g of t.gained) {
+      if (!open.length) break;
+      const same = open.filter((l) => l.round === g.round).sort(byValue);
+      const lower = open.filter((l) => l.round > g.round).sort((a, b) => byValue(a, b));
+      const higher = open.filter((l) => l.round < g.round).sort((a, b) => b.round - a.round || a.fnv - b.fnv);
+      const hit = same[0] || lower[0] || higher[0];
+      open.splice(open.indexOf(hit), 1);
+      t.cancels.push({ gained: g, lost: hit });
+    }
+    if (t.lost.length > t.gained.length) {
+      const left = open.sort((a, b) => a.round - b.round || byValue(a, b));
+      t.picks = left.map((l, i) => ({ teamId: t.teamId, round: l.round, cfa: l, fnv: l.fnv, kind: "regular", over4: i >= compMaxPerTeam }));
+    } else if (t.lost.length && t.lost.length === t.gained.length) {
+      const gap = t.lost.reduce((s, x) => s + x.fnv, 0) - t.gained.reduce((s, x) => s + x.fnv, 0);
+      t.netValue = gap;
+      if (gap > compNetValueGap) t.picks = [{ teamId: t.teamId, round: 7, fnv: gap, kind: "net", over4: false }];
+    }
+  }
+  const regular = Object.values(teams).flatMap((t) => t.picks.filter((p) => p.kind === "regular" && !p.over4)).sort((a, b) => a.round - b.round || b.fnv - a.fnv);
+  const net = Object.values(teams).flatMap((t) => t.picks.filter((p) => p.kind === "net")).sort((a, b) => b.fnv - a.fnv);
+  const ordered = [...regular, ...net].map((p, i) => ({ ...p, awarded: i < compMaxPicks }));
+  // Supplemental picks to reach 32, in draft order (worst record first when there's no draft order yet).
+  const awarded = ordered.filter((p) => p.awarded).length;
+  const supplemental = [];
+  if (awarded < compMaxPicks) {
+    let order = (data.draftOrder || []).filter((d) => d.year === draftYear && d.round === 1 && !d.compensatory).sort((a, b) => a.pick - b.pick).map((d) => d.fromTeam || d.teamId);
+    if (order.length < nflTeams.length) {
+      order = nflTeams.map(({ id }) => ({ id, r: regularSeasonRecord(data, id) })).sort((a, b) => winPct(a.r) - winPct(b.r) || (a.r.pf - a.r.pa) - (b.r.pf - b.r.pa)).map((x) => x.id);
+    }
+    for (let i = 0; supplemental.length < compMaxPicks - awarded && i < order.length * 4; i += 1) supplemental.push({ teamId: order[i % order.length], round: 7, kind: "supplemental", awarded: true });
+  }
+  return { draftYear, season, deadline, line, poolSize: pool.length, rows, teams, picks: ordered, supplemental };
+}
+const formatDeadline = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });

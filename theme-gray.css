@@ -517,3 +517,6 @@ html[data-theme="gray"] .av-form input, html[data-theme="gray"] .av-form select 
 html[data-theme="gray"] .tw-postas { background-color: #18191b; }
 html[data-theme="gray"] .tw-acct-form input { border-top-color: #303236; border-right-color: #303236; border-bottom-color: #303236; border-left-color: #303236; background-color: #18191b; }
 html[data-theme="gray"] .bet-block-toggle { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; }
+html[data-theme="gray"] .cp-year select { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; background-color: #18191b; }
+html[data-theme="gray"] .cp-form input, html[data-theme="gray"] .cp-form select { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; background-color: #18191b; }
+html[data-theme="gray"] #cp-paste { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; background-color: #18191b; }

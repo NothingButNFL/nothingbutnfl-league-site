@@ -5101,3 +5101,46 @@ body.site-view-only #release-several { display: none !important; }
 .bet-refund-open { flex-direction: row; display: flex !important; align-items: center; gap: 6px; }
 .bet-refund-table td:nth-child(3) { min-width: 220px; }
 .bet-refund-btn { padding: 2px 10px; min-height: 0; }
+
+/* Compensatory Picks */
+.cp-year { display: grid; gap: 4px; font: 700 11px var(--mono); text-transform: uppercase; }
+.cp-year select { min-height: 36px; padding: 4px 8px; border: 1px solid #54749b; background: #071a33; color: #fff; }
+.cp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 6px 0 14px; }
+.cp-tile { padding: 12px 14px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.03); display: grid; gap: 2px; }
+.cp-tile strong { font: 800 22px var(--display, inherit); }
+.cp-tile small { color: var(--muted); font-size: 12px; }
+.cp-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 16px; align-items: start; margin-bottom: 16px; }
+@media (max-width: 980px) { .cp-layout { grid-template-columns: 1fr; } }
+.cp-rules summary { display: flex; gap: 10px; align-items: baseline; cursor: pointer; }
+.cp-rule-list { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; }
+.cp-team { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cp-logo { width: 22px; height: 22px; object-fit: contain; }
+.cp-picks-table td small, .cp-cfa-table td small { color: var(--muted); }
+.cp-picks-table tr.is-out td, .cp-cfa-table tr.is-out td { opacity: .55; }
+.cp-picks-table tr.is-supp td { font-style: italic; }
+.cp-tag { font: 700 11px var(--mono); text-transform: uppercase; color: var(--muted); }
+.cp-tag.is-out { color: #ff9b8f; }
+.cp-round { display: inline-block; min-width: 34px; padding: 1px 6px; text-align: center; font: 800 11px var(--mono); border-radius: 3px; background: #27466e; color: #fff; }
+.cp-round.r3 { background: #1f7a4d; } .cp-round.r4 { background: #2f7f9c; } .cp-round.r5 { background: #5a62a8; } .cp-round.r6 { background: #8a5a9c; } .cp-round.r7 { background: #7a6a4a; }
+.cp-why { color: #ffb4a8; }
+.cp-mini { padding: 2px 8px; min-height: 0; font-size: 12px; margin-right: 4px; }
+.cp-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.cp-team-card { border: 1px solid rgba(255,255,255,.12); padding: 10px 12px; display: grid; gap: 8px; background: rgba(255,255,255,.02); }
+.cp-team-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 800; }
+.cp-team-count { font: 700 11px var(--mono); color: var(--muted); text-transform: uppercase; }
+.cp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cp-col h4 { margin: 0 0 4px; font: 800 11px var(--mono); text-transform: uppercase; color: var(--muted); }
+.cp-cfa-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.cp-cfa-list li { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; }
+.cp-cfa-list li small { grid-column: 2; color: var(--muted); font-size: 11px; }
+.cp-cfa-list li.is-cancelled span { text-decoration: line-through; opacity: .6; }
+.cp-cfa-list li.is-open span { font-weight: 800; color: #b8f36a; }
+.cp-cfa-list .cp-none { color: var(--muted); display: block; }
+.cp-team-foot { margin: 0; font-size: 13px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 6px; }
+.cp-edit { margin-top: 16px; }
+.cp-edit summary { display: flex; gap: 10px; align-items: baseline; cursor: pointer; }
+.cp-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 12px 0 6px; }
+.cp-form label { display: grid; gap: 4px; font: 700 11px var(--mono); text-transform: uppercase; }
+.cp-form input, .cp-form select { min-height: 36px; padding: 4px 8px; border: 1px solid #54749b; background: #071a33; color: #fff; font: inherit; text-transform: none; }
+.cp-form .cp-wide { grid-column: span 2; }
+#cp-paste { width: 100%; min-height: 110px; padding: 8px; border: 1px solid #54749b; background: #071a33; color: #fff; font: 13px var(--mono); }
