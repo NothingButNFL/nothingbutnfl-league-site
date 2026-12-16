@@ -1364,3 +1364,4 @@ html[data-theme="espn"] .ir-flag.is-request { color: #121213; }
 html[data-theme="espn"] .media-collab-chip { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #ffffff; color: #121213; }
 html[data-theme="espn"] .media-collab-chip button { background-color: #ebedf0; color: #121213; }
 html[data-theme="espn"] .media-panel-tools input { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #edeef0; color: #121213; }
+html[data-theme="espn"] .bet-legs small { color: #6c6d6f; }

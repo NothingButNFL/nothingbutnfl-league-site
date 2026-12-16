@@ -30,6 +30,8 @@ const betMoney = (n) => `${n < 0 ? "−" : ""}${betNbyApi ? "NB¥" : "$"}${Math.
 const betPrice = (o) => (o > 0 ? `+${o}` : String(o));
 const betLine = (l) => (l > 0 ? `+${l}` : l === 0 ? "PK" : String(l));
 let betView = "board";
+let betMode = "single"; // the slip: "single" bets or a "parlay" of legs from different games
+let betLegs = []; // parlay legs: [{ game, week, type, side, line, odds, label }]
 let betWeek = null;
 let betSlip = null; // { game, type, side, line, odds, label }
 
@@ -112,9 +114,23 @@ function renderBoard() {
         b.type = "button";
         b.disabled = Boolean(res) || betNbyWeekClosed(week);
         b.append(betEl("strong", "", top), betEl("small", "", betPrice(price)));
-        const picked = betSlip && betSlip.game === key && betSlip.type === type && betSlip.side === side;
+        const picked = betMode === "parlay" ? betLegs.some((l) => l.game === key && l.type === type && l.side === side)
+          : betSlip && betSlip.game === key && betSlip.type === type && betSlip.side === side;
         if (picked) b.classList.add("is-picked");
-        b.addEventListener("click", () => { betSlip = { game: key, week, type, side, line, odds: price, label }; renderBoard(); document.querySelector("#bet-stake")?.focus(); });
+        b.addEventListener("click", () => {
+          if (betMode === "parlay") {
+            // One leg per game: picking another price in the same game replaces it; picking the same one removes it.
+            const same = betLegs.find((l) => l.game === key);
+            betLegs = betLegs.filter((l) => l.game !== key);
+            if (!(same && same.type === type && same.side === side)) {
+              if (betLegs.length >= parlayMaxLegs) { betStatus.textContent = `A parlay can have at most ${parlayMaxLegs} legs.`; renderBoard(); return; }
+              betLegs.push({ game: key, week, type, side, line, odds: price, label });
+            }
+            renderBoard();
+            return;
+          }
+          betSlip = { game: key, week, type, side, line, odds: price, label }; renderBoard(); document.querySelector("#bet-stake")?.focus();
+        });
         return b;
       };
       row.append(
@@ -146,7 +162,124 @@ function betGameStaked(game, week) {
 }
 const betGameLeft = (slip) => Math.max(0, betGameCap() - betGameStaked(slip.game, slip.week));
 
+// The Single / Parlay switch above the slip.
+function renderSlipMode() {
+  const holder = document.querySelector("#bet-slip-mode");
+  const mk = (mode, text) => {
+    const b = betEl("button", `bet-mode${betMode === mode ? " is-active" : ""}`, text);
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(betMode === mode));
+    b.addEventListener("click", () => { betMode = mode; betSlip = null; renderBoard(); });
+    return b;
+  };
+  holder.replaceChildren(mk("single", "Single"), mk("parlay", `Parlay${betLegs.length ? ` (${betLegs.length})` : ""}`));
+}
+// Parlays this week (play money, or NB¥ from the server).
+function betMyParlays() {
+  if (betNbyApi) return betNbyMine().filter((b) => b.type === "parlay" && b.week === betWeek && b.status !== "cancel");
+  const me = betMe();
+  return (officeData.parlays || []).filter((p) => p.member === me && p.season === betSeason() && p.week === betWeek);
+}
+function renderParlaySlip(body) {
+  const me = betNbyApi ? betNby?.name : betMe();
+  if (!me) { body.replaceChildren(betEl("p", "empty-state", betNbyApi ? "Sign in on nbn.today to bet NB¥." : "Choose who you are at the top to place bets.")); return; }
+  const legs = betLegs.filter((l) => l.week === betWeek);
+  if (legs.length !== betLegs.length) betLegs = legs;
+  if (!legs.length) {
+    body.replaceChildren(betEl("p", "empty-state", `Click prices in ${parlayMinLegs} to ${parlayMaxLegs} different games to build a parlay. Every leg has to win (a pushed leg drops out). Pays up to +${parlayMaxOdds}; up to ${betMoney(parlayWeeklyStake)} a week in parlays.`));
+    return;
+  }
+  const list = betEl("ol", "bet-legs");
+  for (const l of legs) {
+    const li = betEl("li");
+    li.append(betEl("span", "", l.label), betEl("small", "", betPrice(l.odds)));
+    const x = betEl("button", "bet-cancel", "×");
+    x.type = "button";
+    x.setAttribute("aria-label", `Remove ${l.label}`);
+    x.addEventListener("click", () => { betLegs = betLegs.filter((y) => y !== l); renderBoard(); });
+    li.append(x);
+    list.append(li);
+  }
+  const odds = parlayOdds(legs);
+  const capped = legs.reduce((t, l) => t * bettingDecimal(l.odds), 1) - 1 > parlayMaxOdds / 100;
+  const used = betMyParlays().reduce((t, p) => t + (p.stake || 0), 0);
+  const left = Math.max(0, parlayWeeklyStake - used);
+  const summary = betEl("div", "bet-slip-pick");
+  summary.append(betEl("strong", "", `${legs.length}-leg parlay · ${legs.length >= parlayMinLegs ? betPrice(odds) : "add another game"}`),
+    betEl("small", "bet-cap-left", `${capped ? `Capped at +${parlayMaxOdds}. ` : ""}${left ? `${betMoney(left)} left for parlays this week` : `You've put the ${betMoney(parlayWeeklyStake)} weekly limit into parlays.`}`));
+  const form = betEl("form", "bet-slip-form");
+  const input = betEl("input");
+  input.id = "bet-stake";
+  input.inputMode = "numeric";
+  input.placeholder = betNbyApi ? "NB¥" : "Stake";
+  input.setAttribute("aria-label", "Parlay stake");
+  const parse = () => Math.floor(Number(input.value.replace(/[$¥,\s]/g, "").replace(/^NB/i, "")));
+  const towin = betEl("span", "bet-towin", "To win —");
+  input.addEventListener("input", () => { const v = parse(); towin.textContent = v > 0 && legs.length >= parlayMinLegs ? `To win ${betMoney(bettingProfit(v, odds))}` : "To win —"; });
+  const place = betEl("button", "button button-lime", "Place parlay");
+  place.type = "submit";
+  place.disabled = legs.length < parlayMinLegs;
+  const clear = betEl("button", "workspace-button", "Clear");
+  clear.type = "button";
+  clear.addEventListener("click", () => { betLegs = []; renderBoard(); });
+  form.append(input, towin, place, clear);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const stake = parse();
+    if (legs.length < parlayMinLegs) { betStatus.textContent = `A parlay needs at least ${parlayMinLegs} games.`; return; }
+    if (!(stake > 0)) { betStatus.textContent = "Enter how much to bet."; return; }
+    if (stake > left) { betStatus.textContent = left ? `That's over the ${betMoney(parlayWeeklyStake)} weekly parlay limit: you can put in up to ${betMoney(left)}.` : `You've already put the ${betMoney(parlayWeeklyStake)} weekly limit into parlays.`; return; }
+    const season = betSeason();
+    for (const l of legs) {
+      const [away, home] = l.game.split("@");
+      if (bettingResult(officeData, season, l.week, away, home)) { betStatus.textContent = `${l.game.replace("@", " @ ")} is final, so it can't be in a parlay. Take that leg out.`; return; }
+    }
+    if (betNbyApi) {
+      if (stake > (betNby?.balance || 0)) { betStatus.textContent = `You only have ${betMoney(betNby.balance)}.`; return; }
+      place.disabled = true;
+      betNbyApi.place({ type: "parlay", week: betWeek, legs: legs.map(({ game, type, side }) => ({ game, type, side })), stake }).then((bet) => {
+        betStatus.textContent = `Parlay placed: ${legs.length} legs for ${betMoney(bet.stake ?? stake)} at ${betPrice(bet.odds ?? odds)}.`;
+        betLegs = [];
+        return betNbyLoad();
+      }, (error) => { betStatus.textContent = `Not placed: ${error.message}.`; place.disabled = false; });
+      return;
+    }
+    const bal = bettingBalance(officeData, betMe(), season);
+    if (stake > bal.balance) { betStatus.textContent = `You only have ${betMoney(bal.balance)} available.`; return; }
+    officeData.parlays = [...(officeData.parlays || []), { id: newRecordId("parlay"), season, week: betWeek, member: betMe(),
+      legs: legs.map(({ game, type, side, line, odds: o }) => (line === undefined ? { game, type, side, odds: o } : { game, type, side, line, odds: o })),
+      stake, odds, placedAt: new Date().toISOString() }];
+    if (betSave(`Parlay placed: ${legs.length} legs for ${betMoney(stake)} at ${betPrice(odds)} (to win ${betMoney(bettingProfit(stake, odds))}).`)) { betLegs = []; renderAll(); }
+  });
+  body.replaceChildren(list, summary, form);
+}
+// This week's parlays under "My bets".
+function betParlayItems() {
+  return betMyParlays().map((p) => {
+    const s = betNbyApi ? betNbyResult(p) : parlaySettle(officeData, p);
+    const li = betEl("li", `is-${s.status} bet-parlay-item`);
+    const legs = (p.legs || []).map((l, i) => `${betDescribe({ ...l, week: p.week })}${s.legs ? ` (${s.legs[i]})` : ""}`).join(" + ");
+    li.append(betEl("span", "", `Parlay: ${p.label || legs}`), betEl("small", "", `${betMoney(p.stake)} · ${betPrice(p.odds)}`),
+      betEl("b", "", s.status === "open" ? "OPEN" : s.status === "push" ? "PUSH" : `${s.status === "won" ? "WON" : "LOST"} ${betMoney(s.profit)}`));
+    if (!betNbyApi && s.status === "open" && (s.legs || []).every((x) => x === "open")) {
+      const x = betEl("button", "bet-cancel", "×");
+      x.type = "button";
+      x.title = "Cancel this parlay (only before any of its games is played)";
+      x.setAttribute("aria-label", x.title);
+      x.addEventListener("click", () => { officeData.parlays = officeData.parlays.filter((y) => y.id !== p.id); if (betSave("Parlay cancelled.")) renderAll(); });
+      li.append(x);
+    }
+    return li;
+  });
+}
+
 function renderSlip() {
+  renderSlipMode();
+  if (betMode === "parlay") {
+    renderParlaySlip(document.querySelector("#bet-slip-body"));
+    renderMyWeekBets();
+    return;
+  }
   if (betNbyApi) return renderNbySlip();
   const body = document.querySelector("#bet-slip-body");
   const me = betMe();
@@ -192,10 +325,16 @@ function renderSlip() {
     });
     body.replaceChildren(wrap, form);
   }
-  // My bets this week
+  renderMyWeekBets();
+}
+function renderMyWeekBets() {
+  if (betNbyApi) return renderNbyMine();
+  const me = betMe();
+  const season = betSeason();
   const list = document.querySelector("#bet-mine");
   const mine = me ? (officeData.bets || []).filter((b) => b.member === me && b.season === season && b.week === betWeek) : [];
-  list.replaceChildren(...(mine.length ? mine.map((b) => {
+  const parlays = me ? betParlayItems() : [];
+  list.replaceChildren(...(mine.length || parlays.length ? [...mine.map((b) => {
     const s = bettingSettle(officeData, b);
     const li = betEl("li", `is-${s.status}`);
     li.append(betEl("span", "", betDescribe(b)), betEl("small", "", `${betMoney(b.stake)} · ${betPrice(b.odds)}`),
@@ -209,7 +348,7 @@ function renderSlip() {
       li.append(x);
     }
     return li;
-  }) : [betEl("li", "bet-none", me ? "No bets this week." : "—")]));
+  }), ...parlays] : [betEl("li", "bet-none", me ? "No bets this week." : "—")]));
 }
 
 // The bet slip in NB¥ mode: the server places the bet at its own price, from the signed-in person's NB¥.
@@ -266,8 +405,13 @@ function renderNbySlip() {
     });
     body.replaceChildren(wrap, form);
   }
+  renderNbyMine();
+}
+function renderNbyMine() {
+  const name = betNby?.name;
   const list = document.querySelector("#bet-mine");
-  const mine = betNbyMine().filter((b) => b.week === betWeek && b.status !== "cancel");
+  const mine = betNbyMine().filter((b) => b.week === betWeek && b.status !== "cancel" && b.type !== "parlay" && b.type !== "future");
+  const parlays = betParlayItems();
   list.replaceChildren(...(mine.length ? mine.map((b) => {
     const s = betNbyResult(b);
     const li = betEl("li", `is-${s.status}`);
@@ -286,7 +430,7 @@ function renderNbySlip() {
       li.append(x);
     }
     return li;
-  }) : [betEl("li", "bet-none", name ? "No bets this week." : "—")]));
+  }).concat(parlays) : parlays.length ? parlays : [betEl("li", "bet-none", name ? "No bets this week." : "—")]));
 }
 
 // ---------- Pick'em: a weekly lineup (QB, RB, WR, TE, FLEX, D/ST) scored from the box scores ----------
@@ -692,7 +836,7 @@ document.querySelector("#bet-member").addEventListener("change", (event) => {
   betSlip = null;
   renderAll();
 });
-document.querySelector("#bet-week").addEventListener("change", (event) => { betWeek = Number(event.target.value); betSlip = null; renderAll(); });
+document.querySelector("#bet-week").addEventListener("change", (event) => { betWeek = Number(event.target.value); betSlip = null; betLegs = []; renderAll(); });
 document.querySelector(".bet-tabs").addEventListener("click", (event) => {
   const tab = event.target.closest("[data-view]");
   if (!tab) return;

@@ -5025,3 +5025,11 @@ body.site-view-only #release-several { display: none !important; }
 .fut-settle { margin: 0; color: #8fa3bf; font-size: 12px; }
 .fut-how { margin-top: 12px; font-size: 13px; color: #b5c4d8; }
 .fut-how summary { cursor: pointer; font-weight: 700; }
+/* Betting: Single / Parlay switch and parlay legs */
+.bet-slip-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 0 12px; padding: 3px; border: 1px solid #2a4066; border-radius: 6px; }
+.bet-mode { padding: 7px 10px; border: 0; border-radius: 4px; background: transparent; color: #b5c4d8; font-weight: 800; cursor: pointer; }
+.bet-mode.is-active { background: #d7ff3f; color: #0a1630; }
+.bet-legs { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; }
+.bet-legs li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid #22385c; border-radius: 4px; font-size: 13px; }
+.bet-legs small { color: #a7bdd7; }
+.bet-parlay-item span { font-size: 12px; }

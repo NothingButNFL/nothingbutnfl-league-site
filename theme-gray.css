@@ -512,3 +512,4 @@ html[data-theme="gray"] .mock-image { border-top-color: #47494f; border-right-co
 html[data-theme="gray"] .media-collab-chip { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #242528; }
 html[data-theme="gray"] .media-collab-chip button { background-color: #3a3c41; }
 html[data-theme="gray"] .media-panel-tools input { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; }
+html[data-theme="gray"] .bet-legs small { color: #b6b9be; }

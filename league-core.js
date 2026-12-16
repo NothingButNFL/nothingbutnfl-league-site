@@ -187,7 +187,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -6247,6 +6247,40 @@ function pickemPrizes(data, season = data.standings?.season || currentLeagueYear
   return prizes;
 }
 
+// ---- Parlays ----
+// data.parlays = [{ id, season, week, member, legs: [{ game, type, side, line?, odds }], stake, odds, placedAt }]: 2–6
+// legs from different games of one week, each at its own price (so each carries its own margin, and the house's edge
+// compounds with every leg). One leg per game (no same-game parlays: those legs move together, which the prices
+// don't account for). The payout is capped at +2000, and a member can put at most 200 a week into parlays. A pushed leg
+// drops out (the parlay pays on the legs left); any lost leg loses it.
+const parlayMinLegs = 2, parlayMaxLegs = 6, parlayMaxOdds = 2000, parlayWeeklyStake = 200;
+const bettingDecimal = (o) => (o > 0 ? 1 + o / 100 : 1 + 100 / -o);
+// The parlay's American price from its legs' prices (rounded down, capped).
+function parlayOdds(legs) {
+  const d = legs.reduce((t, l) => t * bettingDecimal(l.odds), 1);
+  return Math.max(100, Math.min(parlayMaxOdds, Math.floor((d - 1) * 100)));
+}
+function validParlays(list) {
+  if (list === undefined) return true;
+  const team = (id) => nflTeams.some((t) => t.id === id);
+  const gameKey = (g) => typeof g === "string" && /^[A-Z]{2,3}@[A-Z]{2,3}$/.test(g);
+  return Array.isArray(list) && list.length <= 20000 && list.every((p) => p && typeof p.id === "string" && isIntegerInRange(p.season, 2000, 2100) &&
+    isIntegerInRange(p.week, 1, 22) && typeof p.member === "string" && Array.isArray(p.legs) && p.legs.length >= parlayMinLegs && p.legs.length <= parlayMaxLegs &&
+    new Set(p.legs.map((l) => l?.game)).size === p.legs.length &&
+    p.legs.every((l) => l && gameKey(l.game) && ["spread", "ml", "total"].includes(l.type) && (team(l.side) || l.side === "over" || l.side === "under") &&
+      (l.line === undefined || (typeof l.line === "number" && Math.abs(l.line) <= 200)) && Number.isInteger(l.odds) && Math.abs(l.odds) >= 100 && Math.abs(l.odds) <= 100000) &&
+    Number.isInteger(p.odds) && p.odds >= 100 && p.odds <= 100000 && isIntegerInRange(p.stake, 1, 100000000));
+}
+function parlaySettle(data, p) {
+  const results = p.legs.map((l) => bettingSettle(data, { ...l, season: p.season, week: p.week, stake: 1 }).status);
+  if (results.includes("lost")) return { status: "lost", profit: -p.stake, legs: results };
+  if (results.includes("open")) return { status: "open", profit: 0, legs: results };
+  const won = p.legs.filter((l, i) => results[i] === "won");
+  if (!won.length) return { status: "push", profit: 0, legs: results };
+  const odds = won.length === p.legs.length ? p.odds : won.length === 1 ? won[0].odds : Math.min(p.odds, parlayOdds(won));
+  return { status: "won", profit: bettingProfit(p.stake, odds), legs: results };
+}
+
 // ---- Futures (season-long bets: Super Bowl, conferences, divisions, awards, stat leaders) ----
 // data.futureBets = [{ id, season, member, market, side, odds, stake, placedAt }]: the price is locked when the bet is
 // placed. How the prices are made, and why they hold up:
@@ -6522,7 +6556,8 @@ function bettingBalance(data, member, season) {
   const start = data.bettingSettings?.startingBalance ?? bettingDefaultBalance;
   let balance = start, open = 0, won = 0, lost = 0, pushes = 0;
   const all = [...(data.bets || []).filter((x) => x.member === member && x.season === season).map((b) => [b, bettingSettle]),
-    ...(data.futureBets || []).filter((x) => x.member === member && x.season === season).map((b) => [b, futuresSettle])];
+    ...(data.futureBets || []).filter((x) => x.member === member && x.season === season).map((b) => [b, futuresSettle]),
+    ...(data.parlays || []).filter((x) => x.member === member && x.season === season).map((b) => [b, parlaySettle])];
   for (const [b, settle] of all) {
     const s = settle(data, b);
     if (s.status === "open") { open += b.stake; continue; }

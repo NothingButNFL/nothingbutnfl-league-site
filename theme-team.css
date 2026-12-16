@@ -747,3 +747,7 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .fu
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .fut-who small { color: rgb(var(--tm-8fa3bf)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .fut-settle { color: rgb(var(--tm-8fa3bf)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .fut-how { color: rgb(var(--tm-b5c4d8)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .bet-slip-mode { border-top-color: rgb(var(--tm-2a4066)); border-right-color: rgb(var(--tm-2a4066)); border-bottom-color: rgb(var(--tm-2a4066)); border-left-color: rgb(var(--tm-2a4066)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .bet-mode { color: rgb(var(--tm-b5c4d8)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .bet-legs li { border-top-color: rgb(var(--tm-22385c)); border-right-color: rgb(var(--tm-22385c)); border-bottom-color: rgb(var(--tm-22385c)); border-left-color: rgb(var(--tm-22385c)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .bet-legs small { color: rgb(var(--tm-a7bdd7)); }
