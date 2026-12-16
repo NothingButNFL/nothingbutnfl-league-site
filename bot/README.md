@@ -126,7 +126,8 @@ or the bot needs the "Mention @everyone, @here, and All Roles" permission.
 
 **Going live** (`CHANNEL_STREAM_LOG`): when the league's YouTube channel starts a live stream, the bot posts
 "🔴 LIVE NOW", the title and link, and tags the teams in it ("@Lions vs @Packers"). It finds the teams in the stream's
-title or description: full names, nicknames, cities or abbreviations ("Week 10: Lions vs Packers", "DET @ GB"); naming one
-team of a game on this week's schedule tags its opponent too. The YouTube channel is the one set on Home › Latest Stream
+title (or the description, if the title names none): full names, nicknames, cities or abbreviations ("Jaguars @ Titans",
+"DET @ GB"). Only the teams named are tagged; a title naming just one team also tags his opponent that week (the
+"Week N" in the title, else the current week). The YouTube channel is the one set on Home › Latest Stream
 › Set channel. The bot checks once a minute, with that page's API key (or `YOUTUBE_API_KEY`), else the channel's public
 /live page. Each stream is posted once.

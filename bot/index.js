@@ -108,8 +108,9 @@ async function readItems() {
     out.youtube = data.youtubeChannel || null;
     try {
       const week = leagueCurrentWeek(data).week, season = playoffSeason(data);
-      out.weekGames = (data.schedule || []).filter((g) => g.season === season && g.week === week && !isPreseasonScheduled(g)).map((g) => [g.away, g.home]);
-    } catch (e) { out.weekGames = []; }
+      out.currentWeek = week;
+      out.seasonGames = (data.schedule || []).filter((g) => g.season === season && !isPreseasonScheduled(g)).map((g) => ({ week: g.week, away: g.away, home: g.home }));
+    } catch (e) { out.seasonGames = []; }
     out.teamNames = nflTeams.map((t) => ({ id: t.id, name: t.name }));
     try { out.scheduleWeek = { season: playoffSeason(data), week: leagueCurrentWeek(data).week }; } catch (e) { out.scheduleWeek = null; }
     return out;
@@ -330,8 +331,10 @@ async function youtubeLiveByPage(channelId) {
   const description = unescape((html.match(/<meta name="description" content="([^"]*)"/) || [])[1]);
   return videoId ? { videoId, title, description } : null;
 }
-// Teams named in a stream's title/description, in the order they appear.
-function teamsInText(text, teams, weekGames) {
+// Teams named in a stream's title/description, in the order they appear, paired into games: [[away, home], …] (a team
+// named alone is [team]). Only when a single team is named is his opponent added, from that week's schedule (the
+// "Week N" in the title, else the league's current week).
+function teamsInText(text, teams, seasonGames, currentWeek) {
   const found = [];
   const hay = ` ${String(text || "")} `;
   for (const t of teams) {
@@ -345,14 +348,15 @@ function teamsInText(text, teams, weekGames) {
     const m = word.exec(hay) || abbr.exec(hay);
     if (m) found.push({ id: t.id, at: m.index });
   }
-  let ids = found.sort((a, b) => a.at - b.at).map((f) => f.id);
-  // One team of a game this week named → its opponent too (away team first).
-  const withOpponents = [];
-  for (const id of ids) {
-    const game = (weekGames || []).find((g) => g.includes(id));
-    for (const t of game ? game : [id]) if (!withOpponents.includes(t)) withOpponents.push(t);
+  const ids = found.sort((a, b) => a.at - b.at).map((f) => f.id);
+  if (ids.length === 1) {
+    const wk = Number((String(text).match(/\bweek\s*(\d{1,2})\b/i) || [])[1]) || currentWeek;
+    const game = (seasonGames || []).find((g) => g.week === wk && (g.away === ids[0] || g.home === ids[0]));
+    return [game ? [game.away, game.home] : ids];
   }
-  return withOpponents;
+  const games = [];
+  for (let i = 0; i < ids.length; i += 2) games.push(ids.slice(i, i + 2));
+  return games;
 }
 async function postStreamLive(client, state, items) {
   const channelId = env("CHANNEL_STREAM_LOG");
@@ -368,16 +372,14 @@ async function postStreamLive(client, state, items) {
   if (!live || state.liveAnnounced.includes(live.videoId)) return;
   const channel = await client.channels.fetch(channelId).catch(() => null);
   if (!channel?.isTextBased()) { log(`Can't post the live stream: channel ${channelId} not found or the bot can't see it.`); return; }
-  const teams = teamsInText(`${live.title}\n${live.description}`, items.teamNames, items.weekGames);
+  // The title first: "Jaguars @ Titans" is the game. The description only counts when the title names no team.
+  let games = teamsInText(live.title, items.teamNames, items.seasonGames, items.currentWeek);
+  if (!games.length) games = teamsInText(live.description, items.teamNames, items.seasonGames, items.currentWeek);
+  const teams = games.flat();
   const roles = await teamRolesFor(channel);
   const nick = (id) => (items.teamNames.find((t) => t.id === id)?.name || id).split(" ").pop();
-  const tags = teams.map((id) => (roles[id] ? `<@&${roles[id]}>` : `@${nick(id)}`));
-  // Two teams of a game read "@Lions vs @Packers"; more than that, one per game per line.
-  const lines = [];
-  for (let i = 0; i < teams.length;) {
-    const game = (items.weekGames || []).find((g) => g[0] === teams[i] && g[1] === teams[i + 1]);
-    if (game) { lines.push(`${tags[i]} vs ${tags[i + 1]}`); i += 2; } else { lines.push(tags[i]); i += 1; }
-  }
+  const tag = (id) => (roles[id] ? `<@&${roles[id]}>` : `@${nick(id)}`);
+  const lines = games.map((g) => g.map(tag).join(" vs "));
   const content = [`## 🔴 LIVE NOW: ${live.title || "League stream"}`, lines.join("\n"), `https://www.youtube.com/watch?v=${live.videoId}`].filter(Boolean).join("\n");
   try {
     await channel.send({ content: content.slice(0, 2000), allowedMentions: { parse: [], roles: teams.map((id) => roles[id]).filter(Boolean) } });
