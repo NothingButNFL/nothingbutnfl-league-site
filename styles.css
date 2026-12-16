@@ -5056,3 +5056,5 @@ body.site-view-only #release-several { display: none !important; }
 /* Season Stats: rookie leaders */
 .stats-rookie-leaders { margin: 22px 0 18px; }
 .stats-rookie-title { margin: 0 0 10px; font: 800 14px/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #d7ff3f; }
+/* The PLAYER group label spans 7 columns: don't pin it, or it covers ORIGINAL CONTRACT when the table scrolls sideways. */
+.contracts-table .contracts-groups th:first-child { position: static; }

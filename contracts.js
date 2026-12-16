@@ -53,12 +53,12 @@ const columns = [
   { key: "experience", label: "YRS EXP", title: "Accrued seasons: completed NFL seasons, rookies = 0" },
   { key: "faType", label: "FA TYPE", title: "Worked out automatically from years of experience and when his deal ends: under 3 accrued seasons at that point = ERFA, 3 = RFA, 4+ = UFA. The box beside it is for a tag or note (Franchise Tag…)." },
   { key: "fifthYear", label: "5TH YEAR OPTION", title: "The season that is this player's 5th-year option (first-round rookies). It's added to his team salary sheet with a 5th Year badge." },
-  ...seasons.map((year) => ({ key: `cap${year}`, label: String(year), title: `${year} cap hit from the team salary sheet` })),
   { key: "length", label: "LENGTH (YRS)" },
   { key: "totalValue", label: "TOTAL VALUE" },
   { key: "signingBonus", label: "TOTAL SIGNING BONUS" },
   { key: "guaranteed", label: "TOTAL GUARANTEED" },
   { key: "aav", label: "AAV" },
+  ...seasons.map((year) => ({ key: `cap${year}`, label: String(year), title: `${year} cap hit from the team salary sheet` })),
   { key: null, label: "" }
 ];
 
@@ -329,6 +329,14 @@ function appendContractRows(from, to) {
       fifthCell.append(select);
     }
 
+    tr.insertCell().append(numberInput(row.length, "length", `${row.name} original contract length in years`, { max: 15 }));
+    for (const [field, label] of [["totalValue", "total value"], ["signingBonus", "total signing bonus"], ["guaranteed", "total guaranteed"]]) {
+      tr.insertCell().append(moneyInput(row[field], field, `${row.name} original contract ${label}`));
+    }
+    const aavCell = tr.insertCell();
+    aavCell.className = "contracts-money contracts-aav";
+    aavCell.textContent = row.aav === null ? "—" : formatCurrency(row.aav);
+
     for (const season of seasons) {
       const cell = tr.insertCell();
       cell.className = "contracts-money";
@@ -342,14 +350,6 @@ function appendContractRows(from, to) {
       }
       if (directory && season === firstSeason) cell.title = "Cap hits appear once this player is added to his team's salary sheet";
     }
-    tr.insertCell().append(numberInput(row.length, "length", `${row.name} original contract length in years`, { max: 15 }));
-    for (const [field, label] of [["totalValue", "total value"], ["signingBonus", "total signing bonus"], ["guaranteed", "total guaranteed"]]) {
-      tr.insertCell().append(moneyInput(row[field], field, `${row.name} original contract ${label}`));
-    }
-    const aavCell = tr.insertCell();
-    aavCell.className = "contracts-money contracts-aav";
-    aavCell.textContent = row.aav === null ? "—" : formatCurrency(row.aav);
-
     const actionCell = tr.insertCell();
     if (directory) {
       const remove = document.createElement("button");
