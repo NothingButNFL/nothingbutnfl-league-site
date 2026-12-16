@@ -909,6 +909,8 @@ function mdBrightTeamColor(team) {
   const usable = (teamThemePalettes[team] || []).filter((c) => { const l = lum(c); return l > 45 && l < 235; });
   return usable.sort((a, b) => lum(b) - lum(a))[0] || "#4f7cff";
 }
+// "Los Angeles Rams" → "Rams"
+const mdNickname = (id) => String(teamName(id) || id).trim().split(/\s+/).pop();
 const mdOrdinal = (n) => { const v = n % 100; return `${n}${v >= 11 && v <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`; };
 function mdTeamStatsCard(away, home, beforeWeek) {
   const prof = mdTeamProfiles(beforeWeek);
@@ -916,7 +918,7 @@ function mdTeamStatsCard(away, home, beforeWeek) {
   box.append(mdEl("h3", "", "TEAM STATS"));
   if (!prof.avg[away] && !prof.avg[home]) { box.append(mdEl("p", "mdp-muted", "No box scores yet this season.")); return box; }
   const head = mdEl("div", "mdp-ts-head");
-  for (const id of [away, home]) { const t = mdEl("span", "mdp-ts-team"); t.append(overviewLogo(id), mdEl("b", "", id)); head.append(t); }
+  for (const id of [away, home]) { const t = mdEl("span", "mdp-ts-team"); t.append(overviewLogo(id), mdEl("b", "", mdNickname(id))); head.append(t); }
   head.insertBefore(mdEl("span", "mdp-ts-mid", "Per game · league rank"), head.children[1]);
   box.append(head);
   const side = (team, key) => {
@@ -945,7 +947,7 @@ function mdTeamStatsCard(away, home, beforeWeek) {
     const share = prof.runShare[team];
     if (!Number.isFinite(share)) return "";
     const runs = Math.round(share * 100);
-    return `${team}: ${runs}% runs, ${100 - runs}% passes (${mdOrdinal(prof.runOrder.indexOf(team) + 1)} most run-heavy)`;
+    return `${mdNickname(team)}: ${runs}% runs, ${100 - runs}% passes (${mdOrdinal(prof.runOrder.indexOf(team) + 1)} most run-heavy)`;
   };
   const mixes = [mix(away), mix(home)].filter(Boolean);
   if (mixes.length) box.append(mdEl("p", "mdp-note", `Play mix: ${mixes.join(" · ")}.`));
