@@ -4408,8 +4408,9 @@ function contractSeasonBreakdown(contract, startYear = contract.startYear ?? cur
   }).filter(({ year }) => seasons.includes(year));
 }
 
-// A free agent signed mid-season: year 1's base salary (its cap figure, and the guarantee on it) is prorated by the
-// regular-season weeks left, counting the week he signs (Week 10 of 18 → 9/18). Later years are full. Then he's paid
+// A free agent signed mid-season: year 1's base salary (and its cap figure) is prorated by the
+// regular-season weeks left, counting the week he signs (Week 10 of 18 → 9/18), and its guarantee is capped at that
+// prorated salary. Later years are full. Then he's paid
 // that prorated salary week by week from the week he joined (cashPaidFor).
 function midSeasonWeeksLeft(data, year) {
   if (year !== currentLeagueYear()) return null;
@@ -4425,8 +4426,9 @@ function faSigningBreakdown(data, contract, start = contract.startYear ?? curren
     const baseGtd = Math.min(r.guaranteedSalary || 0, r.baseSalary || 0);
     r.fullBaseSalary = r.baseSalary;
     r.proratedWeeks = left;
-    r.guaranteedSalary = (r.guaranteedSalary || 0) - baseGtd + part(baseGtd);
     r.baseSalary = part(r.baseSalary);
+    // The guarantee on year 1's base salary stays whole unless it's more than the prorated salary; then it's capped there.
+    r.guaranteedSalary = (r.guaranteedSalary || 0) - baseGtd + Math.min(baseGtd, r.baseSalary);
     if (r.capBase !== undefined) r.capBase = part(r.capBase);
   }
   return rows;
