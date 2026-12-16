@@ -47,6 +47,16 @@ const twTweets = () => {
   return [...saved, ...twFanCache.fans.filter((t) => !ids.has(t.id))];
 };
 
+// ---- Made-up accounts (data.tweetAccounts; see validTweetAccounts in league-core.js) ----
+let twPostAs = ""; // "" = yourself, else one of your accounts' ids
+const twAccounts = () => twData.tweetAccounts || [];
+const twAccount = (id) => twAccounts().find((a) => a.id === id) || null;
+const twMyAccounts = () => twAccounts().filter((a) => a.owner === twMe().name);
+// A post's @handle: its account's own handle, else made from the author's name.
+const twHandleOf = (t) => (t.account && twAccount(t.account)?.handle) || tweetHandle(t.author);
+// Who wrote a post, for "My posts" and delete rights: the member who runs the account, else the author.
+const twWriter = (t) => t.by || t.author;
+
 function twAgo(iso) {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
   if (s < 60) return "now";
@@ -59,7 +69,8 @@ function twAgo(iso) {
 // Known @handles: league members and anyone who has posted.
 function twHandles() {
   const map = new Map();
-  for (const name of [...(twData.members || []).map((m) => m.name), ...twTweets().map((t) => t.author)]) {
+  for (const a of twAccounts()) map.set(a.handle.toLowerCase(), a.name);
+  for (const name of [...(twData.members || []).map((m) => m.name), ...twTweets().filter((t) => !t.account).map((t) => t.author)]) {
     const h = tweetHandle(name).toLowerCase();
     if (h && !map.has(h)) map.set(h, name);
   }
@@ -129,8 +140,8 @@ function twSetReply(tweet) {
     const cancel = twEl("button", "tw-reply-cancel", "Cancel");
     cancel.type = "button";
     cancel.addEventListener("click", () => twSetReply(null));
-    twReplyNote.append(`Replying to @${tweetHandle(tweet.author)} `, cancel);
-    if (!twText.value.includes(`@${tweetHandle(tweet.author)}`)) twText.value = `@${tweetHandle(tweet.author)} ${twText.value}`;
+    twReplyNote.append(`Replying to @${twHandleOf(tweet)} `, cancel);
+    if (!twText.value.includes(`@${twHandleOf(tweet)}`)) twText.value = `@${twHandleOf(tweet)} ${twText.value}`;
     twText.focus();
     twForm.scrollIntoView({ behavior: "smooth", block: "center" });
     twUpdateCount();
@@ -142,14 +153,24 @@ function twCard(t, { reply = false } = {}) {
   const card = twEl("article", `tw-card${reply ? " is-reply" : ""}`);
   card.id = `tw-${t.id}`;
   const avatar = twEl("div", "tw-avatar");
-  if (t.teamId) {
+  const acct = t.account ? twAccount(t.account) : null;
+  if (acct?.avatar) {
+    const img = twEl("img"); img.src = acct.avatar; img.alt = ""; img.loading = "lazy";
+    img.addEventListener("error", () => { avatar.textContent = (t.author.match(/\b\w/g) || ["?"]).slice(0, 2).join("").toUpperCase(); });
+    avatar.append(img);
+  } else if (t.teamId && !t.account) {
     const img = twEl("img"); img.src = twLogo(t.teamId); img.alt = ""; img.loading = "lazy";
     avatar.append(img);
   } else avatar.textContent = (t.author.match(/\b\w/g) || ["?"]).slice(0, 2).join("").toUpperCase();
+  if (t.account) avatar.classList.add("is-account");
   const main = twEl("div", "tw-main");
   const head = twEl("div", "tw-head");
-  head.append(twEl("strong", "tw-name", t.author), twEl("span", "tw-handle", `@${tweetHandle(t.author)}`));
-  if (t.teamId) head.append(twEl("span", "tw-team", t.teamId));
+  const nameEl = twEl("strong", "tw-name", t.author);
+  if (acct?.bio) nameEl.title = acct.bio;
+  head.append(nameEl, twEl("span", "tw-handle", `@${twHandleOf(t)}`));
+  if (t.teamId && !t.account) head.append(twEl("span", "tw-team", t.teamId));
+  // Who runs a made-up account is for commissioners only.
+  if (t.account && t.by && siteIsCommissioner()) { const run = twEl("span", "tw-runby", `run by ${t.by}`); run.title = "Only commissioners see who runs an account"; head.append(run); }
   if (t.fan) { const badge = twEl("span", "tw-fan", "FAN"); badge.title = "A made-up fan reacting to the box score"; head.append(badge); }
   const when = twEl("time", "tw-time", `· ${twAgo(t.date)}`);
   when.dateTime = t.date; when.title = new Date(t.date).toLocaleString();
@@ -157,7 +178,7 @@ function twCard(t, { reply = false } = {}) {
   main.append(head);
   if (t.replyTo) {
     const parent = twTweets().find((x) => x.id === t.replyTo);
-    if (parent && !reply) main.append(twEl("p", "tw-replying", `Replying to @${tweetHandle(parent.author)}`));
+    if (parent && !reply) main.append(twEl("p", "tw-replying", `Replying to @${twHandleOf(parent)}`));
   }
   if (t.text) main.append(twBody(t.text));
   if (t.image) {
@@ -194,7 +215,7 @@ function twCard(t, { reply = false } = {}) {
     toggle.addEventListener("click", () => { open ? twOpenThreads.delete(t.id) : twOpenThreads.add(t.id); twRender(); });
     actions.append(toggle);
   }
-  if (canAct && !t.fan && (siteIsCommissioner() || t.author === me.name)) {
+  if (canAct && !t.fan && (siteIsCommissioner() || twWriter(t) === me.name)) {
     const del = twEl("button", "tw-action tw-delete", "Delete");
     del.type = "button";
     del.addEventListener("click", async () => {
@@ -232,9 +253,9 @@ function twRender() {
   // Top-level posts only in the timeline; replies live in their thread (and in Mentions / My posts).
   let list = twTweets();
   const team = twTeam.value;
-  const myHandle = tweetHandle(me.name).toLowerCase();
-  if (twFilter === "mentions") list = list.filter((t) => twMentions(t.text).includes(myHandle));
-  else if (twFilter === "mine") list = list.filter((t) => t.author === me.name);
+  const myHandles = [tweetHandle(me.name), ...twMyAccounts().map((a) => a.handle)].map((h) => h.toLowerCase());
+  if (twFilter === "mentions") list = list.filter((t) => twMentions(t.text).some((h) => myHandles.includes(h)));
+  else if (twFilter === "mine") list = list.filter((t) => twWriter(t) === me.name);
   else if (twFilter.startsWith("search:")) { const who = twFilter.slice(7); list = list.filter((t) => t.author === who || twMentions(t.text).includes(tweetHandle(who).toLowerCase())); }
   else list = list.filter((t) => !t.replyTo || !twTweets().some((p) => p.id === t.replyTo));
   if (team) list = list.filter((t) => t.teamId === team || twTagsIn(t.text).includes(team));
@@ -254,8 +275,76 @@ function twRender() {
   const who = document.querySelector("#tw-who");
   who.replaceChildren();
   if (siteMayEditPage()) {
-    who.append("Posting as ", twEl("strong", "", me.name), ` @${tweetHandle(me.name)}`, me.teamId ? ` · ${me.teamId}` : "");
+    const mine = twMyAccounts();
+    if (twPostAs && !mine.some((a) => a.id === twPostAs)) twPostAs = "";
+    const sel = twEl("select", "tw-postas");
+    sel.setAttribute("aria-label", "Post as");
+    sel.append(new Option(`${me.name} @${tweetHandle(me.name)}${me.teamId ? ` · ${me.teamId}` : ""}`, ""), ...mine.map((a) => new Option(`${a.name} @${a.handle}`, a.id)));
+    sel.value = twPostAs;
+    sel.addEventListener("change", () => { twPostAs = sel.value; });
+    const manage = twEl("button", "tw-manage", mine.length ? "Your accounts" : "+ Make an account");
+    manage.type = "button";
+    manage.addEventListener("click", () => { const panel = document.querySelector("#tw-accounts"); panel.hidden = !panel.hidden; twRenderAccounts(); });
+    who.append("Posting as ", sel, manage);
   }
+  twRenderAccounts();
+}
+
+// Your made-up accounts: make one (up to 3), or delete one (its posts stay, under its name).
+function twRenderAccounts() {
+  const panel = document.querySelector("#tw-accounts");
+  if (!panel || panel.hidden) return;
+  const me = twMe();
+  const mine = twMyAccounts();
+  const list = twEl("ul", "tw-acct-list");
+  for (const a of mine) {
+    const li = twEl("li");
+    const who = twEl("span", "");
+    who.append(twEl("strong", "", a.name), ` @${a.handle}`);
+    if (a.bio) who.append(twEl("small", "", a.bio));
+    const del = twEl("button", "tw-action tw-delete", "Delete");
+    del.type = "button";
+    del.addEventListener("click", async () => {
+      if (!await confirmAction(`Delete @${a.handle}? Its posts stay up under its name.`, { confirmLabel: "Delete", danger: true })) return;
+      twChange((data) => { data.tweetAccounts = (data.tweetAccounts || []).filter((x) => x.id !== a.id); }, `@${a.handle} deleted.`);
+    });
+    li.append(who, del);
+    list.append(li);
+  }
+  const form = twEl("form", "tw-acct-form");
+  form.noValidate = true;
+  const field = (name, label, attrs = {}) => { const l = twEl("label", "", label); const i = twEl("input"); i.name = name; Object.assign(i, attrs); l.append(i); return l; };
+  form.append(
+    field("name", "Display name", { maxLength: tweetAccountLimits.name, placeholder: "e.g. Bills Mafia Mike", required: true }),
+    field("handle", "@handle", { maxLength: tweetAccountLimits.handle, placeholder: "letters, numbers, _", required: true }),
+    field("avatar", "Profile picture link (optional)", { type: "url", maxLength: tweetAccountLimits.avatar, placeholder: "https://…" }),
+    field("bio", "Bio (optional)", { maxLength: tweetAccountLimits.bio }));
+  const make = twEl("button", "workspace-button", "Make account");
+  make.type = "submit";
+  make.disabled = mine.length >= tweetAccountLimits.perMember;
+  form.append(make);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const name = form.elements.name.value.trim().replace(/\s+/g, " ");
+    const handle = form.elements.handle.value.trim().replace(/^@/, "");
+    const avatar = form.elements.avatar.value.trim();
+    const bio = form.elements.bio.value.trim();
+    if (!name) { twStatus.textContent = "Give the account a display name."; return; }
+    if (!/^[A-Za-z0-9_]{2,20}$/.test(handle)) { twStatus.textContent = "A @handle is 2–20 letters, numbers or underscores."; return; }
+    if (avatar && !/^https:\/\/\S+$/i.test(avatar)) { twStatus.textContent = "The profile picture link has to start with https://."; return; }
+    const members = (twData.members || []).map((m) => m.name);
+    const taken = (h) => twAccounts().some((a) => a.handle.toLowerCase() === h.toLowerCase()) || members.some((m) => tweetHandle(m).toLowerCase() === h.toLowerCase());
+    if (taken(handle)) { twStatus.textContent = `@${handle} is taken.`; return; }
+    if (members.some((m) => m.toLowerCase() === name.toLowerCase()) || twAccounts().some((a) => a.name.toLowerCase() === name.toLowerCase())) { twStatus.textContent = `"${name}" is already someone's name. Pick another.`; return; }
+    if (twMyAccounts().length >= tweetAccountLimits.perMember) { twStatus.textContent = `You can have up to ${tweetAccountLimits.perMember} accounts.`; return; }
+    const account = { id: `acct-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, owner: me.name, name, handle, createdAt: new Date().toISOString() };
+    if (avatar) account.avatar = avatar;
+    if (bio) account.bio = bio;
+    if (twChange((data) => { data.tweetAccounts = [...(data.tweetAccounts || []), account]; }, `@${handle} is ready. Pick it under "Posting as" to post from it.`)) twPostAs = account.id;
+    twRender();
+  });
+  const note = twEl("p", "tw-acct-note", `Make up to ${tweetAccountLimits.perMember} accounts to post from: a fan account, a parody, a burner. Other members see only the account; commissioners can see who runs it. Likes are always yours.`);
+  panel.replaceChildren(twEl("h3", "", "Your accounts"), note, ...(mine.length ? [list] : []), form);
 }
 
 function twUpdateCount() {
@@ -273,8 +362,10 @@ twForm.addEventListener("submit", (event) => {
   if (text.length > 280) { twStatus.textContent = "Posts are limited to 280 characters."; return; }
   if (image && (!/^https:\/\/\S+$/i.test(image) || image.length > tweetLimits.image)) { twStatus.textContent = "Image links must start with https:// (Giphy, Tenor, Imgur, Discord…)."; return; }
   const me = twMe();
-  const tweet = { id: `tw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, author: me.name, text, date: new Date().toISOString(), likes: [] };
-  if (me.teamId && nflTeams.some((t) => t.id === me.teamId)) tweet.teamId = me.teamId;
+  const acct = twPostAs ? twMyAccounts().find((a) => a.id === twPostAs) : null;
+  const tweet = { id: `tw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, author: acct ? acct.name : me.name, text, date: new Date().toISOString(), likes: [] };
+  if (acct) { tweet.account = acct.id; tweet.by = me.name; }
+  else if (me.teamId && nflTeams.some((t) => t.id === me.teamId)) tweet.teamId = me.teamId;
   if (image) tweet.image = image;
   const replyTo = twReplyTo;
   if (replyTo) tweet.replyTo = replyTo;

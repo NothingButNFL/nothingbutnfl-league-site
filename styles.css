@@ -5058,3 +5058,21 @@ body.site-view-only #release-several { display: none !important; }
 .stats-rookie-title { margin: 0 0 10px; font: 800 14px/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #d7ff3f; }
 /* The PLAYER group label spans 7 columns: don't pin it, or it covers ORIGINAL CONTRACT when the table scrolls sideways. */
 .contracts-table .contracts-groups th:first-child { position: static; }
+/* NBNFL Twitter: made-up accounts */
+.tw-compose-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tw-postas { min-height: 32px; padding: 4px 8px; border: 1px solid #2a4066; border-radius: 4px; background: #071a33; color: #fff; font: 13px var(--body); max-width: 100%; }
+.tw-manage { padding: 5px 10px; border: 1px solid #2a4066; border-radius: 999px; background: transparent; color: #8fc1ff; font-weight: 700; cursor: pointer; }
+.tw-accounts { margin-top: 10px; padding: 12px; border: 1px solid #263a5c; border-radius: 6px; display: grid; gap: 10px; }
+.tw-accounts h3 { margin: 0; font-size: 15px; }
+.tw-acct-note { margin: 0; color: #9fb0c8; font-size: 13px; }
+.tw-acct-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tw-acct-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid #22385c; border-radius: 4px; }
+.tw-acct-list small { display: block; color: #8fa3bf; }
+.tw-acct-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tw-acct-form label { display: grid; gap: 4px; font-size: 12px; color: #b5c4d8; }
+.tw-acct-form input { min-height: 32px; padding: 4px 8px; border: 1px solid #1d3a5f; border-radius: 4px; background: #071a33; color: #fff; font: 13px var(--body); }
+.tw-acct-form button { grid-column: 1 / -1; justify-self: start; }
+.tw-avatar.is-account { background: #5b3fa8; color: #fff; }
+.tw-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.tw-runby { padding: 1px 6px; border-radius: 999px; background: #2a2a10; color: #ffd76b; font-size: 11px; font-weight: 700; }
+@media (max-width: 600px) { .tw-acct-form { grid-template-columns: 1fr; } }

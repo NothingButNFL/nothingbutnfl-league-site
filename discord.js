@@ -285,11 +285,16 @@ function discordItems(data, type) {
     case "tweets":
       return (data.tweets || []).filter((t) => !t.fan).map((t) => { // made-up fans' reactions stay on the site
         const parent = t.replyTo ? (data.tweets || []).find((x) => x.id === t.replyTo) : null;
-        const handle = typeof tweetHandle === "function" ? tweetHandle(t.author) : String(t.author).replace(/\W/g, "");
+        // A made-up account posts under its own @handle and picture (never who runs it).
+        const acctOf = (x) => (x?.account ? (data.tweetAccounts || []).find((a) => a.id === x.account) : null);
+        const handleOf = (x) => acctOf(x)?.handle || (typeof tweetHandle === "function" ? tweetHandle(x.author) : String(x.author).replace(/\W/g, ""));
+        const acct = acctOf(t);
+        const handle = handleOf(t);
         return { key: t.id, embed: {
           author: { name: discordClip(`${t.author} @${handle}${t.teamId ? ` · ${t.teamId}` : ""}`, 250),
+            ...(acct?.avatar ? { icon_url: acct.avatar } : {}),
             ...(t.teamId ? { icon_url: `https://a.espncdn.com/i/teamlogos/nfl/500/${nflTeams.find((x) => x.id === t.teamId)?.logo || t.teamId.toLowerCase()}.png` } : {}) },
-          description: discordClip(`${parent ? `↪ Replying to @${typeof tweetHandle === "function" ? tweetHandle(parent.author) : parent.author}\n` : ""}${t.text || ""}`, 1800),
+          description: discordClip(`${parent ? `↪ Replying to @${handleOf(parent)}\n` : ""}${t.text || ""}`, 1800),
           ...(t.image ? { image: { url: t.image } } : {}),
           url: `${base}twitter.html#tw-${encodeURIComponent(t.id)}`,
           footer: { text: "NBNFL Twitter" }, timestamp: t.date } };

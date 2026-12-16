@@ -1366,3 +1366,6 @@ html[data-theme="espn"] .media-collab-chip button { background-color: #ebedf0; c
 html[data-theme="espn"] .media-panel-tools input { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #edeef0; color: #121213; }
 html[data-theme="espn"] .bet-legs small { color: #6c6d6f; }
 html[data-theme="espn"] .av-form input, html[data-theme="espn"] .av-form select { border-top-color: #eceef0; border-right-color: #eceef0; border-bottom-color: #eceef0; border-left-color: #eceef0; background-color: #edeef0; color: #121213; color-scheme: light; }
+html[data-theme="espn"] .tw-postas { background-color: #edeef0; color: #121213; }
+html[data-theme="espn"] .tw-acct-form input { border-top-color: #eceef0; border-right-color: #eceef0; border-bottom-color: #eceef0; border-left-color: #eceef0; background-color: #edeef0; color: #121213; }
+html[data-theme="espn"] .tw-avatar.is-account { color: #121213; }

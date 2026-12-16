@@ -187,7 +187,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -3211,8 +3211,31 @@ function validTweets(list) {
         (t.image !== undefined && (typeof t.image !== "string" || t.image.length > tweetLimits.image || !/^https:\/\//i.test(t.image))) ||
         typeof t.date !== "string" || Number.isNaN(Date.parse(t.date)) ||
         !Array.isArray(t.likes) || t.likes.length > 500 || t.likes.some((n) => typeof n !== "string" || n.length > tweetLimits.author) ||
-        (t.replyTo !== undefined && (typeof t.replyTo !== "string" || t.replyTo.length > 80))) return false;
+        (t.replyTo !== undefined && (typeof t.replyTo !== "string" || t.replyTo.length > 80)) ||
+        (t.account !== undefined && (typeof t.account !== "string" || t.account.length > 80)) ||
+        (t.by !== undefined && (typeof t.by !== "string" || t.by.length > tweetLimits.author))) return false;
     ids.add(t.id);
+  }
+  return true;
+}
+// Made-up NBNFL Twitter accounts members post from (a fan account, a parody, a burner…):
+// data.tweetAccounts = [{ id, owner (member name), name, handle, avatar? (https image), bio?, createdAt }].
+// A post from one has author = the account's name, account = its id and by = the member who runs it (shown only to
+// commissioners). Up to 3 accounts per member; names and @handles are unique and can't be a member's own.
+const tweetAccountLimits = { perMember: 3, name: 40, handle: 20, bio: 160, avatar: 500, count: 500 };
+function validTweetAccounts(list) {
+  if (list === undefined) return true;
+  if (!Array.isArray(list) || list.length > tweetAccountLimits.count) return false;
+  const ids = new Set(), handles = new Set();
+  for (const a of list) {
+    if (!a || typeof a.id !== "string" || !a.id || a.id.length > 80 || ids.has(a.id) ||
+        typeof a.owner !== "string" || !a.owner || a.owner.length > tweetLimits.author ||
+        typeof a.name !== "string" || !a.name.trim() || a.name.length > tweetAccountLimits.name ||
+        typeof a.handle !== "string" || !/^[A-Za-z0-9_]{2,20}$/.test(a.handle) || handles.has(a.handle.toLowerCase()) ||
+        (a.avatar !== undefined && (typeof a.avatar !== "string" || a.avatar.length > tweetAccountLimits.avatar || !/^https:\/\//i.test(a.avatar))) ||
+        (a.bio !== undefined && (typeof a.bio !== "string" || a.bio.length > tweetAccountLimits.bio)) ||
+        (a.createdAt !== undefined && typeof a.createdAt !== "string")) return false;
+    ids.add(a.id); handles.add(a.handle.toLowerCase());
   }
   return true;
 }

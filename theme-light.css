@@ -1364,3 +1364,6 @@ html[data-theme="light"] .media-collab-chip button { background-color: #ebedf0; 
 html[data-theme="light"] .media-panel-tools input { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #f1f2f4; color: #121213; }
 html[data-theme="light"] .bet-legs small { color: #6c6d6f; }
 html[data-theme="light"] .av-form input, html[data-theme="light"] .av-form select { border-top-color: #eceef0; border-right-color: #eceef0; border-bottom-color: #eceef0; border-left-color: #eceef0; background-color: #f1f2f4; color: #121213; color-scheme: light; }
+html[data-theme="light"] .tw-postas { background-color: #f1f2f4; color: #121213; }
+html[data-theme="light"] .tw-acct-form input { border-top-color: #eceef0; border-right-color: #eceef0; border-bottom-color: #eceef0; border-left-color: #eceef0; background-color: #f1f2f4; color: #121213; }
+html[data-theme="light"] .tw-avatar.is-account { color: #121213; }
