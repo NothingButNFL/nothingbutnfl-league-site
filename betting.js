@@ -298,6 +298,32 @@ function pickemPool(week) {
   }
   return pool.sort((a, b) => b.cap - a.cap);
 }
+// Each player's (and D/ST's) average Pick'em score this season, over the games he has stats in, for the pick lists.
+// { "name|team": { avg, games } }, worked out once per box-score count.
+let pickemAvgCache = null;
+function pickemAverages(pool) {
+  const season = betSeason();
+  const games = countedGames(officeData).filter((g) => boxSeason(officeData, g).season === season && Number.isInteger(g.week));
+  const stamp = `${season}|${games.length}|${pool.length}`;
+  if (pickemAvgCache?.stamp === stamp) return pickemAvgCache.map;
+  const map = new Map();
+  const add = (key, pts) => { const r = map.get(key) || { total: 0, games: 0 }; r.total += pts; r.games += 1; map.set(key, r); };
+  const byTeam = new Map();
+  for (const p of pool) { if (!byTeam.has(p.team)) byTeam.set(p.team, []); byTeam.get(p.team).push(p); }
+  for (const g of games) {
+    for (const { team } of g.teams || []) {
+      add(`DST|${team}`, pickemDefensePoints(officeData, season, g.week, team).points);
+      for (const p of byTeam.get(team) || []) {
+        const s = pickemPlayerPoints(officeData, season, g.week, p);
+        if (s.played && s.line !== "No stats") add(`${normalizePlayerName(p.name)}|${team}`, s.points);
+      }
+    }
+  }
+  for (const r of map.values()) r.avg = pickemRound(r.total / r.games);
+  pickemAvgCache = { stamp, map };
+  return map;
+}
+const pickemAvgText = (r) => (r ? ` · avg ${r.avg.toFixed(1)}` : " · avg —");
 function pickemLineup(member, week) {
   return (officeData.lineups || []).find((l) => l.member === member && l.season === betSeason() && l.week === week) || null;
 }
@@ -311,6 +337,7 @@ function renderPickem() {
   const lineup = pickemLineup(me, week);
   const scored = pickemLineupPoints(officeData, lineup || { season, week, slots: {} });
   const pool = pickemPool(week);
+  const avgs = pickemAverages(pool);
   const used = new Set(Object.entries(lineup?.slots || {}).filter(([k]) => k !== "DST").map(([, v]) => `${normalizePlayerName(v.name)}|${v.team}`));
   const card = betEl("div", "management-panel pk-card");
   const head = betEl("div", "pk-head");
@@ -342,7 +369,7 @@ function renderPickem() {
         // Teams whose game is already final stay in the list, grayed out, so it's clear why they can't be picked.
         for (const g of betGames(week)) for (const [t, o] of [[g.away, g.home], [g.home, g.away]]) {
           const done = pickemFinal(week, t);
-          const opt = new Option(`${teamName(t)} D/ST (vs ${o})${done ? " · played" : ""}`, `DST|${t}`);
+          const opt = new Option(`${teamName(t)} D/ST (vs ${o})${pickemAvgText(avgs.get(`DST|${t}`))}${done ? " · played" : ""}`, `DST|${t}`);
           opt.disabled = done;
           (done ? playedOpts : sel).append(opt);
         }
@@ -352,7 +379,7 @@ function renderPickem() {
           const key = `${normalizePlayerName(p.name)}|${p.team}`;
           if (used.has(key) && !(pick && normalizePlayerName(pick.name) === normalizePlayerName(p.name) && pick.team === p.team)) continue;
           const done = pickemFinal(week, p.team);
-          const opt = new Option(`${p.name} · ${p.pos} · ${p.team} vs ${p.opp}${done ? " · played" : ""}`, `${p.team}|${p.pos}|${p.name}`);
+          const opt = new Option(`${p.name} · ${p.pos} · ${p.team} vs ${p.opp}${pickemAvgText(avgs.get(key))}${done ? " · played" : ""}`, `${p.team}|${p.pos}|${p.name}`);
           opt.disabled = done;
           (done ? playedOpts : sel).append(opt);
         }
