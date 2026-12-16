@@ -7470,6 +7470,8 @@ function validCompPicks(v) {
   const team = (id) => nflTeams.some((t) => t.id === id);
   const str = (x, max) => typeof x === "string" && x.length <= max;
   return Object.entries(v).every(([year, y]) => isIntegerInRange(Number(year), 2000, 2100) && y && typeof y === "object" && Array.isArray(y.cfas) && y.cfas.length <= 400 &&
+    (y.added === undefined || (Array.isArray(y.added) && y.added.length <= 64 && y.added.every((id) => str(id, 80)))) &&
+    (y.addedAt === undefined || str(y.addedAt, 40)) &&
     y.cfas.every((c) => c && str(c.id, 80) && str(c.player, 80) && c.player.trim() && (c.playerId === undefined || str(c.playerId, 80)) && (c.pos === undefined || str(c.pos, 10)) &&
       team(c.lostBy) && team(c.gainedBy) && isIntegerInRange(c.apy, 0, 1000000000) && isIntegerInRange(c.years, 1, 10) &&
       (c.signed === undefined || (typeof c.signed === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.signed))) &&
@@ -7609,3 +7611,36 @@ function compCalc(data, draftYear) {
   return { draftYear, season, deadline, line, poolSize: pool.length, rows, teams, picks: ordered, supplemental };
 }
 const formatDeadline = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+
+// Puts a draft's projected comp picks into Draft Pick Manager (data.picks, compensatory: true), owned by the team that
+// earned them. Running it again updates them: picks still matching (same round and team) are kept as they are, so a comp
+// pick that was traded stays with its new owner; picks no longer earned are removed unless they've been traded or used
+// in the draft order (those are reported back instead). data.compPicks[year].added remembers which picks came from here.
+function applyCompPicksToManager(data, draftYear) {
+  const calc = compCalc(data, draftYear);
+  const want = [
+    ...calc.picks.filter((p) => p.awarded).map((p, i) => ({ round: p.round, teamId: p.teamId,
+      note: p.kind === "net" ? `Comp pick ${i + 1} of 32 (net value)` : `Comp pick ${i + 1} of 32: for losing ${p.cfa.player} (${p.cfa.gainedBy})` })),
+    ...calc.supplemental.map((s, i) => ({ round: 7, teamId: s.teamId, note: `Comp pick ${calc.picks.filter((p) => p.awarded).length + i + 1} of 32 (supplemental)` }))
+  ];
+  data.picks = data.picks || [];
+  const year = data.compPicks?.[draftYear] || { cfas: [] };
+  const before = new Set(year.added || []);
+  const pool = data.picks.filter((p) => before.has(p.id));
+  const usedInOrder = new Set((data.draftOrder || []).map((d) => d.pickId).filter(Boolean));
+  const kept = [], added = [], removed = [], stuck = [];
+  for (const w of want) {
+    const match = pool.find((p) => !kept.includes(p) && p.year === draftYear && p.round === w.round && p.originalTeam === w.teamId);
+    if (match) { match.note = w.note.slice(0, pickNoteMaxLength); kept.push(match); continue; }
+    const pick = { id: newRecordId("pick"), year: draftYear, round: w.round, originalTeam: w.teamId, currentOwner: w.teamId, compensatory: true, note: w.note.slice(0, pickNoteMaxLength) };
+    data.picks.push(pick);
+    added.push(pick);
+  }
+  for (const p of pool.filter((x) => !kept.includes(x))) {
+    if (p.currentOwner !== p.originalTeam || usedInOrder.has(p.id)) { stuck.push(p); continue; }
+    data.picks = data.picks.filter((x) => x.id !== p.id);
+    removed.push(p);
+  }
+  data.compPicks = { ...(data.compPicks || {}), [draftYear]: { ...year, added: [...kept, ...added, ...stuck].map((p) => p.id), addedAt: new Date().toISOString() } };
+  return { total: want.length, kept: kept.length, added: added.length, removed: removed.length, stuck };
+}

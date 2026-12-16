@@ -206,7 +206,31 @@ function render() {
   renderTeams(calc);
   renderCfas(calc);
   document.querySelector("#cp-edit").hidden = !cpCommish();
+  const wrap = document.querySelector("#cp-apply-wrap");
+  wrap.hidden = !cpCommish() || !calc.rows.length;
+  const y = officeData.compPicks?.[cpYear];
+  const live = (y?.added || []).filter((id) => (officeData.picks || []).some((p) => p.id === id)).length;
+  document.querySelector("#cp-apply").textContent = live ? "Update Draft Pick Manager" : "Add to Draft Pick Manager";
+  document.querySelector("#cp-apply-note").textContent = live ? `${live} comp pick${live === 1 ? "" : "s"} in Draft Pick Manager${y.addedAt ? ` since ${new Date(y.addedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}` : "";
 }
+document.querySelector("#cp-apply").addEventListener("click", async () => {
+  if (!cpCommish()) return;
+  const calc = compCalc(officeData, cpYear);
+  const n = calc.picks.filter((p) => p.awarded).length + calc.supplemental.length;
+  const again = (officeData.compPicks?.[cpYear]?.added || []).length > 0;
+  const mine = new Set(officeData.compPicks?.[cpYear]?.added || []);
+  const byHand = (officeData.picks || []).filter((p) => p.year === cpYear && p.compensatory && !mine.has(p.id)).length;
+  const handNote = byHand ? ` Note: Draft Pick Manager already has ${byHand} other ${cpYear} comp pick${byHand === 1 ? "" : "s"} entered by hand; those stay, so remove any that these replace.` : "";
+  const ok = await confirmAction((again
+    ? `Update the ${cpYear} comp picks in Draft Pick Manager to match this projection (${n} picks)? Picks that still match stay as they are (a traded one keeps its new owner); picks no longer earned are removed.`
+    : `Add these ${n} comp picks to Draft Pick Manager for the ${cpYear} draft? Each goes to the team that earned it, marked as compensatory (bottom of its round).`) + handNote, { confirmLabel: again ? "Update" : "Add picks" });
+  if (!ok) return;
+  const r = applyCompPicksToManager(officeData, cpYear);
+  const parts = [`${r.total} comp picks in Draft Pick Manager for ${cpYear}`];
+  if (again) parts.push(`${r.added} added, ${r.kept} unchanged, ${r.removed} removed`);
+  if (r.stuck.length) parts.push(`${r.stuck.length} no longer earned but kept because ${r.stuck.length === 1 ? "it was" : "they were"} traded or already in the draft order (${r.stuck.map((p) => `${cpOrdinal(p.round)}, ${p.originalTeam}`).join("; ")}): remove by hand if needed`);
+  if (cpSave(`${parts.join(". ")}.`)) render();
+});
 
 // ---- Commissioner form ----
 const form = document.querySelector("#cp-form");

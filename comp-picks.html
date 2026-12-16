@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=f0778e80">
+    <link rel="stylesheet" href="styles.css?v=73f50a37">
     <link rel="stylesheet" href="theme-light.css?v=d9c55f87">
     <link rel="stylesheet" href="theme-gray.css?v=52807c2b">
     <link rel="stylesheet" href="theme-espn.css?v=4c1b357c">
@@ -42,11 +42,11 @@
     </script>
     <script src="teams.js?v=96bbc77c" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=7a98c329" defer></script>
+    <script src="league-core.js?v=e81d3644" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
     <script src="nfl-experience.js?v=fa36c2d5" defer></script>
-    <script src="comp-picks.js?v=6ee363d9" defer></script>
+    <script src="comp-picks.js?v=4fc99cad" defer></script>
   </head>
   <body class="admin-page cap-summary-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -163,7 +163,8 @@
 
           <div class="cp-layout">
             <div class="management-panel cp-picks-panel">
-              <div class="panel-heading"><div><span class="panel-index">PROJECTION</span><h3>Compensatory picks</h3></div></div>
+              <div class="panel-heading"><div><span class="panel-index">PROJECTION</span><h3>Compensatory picks</h3></div>
+                <div class="cp-apply" id="cp-apply-wrap" hidden><button class="button button-lime" type="button" id="cp-apply">Add to Draft Pick Manager</button><small id="cp-apply-note"></small></div></div>
               <div class="management-table-wrap"><table class="management-table cp-picks-table">
                 <thead><tr><th>#</th><th>ROUND</th><th>TEAM</th><th>FOR LOSING</th><th>VALUE</th><th></th></tr></thead>
                 <tbody id="cp-picks"></tbody>

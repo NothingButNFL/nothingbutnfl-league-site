@@ -5144,3 +5144,6 @@ body.site-view-only #release-several { display: none !important; }
 .cp-form input, .cp-form select { min-height: 36px; padding: 4px 8px; border: 1px solid #54749b; background: #071a33; color: #fff; font: inherit; text-transform: none; }
 .cp-form .cp-wide { grid-column: span 2; }
 #cp-paste { width: 100%; min-height: 110px; padding: 8px; border: 1px solid #54749b; background: #071a33; color: #fff; font: 13px var(--mono); }
+.cp-apply { display: grid; justify-items: end; gap: 4px; }
+.cp-apply small { color: var(--muted); font-size: 12px; }
+.cp-picks-panel .panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
