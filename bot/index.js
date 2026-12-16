@@ -104,6 +104,13 @@ async function readItems() {
     // Each News post's type straight from the league data (an older discord.js on the site doesn't tag them).
     for (const item of out.news || []) if (!item.kind) item.kind = (data.media || []).find((m) => m.id === item.key)?.type || "";
     try { out.stream = typeof discordStreamItems === "function" ? discordStreamItems(data) : null; } catch (e) { out.stream = null; }
+    // The league's YouTube channel (Home › Latest Stream › Set channel) and this week's games, for "we're live" posts.
+    out.youtube = data.youtubeChannel || null;
+    try {
+      const week = leagueCurrentWeek(data).week, season = playoffSeason(data);
+      out.weekGames = (data.schedule || []).filter((g) => g.season === season && g.week === week && !isPreseasonScheduled(g)).map((g) => [g.away, g.home]);
+    } catch (e) { out.weekGames = []; }
+    out.teamNames = nflTeams.map((t) => ({ id: t.id, name: t.name }));
     try { out.scheduleWeek = { season: playoffSeason(data), week: leagueCurrentWeek(data).week }; } catch (e) { out.scheduleWeek = null; }
     return out;
   }, TYPES);
@@ -182,6 +189,7 @@ async function postNew(client, state) {
     log("First run: the league's existing items count as already posted. New ones post from now on.");
     return;
   }
+  await postStreamLive(client, state, items);
   await postUpgrades(client, state, items.upgrades);
   if (items.boxLive) await postBoxScoresLive(client, state, items.boxLive);
   await postNewsLive(client, state, items.news);
@@ -270,6 +278,95 @@ async function postUpgrades(client, state, items) {
     } catch (error) {
       log(`Couldn't post upgrades: ${error.message}`);
     }
+  }
+}
+
+// ---------- Going live ----------
+// When the league's YouTube channel starts a live stream, the stream log channel (CHANNEL_STREAM_LOG) gets one post:
+// "🔴 LIVE NOW", the stream's title and link, and the roles of the teams in it (@Lions @Packers). Teams come from the
+// stream's title (and description): their names, nicknames or abbreviations ("Lions vs Packers", "DET @ GB"). A game on
+// this week's schedule counts as both of its teams when one of them is named. With a YouTube API key (Set channel on
+// Home, or YOUTUBE_API_KEY in .env) the bot asks YouTube; without one it reads the channel's public /live page.
+let lastLiveCheck = 0;
+async function youtubeLiveNow(channelId, apiKey) {
+  if (apiKey) {
+    const api = async (path) => {
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${encodeURIComponent(apiKey)}`);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.error?.message || `YouTube ${res.status}`);
+      return body;
+    };
+    const list = await api(`playlistItems?part=contentDetails&maxResults=1&playlistId=UULV${channelId.slice(2)}`);
+    const videoId = list.items?.[0]?.contentDetails?.videoId;
+    if (!videoId) return null;
+    const video = (await api(`videos?part=snippet&id=${videoId}`)).items?.[0];
+    return video?.snippet?.liveBroadcastContent === "live" ? { videoId, title: video.snippet.title || "", description: video.snippet.description || "" } : null;
+  }
+  const res = await fetch(`https://www.youtube.com/channel/${channelId}/live`, { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36", "accept-language": "en-US,en" } });
+  if (!res.ok) return null;
+  const html = await res.text();
+  if (!/"isLiveNow":true/.test(html)) return null; // (a scheduled stream that hasn't started says false)
+  const videoId = (html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/) || html.match(/"videoId":"([\w-]{11})"/) || [])[1];
+  const unescape = (t) => String(t || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+  const title = unescape((html.match(/<meta name="title" content="([^"]*)"/) || [])[1]);
+  const description = unescape((html.match(/<meta name="description" content="([^"]*)"/) || [])[1]);
+  return videoId ? { videoId, title, description } : null;
+}
+// Teams named in a stream's title/description, in the order they appear.
+function teamsInText(text, teams, weekGames) {
+  const found = [];
+  const hay = ` ${String(text || "")} `;
+  for (const t of teams) {
+    const words = t.name.split(" ");
+    const nick = words[words.length - 1], city = words.slice(0, -1).join(" ");
+    // Cities two teams share (New York, Los Angeles) don't count on their own.
+    const shared = teams.some((o) => o.id !== t.id && o.name.startsWith(`${city} `));
+    const names = [t.name, nick, ...(shared ? [] : [city])].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const word = new RegExp(`(?<![A-Za-z])(${names.join("|")})(?![A-Za-z])`, "i");
+    const abbr = new RegExp(`(?<![A-Za-z])${t.id}(?![A-Za-z])`); // DET, GB (capitals only)
+    const m = word.exec(hay) || abbr.exec(hay);
+    if (m) found.push({ id: t.id, at: m.index });
+  }
+  let ids = found.sort((a, b) => a.at - b.at).map((f) => f.id);
+  // One team of a game this week named → its opponent too (away team first).
+  const withOpponents = [];
+  for (const id of ids) {
+    const game = (weekGames || []).find((g) => g.includes(id));
+    for (const t of game ? game : [id]) if (!withOpponents.includes(t)) withOpponents.push(t);
+  }
+  return withOpponents;
+}
+async function postStreamLive(client, state, items) {
+  const channelId = env("CHANNEL_STREAM_LOG");
+  const yt = items.youtube;
+  if (!channelId || !yt?.id) return;
+  if (Date.now() - lastLiveCheck < 60 * 1000) return;
+  lastLiveCheck = Date.now();
+  let live = null;
+  try { live = await youtubeLiveNow(yt.id, env("YOUTUBE_API_KEY") || yt.apiKey || ""); }
+  catch (error) { log(`Couldn't check the YouTube channel: ${error.message}`); return; }
+  state.liveAnnounced ||= [];
+  if (!live || state.liveAnnounced.includes(live.videoId)) return;
+  const channel = await client.channels.fetch(channelId).catch(() => null);
+  if (!channel?.isTextBased()) { log(`Can't post the live stream: channel ${channelId} not found or the bot can't see it.`); return; }
+  const teams = teamsInText(`${live.title}\n${live.description}`, items.teamNames, items.weekGames);
+  const roles = await teamRolesFor(channel);
+  const nick = (id) => (items.teamNames.find((t) => t.id === id)?.name || id).split(" ").pop();
+  const tags = teams.map((id) => (roles[id] ? `<@&${roles[id]}>` : `@${nick(id)}`));
+  // Two teams of a game read "@Lions vs @Packers"; more than that, one per game per line.
+  const lines = [];
+  for (let i = 0; i < teams.length;) {
+    const game = (items.weekGames || []).find((g) => g[0] === teams[i] && g[1] === teams[i + 1]);
+    if (game) { lines.push(`${tags[i]} vs ${tags[i + 1]}`); i += 2; } else { lines.push(tags[i]); i += 1; }
+  }
+  const content = [`## 🔴 LIVE NOW: ${live.title || "League stream"}`, lines.join("\n"), `https://www.youtube.com/watch?v=${live.videoId}`].filter(Boolean).join("\n");
+  try {
+    await channel.send({ content: content.slice(0, 2000), allowedMentions: { parse: [], roles: teams.map((id) => roles[id]).filter(Boolean) } });
+    state.liveAnnounced = [...state.liveAnnounced, live.videoId].slice(-200);
+    saveState(state);
+    log(`Posted the live stream${teams.length ? ` (${teams.join(", ")})` : ""}: ${live.title}`);
+  } catch (error) {
+    log(`Couldn't post the live stream: ${error.message}`);
   }
 }
 

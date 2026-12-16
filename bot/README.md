@@ -123,3 +123,10 @@ in your server, matching roles named for the team ("Lions", "Detroit Lions", "DE
 `.env` covers a role with another name. A team without a role shows as plain "@Lions" text. For the tag to notify the
 role's members, the role must be mentionable (Server Settings › Roles › the role › "Allow anyone to @mention this role")
 or the bot needs the "Mention @everyone, @here, and All Roles" permission.
+
+**Going live** (`CHANNEL_STREAM_LOG`): when the league's YouTube channel starts a live stream, the bot posts
+"🔴 LIVE NOW", the title and link, and tags the teams in it ("@Lions vs @Packers"). It finds the teams in the stream's
+title or description: full names, nicknames, cities or abbreviations ("Week 10: Lions vs Packers", "DET @ GB"); naming one
+team of a game on this week's schedule tags its opponent too. The YouTube channel is the one set on Home › Latest Stream
+› Set channel. The bot checks once a minute, with that page's API key (or `YOUTUBE_API_KEY`), else the channel's public
+/live page. Each stream is posted once.
