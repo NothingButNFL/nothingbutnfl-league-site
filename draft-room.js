@@ -87,7 +87,7 @@ function dkRenderSuggestions() {
 
 const dkOrder = () => draftOrderFor(dkData, dkYear); // open picks' teams come from Draft Pick Manager
 const dkPicks = () => (dkData.draftHistory || []).filter((d) => d.year === dkYear);
-const dkPool = () => (dkData.draftPool || []).filter((p) => p.year === dkYear);
+const dkPool = () => (dkData.draftPool || []).filter((p) => p.year === dkYear && !p.unavailable); // back at school: off the board
 const dkMadeAt = (pick) => dkPicks().find((d) => d.pick === pick);
 // League rule: a team that runs out the whole pick clock is skipped and the next team picks. A skipped team can make
 // its pick at any time afterwards, but only from the players still in the pool then. Skipped picks keep their number.

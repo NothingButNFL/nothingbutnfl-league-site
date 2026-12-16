@@ -187,7 +187,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -2640,6 +2640,87 @@ function validPlayerProfile(profile) {
 
 // Marked retired on his profile (Player bio › Status): off Player Contracts and Free Agency, on League History › Retired Players.
 const isRetiredPlayer = (player) => Boolean(player?.profile?.retired);
+
+// ---- Retirements and returns to school (Admin › Player Details › Retirements & School) ----
+// data.availabilityReports = [{ id, kind: "retired" | "school", key (name|team), name, teamId?, source ("NFL roster feed" or
+// who reported it), note?, url?, at, status: "open" | "applied" | "dismissed", decidedAt? }]. Open reports are the
+// commissioner's to decide: "applied" marks the player retired (off Free Agency and Player Contracts, can't be signed)
+// or, for a Draft Pool prospect, back at school (off the draft board); "dismissed" keeps him available and stops the
+// same alert coming back.
+function validAvailabilityReports(list) {
+  if (list === undefined) return true;
+  const str = (v, max) => v === undefined || (typeof v === "string" && v.length <= max);
+  return Array.isArray(list) && list.length <= 5000 && list.every((r) => r && typeof r.id === "string" && ["retired", "school"].includes(r.kind) &&
+    typeof r.key === "string" && r.key.length <= 120 && typeof r.name === "string" && r.name.length <= 70 && str(r.teamId, 4) && str(r.source, 80) &&
+    str(r.note, 500) && (r.url === undefined || (typeof r.url === "string" && r.url.length <= 500 && /^https?:\/\//i.test(r.url))) && str(r.at, 40) &&
+    ["open", "applied", "dismissed"].includes(r.status) && str(r.decidedAt, 40));
+}
+const availabilityKey = (name, teamId) => `${normalizePlayerName(name)}|${teamId || ""}`;
+// Every player the league could roster: salary sheets (this season), Player Contracts (incl. free agents), and Draft Pool
+// prospects still undrafted. [{ name, teamId, position, source: "sheet" | "directory" | "prospect", ref }]
+function availabilityPlayers(data) {
+  const year = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
+  const out = [];
+  for (const { id } of nflTeams) for (const p of data.teams?.[id]?.roster || []) {
+    if (!isPlayerOnSeason(p, year) || isRetiredPlayer(p)) continue;
+    out.push({ name: p.name, teamId: id, position: seasonEntry(p, year).position || "", source: "sheet", ref: p });
+  }
+  for (const p of data.contractPlayers || []) if (!isRetiredPlayer(p)) out.push({ name: p.name, teamId: p.team || "", position: p.position || "", source: "directory", ref: p });
+  const drafted = new Set((data.draftHistory || []).map((d) => `${d.year}|${normalizePlayerName(d.player || "")}`));
+  for (const p of data.draftPool || []) if (!p.unavailable && !drafted.has(`${p.year}|${normalizePlayerName(p.name)}`))
+    out.push({ name: p.name, teamId: "", position: p.position || "", source: "prospect", ref: p });
+  return out;
+}
+// New alerts from the NFL roster feed (nfl-experience.js): league players the feed lists as retired (status RET) that
+// haven't been reported yet. Returns [{ kind, key, name, teamId, source, note }].
+function availabilityFeedAlerts(data) {
+  if (typeof nflExperienceSnapshot === "undefined") return [];
+  const seen = new Set((data.availabilityReports || []).map((r) => `${r.kind}|${r.key}`));
+  const out = [];
+  for (const p of availabilityPlayers(data)) {
+    if (p.source === "prospect") continue;
+    const m = matchNflExperience(p.name, p.position, p.teamId && p.teamId !== freeAgentTeamId ? p.teamId : null);
+    if (m.record?.status !== "RET") continue;
+    const key = availabilityKey(p.name, p.teamId);
+    if (seen.has(`retired|${key}`)) continue;
+    seen.add(`retired|${key}`);
+    out.push({ kind: "retired", key, name: p.name, teamId: p.teamId || undefined, source: "NFL roster feed",
+      note: `Listed as retired on the NFL's roster feed (${nflExperienceSnapshot.asOf || nflExperienceSnapshot.season}).` });
+  }
+  return out;
+}
+// The league player a report is about (first match by name and team, then by name alone).
+function availabilityFind(data, report) {
+  const all = availabilityPlayers(data);
+  const name = report.key.split("|")[0];
+  return all.find((p) => availabilityKey(p.name, p.teamId) === report.key) || all.find((p) => normalizePlayerName(p.name) === name) || null;
+}
+// Applies a report: "retired" marks the player retired; "school" takes a Draft Pool prospect off the board (or a free
+// agent out of Player Contracts). Returns a message, or { error }.
+function applyAvailabilityReport(data, report) {
+  const found = availabilityFind(data, report);
+  if (!found) return { error: `${report.name} isn't on a salary sheet, in Player Contracts or in the Draft Pool any more.` };
+  const now = new Date().toISOString();
+  let message;
+  if (report.kind === "retired") {
+    if (found.source === "prospect") return { error: `${report.name} is a Draft Pool prospect: use Returned to school instead.` };
+    const profile = { ...(found.ref.profile || {}) };
+    profile.retired = true;
+    profile.retiredYear = profile.retiredYear || currentLeagueYear();
+    found.ref.profile = profile;
+    message = `${report.name} is marked retired: he's off Free Agency and Player Contracts and can't be signed.${found.source === "sheet" ? ` He's still on the ${found.teamId} salary sheet: release him there if his contract should come off.` : ""}`;
+    logTransaction(data, { type: "other", teams: found.teamId && found.teamId !== freeAgentTeamId ? [found.teamId] : [], player: report.name,
+      details: `**Retirement:**\n• ${found.position ? `${found.position} ` : ""}${report.name}${found.teamId && found.teamId !== freeAgentTeamId ? ` (${found.teamId})` : ""} has retired from the NFL.` });
+  } else {
+    if (found.source === "sheet") return { error: `${report.name} is on the ${found.teamId} salary sheet, so he can't go back to school. Release him or mark him retired.` };
+    if (found.source === "prospect") { found.ref.unavailable = "school"; message = `${report.name} is back at school: he's off the ${found.ref.year} draft board.`; }
+    else { data.contractPlayers = data.contractPlayers.filter((p) => p !== found.ref); message = `${report.name} is back at school: he's out of Player Contracts and Free Agency.`; }
+    logTransaction(data, { type: "other", teams: [], player: report.name,
+      details: `**Returns to school:**\n• ${found.position ? `${found.position} ` : ""}${report.name} is returning to school and won't be available this year.` });
+  }
+  Object.assign(report, { status: "applied", decidedAt: now });
+  return message;
+}
 
 // An uploaded photo wins over a Photo URL (links to other sites can be blocked, e.g. in the live preview).
 function profilePhotoSrc(profile) {
@@ -6782,7 +6863,7 @@ function validDraftPool(list) {
     (p.college === undefined || (typeof p.college === "string" && p.college.length <= 80)) &&
     (p.rank === undefined || isIntegerInRange(p.rank, 1, 5000)) &&
     (p.profile === undefined || validPlayerProfile(p.profile)) &&
-    (p.classYear === undefined || classYears.includes(p.classYear)));
+    (p.classYear === undefined || classYears.includes(p.classYear)) && (p.unavailable === undefined || p.unavailable === "school"));
 }
 
 // data.careerSeasons = { [season]: { tables: { passing|rushing|receiving|defense|kicking: { headers, rows } } } }

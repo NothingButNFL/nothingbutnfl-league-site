@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=7b715c2c">
-    <link rel="stylesheet" href="theme-light.css?v=2c1812ec">
-    <link rel="stylesheet" href="theme-gray.css?v=afc8bd2b">
-    <link rel="stylesheet" href="theme-espn.css?v=26b7b98c">
-    <link rel="stylesheet" href="theme-team.css?v=1425721a">
+    <link rel="stylesheet" href="styles.css?v=9442c3c4">
+    <link rel="stylesheet" href="theme-light.css?v=ec10d13d">
+    <link rel="stylesheet" href="theme-gray.css?v=3814060d">
+    <link rel="stylesheet" href="theme-espn.css?v=6d76c8c6">
+    <link rel="stylesheet" href="theme-team.css?v=6d6a3eff">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,15 +40,16 @@
         });
       })();
     </script>
-    <script src="teams.js?v=db3730dd" defer></script>
+    <script src="teams.js?v=ab01e6bf" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=e1593bb2" defer></script>
+    <script src="league-core.js?v=deb60ef4" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
     <script src="prospect-headshots.js?v=c95f64ea" defer></script>
     <script src="nfl-experience.js?v=fa36c2d5" defer></script>
     <script src="player-details-tabs.js?v=054dc4f6" defer></script>
     <script src="admin-ea.js?v=80a88c99" defer></script>
+    <script src="admin-availability.js?v=4cda3c02" defer></script>
     <script src="admin-headshots.js?v=0b841bf3" defer></script>
   </head>
   <body class="admin-page">
@@ -139,7 +140,7 @@
             <a class="admin-menu-link" href="admin.html" role="menuitem"><span>League Cap Directory</span></a>
             <a class="admin-menu-link" href="notifications.html" role="menuitem"><span>Notification Settings</span></a>
             <a class="admin-menu-link" href="admin-trades.html" role="menuitem"><span>Pending Trades</span><span class="nav-badge" data-badge="admin-trades" hidden></span></a>
-            <a class="admin-menu-link" href="admin-headshots.html" role="menuitem" aria-current="page"><span>Player Details</span><span class="nav-badge" data-badge="admin-injuries" hidden></span></a>
+            <a class="admin-menu-link" href="admin-headshots.html" role="menuitem" aria-current="page"><span>Player Details</span><span class="nav-badge" data-badge="admin-player-details" hidden></span></a>
             <a class="admin-menu-link" href="admin-schedule.html" role="menuitem"><span>Schedule Import</span></a>
             <a class="admin-menu-link" href="site-appearance.html" role="menuitem"><span>Site Appearance</span></a>
             <a class="admin-menu-link" href="stream-updates.html" role="menuitem"><span>Stream Updates</span><span class="nav-badge" data-badge="admin-stream-all" hidden></span></a>
@@ -163,6 +164,7 @@
           <nav class="su-tabs" aria-label="Player Details sections">
             <a href="admin-headshots.html" data-pd-tab="headshots" aria-current="page">Headshots</a>
             <a href="admin-headshots.html#madden" data-pd-tab="madden">Madden Ratings</a>
+            <a href="admin-headshots.html#availability" data-pd-tab="availability">Retirements &amp; School <span class="nav-badge" data-badge="admin-availability" hidden></span></a>
             <a href="injury-reviews.html">Injury Reviews <span class="nav-badge" data-badge="admin-injuries" hidden></span></a>
           </nav>
         </div>
@@ -237,6 +239,39 @@
             </div>
             <p class="workspace-status" id="ea-status" role="status" aria-live="polite"></p>
             <div id="ea-summary"></div>
+          </div>
+        </div>
+      </section>
+      <section class="front-office-section admin-section" id="pd-availability" data-pd-panel="availability" aria-labelledby="av-title" hidden>
+        <div class="section-wrap">
+          <div class="section-heading-row front-office-heading">
+            <div>
+              <div class="section-kicker"><span>01</span> RETIREMENTS &amp; SCHOOL</div>
+              <h2 id="av-title">Who's <span>still available?</span></h2>
+              <p class="section-subtitle">Players reported retired from the NFL or going back to school land here for you to decide on. Marking a player retired takes him off Free Agency and Player Contracts so no team can sign him; a Draft Pool prospect going back to school comes off the draft board. Keep available dismisses the report.</p>
+            </div>
+          </div>
+          <p class="workspace-status" id="av-status" role="status" aria-live="polite"></p>
+          <div class="av-layout">
+            <div class="management-panel">
+              <div class="panel-heading"><div><span class="panel-index">TO REVIEW</span><h3>Reports waiting on you</h3></div>
+                <p id="av-feed-note"></p></div>
+              <ul class="av-list" id="av-open"></ul>
+            </div>
+            <div class="management-panel">
+              <div class="panel-heading"><div><span class="panel-index">REPORT</span><h3>Report a player</h3></div>
+                <p>Heard a player retired or is going back to school? Add him here (a link to the news helps).</p></div>
+              <form class="av-form" id="av-form" autocomplete="off">
+                <label>Player<input name="player" list="av-players" required maxlength="70" placeholder="Start typing a name"></label>
+                <datalist id="av-players"></datalist>
+                <label>What happened<select name="kind"><option value="retired">Retired from the NFL</option><option value="school">Returning to school</option></select></label>
+                <label>Source link<input name="url" type="url" maxlength="500" placeholder="https://… (optional)"></label>
+                <label>Note<input name="note" maxlength="500" placeholder="Optional"></label>
+                <button class="button button-lime" type="submit">Add report</button>
+              </form>
+              <h4 class="av-sub">Decided</h4>
+              <ul class="av-list av-done" id="av-done"></ul>
+            </div>
           </div>
         </div>
       </section>
