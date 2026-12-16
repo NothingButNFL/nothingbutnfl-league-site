@@ -113,12 +113,20 @@ function depthChartFor(teamId) {
   return chart;
 }
 
-// Practice squad players stay off the depth chart unless they're elevated for game day.
+// Why a player can't be on the depth chart right now ("" when he can): injured (on the injury report) or on the CEL.
+function dcUnavailable(p, year = currentLeagueYear()) {
+  if (isOnCel(p.seasons?.[year])) return "CEL";
+  if (injuryForPlayer(officeData, p, activeTeamId)) return "injured";
+  return "";
+}
+
+// Practice squad players stay off the depth chart unless they're elevated for game day. Injured and CEL players stay off too.
 function depthRoster() {
   const year = currentLeagueYear();
   return selectedTeamData().roster
     .filter((p) => !p.activeSeasons.length || p.activeSeasons.some((season) => season >= year))
     .filter((p) => { const entry = p.seasons[year]; return !isPracticeSquad(entry) || isPsElevated(entry); })
+    .filter((p) => !dcUnavailable(p, year))
     .map((p) => {
       const season = p.seasons[year] || p.seasons[p.activeSeasons[0]] || {};
       return { id: p.id, name: p.name, position: String(playerDisplayPosition(p, year) || "").toUpperCase(), cap: season.baseSalary !== undefined ? capHitFor(season) : 0 };
@@ -509,9 +517,12 @@ function slotSelect(slot, index, chosen, roster, short = false, taken = null) {
   const fits = roster.filter((p) => fitRank(slot, p.position) < 99).sort((a, b) => fitRank(slot, a.position) - fitRank(slot, b.position) || (ovr(b.id) ?? -1) - (ovr(a.id) ?? -1) || (dcOverall(b.id) ?? -1) - (dcOverall(a.id) ?? -1) || b.cap - a.cap || a.name.localeCompare(b.name));
   const label = (p) => `${short ? dcShortName(p.name) : p.name}${p.position ? ` (${p.position})` : ""}${ovr(p.id) !== null ? ` · ${ovr(p.id)}` : ""}`;
   // Only positions the league allows here (see depthFits).
+  // A player already listed at this position (starter or backup) can't be listed there a second time.
+  const sameSlot = new Map((depthChartFor(activeTeamId).slots[slot] || []).map((id, i) => [id, i]).filter(([id, i]) => id && i !== index && id !== chosen));
   select.append(...fits.map((p) => {
     const option = new Option(label(p), p.id);
-    if (taken?.has(p.id)) { option.disabled = true; option.textContent += ` — starts at ${taken.get(p.id)}`; }
+    if (sameSlot.has(p.id)) { option.disabled = true; option.textContent += ` — already ${slot} ${sameSlot.get(p.id) + 1}`; }
+    else if (taken?.has(p.id)) { option.disabled = true; option.textContent += ` — starts at ${taken.get(p.id)}`; }
     return option;
   }));
   const saved = chosen && roster.find((p) => p.id === chosen);
@@ -523,7 +534,8 @@ function slotSelect(slot, index, chosen, roster, short = false, taken = null) {
   if (chosen && !roster.some((p) => p.id === chosen)) {
     const found = findPlayerById(officeData, chosen);
     const onPs = found && isPracticeSquad(found.player.seasons?.[currentLeagueYear()]);
-    select.append(new Option(`${found ? found.player.name : "Removed player"} (${onPs ? "practice squad, not elevated" : "not on roster"})${dcOverall(chosen) !== null ? ` · ${dcOverall(chosen)}` : ""}`, chosen));
+    const out = found && found.teamId === activeTeamId ? dcUnavailable(found.player) : "";
+    select.append(new Option(`${found ? found.player.name : "Removed player"} (${out === "CEL" ? "on the CEL" : out === "injured" ? "injured" : onPs ? "practice squad, not elevated" : "not on roster"})${dcOverall(chosen) !== null ? ` · ${dcOverall(chosen)}` : ""}`, chosen));
     select.classList.add("is-stale");
   }
   select.value = chosen || "";
@@ -733,6 +745,11 @@ depthPanel?.addEventListener("change", (event) => {
     const before = copySlots(chart);
     const ids = [...(chart.slots[slot] || [])];
     while (ids.length < depthSlotSizes[slot]) ids.push("");
+    if (select.value && ids.some((id, i) => id === select.value && i !== Number(select.dataset.index))) {
+      saveOfficeData(`That player is already listed at ${slot}. Pick someone else.`);
+      renderDepthChart();
+      return;
+    }
     ids[Number(select.dataset.index)] = select.value;
     while (ids.length && !ids[ids.length - 1]) ids.pop();
     if (ids.length) chart.slots[slot] = ids; else delete chart.slots[slot];
