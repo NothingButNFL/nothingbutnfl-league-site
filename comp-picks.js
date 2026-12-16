@@ -332,19 +332,35 @@ form.addEventListener("submit", (event) => {
   cpSetList(next);
   if (cpSave(`${cpEditing ? "Saved" : "Added"} ${cfa.player}.`)) { cpResetForm(); render(); }
 });
-// Paste: Player, Lost by, Signed with, APY, Years, Date signed
+// Paste: either the league's comp spreadsheet with its header row (PLAYER, POS, AGE, EXP, TYPE, PREV, NEW, … PREV AAV,
+// NEW AAV; columns found by name, any order, tabs or commas), or plain lines: Player, Lost by, Signed with, APY, Years, Date.
+function cpSplit(line) { return (line.includes("\t") ? line.split("\t") : line.split(/,(?![^"]*")/)).map((x) => x.trim().replace(/^"|"$/g, "")); }
+function cpHeaderMap(cells) {
+  const norm = cells.map((c) => c.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim());
+  const find = (...names) => norm.findIndex((h) => names.includes(h));
+  const map = { player: find("PLAYER", "NAME"), pos: find("POS", "POSITION"), exp: find("EXP", "ACCRUED", "ACCRUED SEASONS"), type: find("TYPE", "FA TYPE"),
+    lost: find("PREV", "PREVIOUS", "PREV TEAM", "LOST BY", "OLD", "FROM"), gained: find("NEW", "NEW TEAM", "SIGNED WITH", "TO"),
+    apy: find("NEW AAV", "NEW APY", "AAV", "APY"), years: find("YEARS", "YRS", "LENGTH"), signed: find("SIGNED", "DATE", "DATE SIGNED") };
+  return map.player >= 0 && map.lost >= 0 && map.gained >= 0 ? map : null;
+}
 document.querySelector("#cp-paste-add").addEventListener("click", () => {
-  const lines = document.querySelector("#cp-paste").value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = document.querySelector("#cp-paste").value.split(/\r?\n/).filter((l) => l.trim());
   if (!lines.length) { cpStatus.textContent = "Paste at least one line."; return; }
+  const header = cpHeaderMap(cpSplit(lines[0]));
+  const body = header ? lines.slice(1) : lines;
   const list = [...cpList()];
   const problems = [];
-  let added = 0;
-  for (const line of lines) {
-    const parts = line.split(/\t|,(?![^"]*")/).map((x) => x.trim().replace(/^"|"$/g, ""));
-    if (/^player$/i.test(parts[0])) continue; // a header row
-    const [player, lost, gained, apyText, yearsText, dateText] = parts;
-    const lostBy = teamIdFromTyped(lost || ""), gainedBy = teamIdFromTyped(gained || "");
-    if (!player || !lostBy || !gainedBy) { problems.push(`${player || line}: need the player and both teams`); continue; }
+  let added = 0, left = 0;
+  for (const line of body) {
+    const parts = cpSplit(line);
+    const col = (k) => (header && header[k] >= 0 ? parts[header[k]] ?? "" : "");
+    const player = header ? col("player") : parts[0];
+    if (!player || /^player$/i.test(player)) continue;
+    const lostText = header ? col("lost") : parts[1], gainedText = header ? col("gained") : parts[2];
+    const apyText = header ? col("apy") : parts[3], yearsText = header ? col("years") : parts[4], dateText = header ? col("signed") : parts[5];
+    const lostBy = teamIdFromTyped(lostText || ""), gainedBy = teamIdFromTyped(gainedText || "");
+    if (!lostBy) { problems.push(`${player}: couldn't read the team he left ("${lostText || ""}")`); continue; }
+    if (!gainedBy) { problems.push(`${player}: no new team ("${gainedText || ""}"), so not added`); continue; }
     if (list.some((c) => normalizePlayerName(c.player) === normalizePlayerName(player))) { problems.push(`${player}: already listed`); continue; }
     const info = cpLookup(player);
     const apy = apyText ? parseMoneyText(apyText) : info?.apy;
@@ -353,8 +369,14 @@ document.querySelector("#cp-paste-add").addEventListener("click", () => {
     if (!isIntegerInRange(years, 1, 10)) { problems.push(`${player}: years must be 1 to 10`); continue; }
     const c = { id: newRecordId("cfa"), player: (info?.name || player).slice(0, 80), lostBy, gainedBy, apy, years };
     if (info?.id) c.playerId = info.id;
-    if (info?.pos) c.pos = String(info.pos).toUpperCase().slice(0, 10);
-    if (Number.isInteger(info?.accrued)) c.accrued = info.accrued;
+    const pos = (header ? col("pos") : "") || info?.pos;
+    if (pos) c.pos = String(pos).toUpperCase().slice(0, 10);
+    const exp = header ? col("exp") : "";
+    if (exp !== "" && isIntegerInRange(Number(exp), 0, 30)) c.accrued = Number(exp);
+    else if (Number.isInteger(info?.accrued)) c.accrued = info.accrued;
+    // Only unrestricted free agents count; anything else on the sheet is kept but left out, with the reason.
+    const type = header ? col("type").toUpperCase() : "";
+    if (type && !/^U/.test(type)) { c.exclude = `${type}: only unrestricted free agents count`; left += 1; }
     if (dateText) {
       const d = new Date(dateText);
       if (Number.isNaN(d.getTime())) { problems.push(`${player}: couldn't read the date "${dateText}"`); continue; }
@@ -365,7 +387,7 @@ document.querySelector("#cp-paste-add").addEventListener("click", () => {
   }
   if (added) {
     cpSetList(list);
-    if (!cpSave(`Added ${added} player${added === 1 ? "" : "s"}.${problems.length ? ` Skipped: ${problems.join("; ")}.` : ""}`)) return;
+    if (!cpSave(`Added ${added} player${added === 1 ? "" : "s"}${left ? ` (${left} left out as not unrestricted free agents)` : ""}.${problems.length ? ` Skipped: ${problems.join("; ")}.` : ""}`)) return;
     document.querySelector("#cp-paste").value = "";
     render();
   } else cpStatus.textContent = `Nothing added. ${problems.join("; ")}.`;

@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=73f50a37">
-    <link rel="stylesheet" href="theme-light.css?v=d9c55f87">
-    <link rel="stylesheet" href="theme-gray.css?v=52807c2b">
-    <link rel="stylesheet" href="theme-espn.css?v=4c1b357c">
-    <link rel="stylesheet" href="theme-team.css?v=5ef19f90">
+    <link rel="stylesheet" href="styles.css?v=ff613038">
+    <link rel="stylesheet" href="theme-light.css?v=9f5f7ea9">
+    <link rel="stylesheet" href="theme-gray.css?v=334126e4">
+    <link rel="stylesheet" href="theme-espn.css?v=b578b17b">
+    <link rel="stylesheet" href="theme-team.css?v=b45f0487">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,13 +40,13 @@
         });
       })();
     </script>
-    <script src="teams.js?v=96bbc77c" defer></script>
+    <script src="teams.js?v=16236f6b" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=e81d3644" defer></script>
+    <script src="league-core.js?v=f24ab8ba" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
     <script src="nfl-experience.js?v=fa36c2d5" defer></script>
-    <script src="comp-picks.js?v=4fc99cad" defer></script>
+    <script src="comp-picks.js?v=7420b15d" defer></script>
   </head>
   <body class="admin-page cap-summary-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -134,6 +134,7 @@
             <a class="admin-menu-link" href="admin-restructures.html" role="menuitem"><span>Restructure Requests</span><span class="nav-badge" data-badge="admin-restructure" hidden></span></a>
             <a class="admin-menu-link" href="admin-fa-offers.html" role="menuitem"><span>Free Agent Offers</span><span class="nav-badge" data-badge="admin-fa" hidden></span></a>
             <a class="admin-menu-link" href="draft-picks.html" role="menuitem"><span>Draft Pick Manager</span></a>
+            <a class="admin-menu-link" href="admin-ppe.html" role="menuitem"><span>Performance Escalators</span></a>
             <a class="admin-menu-link" href="admin.html" role="menuitem"><span>League Cap Directory</span></a>
             <a class="admin-menu-link" href="notifications.html" role="menuitem"><span>Notification Settings</span></a>
             <a class="admin-menu-link" href="admin-trades.html" role="menuitem"><span>Pending Trades</span><span class="nav-badge" data-badge="admin-trades" hidden></span></a>
@@ -221,8 +222,8 @@
             </form>
             <p class="hs-help">Picking a player from the list fills in his position, new team, contract (APY and years) and accrued seasons from the league; change anything that's different.</p>
             <h4 class="bet-manage-h">Paste a list</h4>
-            <p class="hs-help">One player per line: <code>Player, Lost by, Signed with, APY, Years, Date signed</code>. Teams can be abbreviations or names. APY and years can be left out to use his league contract; the date can be left out. Example: <code>Brian Burns, CAR, NYG, 28.2M, 5, 2026-03-12</code></p>
-            <textarea id="cp-paste" rows="6" placeholder="Brian Burns, CAR, NYG, 28.2M, 5, 2026-03-12&#10;Saquon Barkley, NYG, PHI, 12.6M, 3, 2026-03-13"></textarea>
+            <p class="hs-help">Copy your free-agent spreadsheet <b>with its header row</b> and paste it here: the columns are found by name (<code>PLAYER, POS, AGE, EXP, TYPE, PREV, NEW, … PREV AAV, NEW AAV</code>). PREV is the team he left, NEW the team he signed with, NEW AAV his new contract's APY, EXP his accrued seasons; anyone whose TYPE isn't UFA is listed but left out. Optional extra columns: <code>SIGNED</code> (date, to check the June 1 deadline) and <code>YEARS</code> (contract length; otherwise his league contract is used). Or type one per line: <code>Player, Lost by, Signed with, APY, Years, Date signed</code>.</p>
+            <textarea id="cp-paste" rows="6" placeholder="PLAYER&#9;POS&#9;AGE&#9;EXP&#9;TYPE&#9;PREV&#9;NEW&#9;TOP 50 AAV&#9;TOP 25 AAV&#9;TOP 10 AAV&#9;PREV AAV&#9;NEW AAV&#10;Brian Burns&#9;EDGE&#9;28&#9;7&#9;UFA&#9;CAR&#9;NYG&#9;…&#9;…&#9;…&#9;$16,000,000&#9;$28,200,000"></textarea>
             <div class="hs-actions">
               <button class="button button-lime" type="button" id="cp-paste-add">Add these players</button>
               <button class="workspace-button" type="button" id="cp-clear">Remove all for this draft</button>

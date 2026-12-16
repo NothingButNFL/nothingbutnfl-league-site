@@ -5147,3 +5147,18 @@ body.site-view-only #release-several { display: none !important; }
 .cp-apply { display: grid; justify-items: end; gap: 4px; }
 .cp-apply small { color: var(--muted); font-size: 12px; }
 .cp-picks-panel .panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+
+/* Proven Performance Escalators */
+.ppe-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.ppe-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ppe-tools input[type=search] { min-height: 34px; padding: 4px 8px; border: 1px solid #54749b; background: #071a33; color: #fff; }
+.ppe-snap { width: 70px; min-height: 30px; padding: 2px 6px; border: 1px solid #54749b; background: #071a33; color: #fff; }
+.ppe-snap::placeholder { color: #8aa0bd; }
+.ppe-level { display: inline-block; padding: 1px 6px; font: 800 11px var(--mono); text-transform: uppercase; border-radius: 3px; background: #2f7f9c; color: #fff; white-space: nowrap; }
+.ppe-level.l2 { background: #5a62a8; } .ppe-level.l3 { background: #1f7a4d; }
+.ppe-table tr.is-applied td { background: rgba(80, 200, 120, .06); }
+.ppe-table tr.is-denied td { opacity: .55; }
+.ppe-table td small { color: var(--muted); }
+.ppe-table input.ppe-snap { width: 72px; min-height: 30px; padding: 2px 6px; border: 1px solid #54749b; background: #071a33; color: #fff; border-radius: 3px; }
+.ppe-table input[type=checkbox] { width: 18px; height: 18px; min-height: 0; padding: 0; accent-color: #b8f36a; }
+.ppe-table td input[type=checkbox] { width: 18px !important; height: 18px !important; flex: none; }

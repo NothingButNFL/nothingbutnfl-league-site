@@ -187,7 +187,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -7643,4 +7643,117 @@ function applyCompPicksToManager(data, draftYear) {
   }
   data.compPicks = { ...(data.compPicks || {}), [draftYear]: { ...year, added: [...kept, ...added, ...stuck].map((p) => p.id), addedAt: new Date().toISOString() } };
   return { total: want.length, kept: kept.length, added: added.length, removed: removed.length, stuck };
+}
+
+// ---- Proven Performance Escalator (CBA Article 7, Section 4) ----
+// Players drafted in rounds 2–7 have their 4th-year Paragraph 5 salary raised when their first three regular seasons
+// qualify (only the highest level counts, once):
+//   Level One   — Round 2: 60%+ of his team's offensive or defensive plays in 2 of the 3 seasons, or a 60%+ average over
+//                 the 3; Rounds 3–7: the same at 35%. Raise to the original-round RFA tender.
+//   Level Two   — 55%+ in each of the 3 seasons: the original-round tender + $250,000.
+//   Level Three — a Pro Bowl (original ballot) in any of the 3 seasons: the 2nd-round RFA tender.
+// The raise = that tender for his 4th league year − his 4th-year rookie salary (Paragraph 5 + other non-signing-bonus
+// pay), added to his base salary. It isn't guaranteed. Snap shares aren't tracked here: the commissioner enters each
+// season's snap %, with the share of his team's games he played in the box scores shown as an estimate.
+// data.ppe = { inputs: { [playerId]: { snaps: [s1, s2, s3] (null = not entered), proBowl } },
+//              decisions: [{ id, playerId, playerName, teamId, year, level, amount, base, status: "applied"|"denied", date }] }
+const ppeLevels = { 1: "Level One", 2: "Level Two", 3: "Level Three" };
+const ppeLevelTwoBump = 250000;
+function validPpe(v) {
+  if (v === undefined) return true;
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  const inputs = v.inputs, decisions = v.decisions;
+  if (inputs !== undefined && (!inputs || typeof inputs !== "object" || Array.isArray(inputs) || Object.keys(inputs).length > 5000 ||
+    !Object.values(inputs).every((x) => x && typeof x === "object" && (x.proBowl === undefined || typeof x.proBowl === "boolean") &&
+      (x.snaps === undefined || (Array.isArray(x.snaps) && x.snaps.length === 3 && x.snaps.every((n) => n === null || (typeof n === "number" && n >= 0 && n <= 100))))))) return false;
+  if (decisions !== undefined && (!Array.isArray(decisions) || decisions.length > 5000 || !decisions.every((d) => d && typeof d.id === "string" &&
+    typeof d.playerId === "string" && typeof d.playerName === "string" && d.playerName.length <= 80 && nflTeams.some(({ id }) => id === d.teamId) &&
+    isIntegerInRange(d.year, 2000, 2100) && [0, 1, 2, 3].includes(d.level) && isIntegerInRange(d.amount, 0, 999999999) && isIntegerInRange(d.base, 0, 999999999) &&
+    ["applied", "denied"].includes(d.status) && typeof d.date === "string" && d.date.length <= 40))) return false;
+  return true;
+}
+// Share of his team's regular-season games he appears in that season's box scores (an estimate of his snap %).
+// cache: { [season]: { apps, teamGames } } so a page of players scans the box scores once per season.
+function ppeGamesShare(data, name, season, cache = {}) {
+  if (!cache[season]) {
+    const teamGames = {};
+    for (const g of allCountedGames(data)) {
+      if (boxSeason(data, g).season !== season || (g.week != null && (g.week < 1 || g.week > 18))) continue;
+      const teams = new Set(Object.values(g.players || {}).flatMap((lines) => (lines || []).map((l) => l?.team)).filter(Boolean));
+      for (const t of teams) teamGames[t] = (teamGames[t] || 0) + 1;
+    }
+    if (seasonInPlay(data) === season) for (const { id } of nflTeams) { const r = regularSeasonRecord(data, id); teamGames[id] = r.w + r.l + r.t; }
+    cache[season] = { apps: compAppearances(data, season), teamGames };
+  }
+  const a = cache[season].apps.get(normalizePlayerName(name));
+  if (!a) return null;
+  const played = cache[season].teamGames[a.team] || 0;
+  if (!played) return null;
+  return { pct: Math.min(100, Math.round((a.games / played) * 100)), games: a.games, of: played };
+}
+function ppeLevelFor(round, snaps, proBowl) {
+  if (proBowl) return 3;
+  const known = snaps.filter((n) => typeof n === "number");
+  if (known.length === 3 && known.every((n) => n >= 55)) return 2;
+  const cut = round === 2 ? 60 : 35;
+  if (known.filter((n) => n >= cut).length >= 2) return 1;
+  if (known.length === 3 && known.reduce((a, b) => a + b, 0) / 3 >= cut) return 1;
+  return 0;
+}
+// Every player whose 4th league year is `year`, drafted in rounds 2–7 `year − 3`, on a team's sheet for that year.
+function ppeCandidates(data, year) {
+  const draftYear = year - 3;
+  const out = [];
+  const decisions = data.ppe?.decisions || [];
+  const cache = {};
+  for (const teamId of Object.keys(data.teams || {})) for (const player of data.teams[teamId].roster || []) {
+    if (isRetiredPlayer(player) || !isPlayerOnSeason(player, year)) continue;
+    const entry = seasonEntry(player, year);
+    if (!entry || isFifthYearOption(entry) || isVoidSeason(entry)) continue;
+    const draft = fifthYearDraftInfo(player, teamId);
+    if (draft.year !== draftYear || !(draft.round >= 2 && draft.round <= 7)) continue;
+    const input = data.ppe?.inputs?.[player.id] || {};
+    const est = [0, 1, 2].map((i) => ppeGamesShare(data, player.name, draftYear + i, cache));
+    const snaps = [0, 1, 2].map((i) => (typeof input.snaps?.[i] === "number" ? input.snaps[i] : null));
+    const used = snaps.map((n, i) => (n !== null ? n : est[i]?.pct ?? null));
+    const level = ppeLevelFor(draft.round, used, Boolean(input.proBowl));
+    const tender = level === 3 ? rfaTenderAmount(data, year, "second") : level ? rfaTenderAmount(data, year, "original") + (level === 2 ? ppeLevelTwoBump : 0) : 0;
+    const rookie = (Number(entry.baseSalary) || 0) + (Number(entry.rosterBonus) || 0);
+    const decision = decisions.find((d) => d.playerId === player.id && d.year === year) || null;
+    const amount = decision ? decision.amount : level ? Math.max(0, tender - rookie) : 0;
+    const missing = used.filter((n) => n === null).length;
+    out.push({ player, teamId, draft, entry, input, est, snaps, used, level, tender, rookie, amount, decision, missing,
+      position: entry.position || player.position || "" });
+  }
+  return out.sort((a, b) => (b.level - a.level) || a.player.name.localeCompare(b.player.name));
+}
+// Commissioner: approve (adds the raise to his 4th-year base salary) or deny. Returns { error } or { record }.
+function decidePpe(data, playerId, year, approve, date = localDateString()) {
+  const c = ppeCandidates(data, year).find((x) => x.player.id === playerId);
+  if (!c) return { error: "He isn't eligible for a Proven Performance Escalator that year." };
+  if (c.decision) return { error: `Already ${c.decision.status}.` };
+  if (approve && (!c.level || !c.amount)) return { error: c.level ? "His 4th-year salary is already at or above that tender: no raise." : "He hasn't qualified." };
+  const base = Number(c.entry.baseSalary) || 0;
+  if (approve) c.entry.baseSalary = base + c.amount;
+  data.ppe = { ...(data.ppe || {}) };
+  const record = { id: newRecordId("ppe"), playerId, playerName: c.player.name.slice(0, 80), teamId: c.teamId, year, level: c.level, amount: approve ? c.amount : 0, base, status: approve ? "applied" : "denied", date };
+  data.ppe.decisions = [...(data.ppe.decisions || []), record];
+  if (approve) {
+    logTransaction(data, { date, type: "other", teams: [c.teamId], player: c.player.name,
+      details: `${c.player.name} earned a Proven Performance Escalator (${ppeLevels[c.level]}): his ${year} base salary goes from ${formatCurrency(base)} to ${formatCurrency(base + c.amount)} (+${formatCurrency(c.amount)}, not guaranteed).\nOn the ${c.teamId} salary sheet ${year}.` });
+  }
+  return { record };
+}
+// Undo an approval (takes the raise back off if his base salary still includes it) or a denial.
+function undoPpe(data, decisionId) {
+  const d = (data.ppe?.decisions || []).find((x) => x.id === decisionId);
+  if (!d) return { error: "Not found." };
+  if (d.status === "applied") {
+    const found = findPlayerById(data, d.playerId);
+    const entry = found?.player.seasons?.[d.year];
+    if (!entry || (Number(entry.baseSalary) || 0) < d.amount) return { error: "His salary has changed since, so the raise can't be taken back automatically. Fix his sheet by hand." };
+    entry.baseSalary -= d.amount;
+  }
+  data.ppe = { ...data.ppe, decisions: data.ppe.decisions.filter((x) => x.id !== decisionId) };
+  return { record: d };
 }
