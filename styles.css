@@ -5163,3 +5163,5 @@ body.site-view-only #release-several { display: none !important; }
 .ppe-table input[type=checkbox] { width: 18px; height: 18px; min-height: 0; padding: 0; accent-color: #b8f36a; }
 .ppe-table td input[type=checkbox] { width: 18px !important; height: 18px !important; flex: none; }
 .bet-block-tag.is-live { color: #ff5a4f; }
+/* Menu sections never shrink to fit the screen height (an open dropdown would spill over the next section): the menu scrolls instead. */
+body > .site-header .primary-nav > * { flex-shrink: 0; }
