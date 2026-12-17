@@ -7768,3 +7768,31 @@ function undoPpe(data, decisionId) {
   data.ppe = { ...data.ppe, decisions: data.ppe.decisions.filter((x) => x.id !== decisionId) };
   return { record: d };
 }
+
+// ---- Betting closes when a game's stream starts ----
+// The league's YouTube live streams (newest first, from the channel's live playlist): [{ title, startedAt, live }].
+// A game on the betting board closes as soon as a stream for it has started (live now or already over): the title names
+// both of its teams ("Buffalo Bills @ New York Jets | Week 10 | NBNFL 2026"; names, nicknames or abbreviations), and a
+// week number in the title must match. A title without a week counts only for a stream started in the last 7 days.
+// Scheduled streams that haven't started don't close anything. Returns Set of "AWAY@HOME" for that week's games.
+function bettingStreamedGames(streams, week, games, now = Date.now()) {
+  const out = new Set();
+  const norm = (t) => ` ${String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+  const words = (id) => {
+    const team = nflTeams.find((t) => t.id === id);
+    if (!team) return [];
+    const nick = team.name.split(" ").pop().toLowerCase();
+    return [team.name.toLowerCase(), nick, id.toLowerCase()].map((w) => ` ${w.replace(/[^a-z0-9]+/g, " ").trim()} `);
+  };
+  for (const s of streams || []) {
+    if (!s?.startedAt) continue;
+    const text = norm(s.title);
+    const wk = String(s.title || "").match(/\bweek\s*(\d{1,2})\b/i);
+    if (wk ? Number(wk[1]) !== week : now - new Date(s.startedAt).getTime() > 7 * 86400e3) continue;
+    for (const g of games) {
+      const has = (id) => words(id).some((w) => text.includes(w));
+      if (has(g.away) && has(g.home)) out.add(bettingGameKey(g.away, g.home));
+    }
+  }
+  return out;
+}

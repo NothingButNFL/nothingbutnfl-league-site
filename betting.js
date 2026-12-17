@@ -25,7 +25,41 @@ const betNbyMine = () => (betNby && betNby.name ? betNby.bets.filter((b) => b.me
 const betNbyResult = (b) => ({ status: b.status === "cancel" ? "push" : b.status, refunded: b.status === "cancel", profit: b.status === "won" ? b.to_win : b.status === "lost" ? -b.stake : 0 });
 // Refunds and blocks are the head commissioner's.
 const betIsCommish = () => typeof siteIsHeadCommissioner === "function" ? siteIsHeadCommissioner() : true;
-const betBlocked = (bet) => bettingBlocked(officeData, { season: betSeason(), ...bet });
+// Games whose stream has started (live or over) close for betting: the league's YouTube channel, checked every 2 minutes
+// with its API key (Home › Latest Stream › Set channel). Without a key nothing closes this way.
+let betStreams = null; // [{ title, startedAt, live }] or null before the first check
+const betStreamCache = "nbf-bet-streams";
+async function betLoadStreams() {
+  const yt = officeData.youtubeChannel;
+  if (!yt?.id || !yt.apiKey) return;
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(betStreamCache) || "null");
+    if (cached && cached.id === yt.id && Date.now() - cached.at < 2 * 60e3) { betStreams = cached.list; return; }
+  } catch { /* no cache */ }
+  const api = (path) => fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${encodeURIComponent(yt.apiKey)}`).then(async (res) => {
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body?.error?.message || `YouTube ${res.status}`);
+    return body;
+  });
+  try {
+    const list = await api(`playlistItems?part=contentDetails&maxResults=15&playlistId=UULV${yt.id.slice(2)}`);
+    const ids = (list.items || []).map((i) => i.contentDetails?.videoId).filter(Boolean);
+    const vids = ids.length ? (await api(`videos?part=snippet,liveStreamingDetails&id=${ids.join(",")}`)).items || [] : [];
+    betStreams = vids.map((v) => ({ title: v.snippet?.title || "", startedAt: v.liveStreamingDetails?.actualStartTime || null, live: v.snippet?.liveBroadcastContent === "live" }));
+    try { sessionStorage.setItem(betStreamCache, JSON.stringify({ id: yt.id, at: Date.now(), list: betStreams })); } catch { /* fine */ }
+  } catch { /* keep the last list; betting stays as it was */ }
+}
+function betStreamedNow(week) {
+  if (!betStreams) return { closed: new Set(), live: new Set() };
+  const games = betGames(week);
+  return { closed: bettingStreamedGames(betStreams, week, games), live: bettingStreamedGames(betStreams.filter((x) => x.live), week, games) };
+}
+const betStreamWhy = (game, week) => (betStreamedNow(week).closed.has(game) ? `${game.replace("@", " @ ")} is being streamed${betStreamedNow(week).live.has(game) ? " now" : ""}: betting on it closed when the stream started.` : "");
+const betBlocked = (bet) => {
+  const week = bet.week ?? betWeek;
+  for (const g of [bet.game, ...(bet.legs || []).map((l) => l.game)].filter(Boolean)) { const why = betStreamWhy(g, week); if (why) return why; }
+  return bettingBlocked(officeData, { season: betSeason(), ...bet });
+};
 const betEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const betStatus = document.querySelector("#bet-status");
 const betMoneyNby = (n) => `NB¥${Math.round(n).toLocaleString("en-US")}`; // Pick'em prizes are always NB¥
@@ -102,6 +136,12 @@ function renderBoard() {
     const cols = head.lastChild;
     cols.append(betEl("b", "", "SPREAD"), betEl("b", "", "MONEY"), betEl("b", "", "TOTAL"));
     card.append(head);
+    if (!res && betStreamedNow(week).closed.has(key)) {
+      const live = betStreamedNow(week).live.has(key);
+      const bar = betEl("div", "bet-block-bar");
+      bar.append(betEl("span", `bet-block-tag${live ? " is-live" : ""}`, live ? "● LIVE: betting closed" : "Streamed: betting closed"));
+      card.append(bar);
+    }
     const gameBlocked = (officeData.bettingSettings?.blocks?.games || []).includes(bettingGameBlockKey(season, week, key));
     if (gameBlocked || (betIsCommish() && !res)) {
       const bar = betEl("div", "bet-block-bar");
@@ -1007,3 +1047,9 @@ if (betNbyApi) {
   betNbyLoad();
 }
 renderAll();
+// Close games whose stream has started: check now and every 2 minutes.
+// Only redraw when a game's state changed, so a bet being typed isn't wiped.
+const betStreamStamp = () => { const s = betStreamedNow(betWeek); return `${[...s.closed].sort()}|${[...s.live].sort()}`; };
+const betCheckStreams = () => { const before = betStreamStamp(); return betLoadStreams().then(() => { if (betStreamStamp() !== before) renderAll(); }); };
+betCheckStreams();
+setInterval(betCheckStreams, 2 * 60e3);

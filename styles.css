@@ -5162,3 +5162,4 @@ body.site-view-only #release-several { display: none !important; }
 .ppe-table input.ppe-snap { width: 72px; min-height: 30px; padding: 2px 6px; border: 1px solid #54749b; background: #071a33; color: #fff; border-radius: 3px; }
 .ppe-table input[type=checkbox] { width: 18px; height: 18px; min-height: 0; padding: 0; accent-color: #b8f36a; }
 .ppe-table td input[type=checkbox] { width: 18px !important; height: 18px !important; flex: none; }
+.bet-block-tag.is-live { color: #ff5a4f; }
