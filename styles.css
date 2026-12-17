@@ -4736,9 +4736,9 @@ main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-
 .tw-team { padding: 1px 6px; border-radius: 4px; background: #163a66; color: #c9d7ea; font: 600 10px var(--mono); }
 .tw-replying { margin: 2px 0 0; font-size: 12px; }
 .tw-text { margin: 4px 0 0; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.tw-tag, .tw-mention, .tw-link { color: #4fb4ff; text-decoration: none; }
+.tw-tag, .tw-mention, .tw-link, .tw-player { color: #4fb4ff; text-decoration: none; }
 .tw-mention { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
-.tw-tag:hover, .tw-mention:hover, .tw-link:hover { text-decoration: underline; }
+.tw-tag:hover, .tw-mention:hover, .tw-link:hover, .tw-player:hover { text-decoration: underline; }
 .tw-image { display: block; margin-top: 10px; }
 .tw-image img { display: block; max-width: 100%; max-height: 420px; border: 1px solid #1d3a5f; border-radius: 12px; }
 .tw-image-broken { color: #4fb4ff; font-size: 12px; }

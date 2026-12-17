@@ -80,14 +80,51 @@ const twTeamIds = new Set(nflTeams.map((t) => t.id));
 const twTagsIn = (text) => [...String(text).matchAll(/#([A-Za-z]{2,3})\b/g)].map((m) => m[1].toUpperCase()).filter((id) => twTeamIds.has(id));
 const twMentions = (text) => [...String(text).matchAll(/@([A-Za-z0-9_]+)/g)].map((m) => m[1].toLowerCase());
 
-// Post text with #TEAM links, @mentions and plain links (built with DOM nodes, never HTML).
+// Player names in plain text become links to their profiles: 2–4 words in a row that are a league player's full name
+// ("Patrick Mahomes", "Mahomes's" works too). A name two players share links only when the post's #TEAM tags pick one.
+function twPlayerLinks(segment, tags) {
+  let index;
+  try { index = playerNameIndex(twData); } catch { return [segment]; }
+  const words = [...segment.matchAll(/[\p{L}\p{N}][\p{L}\p{N}.'’-]*/gu)];
+  const out = [];
+  let last = 0;
+  for (let i = 0; i < words.length; i += 1) {
+    let hit = null;
+    for (let n = Math.min(4, words.length - i); n >= 2 && !hit; n -= 1) {
+      const start = words[i].index, endWord = words[i + n - 1];
+      let end = endWord.index + endWord[0].length;
+      let raw = segment.slice(start, end);
+      const poss = raw.match(/['’]s?$/);
+      if (poss) { raw = raw.slice(0, -poss[0].length); end -= poss[0].length; }
+      raw = raw.replace(/[.,-]+$/, (x) => { end -= x.length; return ""; });
+      if (/\s{2,}|[\n]/.test(raw)) continue;
+      const list = index.get(normalizePlayerName(raw)) || [];
+      const ids = [...new Set(list.map((e) => e.player.id))];
+      let pick = ids.length === 1 ? list[0] : null;
+      if (!pick && ids.length > 1 && tags.length) { const by = list.filter((e) => tags.includes(e.teamId)); if (new Set(by.map((e) => e.player.id)).size === 1) pick = by[0]; }
+      if (pick) hit = { start, end, entry: pick, n };
+    }
+    if (!hit) continue;
+    if (hit.start > last) out.push(segment.slice(last, hit.start));
+    const a = twEl("a", "tw-player", segment.slice(hit.start, hit.end));
+    a.href = profileUrl(hit.entry.player.id);
+    out.push(a);
+    last = hit.end;
+    i += hit.n - 1;
+  }
+  if (last < segment.length) out.push(segment.slice(last));
+  return out;
+}
+// Post text with #TEAM links, @mentions, player links and plain links (built with DOM nodes, never HTML).
 function twBody(text) {
   const p = twEl("p", "tw-text");
   const handles = twHandles();
+  const tags = twTagsIn(text);
+  const plain = (segment) => p.append(...twPlayerLinks(segment, tags));
   const re = /(#[A-Za-z]{2,3}\b|@[A-Za-z0-9_]+|https?:\/\/[^\s]+)/g;
   let last = 0;
   for (const m of String(text).matchAll(re)) {
-    if (m.index > last) p.append(text.slice(last, m.index));
+    if (m.index > last) plain(text.slice(last, m.index));
     const tok = m[0];
     if (tok[0] === "#" && twTeamIds.has(tok.slice(1).toUpperCase())) {
       const a = twEl("a", "tw-tag", tok.toUpperCase());
@@ -106,7 +143,7 @@ function twBody(text) {
     } else p.append(tok);
     last = m.index + tok.length;
   }
-  if (last < text.length) p.append(text.slice(last));
+  if (last < text.length) plain(text.slice(last));
   return p;
 }
 
