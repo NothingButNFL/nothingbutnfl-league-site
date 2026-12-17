@@ -6284,23 +6284,29 @@ function validStaffEntry(e) {
   if (typeof e === "string") return Boolean(e.trim()) && e.length <= memberTextLimits.name;
   if (!e || typeof e !== "object" || typeof e.name !== "string" || !e.name.trim() || e.name.length > memberTextLimits.name) return false;
   if ((e.from !== undefined && !isIntegerInRange(e.from, 1, 22)) || (e.to !== undefined && !isIntegerInRange(e.to, 1, 22)) || (e.from && e.to && e.from > e.to)) return false;
-  return ["w", "l", "t"].every((k) => e[k] === undefined || isIntegerInRange(e[k], 0, 20));
+  return ["w", "l", "t"].every((k) => e[k] === undefined || isIntegerInRange(e[k], 0, 20)) &&
+    (e.pw === undefined || isIntegerInRange(e.pw, 0, 4)) && (e.pl === undefined || isIntegerInRange(e.pl, 0, 1));
 }
 const staffEntryObject = (e) => (typeof e === "string" ? { name: e } : e);
 const staffEntryName = (e) => staffEntryObject(e).name;
-// For the Members page box: "Name", "Name wk 1-6", "Name wk 1-6 3-3".
+// For the Members page box: "Name", "Name wk 1-6", "Name wk 1-6 3-3", "Name 12-5 po 2-1" (po: their playoff record).
 function staffEntryText(e) {
   const o = staffEntryObject(e);
   const weeks = o.from || o.to ? ` wk ${o.from || 1}-${o.to || 18}` : "";
   const rec = o.w !== undefined ? ` ${o.w}-${o.l || 0}${o.t ? `-${o.t}` : ""}` : "";
-  return `${o.name}${weeks}${rec}`;
+  const po = o.pw !== undefined ? ` po ${o.pw}-${o.pl || 0}` : "";
+  return `${o.name}${weeks}${rec}${po}`;
 }
 function parseStaffEntry(text) {
-  const m = String(text).trim().match(/^(.*?)(?:\s+(?:wk|wks|week|weeks)\.?\s*(\d{1,2})\s*[-–]\s*(\d{1,2}))?(?:\s+(\d{1,2})\s*[-–]\s*(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?)?$/i);
+  let t = String(text).trim(), po = null;
+  const pm = t.match(/\s+(?:po|playoffs?)\s*:?\s*(\d)\s*[-–]\s*(\d)\s*$/i);
+  if (pm) { po = { pw: Number(pm[1]), pl: Number(pm[2]) }; t = t.slice(0, pm.index); }
+  const m = t.match(/^(.*?)(?:\s+(?:wk|wks|week|weeks)\.?\s*(\d{1,2})\s*[-–]\s*(\d{1,2}))?(?:\s+(\d{1,2})\s*[-–]\s*(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?)?$/i);
   if (!m || !m[1].trim()) return null;
   const e = { name: m[1].trim() };
   if (m[2]) { e.from = Number(m[2]); e.to = Number(m[3]); }
   if (m[4]) { e.w = Number(m[4]); e.l = Number(m[5]); e.t = Number(m[6] || 0); }
+  if (po) Object.assign(e, po);
   return Object.keys(e).length === 1 ? e.name : e;
 }
 // data.playoffTeams = { [season]: [teamIds] }: the playoff field for a past league season, entered on the Members page.
@@ -6414,8 +6420,10 @@ function ownerRecords(data) {
         row.w += r.w; row.l += r.l; row.t += r.t;
         // Playoffs and Super Bowls go to whoever had the team at the end of the regular season.
         const atEnd = !part || (entry.to || 18) >= 18;
-        const made = atEnd && playoff.has(id), inBowl = atEnd && bowl && (bowl.champion === id || bowl.runnerUp === id), won = atEnd && bowl?.champion === id;
-        const pr = made ? teamPlayoffRecord(data, id, season, games) : null;
+        // A playoff record typed for the person ("po 2-1") is theirs; otherwise the team's goes to its week-18 staff.
+        const ownPo = entry.pw !== undefined ? { w: entry.pw, l: entry.pl || 0 } : null;
+        const made = Boolean(ownPo) || (atEnd && playoff.has(id)), inBowl = atEnd && bowl && (bowl.champion === id || bowl.runnerUp === id), won = atEnd && bowl?.champion === id;
+        const pr = ownPo || (made ? teamPlayoffRecord(data, id, season, games) : null);
         if (made) { row.trips += 1; if (pr) { row.pw += pr.w; row.pl += pr.l; } }
         if (inBowl) row.bowls += 1;
         if (won) { row.titles += 1; row.titleYears.push(season); }

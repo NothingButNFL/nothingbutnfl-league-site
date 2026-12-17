@@ -477,7 +477,7 @@ document.querySelector("#own-save").addEventListener("click", () => {
   for (const input of ownGrid.querySelectorAll("input[data-team]")) {
     const parts = input.value.split(",").map((n) => n.trim()).filter(Boolean);
     const names = parts.map(parseStaffEntry);
-    if (names.length > 6 || names.some((n) => !n || !validStaffEntry(n))) { ownStatus.textContent = `${teamName(input.dataset.team)}: up to 6 people, like "Name" or "Name wk 1-6 3-3".`; return; }
+    if (names.length > 6 || names.some((n) => !n || !validStaffEntry(n))) { ownStatus.textContent = `${teamName(input.dataset.team)}: up to 6 people, like "Name", "Name wk 1-6 3-3" or "Name 12-5 po 2-1".`; return; }
     row[input.dataset.team] = names; // an empty box: nobody ran it that season
   }
   officeData.ownerHistory = { ...(officeData.ownerHistory || {}), [season]: row };
