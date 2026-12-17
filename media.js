@@ -595,8 +595,13 @@ function renderFeed() {
     : "No posts yet. Write the first article, power rankings or mock draft.";
 }
 
-function paragraphs(text) {
-  return String(text).split(/\n\s*\n/).map((chunk) => el("p", "", chunk.trim())).filter((p) => p.textContent);
+// Paragraphs with player names linked to their profiles (teams: the post's teams, to tell apart players who share a name).
+function paragraphs(text, teams = []) {
+  return String(text).split(/\n\s*\n/).map((chunk) => chunk.trim()).filter(Boolean).map((chunk) => {
+    const p = el("p", "");
+    p.append(...playerLinkNodes(officeData, chunk, teams));
+    return p;
+  });
 }
 function linkLabel(url, type) {
   let host = "";
@@ -667,7 +672,7 @@ function rankingsBlock(post) {
     const blurb = post.blurbs?.[row.team];
     if (blurb) {
       const text = el("div", "pr-blurb");
-      text.append(...paragraphs(blurb.replace(/\n/g, "\n\n")));
+      text.append(...paragraphs(blurb.replace(/\n/g, "\n\n"), [row.team]));
       li.append(text);
       if (blurb.length > 280) {
         text.classList.add("is-clamped");
@@ -817,7 +822,7 @@ function renderArticle(post) {
     fig.append(img);
     parts.push(fig);
   }
-  if (post.body) { const body = el("div", "news-article-text"); body.append(...paragraphs(post.body)); parts.push(body); }
+  if (post.body) { const body = el("div", "news-article-text"); body.append(...paragraphs(post.body, post.teams || [])); parts.push(body); }
   if (post.url) {
     const out = el("a", "button button-lime news-article-link", linkLabel(post.url, post.type));
     Object.assign(out, { href: post.url, target: "_blank", rel: "noopener noreferrer" });

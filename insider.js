@@ -385,10 +385,10 @@ function renderInsiderWire() {
     head.append(avatar, who);
     const text = document.createElement("p");
     text.className = "insider-text";
-    // Hashtags in the accent color.
+    // Hashtags in the accent color; player names link to their profiles.
     for (const part of post.text.split(/(#[A-Za-z0-9]+)/)) {
       if (/^#[A-Za-z0-9]+$/.test(part)) { const tag = document.createElement("span"); tag.className = "insider-tag"; tag.textContent = part; text.append(tag); }
-      else text.append(part);
+      else text.append(...playerLinkNodes(data, part, post.teams || []));
     }
     const foot = document.createElement("div");
     foot.className = "insider-foot";

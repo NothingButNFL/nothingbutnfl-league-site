@@ -4739,6 +4739,9 @@ main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-
 .tw-tag, .tw-mention, .tw-link, .tw-player { color: #4fb4ff; text-decoration: none; }
 .tw-mention { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
 .tw-tag:hover, .tw-mention:hover, .tw-link:hover, .tw-player:hover { text-decoration: underline; }
+/* Player names linked inside news articles, power-ranking blurbs and Insider Wire posts. */
+.player-link-inline { color: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: rgba(143, 208, 255, .7); text-underline-offset: 2px; }
+.player-link-inline:hover { color: #8fd0ff; }
 .tw-image { display: block; margin-top: 10px; }
 .tw-image img { display: block; max-width: 100%; max-height: 420px; border: 1px solid #1d3a5f; border-radius: 12px; }
 .tw-image-broken { color: #4fb4ff; font-size: 12px; }
