@@ -774,3 +774,4 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .pp
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ppe-snap { border-top-color: rgb(var(--tm-54749b)); border-right-color: rgb(var(--tm-54749b)); border-bottom-color: rgb(var(--tm-54749b)); border-left-color: rgb(var(--tm-54749b)); background-color: rgb(var(--tm-071a33)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ppe-snap::placeholder { color: rgb(var(--tm-8aa0bd)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ppe-table input.ppe-snap { border-top-color: rgb(var(--tm-54749b)); border-right-color: rgb(var(--tm-54749b)); border-bottom-color: rgb(var(--tm-54749b)); border-left-color: rgb(var(--tm-54749b)); background-color: rgb(var(--tm-071a33)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) th.is-sorted { color: rgb(var(--tm-8fd0ff)); }

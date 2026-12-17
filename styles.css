@@ -5175,3 +5175,8 @@ body > .site-header .primary-nav > * { flex-shrink: 0; }
 .dc-ov-spot.is-changed .dc-ov-photo { box-shadow: 0 0 0 3px #ffd166; }
 .dc-ov-spot.is-changed .dc-ov-name { color: #ffd166; }
 .depth-scheme-row.is-changed, .depth-sub.is-changed { outline: 1px solid #ffd166; outline-offset: 2px; background: rgba(255, 209, 102, .1); }
+
+/* Sortable headings (sortableHeads in league-core.js) */
+.th-sort { display: inline-flex; align-items: center; gap: 3px; padding: 2px 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; cursor: pointer; }
+.th-sort:hover, .th-sort:focus-visible { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+th.is-sorted { color: #8fd0ff; }

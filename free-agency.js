@@ -54,6 +54,21 @@ function lastContract(player) {
   return [c.length ? `${c.length} yr${c.length === 1 ? "" : "s"}` : "", c.totalValue !== null ? shortMoney(c.totalValue) : "", aav !== null ? `${shortMoney(aav)} AAV` : ""].filter(Boolean).join(" · ");
 }
 
+// Column sort (click a heading); starts with the biggest last contract first, as before.
+const faSort = { key: "contract", dir: -1 };
+function faSortValue(p, key, ovr) {
+  switch (key) {
+    case "name": return p.name;
+    case "pos": return p.position || "";
+    case "ovr": return ovr[p.id] ?? null;
+    case "age": return playerAge(p);
+    case "exp": return p.experience ?? null;
+    case "type": return p.restricted ? restrictedLabel(p.restricted) : faTypeInfo(p).text || "";
+    case "contract": return contractAav(playerContract(p));
+    case "offers": return matchingOfferFor(officeData, p.id) ? 1000 : pendingFaOffers(officeData).filter((o) => o.playerId === p.id).length;
+    default: return null;
+  }
+}
 function renderFreeAgents() {
   const all = freeAgents();
   // Practice squad players (free-agency-ps.js) are listed in the same table with a PS badge.
@@ -69,11 +84,15 @@ function renderFreeAgents() {
   const query = faSearch.value.trim().toLowerCase();
   const shown = all.filter((p) => (!faFilterPos.value || positionGroupFor(p.position) === faFilterPos.value) &&
     (!faFilterType.value || faTypeInfo(p).type === faFilterType.value) && (!query || p.name.toLowerCase().includes(query)))
-    .sort((a, b) => (contractAav(playerContract(b)) ?? -1) - (contractAav(playerContract(a)) ?? -1) || a.name.localeCompare(b.name))
     .filter(() => !psOnly);
   const shownPs = faFilterType.value ? [] : psPlayers.filter(({ player, entry }) => (!faFilterPos.value || positionGroupFor(entry.position) === faFilterPos.value) &&
     (!query || player.name.toLowerCase().includes(query)));
   const ovr = currentOveralls(officeData, [...shown.map((p) => p.id), ...shownPs.map(({ player }) => player.id)]);
+  shown.sort((a, b) => sortValues(faSortValue(a, faSort.key, ovr), faSortValue(b, faSort.key, ovr), faSort.dir) || a.name.localeCompare(b.name));
+  // Practice squad players (listed after the free agents) sort by the columns they have.
+  const psValue = ({ player, entry }) => ({ name: player.name, pos: entry.position || "", ovr: ovr[player.id] ?? null, age: playerAge(player), exp: player.experience ?? null })[faSort.key] ?? null;
+  shownPs.sort((a, b) => sortValues(psValue(a), psValue(b), faSort.dir) || a.player.name.localeCompare(b.player.name));
+  sortableHeads(document.querySelector(".fa-table"), faSort, renderFreeAgents);
   faRows.replaceChildren(...shown.map((p) => {
     const tr = document.createElement("tr");
     tr.dataset.playerId = p.id;

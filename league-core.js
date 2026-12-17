@@ -7810,3 +7810,35 @@ function bettingStreamedGames(streams, week, games, now = Date.now()) {
   }
   return out;
 }
+
+// ---- Sortable table headings (Free Agency, a team's Free Agents tab) ----
+// Headings with data-sort="key" become buttons; clicking one sorts by it (again: the other way). data-sort-default="desc"
+// starts a column high-to-low. state = { key, dir } (1 up, −1 down). Empty values always go last.
+function sortableHeads(table, state, onChange) {
+  for (const th of table.querySelectorAll("thead th[data-sort]")) {
+    let button = th.querySelector("button.th-sort");
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.className = "th-sort";
+      button.dataset.label = th.textContent.trim();
+      if (th.title) button.title = `${th.title}: click to sort`;
+      th.replaceChildren(button);
+      button.addEventListener("click", () => {
+        const key = th.dataset.sort;
+        if (state.key === key) state.dir = -state.dir;
+        else { state.key = key; state.dir = th.dataset.sortDefault === "desc" ? -1 : 1; }
+        onChange();
+      });
+    }
+    const on = state.key === th.dataset.sort;
+    button.textContent = `${button.dataset.label}${on ? (state.dir === 1 ? " ▲" : " ▼") : ""}`;
+    th.setAttribute("aria-sort", on ? (state.dir === 1 ? "ascending" : "descending") : "none");
+    th.classList.toggle("is-sorted", on);
+  }
+}
+function sortValues(a, b, dir) {
+  const empty = (v) => v === null || v === undefined || v === "" || (typeof v === "number" && !Number.isFinite(v));
+  if (empty(a) || empty(b)) return empty(a) === empty(b) ? 0 : empty(a) ? 1 : -1;
+  return (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true })) * dir;
+}

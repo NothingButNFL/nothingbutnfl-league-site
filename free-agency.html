@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=15c11609">
-    <link rel="stylesheet" href="theme-light.css?v=9f5f7ea9">
+    <link rel="stylesheet" href="styles.css?v=66a1ab9e">
+    <link rel="stylesheet" href="theme-light.css?v=d090f62a">
     <link rel="stylesheet" href="theme-gray.css?v=334126e4">
-    <link rel="stylesheet" href="theme-espn.css?v=b578b17b">
-    <link rel="stylesheet" href="theme-team.css?v=13a4776a">
+    <link rel="stylesheet" href="theme-espn.css?v=db1b8500">
+    <link rel="stylesheet" href="theme-team.css?v=20787b12">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -42,11 +42,11 @@
     </script>
     <script src="teams.js?v=16236f6b" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=f0a58a9c" defer></script>
+    <script src="league-core.js?v=d2332f3b" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
     <script src="contract-editor.js?v=c3454436" defer></script>
-    <script src="free-agency.js?v=f42d2380" defer></script>
+    <script src="free-agency.js?v=85822bcd" defer></script>
     <script src="free-agency-ps.js?v=683c962c" defer></script>
   </head>
   <body class="admin-page free-agency-page">
@@ -186,7 +186,7 @@
           </div>
           <div class="management-table-wrap">
             <table class="management-table fa-table">
-              <thead><tr><th scope="col"><span class="sr-only">Sign or make offer</span></th><th scope="col">PLAYER</th><th scope="col">POS</th><th scope="col" title="League overall">OVR</th><th scope="col">AGE</th><th scope="col">YRS EXP</th><th scope="col">FA TYPE</th><th scope="col">LAST CONTRACT</th><th scope="col">OFFERS</th></tr></thead>
+              <thead><tr><th scope="col"><span class="sr-only">Sign or make offer</span></th><th scope="col" data-sort="name">PLAYER</th><th scope="col" data-sort="pos">POS</th><th scope="col" title="League overall" data-sort="ovr" data-sort-default="desc">OVR</th><th scope="col" data-sort="age">AGE</th><th scope="col" data-sort="exp" data-sort-default="desc">YRS EXP</th><th scope="col" data-sort="type">FA TYPE</th><th scope="col" title="Sorts by the last contract's AAV" data-sort="contract" data-sort-default="desc">LAST CONTRACT</th><th scope="col" data-sort="offers" data-sort-default="desc">OFFERS</th></tr></thead>
               <tbody id="fa-rows"></tbody>
             </table>
           </div>
