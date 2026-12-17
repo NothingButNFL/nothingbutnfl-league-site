@@ -404,10 +404,14 @@ function discordFillIcons(value, icons = {}) {
 }
 // A game's best player, by the same points as the Top Players (Players of the Week): offense or defense, whichever is
 // higher, with the winners' bonus. { name: "J. Price", line: "237 RUSH YDS | 28 CAR | 1 TD" } or null.
+// The player of the game comes from the team that won (either team after a tie).
 function discordPlayerOfGame(g) {
   let best = null;
   try {
+    const [a, b] = g.teams || [];
+    const winner = a && b && Number(a.score) !== Number(b.score) ? (Number(a.score) > Number(b.score) ? a.team : b.team) : null;
     for (const p of potwGamePerformers(g)) {
+      if (winner && p.team !== winner) continue;
       const off = potwOffScore(p.values), def = potwDefScore(p.values);
       if (off <= 0 && def <= 0) continue;
       const side = off >= def ? "offense" : "defense";
