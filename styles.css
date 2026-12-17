@@ -4771,7 +4771,7 @@ main .bx-table:is(.bx-cat-punting, .bx-cat-kickingDetail) :is(th, td) { padding-
 
 /* Depth Chart › Overview: both starting units on one field */
 .dc-ov-wrap { overflow-x: auto; }
-.dc-ov { position: relative; min-width: 940px; height: 820px; border-radius: 8px; overflow: hidden; isolation: isolate;
+.dc-ov { position: relative; min-width: 940px; height: 900px; border-radius: 8px; overflow: hidden; isolation: isolate;
   background:
     repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 64px, transparent 64px 128px),
     repeating-linear-gradient(180deg, transparent 0 127px, rgba(255,255,255,.13) 127px 128px),

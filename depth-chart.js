@@ -396,25 +396,26 @@ function dcUnitColors(hex) {
     label: L < 0.2 ? mix(hex, "#ffffff", 0.6) : hex
   };
 }
-// The Overview's layout (a 12-personnel look): the center and QB in the middle of the field, the line spaced evenly
-// either side of him, an inline TE on the right and a wing TE off the left tackle, WRs split wide (the right one off the
-// line), the HB deep. Defense: corners over the WRs, the front over the line (4-3: DE DT DT DE with three LBs behind;
-// 3-4: three DTs down with the edges standing up beside MIKE and WILL), two safeties deep.
+// The Overview's layout (the league's base looks): offense in an I-formation (FB and HB stacked behind the QB) with a TE
+// on the right, the slot receiver (SLWR) off the line and one WR split wide right. Defense: 3-4 has five across the
+// line (REDG, DT, NT, DT, LEDG) with MIKE and WILL behind; 4-3 has four (REDG, DT, NT, LEDG) with WILL, MIKE and SAM.
+// Both have the slot corner (SLCB) over the SLWR, a CB over the WR and two safeties deep. NT, SLWR and SLCB are those
+// depth chart slots (Specialist tab).
 // [label, slot, depth index, x (% of field width), top (px)]; the line of scrimmage is at dcOvLos px.
 const dcOvLos = 410;
 function dcOverviewLayout(side, threeFour) {
-  const line = dcOvLos + 8, back = line + 58, qb = line + 128, deep = line + 256;
+  const line = dcOvLos + 8, qb = line + 112, fb = qb + 112, hb = fb + 112;
   const dl = dcOvLos - 134, lb = dl - 124, safe = lb - 122;
   if (side === "offense") return [
-    ["WR1", "WR", 0, 6, line], ["TE2", "TE", 1, 19, back], ["LT", "LT", 0, 30, line], ["LG", "LG", 0, 40, line], ["C", "C", 0, 50, line],
-    ["RG", "RG", 0, 60, line], ["RT", "RT", 0, 70, line], ["TE", "TE", 0, 80, line], ["WR2", "WR", 1, 94, back],
-    ["QB", "QB", 0, 50, qb], ["HB", "HB", 0, 50, deep]];
+    ["LT", "LT", 0, 30, line], ["LG", "LG", 0, 40, line], ["C", "C", 0, 50, line], ["RG", "RG", 0, 60, line], ["RT", "RT", 0, 70, line],
+    ["TE", "TE", 0, 80, line], ["SLWR", "SLWR", 0, 86, line + 116], ["WR", "WR", 0, 95, line],
+    ["QB", "QB", 0, 50, qb], ["FB", "FB", 0, 50, fb], ["HB", "HB", 0, 50, hb]];
   const front = threeFour
-    ? [["DT3", "DT", 2, 39, dl], ["DT1", "DT", 0, 50, dl], ["DT2", "DT", 1, 61, dl],
-      ["REDG", "RE", 0, 24, lb], ["MIKE", "MIKE", 0, 42, lb], ["WILL", "WILL", 0, 58, lb], ["LEDG", "LE", 0, 76, lb]]
-    : [["REDG", "RE", 0, 30, dl], ["DT1", "DT", 0, 44, dl], ["DT2", "DT", 1, 56, dl], ["LEDG", "LE", 0, 70, dl],
-      ["WILL", "WILL", 0, 39, lb], ["MIKE", "MIKE", 0, 50, lb], ["SAM", "SAM", 0, 61, lb]];
-  return [["CB1", "CB", 0, 6, dl], ...front, ["CB2", "CB", 1, 94, dl], ["FS", "FS", 0, 33, safe], ["SS", "SS", 0, 67, safe]];
+    ? [["REDG", "RE", 0, 31, dl], ["DT", "DT", 0, 41, dl], ["NT", "NT", 0, 51, dl], ["DT", "DT", 1, 61, dl], ["LEDG", "LE", 0, 71, dl],
+      ["MIKE", "MIKE", 0, 46, lb], ["WILL", "WILL", 0, 57, lb]]
+    : [["REDG", "RE", 0, 36, dl], ["DT", "DT", 0, 47, dl], ["NT", "NT", 0, 58, dl], ["LEDG", "LE", 0, 70, dl],
+      ["WILL", "WILL", 0, 41, lb], ["MIKE", "MIKE", 0, 52, lb], ["SAM", "SAM", 0, 63, lb]];
+  return [...front, ["SLCB", "SLCB", 0, 80, lb + 28], ["CB", "CB", 0, 94, lb], ["FS", "FS", 0, 35, safe - 14], ["SS", "SS", 0, 79, safe]];
 }
 
 function dcOverviewField(chart, roster) {
@@ -499,7 +500,7 @@ function dcOverviewField(chart, roster) {
   wrap.className = "dc-ov-wrap";
   const note = document.createElement("p");
   note.className = "dc-scheme-note";
-  note.textContent = `Click a player to change who starts there. The offense is shown in 12 personnel (two TEs: TE2 is the second TE on the Offense tab). The defense follows the Defensive Scheme (${threeFour ? "3-4: three DTs on the line, the edges standing up at linebacker" : "4-3: four down linemen, three linebackers"}); backups are set on the Offense and Defense tabs.`;
+  note.textContent = `Click a player to change who starts there. The offense is shown in an I-formation with one TE, the slot receiver (SLWR) and one WR. The defense follows the Defensive Scheme (${threeFour ? "3-4: REDG, DT, NT, DT and LEDG on the line, MIKE and WILL behind" : "4-3: REDG, DT, NT and LEDG on the line, WILL, MIKE and SAM behind"}), with the slot corner (SLCB) and one CB. NT, SLWR and SLCB are the same spots as on the Specialist tab; backups are set on the other tabs.`;
   wrap.append(field, note);
   return wrap;
 }
