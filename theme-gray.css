@@ -523,3 +523,7 @@ html[data-theme="gray"] #cp-paste { border-top-color: #6c6f76; border-right-colo
 html[data-theme="gray"] .ppe-tools input[type="search"] { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; background-color: #18191b; }
 html[data-theme="gray"] .ppe-snap { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; background-color: #18191b; }
 html[data-theme="gray"] .ppe-table input.ppe-snap { border-top-color: #6c6f76; border-right-color: #6c6f76; border-bottom-color: #6c6f76; border-left-color: #6c6f76; background-color: #18191b; }
+html[data-theme="gray"] .dcm-sec { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
+html[data-theme="gray"] .dcm-order { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
+html[data-theme="gray"] .dcm-head { border-bottom-color: #47494f; }
+html[data-theme="gray"] .dcm-table th { border-bottom-color: #47494f; }

@@ -1366,3 +1366,9 @@ html[data-theme="espn"] .ppe-level { color: #121213; }
 html[data-theme="espn"] .ppe-table input.ppe-snap { border-top-color: #c8cacd; border-right-color: #c8cacd; border-bottom-color: #c8cacd; border-left-color: #c8cacd; background-color: #edeef0; color: #121213; }
 html[data-theme="espn"] .th-sort:hover, html[data-theme="espn"] .th-sort:focus-visible { color: #121213; }
 html[data-theme="espn"] th.is-sorted { color: #0068d1; }
+html[data-theme="espn"] .dcm-sec { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
+html[data-theme="espn"] .dcm-order { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
+html[data-theme="espn"] .dcm-head { border-bottom-color: #dcdddf; }
+html[data-theme="espn"] .dcm-kicker { color: #0068d1; }
+html[data-theme="espn"] .dcm-table th { border-bottom-color: #dcdddf; }
+html[data-theme="espn"] .dcm-table td { border-bottom-color: rgba(18, 18, 19, 0.084); }
