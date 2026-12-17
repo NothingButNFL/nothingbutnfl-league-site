@@ -1398,3 +1398,5 @@ html[data-theme="light"] main .dcm .dcm-head .dc-initials { color: rgba(18, 18, 
 html[data-theme="light"] .own-name:hover, html[data-theme="light"] .own-name[aria-expanded="true"] { color: #1a5fc1; }
 html[data-theme="light"] .own-team { color: #1a5fc1; }
 html[data-theme="light"] .own-detail td { background-color: rgba(18, 18, 19, 0.042); }
+html[data-theme="light"] .own-remove { color: #d0021b; }
+html[data-theme="light"] .own-remove:hover { color: #121213; }

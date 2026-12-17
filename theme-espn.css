@@ -1400,3 +1400,5 @@ html[data-theme="espn"] main .dcm .dcm-head .dc-initials { color: rgba(18, 18, 1
 html[data-theme="espn"] .own-name:hover, html[data-theme="espn"] .own-name[aria-expanded="true"] { color: #0068d1; }
 html[data-theme="espn"] .own-team { color: #0068d1; }
 html[data-theme="espn"] .own-detail td { background-color: rgba(18, 18, 19, 0.042); }
+html[data-theme="espn"] .own-remove { color: #d0021b; }
+html[data-theme="espn"] .own-remove:hover { color: #121213; }

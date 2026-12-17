@@ -5271,3 +5271,5 @@ html main .dcm .dcm-panel > .dc-scheme-note { color: #9fb3cc !important; }
 .rec-grid label { display: grid; gap: 4px; font-size: 12px; color: #8fa3bf; }
 .rec-grid textarea { width: 100%; font-family: inherit; }
 @media (max-width: 700px) { .rec-grid { grid-template-columns: 1fr; } }
+.own-remove { background: none; border: 1px solid rgba(255, 120, 120, .45); color: #ff9a9a; border-radius: 6px; padding: 0 6px; font-size: 11px; line-height: 18px; cursor: pointer; vertical-align: middle; }
+.own-remove:hover { background: rgba(255, 90, 90, .18); color: #fff; }

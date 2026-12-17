@@ -381,7 +381,11 @@ function renderOwners() {
     name.type = "button"; name.className = "own-name"; name.textContent = r.name;
     name.setAttribute("aria-expanded", String(ownOpen.has(r.name)));
     name.addEventListener("click", () => { if (ownOpen.has(r.name)) ownOpen.delete(r.name); else ownOpen.add(r.name); renderOwners(); });
-    ownCell(tr, name);
+    const nameCell = ownCell(tr, name);
+    // Deleting an owner's records: takes them off every past season they're credited with (the current season follows
+    // the roster above, so change or remove the member there).
+    const past = r.log.filter((e) => ownRemovable(e.season, e.teamId)).map((e) => [e.season, e.teamId]);
+    if (canSave && past.length) nameCell.append(" ", ownRemoveButton(`Delete ${r.name}'s records (${past.length} season${past.length === 1 ? "" : "s"})`, () => ownRemove(r.name, past)));
     const teams = document.createElement("span");
     for (const id of r.teams) { const a = document.createElement("a"); a.href = `team.html?team=${id}`; a.textContent = id; a.className = "own-team"; teams.append(a, " "); }
     ownCell(tr, teams);
@@ -404,6 +408,7 @@ function renderOwners() {
         const li = document.createElement("li");
         const marks = e.playoffs ? [`Playoffs${e.playoffRecord ? ` ${e.playoffRecord.w}-${e.playoffRecord.l}` : ""}`, e.title ? "Super Bowl champion" : e.bowl ? "lost Super Bowl" : ""].filter(Boolean).join(" · ") : "";
         li.textContent = `${e.season} · ${teamName(e.teamId)}${e.weeks ? ` (${e.weeks})` : ""} · ${e.noRecord ? "record not entered" : ownRec(e)}${marks ? ` · ${marks}` : ""}`;
+        if (canSave && ownRemovable(e.season, e.teamId)) li.append(" ", ownRemoveButton(`Remove ${r.name} from the ${e.season} ${teamName(e.teamId)}`, () => ownRemove(r.name, [[e.season, e.teamId]])));
         list.append(li);
       }
       if (!r.log.length) list.append(Object.assign(document.createElement("li"), { textContent: `Credited with the ${r.titleYears.join(", ")} Super Bowl as GM.` }));
@@ -415,6 +420,31 @@ function renderOwners() {
   document.querySelector("#own-empty").hidden = rows.length > 0;
   renderOwnerHistory();
   renderSeasonRecords();
+}
+
+// Past seasons only; the current season's staff comes from the roster.
+const ownRemovable = (season) => season < leagueCurrentSeason(officeData);
+function ownRemoveButton(label, onClick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "own-remove"; b.textContent = "✕";
+  b.title = label; b.setAttribute("aria-label", label);
+  b.addEventListener("click", (event) => { event.stopPropagation(); onClick(); });
+  return b;
+}
+// Takes a person off the given [season, team] pairs in data.ownerHistory (saving that season's staff if it was only the
+// current roster). The team's own record isn't touched.
+async function ownRemove(name, pairs) {
+  const what = pairs.length === 1 ? `the ${pairs[0][0]} ${teamName(pairs[0][1])}` : `${pairs.length} seasons`;
+  if (typeof confirmAction === "function" && !(await confirmAction(`Remove ${name} from ${what}? Their record there is deleted; the team's record stays.`, { confirmLabel: "Remove", danger: true }))) return;
+  const key = name.trim().toLowerCase();
+  officeData.ownerHistory = { ...(officeData.ownerHistory || {}) };
+  for (const [season, teamId] of pairs) {
+    const rest = teamStaffEntries(officeData, teamId, season).filter((e) => staffEntryName(e).trim().toLowerCase() !== key);
+    officeData.ownerHistory[season] = { ...(officeData.ownerHistory[season] || {}), [teamId]: rest };
+  }
+  const gm = (officeData.championships || []).filter((c) => c.gm && c.gm.trim().toLowerCase() === key && pairs.some(([s]) => s === c.season));
+  save(`Removed ${name} from ${what}.${gm.length ? ` They're still named as GM of the ${gm.map((c) => c.season).join(", ")} champion on the Super Bowls page.` : ""}`);
+  renderOwners();
 }
 
 const ownSeason = document.querySelector("#own-season");
@@ -448,7 +478,7 @@ document.querySelector("#own-save").addEventListener("click", () => {
     const parts = input.value.split(",").map((n) => n.trim()).filter(Boolean);
     const names = parts.map(parseStaffEntry);
     if (names.length > 6 || names.some((n) => !n || !validStaffEntry(n))) { ownStatus.textContent = `${teamName(input.dataset.team)}: up to 6 people, like "Name" or "Name wk 1-6 3-3".`; return; }
-    if (names.length) row[input.dataset.team] = names;
+    row[input.dataset.team] = names; // an empty box: nobody ran it that season
   }
   officeData.ownerHistory = { ...(officeData.ownerHistory || {}), [season]: row };
   save(`Saved who ran each team in ${season}.`);
