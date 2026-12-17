@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=46cc7760">
-    <link rel="stylesheet" href="theme-light.css?v=0137c2f1">
-    <link rel="stylesheet" href="theme-gray.css?v=fed745fa">
-    <link rel="stylesheet" href="theme-espn.css?v=de4a2b30">
-    <link rel="stylesheet" href="theme-team.css?v=539e75f3">
+    <link rel="stylesheet" href="styles.css?v=03c9e974">
+    <link rel="stylesheet" href="theme-light.css?v=739cedb2">
+    <link rel="stylesheet" href="theme-gray.css?v=32da5d30">
+    <link rel="stylesheet" href="theme-espn.css?v=7d9e3e93">
+    <link rel="stylesheet" href="theme-team.css?v=a4fc9c59">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -50,6 +50,7 @@
     <script src="insider.js?v=cd115c5e" defer></script>
     <script src="stream-card.js?v=de7c11ab" defer></script>
     <script src="matchday.js?v=7e372341" defer></script>
+    <script src="home-quick.js?v=4471b54d" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -159,7 +160,11 @@
         <div class="section-wrap matchday-grid">
           <div class="md-top-row">
             <article class="md-gotw" id="md-gotw" aria-label="Game of the Week" hidden></article>
-            <aside class="md-board" id="md-board" aria-label="This week's games" hidden></aside>
+            <div class="md-side">
+              <!-- Quick links to the signed-in member's own team (home-quick.js) -->
+              <aside class="home-quick" id="home-quick" aria-labelledby="home-quick-title" hidden></aside>
+              <aside class="md-board" id="md-board" aria-label="This week's games" hidden></aside>
+            </div>
           </div>
           <div class="md-mid-row">
             <section class="md-slate" id="md-slate" aria-label="This week's games" hidden></section>

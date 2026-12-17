@@ -1387,3 +1387,7 @@ html[data-theme="espn"] .own-team { color: #0068d1; }
 html[data-theme="espn"] .own-detail td { background-color: rgba(18, 18, 19, 0.042); }
 html[data-theme="espn"] .own-remove { color: #d0021b; }
 html[data-theme="espn"] .own-remove:hover { color: #121213; }
+html[data-theme="espn"] .home-quick { border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; border-top-color: #121213; background-color: #ffffff; color: #121213; }
+html[data-theme="espn"] .home-quick-tile { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #edeef0; color: #121213; }
+html[data-theme="espn"] .home-quick-tile:hover { border-top-color: #d00; border-right-color: #d00; border-bottom-color: #d00; border-left-color: #d00; }
+html[data-theme="espn"] .home-quick-tile span:last-child { color: #6c6d6f; }

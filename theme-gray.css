@@ -528,3 +528,6 @@ html[data-theme="gray"] .dcm-side { color: #d5d7db; }
 html[data-theme="gray"] .dcm-pos-name { color: #d5d7db; }
 html[data-theme="gray"] .dcm-name .depth-select option { background-color: #18191b; }
 html[data-theme="gray"] main .dcm-table td.dcm-attr { color: #d5d7db; }
+html[data-theme="gray"] .home-quick { border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #1e1f22; }
+html[data-theme="gray"] .home-quick-tile { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; }
+html[data-theme="gray"] .home-quick-tile span:last-child { color: #b6b9be; }
