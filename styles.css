@@ -5165,3 +5165,13 @@ body.site-view-only #release-several { display: none !important; }
 .bet-block-tag.is-live { color: #ff5a4f; }
 /* Menu sections never shrink to fit the screen height (an open dropdown would spill over the next section): the menu scrolls instead. */
 body > .site-header .primary-nav > * { flex-shrink: 0; }
+
+/* Depth chart: changes waiting for the commissioner (Stream Updates) */
+.dc-pending-note { margin: 4px 0 0; font-size: 12px; color: #ffd166; }
+.dc-pending-note::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; background: #ffd166; vertical-align: 0; }
+.depth-select.is-changed { border-color: #ffd166; box-shadow: 0 0 0 1px #ffd166 inset; }
+.dc-line.is-changed { background: rgba(255, 209, 102, .18); box-shadow: inset 3px 0 0 #ffd166; }
+.dc-line.is-changed .dc-name { color: #ffd166; }
+.dc-ov-spot.is-changed .dc-ov-photo { box-shadow: 0 0 0 3px #ffd166; }
+.dc-ov-spot.is-changed .dc-ov-name { color: #ffd166; }
+.depth-scheme-row.is-changed, .depth-sub.is-changed { outline: 1px solid #ffd166; outline-offset: 2px; background: rgba(255, 209, 102, .1); }

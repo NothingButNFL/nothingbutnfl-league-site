@@ -352,6 +352,7 @@ function formationView(chart, roster) {
       const shown = document.createElement("span");
       shown.className = `dc-name${chosen ? "" : " is-empty"}${select.classList.contains("is-stale") ? " is-stale" : ""}`;
       shown.textContent = chosen ? dcShortName(chosen.player.name) : ids[index] ? "Removed player" : "—";
+      if (select.classList.contains("is-changed")) { line.classList.add("is-changed"); line.title = select.title; }
       line.append(shown, select);
       const r = ids[index] ? slotOvr(slot, ids[index]) : null;
       if (n > 0 && r !== null) line.append(Object.assign(document.createElement("span"), { className: "dc-line-ovr", textContent: String(r) }));
@@ -486,6 +487,7 @@ function dcOverviewField(chart, roster) {
       const select = slotSelect(slot, card, id, roster, false, taken);
       select.setAttribute("aria-label", `${label} starter`);
       if (select.classList.contains("is-stale")) spot.classList.add("is-stale");
+      if (select.classList.contains("is-changed")) { spot.classList.add("is-changed"); spot.title = select.title; }
       spot.append(photo, badge, name, select);
       field.append(spot);
       named.push(`${label} ${found ? found.player.name : "empty"}${ovr !== null ? ` ${ovr}` : ""}`);
@@ -510,6 +512,8 @@ function slotSelect(slot, index, chosen, roster, short = false, taken = null) {
   select.dataset.slot = slot;
   select.dataset.index = String(index);
   select.setAttribute("aria-label", `${slot} ${index + 1}`);
+  const pending = dcPendingMap.get(`${slot}:${index}`);
+  if (pending) { select.classList.add("is-changed"); select.title = dcChangedTitle(pending); }
   select.append(new Option("—", ""));
   // Each name shows his league overall (Player Ratings: Madden changes count only once the team has updated him).
   const ovr = (id) => slotOvr(slot, id);
@@ -545,9 +549,25 @@ function slotSelect(slot, index, chosen, roster, short = false, taken = null) {
   return select;
 }
 
+// Changes this team made that the commissioner hasn't marked done on Stream Updates yet, by "SLOT:index" (or the scheme /
+// auto-sub key): highlighted on the chart until they're done. A team's first depth chart isn't highlighted (nothing
+// was set in the game before it): only when it already had one done before, or a change replaced something.
+let dcPendingMap = new Map();
+let dcPendingSince = null;
+function dcPendingChanges() {
+  const all = (officeData.streamUpdates || []).filter((u) => u && u.teamId === activeTeamId);
+  const open = all.filter((u) => !u.done).sort((a, b) => Date.parse(a.createdAt || 0) - Date.parse(b.createdAt || 0));
+  const map = new Map();
+  for (const u of open) for (const c of u.changes || []) map.set(c.index >= 0 ? `${c.slot}:${c.index}` : c.slot, c);
+  const hadOne = all.some((u) => u.done) || [...map.values()].some((c) => c.from);
+  dcPendingSince = open.length ? open[0].createdAt : null;
+  return hadOne ? map : new Map();
+}
+const dcChangedTitle = (c) => `Changed from ${c.from || "empty"}: waiting for the commissioner to make it in the game.`;
 function renderDepthChart() {
   if (!depthPanel) return;
   if (!siteMaySeeDepthChart(activeTeamId)) { depthPanel.replaceChildren(); depthPanel.hidden = true; return; }
+  dcPendingMap = dcPendingChanges();
   dcOverallCache = new Map(); // picks or rating changes since the last render show up
   dcSpecEnsure();
   dcSpecRefresh();
@@ -583,6 +603,13 @@ function renderDepthChart() {
   bestBtn.title = "Puts the best available player (highest league overall) at every spot; no one starts at two offensive/defensive positions";
   actions.append(bestBtn, auto, clear);
   head.append(title, actions);
+  if (dcPendingMap.size) {
+    const note = document.createElement("p");
+    note.className = "dc-pending-note";
+    const when = dcPendingSince ? new Date(dcPendingSince).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+    note.textContent = `${dcPendingMap.size} change${dcPendingMap.size === 1 ? "" : "s"}${when ? ` since ${when}` : ""} waiting for the commissioner to make in the game: highlighted until they're marked done.`;
+    title.append(note);
+  }
 
   const layout = document.createElement("div");
   layout.className = "depth-layout";
@@ -617,6 +644,8 @@ function renderDepthChart() {
     }
     input.dataset.scheme = field;
     input.disabled = !storageIsAvailable;
+    const schemeChange = dcPendingMap.get(`scheme:${field}`);
+    if (schemeChange) { row.classList.add("is-changed"); row.title = dcChangedTitle(schemeChange); }
     input.setAttribute("aria-label", label.replace(":", ""));
     row.append(span, input);
     schemes.append(row);
@@ -672,6 +701,8 @@ function autoSubsSection(chart) {
         const value = chart.autoSubs[group]?.[dir];
         const wrap = document.createElement("div");
         wrap.className = `depth-sub${value == null ? " is-unset" : ""}`;
+        const subChange = dcPendingMap.get(`sub:${group}:${dir}`);
+        if (subChange) { wrap.classList.add("is-changed"); wrap.title = dcChangedTitle(subChange); }
         const range = document.createElement("input");
         range.type = "range";
         range.min = "0";
