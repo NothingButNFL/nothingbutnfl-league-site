@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=b515984f">
+    <link rel="stylesheet" href="styles.css?v=5f138481">
     <link rel="stylesheet" href="theme-light.css?v=77afb11f">
     <link rel="stylesheet" href="theme-gray.css?v=fed745fa">
     <link rel="stylesheet" href="theme-espn.css?v=6adeb468">
-    <link rel="stylesheet" href="theme-team.css?v=69b04d61">
+    <link rel="stylesheet" href="theme-team.css?v=539e75f3">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -42,10 +42,10 @@
     </script>
     <script src="teams.js?v=358ec0c4" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=ffc10e09" defer></script>
+    <script src="league-core.js?v=ebdbf452" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="members.js?v=db5d6df6" defer></script>
+    <script src="members.js?v=d443bee6" defer></script>
   </head>
   <body class="admin-page members-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -249,7 +249,7 @@
           <div class="management-panel" id="own-history-panel" hidden>
             <div class="panel-heading">
               <div><span class="panel-index">05 / HISTORY</span><h3>Who ran each team</h3></div>
-              <p>The people credited with each team's season. Seasons nobody has saved use the team's current staff, so fix past seasons here if a team changed hands. Separate two names with a comma. Starting the next league year saves the finished season automatically.</p>
+              <p>The people credited with each team's season. Seasons nobody has saved use the team's current staff, so fix past seasons here if a team changed hands. Separate two names with a comma. If a team changed hands during the season, add each person's weeks and, if the site has no box scores for those weeks, their record: <code>Rodney McDoom wk 1-6 3-3, Mr. Gur wk 7-18 7-4</code>. Playoffs and Super Bowls go to whoever had the team at the end of the regular season. Starting the next league year saves the finished season automatically.</p>
             </div>
             <div class="contracts-toolbar">
               <label>Season<select id="own-season"></select></label>
@@ -258,6 +258,25 @@
               <p class="form-status" id="own-status" role="status" aria-live="polite"></p>
             </div>
             <div class="own-grid" id="own-grid"></div>
+          </div>
+
+          <div class="management-panel" id="own-records-panel" hidden>
+            <div class="panel-heading">
+              <div><span class="panel-index">06 / SEASONS</span><h3>Season records &amp; playoff teams</h3></div>
+              <p>For league seasons the site has no standings or box scores for. One team per line with its regular-season record (ties last): <code>Detroit Lions, 12-5</code>, <code>DET 8-8-1</code> or pasted from a spreadsheet. Playoff teams: their names or codes, separated by commas or lines. These count toward each team's all-time record and playoff trips and each owner's records.</p>
+            </div>
+            <div class="contracts-toolbar">
+              <label>Season<select id="rec-season"></select></label>
+              <p class="form-status" id="rec-status" role="status" aria-live="polite"></p>
+            </div>
+            <div class="rec-grid">
+              <label>Regular-season records<textarea id="rec-text" rows="12" placeholder="ARI, 3-14&#10;ATL, 8-9&#10;BAL, 13-4"></textarea></label>
+              <label>Playoff teams<textarea id="rec-playoffs" rows="12" placeholder="KC, BUF, BAL, HOU, PIT, LAC, DEN&#10;PHI, DET, LAR, TB, MIN, WAS, GB"></textarea></label>
+            </div>
+            <div class="hs-actions">
+              <button class="button button-lime" type="button" id="rec-save">Save season</button>
+              <button class="workspace-button" type="button" id="rec-clear">Clear this season</button>
+            </div>
           </div>
         </div>
       </section>

@@ -187,7 +187,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -6276,13 +6276,63 @@ function validOwnerHistory(history) {
   if (!history || typeof history !== "object" || Array.isArray(history)) return false;
   return Object.entries(history).every(([year, row]) => isIntegerInRange(Number(year), 1990, 2100) && row && typeof row === "object" && !Array.isArray(row) &&
     Object.entries(row).every(([id, names]) => nflTeams.some((t) => t.id === id) && Array.isArray(names) && names.length <= 6 &&
-      names.every((n) => typeof n === "string" && n.trim() && n.length <= memberTextLimits.name)));
+      names.every(validStaffEntry)));
+}
+// A name, or { name, from, to, w, l, t } for someone who ran the team for part of a season (weeks from–to, and their
+// record over those weeks if the site has no box scores for them).
+function validStaffEntry(e) {
+  if (typeof e === "string") return Boolean(e.trim()) && e.length <= memberTextLimits.name;
+  if (!e || typeof e !== "object" || typeof e.name !== "string" || !e.name.trim() || e.name.length > memberTextLimits.name) return false;
+  if ((e.from !== undefined && !isIntegerInRange(e.from, 1, 22)) || (e.to !== undefined && !isIntegerInRange(e.to, 1, 22)) || (e.from && e.to && e.from > e.to)) return false;
+  return ["w", "l", "t"].every((k) => e[k] === undefined || isIntegerInRange(e[k], 0, 20));
+}
+const staffEntryObject = (e) => (typeof e === "string" ? { name: e } : e);
+const staffEntryName = (e) => staffEntryObject(e).name;
+// For the Members page box: "Name", "Name wk 1-6", "Name wk 1-6 3-3".
+function staffEntryText(e) {
+  const o = staffEntryObject(e);
+  const weeks = o.from || o.to ? ` wk ${o.from || 1}-${o.to || 18}` : "";
+  const rec = o.w !== undefined ? ` ${o.w}-${o.l || 0}${o.t ? `-${o.t}` : ""}` : "";
+  return `${o.name}${weeks}${rec}`;
+}
+function parseStaffEntry(text) {
+  const m = String(text).trim().match(/^(.*?)(?:\s+(?:wk|wks|week|weeks)\.?\s*(\d{1,2})\s*[-–]\s*(\d{1,2}))?(?:\s+(\d{1,2})\s*[-–]\s*(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?)?$/i);
+  if (!m || !m[1].trim()) return null;
+  const e = { name: m[1].trim() };
+  if (m[2]) { e.from = Number(m[2]); e.to = Number(m[3]); }
+  if (m[4]) { e.w = Number(m[4]); e.l = Number(m[5]); e.t = Number(m[6] || 0); }
+  return Object.keys(e).length === 1 ? e.name : e;
+}
+// data.playoffTeams = { [season]: [teamIds] }: the playoff field for a past league season, entered on the Members page.
+function validPlayoffTeams(list) {
+  if (list === undefined) return true;
+  if (!list || typeof list !== "object" || Array.isArray(list)) return false;
+  return Object.entries(list).every(([year, ids]) => isIntegerInRange(Number(year), 1990, 2100) && Array.isArray(ids) && ids.length <= 32 &&
+    new Set(ids).size === ids.length && ids.every((id) => nflTeams.some((t) => t.id === id)));
+}
+// A team from pasted text: its code (DET), full name (Detroit Lions), nickname (Lions) or city (Detroit).
+function teamIdFromText(text) {
+  const t = String(text || "").trim().toLowerCase().replace(/[^a-z0-9 .]/g, "").replace(/\s+/g, " ");
+  if (!t) return null;
+  const aliases = { lar: "LAR", la: "LAR", stl: "LAR", oak: "LV", sd: "LAC", wsh: "WAS", jac: "JAX", gnb: "GB", kan: "KC", nwe: "NE", nor: "NO", sfo: "SF", tam: "TB", lvr: "LV" };
+  const byId = nflTeams.find((x) => x.id.toLowerCase() === t)?.id || aliases[t];
+  if (byId) return byId;
+  const full = nflTeams.find((x) => x.name.toLowerCase() === t);
+  if (full) return full.id;
+  const nick = nflTeams.filter((x) => x.name.toLowerCase().split(" ").pop() === t.split(" ").pop());
+  if (nick.length === 1) return nick[0].id;
+  const city = nflTeams.filter((x) => x.name.toLowerCase().startsWith(`${t} `));
+  return city.length === 1 ? city[0].id : null;
 }
 function currentTeamStaff(data, teamId) {
   return (data.members || []).filter((m) => m.teamId === teamId && ownerRoles.includes(m.role || "Owner")).map((m) => m.name);
 }
-function teamStaffFor(data, teamId, season) {
+// Entries (names or part-season objects) for a team's season; teamStaffFor gives just the names.
+function teamStaffEntries(data, teamId, season) {
   return data.ownerHistory?.[season]?.[teamId] || currentTeamStaff(data, teamId);
+}
+function teamStaffFor(data, teamId, season) {
+  return teamStaffEntries(data, teamId, season).map(staffEntryName);
 }
 // The league's current season (the standings', else the league year).
 const leagueCurrentSeason = (data) => data.standings?.season || currentLeagueYear();
@@ -6292,6 +6342,7 @@ function leaguePlayoffTeams(data, season, games = null) {
   const teams = new Set();
   for (const g of games) if (g.season === season && g.week > 18) { teams.add(g.away); teams.add(g.home); }
   for (const c of data.championships || []) if (c.season === season) { teams.add(c.champion); if (c.runnerUp) teams.add(c.runnerUp); }
+  for (const id of data.playoffTeams?.[season] || []) teams.add(id);
   if (data.playoffSeeds?.season === season) for (const id of [...(data.playoffSeeds.AFC || []), ...(data.playoffSeeds.NFC || [])]) teams.add(id);
   teams.delete(undefined);
   return teams;
@@ -6312,18 +6363,35 @@ function ownerRecords(data) {
     const playoff = leaguePlayoffTeams(data, season, games);
     const bowl = (data.championships || []).find((c) => c.season === season);
     for (const { id } of nflTeams) {
-      const staff = teamStaffFor(data, id, season);
+      const staff = teamStaffEntries(data, id, season).map(staffEntryObject);
       if (!staff.length) continue;
-      const found = seasonRecordFor(data, id, season), r = found || { w: 0, l: 0, t: 0 };
-      for (const name of staff) {
+      const teamRecord = seasonRecordFor(data, id, season);
+      for (const entry of staff) {
+        const { name } = entry;
+        const part = entry.from || entry.to;
+        // Someone who ran the team for part of the season: their entered record, else the box scores in their weeks.
+        let found = teamRecord;
+        if (entry.w !== undefined) found = { w: entry.w, l: entry.l || 0, t: entry.t || 0 };
+        else if (part) {
+          found = null;
+          for (const g of games) {
+            if (g.season !== season || !(g.week >= (entry.from || 1) && g.week <= Math.min(entry.to || 18, 18)) || (g.away !== id && g.home !== id)) continue;
+            found ||= { w: 0, l: 0, t: 0 };
+            const mine = g.away === id ? g.awayScore : g.homeScore, theirs = g.away === id ? g.homeScore : g.awayScore;
+            found[mine > theirs ? "w" : mine < theirs ? "l" : "t"] += 1;
+          }
+        }
+        const r = found || { w: 0, l: 0, t: 0 };
         const row = rowFor(name);
         row.teams.add(id); row.seasons.add(season);
         row.w += r.w; row.l += r.l; row.t += r.t;
-        const made = playoff.has(id), inBowl = bowl && (bowl.champion === id || bowl.runnerUp === id), won = bowl?.champion === id;
+        // Playoffs and Super Bowls go to whoever had the team at the end of the regular season.
+        const atEnd = !part || (entry.to || 18) >= 18;
+        const made = atEnd && playoff.has(id), inBowl = atEnd && bowl && (bowl.champion === id || bowl.runnerUp === id), won = atEnd && bowl?.champion === id;
         if (made) row.trips += 1;
         if (inBowl) row.bowls += 1;
         if (won) { row.titles += 1; row.titleYears.push(season); }
-        row.log.push({ season, teamId: id, ...r, noRecord: !found, playoffs: made, bowl: Boolean(inBowl), title: Boolean(won) });
+        row.log.push({ season, teamId: id, ...r, noRecord: !found, weeks: part ? `wk ${entry.from || 1}-${entry.to || 18}` : "", playoffs: made, bowl: Boolean(inBowl), title: Boolean(won) });
       }
     }
     if (bowl?.gm && !teamStaffFor(data, bowl.champion, season).some((n) => n.trim().toLowerCase() === bowl.gm.trim().toLowerCase())) {
