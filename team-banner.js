@@ -27,20 +27,33 @@
     Object.assign(el("tb-prev"), { href: `team.html?team=${prev.id}`, title: prev.name });
     Object.assign(el("tb-nextteam"), { href: `team.html?team=${next.id}`, title: next.name });
 
-    // All-time (regular season) record, playoff trips, titles.
-    let all = { w: 0, l: 0, t: 0 };
+    // All-time (regular season) record and playoff trips: the real NFL seasons before the league began (nfl-team-history.js,
+    // Super Bowl era), then the league's own seasons. Titles: every Super Bowl on the Super Bowls page.
+    const first = leagueFirstSeason(data);
+    const nfl = { w: 0, l: 0, t: 0, trips: 0, from: null, to: null };
+    for (const [year, [w, l, t, po]] of Object.entries((typeof nflTeamHistory !== "undefined" && nflTeamHistory.teams[team]) || {})) {
+      if (Number(year) >= first) continue;
+      nfl.w += w; nfl.l += l; nfl.t += t; if (po) nfl.trips += 1;
+      nfl.from = Math.min(nfl.from ?? Number(year), Number(year)); nfl.to = Math.max(nfl.to ?? 0, Number(year));
+    }
+    const league = { w: 0, l: 0, t: 0 };
     const seasonsSeen = new Set([...Object.keys(data.seasonRecords || {}).map(Number), data.standings?.season].filter(Boolean));
     let games = [];
     try { games = archivedGames(data); } catch { games = []; }
     for (const g of games) if (g.season) seasonsSeen.add(g.season);
     for (const season of seasonsSeen) {
+      if (season < first) continue;
       const r = seasonRecordFor(data, team, season);
-      if (r) { all.w += r.w; all.l += r.l; all.t += r.t; }
+      if (r) { league.w += r.w; league.l += r.l; league.t += r.t; }
     }
+    const all = { w: nfl.w + league.w, l: nfl.l + league.l, t: nfl.t + league.t };
     el("tb-alltime").textContent = all.w + all.l + all.t ? recText(all) : "0-0";
-    const trips = new Set(games.filter((g) => g.week > 18 && (g.away === team || g.home === team)).map((g) => g.season));
-    for (const c of data.championships || []) if (c.champion === team || c.runnerUp === team) trips.add(c.season);
-    el("tb-trips").textContent = String(trips.size);
+    const trips = new Set();
+    for (let season = first; season <= leagueCurrentSeason(data); season += 1) if (leaguePlayoffTeams(data, season, games).has(team)) trips.add(season);
+    el("tb-trips").textContent = String(nfl.trips + trips.size);
+    const span = nfl.from ? `NFL ${nfl.from}–${nfl.to}: ` : "";
+    el("tb-alltime").parentElement.title = `${span}${nfl.from ? `${recText(nfl)} · ` : ""}League (${first} on): ${recText(league)}. Regular season only.`;
+    el("tb-trips").parentElement.title = `${span}${nfl.from ? `${nfl.trips} · ` : ""}League (${first} on): ${trips.size}`;
     el("tb-titles").textContent = String((data.championships || []).filter((c) => c.champion === team).length);
 
     // This season.

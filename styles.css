@@ -5255,3 +5255,15 @@ html main .dcm .dcm-table td.dcm-attr.is-low, html main .dcm .dcm-ovr.is-low { c
 html main .dcm .dcm-ovr.is-mid { color: #f0a050 !important; }
 html main .dcm .dcm-head .dc-initials { color: rgba(255, 255, 255, 0.85) !important; }
 html main .dcm .dcm-panel > .dc-scheme-note { color: #9fb3cc !important; }
+
+/* Members › Owner records and who ran each team. */
+.own-table td.num { text-align: center; font-variant-numeric: tabular-nums; }
+.own-name { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.own-name:hover, .own-name[aria-expanded="true"] { color: #8fd0ff; text-decoration: underline; }
+.own-team { color: #8fd0ff; font-weight: 700; text-decoration: none; }
+.own-team:hover { text-decoration: underline; }
+.own-detail td { background: rgba(255, 255, 255, .03); text-align: left; }
+.own-detail ul { margin: 4px 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; color: #c5d3e6; }
+.own-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 14px; margin-top: 12px; }
+.own-grid-item { display: grid; gap: 3px; font-size: 12px; color: #8fa3bf; }
+.own-grid-item input { width: 100%; }

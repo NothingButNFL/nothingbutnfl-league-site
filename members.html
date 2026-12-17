@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=eda63532">
-    <link rel="stylesheet" href="theme-light.css?v=30704e44">
+    <link rel="stylesheet" href="styles.css?v=b515984f">
+    <link rel="stylesheet" href="theme-light.css?v=77afb11f">
     <link rel="stylesheet" href="theme-gray.css?v=fed745fa">
-    <link rel="stylesheet" href="theme-espn.css?v=cde1fcd0">
-    <link rel="stylesheet" href="theme-team.css?v=b168fdb1">
+    <link rel="stylesheet" href="theme-espn.css?v=6adeb468">
+    <link rel="stylesheet" href="theme-team.css?v=69b04d61">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,12 +40,12 @@
         });
       })();
     </script>
-    <script src="teams.js?v=8836eff9" defer></script>
+    <script src="teams.js?v=358ec0c4" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=1cdd84e6" defer></script>
+    <script src="league-core.js?v=ffc10e09" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="members.js?v=309f92f7" defer></script>
+    <script src="members.js?v=db5d6df6" defer></script>
   </head>
   <body class="admin-page members-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -230,6 +230,34 @@
               <p>Teams with nobody on them yet. Click one to add a member to it.</p>
             </div>
             <div class="mem-open" id="mem-open"></div>
+          </div>
+
+          <div class="management-panel" id="own-panel">
+            <div class="panel-heading">
+              <div><span class="panel-index">04 / OWNERS</span><h3>Owner records</h3></div>
+              <p>Every owner's totals across the league's seasons (<span id="own-span">—</span>), with every team they've run. Regular-season record; playoff trips, Super Bowl trips and titles. Click a column to sort; click a name for season by season.</p>
+            </div>
+            <div class="management-table-wrap">
+              <table class="management-table own-table" id="own-table">
+                <thead><tr><th scope="col" data-sort="name">OWNER</th><th scope="col" data-sort="teams">TEAM(S)</th><th scope="col" data-sort="seasons" data-sort-default="desc">SEASONS</th><th scope="col" data-sort="record" data-sort-default="desc" title="Sorts by wins">RECORD</th><th scope="col" data-sort="pct" data-sort-default="desc">WIN %</th><th scope="col" data-sort="trips" data-sort-default="desc">PLAYOFFS</th><th scope="col" data-sort="bowls" data-sort-default="desc">SUPER BOWLS</th><th scope="col" data-sort="titles" data-sort-default="desc">TITLES</th></tr></thead>
+                <tbody id="own-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty-state" id="own-empty" hidden>No owners yet. Owners, GMs and commissioners with a team on the roster above are counted.</p>
+          </div>
+
+          <div class="management-panel" id="own-history-panel" hidden>
+            <div class="panel-heading">
+              <div><span class="panel-index">05 / HISTORY</span><h3>Who ran each team</h3></div>
+              <p>The people credited with each team's season. Seasons nobody has saved use the team's current staff, so fix past seasons here if a team changed hands. Separate two names with a comma. Starting the next league year saves the finished season automatically.</p>
+            </div>
+            <div class="contracts-toolbar">
+              <label>Season<select id="own-season"></select></label>
+              <button class="workspace-button" type="button" id="own-save">Save season</button>
+              <button class="workspace-button" type="button" id="own-reset">Use current staff</button>
+              <p class="form-status" id="own-status" role="status" aria-live="polite"></p>
+            </div>
+            <div class="own-grid" id="own-grid"></div>
           </div>
         </div>
       </section>

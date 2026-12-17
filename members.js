@@ -338,6 +338,7 @@ window.addEventListener("storage", (event) => {
     officeData = event.newValue ? loadStoredOfficeData(JSON.parse(event.newValue)) : emptyOfficeData();
     if (!Array.isArray(officeData.members)) officeData.members = [];
     renderMembers();
+    renderOwners();
   } catch {
     memStatus.textContent = "An update from another tab could not be read.";
   }
@@ -352,3 +353,113 @@ if (signinsHere) {
     updateSigninCheck();
   }).catch(() => { /* the sign-in markers just don't show */ });
 }
+
+// ---- Owner records (league-core.js ownerRecords) and who ran each team (data.ownerHistory) ----
+const ownRows = document.querySelector("#own-rows");
+const ownTable = document.querySelector("#own-table");
+const ownSort = { key: "titles", dir: -1 };
+const ownOpen = new Set();
+const ownPct = (r) => (r.w + r.l + r.t ? (r.w + r.t / 2) / (r.w + r.l + r.t) : null);
+const ownRec = (r) => `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}`;
+function ownCell(tr, text, className = "") {
+  const td = tr.insertCell();
+  if (className) td.className = className;
+  if (text instanceof Node) td.append(text); else td.textContent = text;
+  return td;
+}
+function renderOwners() {
+  const first = leagueFirstSeason(officeData), last = leagueCurrentSeason(officeData);
+  document.querySelector("#own-span").textContent = first === last ? String(first) : `${first}–${last}`;
+  const rows = ownerRecords(officeData);
+  const value = (r) => ({ name: r.name, teams: [...r.teams].join(" "), seasons: r.seasons.size, record: r.w, pct: ownPct(r), trips: r.trips, bowls: r.bowls, titles: r.titles })[ownSort.key];
+  rows.sort((a, b) => sortValues(value(a), value(b), ownSort.dir) || b.titles - a.titles || b.trips - a.trips || b.w - a.w || a.name.localeCompare(b.name));
+  sortableHeads(ownTable, ownSort, renderOwners);
+  const fragment = document.createDocumentFragment();
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    const name = document.createElement("button");
+    name.type = "button"; name.className = "own-name"; name.textContent = r.name;
+    name.setAttribute("aria-expanded", String(ownOpen.has(r.name)));
+    name.addEventListener("click", () => { if (ownOpen.has(r.name)) ownOpen.delete(r.name); else ownOpen.add(r.name); renderOwners(); });
+    ownCell(tr, name);
+    const teams = document.createElement("span");
+    for (const id of r.teams) { const a = document.createElement("a"); a.href = `team.html?team=${id}`; a.textContent = id; a.className = "own-team"; teams.append(a, " "); }
+    ownCell(tr, teams);
+    ownCell(tr, String(r.seasons.size), "num");
+    ownCell(tr, ownRec(r), "num");
+    const pct = ownPct(r);
+    ownCell(tr, pct === null ? "—" : pct.toFixed(3).replace(/^0/, ""), "num");
+    ownCell(tr, String(r.trips), "num");
+    ownCell(tr, String(r.bowls), "num");
+    const titles = ownCell(tr, r.titles ? `${r.titles} 🏆` : "0", "num");
+    if (r.titleYears.length) titles.title = r.titleYears.sort((a, b) => a - b).join(", ");
+    fragment.append(tr);
+    if (ownOpen.has(r.name)) {
+      const detail = document.createElement("tr");
+      detail.className = "own-detail";
+      const td = detail.insertCell(); td.colSpan = 8;
+      const list = document.createElement("ul");
+      for (const e of [...r.log].sort((a, b) => b.season - a.season)) {
+        const li = document.createElement("li");
+        const marks = [e.title ? "Super Bowl champion" : e.bowl ? "Super Bowl" : e.playoffs ? "Playoffs" : ""].filter(Boolean).join("");
+        li.textContent = `${e.season} · ${teamName(e.teamId)} · ${e.noRecord ? "record not entered" : ownRec(e)}${marks ? ` · ${marks}` : ""}`;
+        list.append(li);
+      }
+      if (!r.log.length) list.append(Object.assign(document.createElement("li"), { textContent: `Credited with the ${r.titleYears.join(", ")} Super Bowl as GM.` }));
+      td.append(list);
+      fragment.append(detail);
+    }
+  }
+  ownRows.replaceChildren(fragment);
+  document.querySelector("#own-empty").hidden = rows.length > 0;
+  renderOwnerHistory();
+}
+
+const ownSeason = document.querySelector("#own-season");
+const ownGrid = document.querySelector("#own-grid");
+const ownStatus = document.querySelector("#own-status");
+function renderOwnerHistory() {
+  const panel = document.querySelector("#own-history-panel");
+  panel.hidden = !canSave;
+  if (!canSave) return;
+  const first = leagueFirstSeason(officeData), last = leagueCurrentSeason(officeData);
+  const picked = Number(ownSeason.value) || last;
+  ownSeason.replaceChildren(...Array.from({ length: last - first + 1 }, (_, i) => last - i).map((y) => new Option(`${y}${officeData.ownerHistory?.[y] ? "" : " (current staff)"}`, String(y))));
+  ownSeason.value = String(Math.min(Math.max(picked, first), last));
+  const season = Number(ownSeason.value);
+  ownGrid.replaceChildren(...[...nflTeams].sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => {
+    const label = document.createElement("label");
+    label.className = "own-grid-item";
+    const input = document.createElement("input");
+    input.type = "text"; input.maxLength = 200; input.dataset.team = id;
+    input.value = teamStaffFor(officeData, id, season).join(", ");
+    input.placeholder = "Nobody";
+    label.append(Object.assign(document.createElement("span"), { textContent: name }), input);
+    return label;
+  }));
+}
+ownSeason.addEventListener("change", renderOwnerHistory);
+document.querySelector("#own-save").addEventListener("click", () => {
+  const season = Number(ownSeason.value);
+  const row = {};
+  for (const input of ownGrid.querySelectorAll("input[data-team]")) {
+    const names = input.value.split(",").map((n) => n.trim()).filter(Boolean);
+    if (names.length > 6 || names.some((n) => n.length > memberTextLimits.name)) { ownStatus.textContent = `${teamName(input.dataset.team)}: up to 6 names of ${memberTextLimits.name} characters.`; return; }
+    if (names.length) row[input.dataset.team] = names;
+  }
+  officeData.ownerHistory = { ...(officeData.ownerHistory || {}), [season]: row };
+  save(`Saved who ran each team in ${season}.`);
+  ownStatus.textContent = `${season} saved.`;
+  renderOwners();
+});
+document.querySelector("#own-reset").addEventListener("click", () => {
+  const season = Number(ownSeason.value);
+  if (officeData.ownerHistory?.[season]) {
+    delete officeData.ownerHistory[season];
+    if (!Object.keys(officeData.ownerHistory).length) delete officeData.ownerHistory;
+    save(`${season} now uses each team's current staff.`);
+  }
+  ownStatus.textContent = `${season} uses each team's current staff.`;
+  renderOwners();
+});
+renderOwners();

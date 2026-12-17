@@ -1395,3 +1395,6 @@ html[data-theme="light"] main .dcm .dcm-table td { border-top-color: rgba(18, 18
 html[data-theme="light"] main .dcm .dcm-table td.dcm-num { color: #121213 !important; }
 html[data-theme="light"] main .dcm .dcm-table td.dcm-attr.is-good, html[data-theme="light"] main .dcm .dcm-ovr.is-good { color: #121213 !important; }
 html[data-theme="light"] main .dcm .dcm-head .dc-initials { color: rgba(18, 18, 19, 1.000) !important; }
+html[data-theme="light"] .own-name:hover, html[data-theme="light"] .own-name[aria-expanded="true"] { color: #1a5fc1; }
+html[data-theme="light"] .own-team { color: #1a5fc1; }
+html[data-theme="light"] .own-detail td { background-color: rgba(18, 18, 19, 0.042); }

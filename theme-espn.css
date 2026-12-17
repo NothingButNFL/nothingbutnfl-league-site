@@ -1397,3 +1397,6 @@ html[data-theme="espn"] main .dcm .dcm-table td { border-top-color: rgba(18, 18,
 html[data-theme="espn"] main .dcm .dcm-table td.dcm-num { color: #121213 !important; }
 html[data-theme="espn"] main .dcm .dcm-table td.dcm-attr.is-good, html[data-theme="espn"] main .dcm .dcm-ovr.is-good { color: #121213 !important; }
 html[data-theme="espn"] main .dcm .dcm-head .dc-initials { color: rgba(18, 18, 19, 1.000) !important; }
+html[data-theme="espn"] .own-name:hover, html[data-theme="espn"] .own-name[aria-expanded="true"] { color: #0068d1; }
+html[data-theme="espn"] .own-team { color: #0068d1; }
+html[data-theme="espn"] .own-detail td { background-color: rgba(18, 18, 19, 0.042); }

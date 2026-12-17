@@ -797,3 +797,7 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .dc
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) main .dcm .dcm-table thead th { background-color: rgb(var(--tm-071528)) !important; color: rgb(var(--tm-9fb3cc)) !important; }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) main .dcm .dcm-table td { color: rgb(var(--tm-dbe6f3)) !important; }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) main .dcm .dcm-panel > .dc-scheme-note { color: rgb(var(--tm-9fb3cc)) !important; }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .own-name:hover, html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .own-name[aria-expanded="true"] { color: rgb(var(--tm-8fd0ff)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .own-team { color: rgb(var(--tm-8fd0ff)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .own-detail ul { color: rgb(var(--tm-c5d3e6)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .own-grid-item { color: rgb(var(--tm-8fa3bf)); }
