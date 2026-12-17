@@ -76,7 +76,7 @@ function tbkNoteRow(player, entry) {
   tr.className = "tbk-note-row";
   tr.dataset.playerId = player.id;
   const cell = tr.insertCell();
-  cell.colSpan = 7;
+  cell.colSpan = 8;
   const form = document.createElement("form");
   form.className = "tbk-note-form";
   const label = document.createElement("label");
@@ -117,6 +117,7 @@ function renderTeamBlock() {
   document.querySelector("#tbk-listed-box").classList.toggle("has-offers", listed.length > 0);
 
   const roster = tbkRoster();
+  const tbkOvr = currentOveralls(officeData, roster.map((p) => p.id)); // league overall (Player Ratings)
   if (tbkEditing && !roster.some((p) => p.id === tbkEditing)) tbkEditing = null;
   const rows = [];
   for (const p of roster) {
@@ -132,6 +133,9 @@ function renderTeamBlock() {
     link.textContent = p.name;
     name.append(playerPortrait(p), link);
     tr.insertCell().textContent = playerDisplayPosition(p, year) || "—";
+    const ovrCell = tr.insertCell();
+    ovrCell.className = "fa-ovr";
+    ovrCell.textContent = tbkOvr[p.id] ?? "—";
     const age = playerAge(p);
     tr.insertCell().textContent = age === null ? "—" : String(age);
     const onSheet = isPlayerOnSeason(p, year);
