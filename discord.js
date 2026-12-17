@@ -18,6 +18,9 @@
 const discordKey = "nbnfl-discord-v1";
 // New injuries post to the injury report from this point on (older ones were never announced, so they stay unposted).
 const discordInjuryReportSince = "2026-12-16T02:30:00.000Z";
+// "Done" notices to a team (its upgrades or depth chart changes were made) start from this point on, so updates marked
+// done before this was added don't all post at once.
+const discordDoneNoticesSince = "2026-12-17T00:00:00.000Z";
 const discordTypes = [
   ["schedule", "Weekly schedule", 0x1d4ed8],
   ["news", "Recent news", 0xd7ff3f],
@@ -685,6 +688,27 @@ function discordAlerts(data) {
   // Admin queues without a team decision
   for (const u of data.streamUpdates || []) if (u && !u.done) add(`admin-stream-${u.id}`, "admin:stream", [u.teamId], `Depth chart update: ${discordTeam(u.teamId)}`, `${(u.changes || []).length} change${(u.changes || []).length === 1 ? "" : "s"} to make before the stream.`, `${base}stream-updates.html`);
   for (const u of data.upgradeLocks || []) if (u && !u.done) add(`admin-upgrade-${u.id}`, "admin:upgrades", [u.teamId], `Player upgrades locked in: ${discordTeam(u.teamId)}`, `Week ${u.week}: ${(u.players || []).length} player${(u.players || []).length === 1 ? "" : "s"}.`, `${base}upgrade-updates.html`);
+  // Done: the commissioner made the team's depth chart changes / player upgrades in the game. Goes to that team's channel.
+  const doneSince = Date.parse(discordDoneNoticesSince);
+  const doneAfter = (u) => Date.parse(u.doneAt || "") >= doneSince;
+  const slotLabel = (c) => String(c.slot || "").startsWith("scheme:") ? `Scheme (${c.slot.slice(7)})`
+    : String(c.slot || "").startsWith("sub:") ? `${c.slot.split(":")[1]} ${c.slot.split(":")[2] === "in" ? "in" : "out"}` : `${c.slot} ${(c.index || 0) + 1}`;
+  for (const u of data.streamUpdates || []) if (u && u.done && doneAfter(u)) {
+    const changes = u.changes || [];
+    const lines = changes.slice(0, 20).map((c) => `• **${slotLabel(c)}:** ${c.from || "empty"} → ${c.to || "empty"}`);
+    if (changes.length > 20) lines.push(`…and ${changes.length - 20} more`);
+    toTeam(u.teamId, `team-stream-done-${u.id}-${u.doneAt}`, "✅ Depth chart changes done",
+      `The commissioner made your ${changes.length} depth chart change${changes.length === 1 ? "" : "s"} in the game.\n${lines.join("\n")}`, `${base}team.html?team=${u.teamId}#depth-chart`, [], green);
+  }
+  for (const u of data.upgradeLocks || []) if (u && u.done && doneAfter(u)) {
+    const players = u.players || [];
+    const lines = players.slice(0, 20).map((p) => `• ${p.position ? `${p.position} ` : ""}${p.name}: ${p.from ?? "—"} → ${p.to ?? "—"}`);
+    let week = `Week ${u.week}`;
+    try { week = ratingWeekLabel(u.week); } catch { /* plain label */ }
+    toTeam(u.teamId, `team-upgrade-done-${u.id}-${u.doneAt}`, `✅ Player upgrades done: ${week}`,
+      players.length ? `The commissioner updated your player${players.length === 1 ? "" : "s"} in the game.\n${lines.join("\n")}` : "Your lock-in (no upgrades this week) was marked done.",
+      `${base}team.html?team=${u.teamId}#ratings`, [], green);
+  }
   // Invites to work on a consensus Power Rankings or Mock Draft go to the invited member's team channel.
   for (const m of data.media || []) for (const name of m.collaborators || []) {
     const member = (data.members || []).find((x) => String(x.name || "").trim().toLowerCase() === name.trim().toLowerCase());
