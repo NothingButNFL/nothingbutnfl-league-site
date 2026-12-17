@@ -156,11 +156,7 @@ function dcOverall(id) {
 // (DT in a 4-3, MIKE in a 3-4, CB, WR) splits its depth: card 1 gets spots 1, k+1, 2k+1…, card 2 gets 2, k+2… (k = cards).
 // The defense's front follows the team's Defensive Scheme: 3-4 schemes show three DTs with the edges at linebacker.
 let dcTab = "overview";
-const dcTabs = [["overview", "Overview"], ["offense", "Offense"], ["defense", "Defense"], ["special", "Special Teams"], ["specialist", "Specialist"], ["madden", "Madden View"]];
-// Madden View: the in-game depth chart screen. Positions down the left (with each one's starter); the chosen position's
-// order on the right, 1 to N, each with his position and overall. Changing a spot works as everywhere else (swaps too).
-let dcMaddenSection = "Offense";
-let dcMaddenSlot = "QB";
+const dcTabs = [["overview", "Overview"], ["offense", "Offense"], ["defense", "Defense"], ["special", "Special Teams"], ["specialist", "Specialist"], ["madden", "Madden Depth Chart"]];
 const isThreeFour = (scheme) => /3-4/.test(scheme || "");
 // [label, slot, card #, cards for this slot, column, row] on a 16-column grid (each card spans 2 columns), laid out
 // like Madden's Lineup screens. headers: [text, column, row, span] group titles (Specialist tab).
@@ -200,92 +196,6 @@ function dcStartersById(chart) {
     if (id && !byId.has(id)) byId.set(id, label);
   }
   return byId;
-}
-
-function dcMaddenView(chart, roster) {
-  const sections = depthChartSections.map(([name, rows]) => [name === "Specialists" ? "Specialists" : name, rows]);
-  if (!sections.some(([name]) => name === dcMaddenSection)) dcMaddenSection = sections[0][0];
-  const rows = sections.find(([name]) => name === dcMaddenSection)[1];
-  if (!rows.some(([slot]) => slot === dcMaddenSlot)) dcMaddenSlot = rows[0][0];
-  const byId = new Map(roster.map((p) => [p.id, p]));
-  const posOf = (id) => byId.get(id)?.position || findPlayerById(officeData, id)?.player.position || "";
-  const startingAt = dcStartersById(chart);
-  const starterSpots = dcStarterSpots(chart);
-  const box = document.createElement("div");
-  box.className = "dcm";
-  // Offense / Defense / Special Teams / Specialists
-  const bar = document.createElement("div");
-  bar.className = "dcm-bar";
-  for (const [name] of sections) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = `dcm-sec${name === dcMaddenSection ? " is-active" : ""}`;
-    b.dataset.dcMsec = name;
-    b.textContent = name;
-    bar.append(b);
-  }
-  box.append(bar);
-  const body = document.createElement("div");
-  body.className = "dcm-body";
-  // Left: positions with their starter
-  const list = document.createElement("ol");
-  list.className = "dcm-positions";
-  for (const [slot] of rows) {
-    const id = (chart.slots[slot] || [])[0] || "";
-    const found = id ? findPlayerById(officeData, id) : null;
-    const li = document.createElement("li");
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = `dcm-pos${slot === dcMaddenSlot ? " is-active" : ""}${[...dcPendingMap.keys()].some((k) => k.startsWith(`${slot}:`)) ? " is-changed" : ""}`;
-    b.dataset.dcMslot = slot;
-    const ovr = id ? slotOvr(slot, id) : null;
-    b.append(Object.assign(document.createElement("b"), { textContent: slot }),
-      Object.assign(document.createElement("span"), { className: found ? "" : "is-empty", textContent: found ? found.player.name : "Empty" }),
-      Object.assign(document.createElement("i"), { textContent: ovr ?? "" }));
-    li.append(b);
-    list.append(li);
-  }
-  // Right: the chosen position's order
-  const panel = document.createElement("div");
-  panel.className = "dcm-order";
-  const size = depthSlotSizes[dcMaddenSlot];
-  const ids = [...(chart.slots[dcMaddenSlot] || [])];
-  const starter = ids[0] ? findPlayerById(officeData, ids[0]) : null;
-  const head = document.createElement("div");
-  head.className = "dcm-head";
-  head.append(dcPhoto(ids[0] || ""));
-  const ht = document.createElement("div");
-  ht.append(Object.assign(document.createElement("span"), { className: "dcm-kicker", textContent: `${dcMaddenSlot} DEPTH CHART` }),
-    Object.assign(document.createElement("strong"), { textContent: starter ? starter.player.name : "No starter set" }),
-    Object.assign(document.createElement("small"), { textContent: starter ? `${posOf(ids[0]) || "—"} · ${slotOvr(dcMaddenSlot, ids[0]) ?? "—"} OVR` : "Pick a player for #1 below" }));
-  head.append(ht);
-  panel.append(head);
-  const table = document.createElement("table");
-  table.className = "dcm-table";
-  table.innerHTML = "<thead><tr><th>#</th><th>PLAYER</th><th>POS</th><th>OVR</th></tr></thead>";
-  const tbody = document.createElement("tbody");
-  for (let i = 0; i < size; i += 1) {
-    const id = ids[i] || "";
-    const tr = document.createElement("tr");
-    if (i === 0) tr.className = "is-starter";
-    tr.insertCell().textContent = String(i + 1);
-    const cell = tr.insertCell();
-    const taken = starterSpots.has(`${dcMaddenSlot}:${i}`) ? new Map([...startingAt].filter(([pid]) => pid !== id)) : null;
-    const select = slotSelect(dcMaddenSlot, i, id, roster, false, taken);
-    select.classList.add("dcm-select");
-    if (select.classList.contains("is-changed")) tr.classList.add("is-changed");
-    cell.append(select);
-    tr.insertCell().textContent = id ? posOf(id) || "—" : "";
-    const o = tr.insertCell();
-    o.className = "dcm-ovr";
-    o.textContent = id ? (slotOvr(dcMaddenSlot, id) ?? "—") : "";
-    tbody.append(tr);
-  }
-  table.append(tbody);
-  panel.append(table);
-  body.append(list, panel);
-  box.append(body);
-  return box;
 }
 
 function dcPhoto(id) {
@@ -592,6 +502,199 @@ function dcOverviewField(chart, roster) {
   note.textContent = `Click a player to change who starts there. The offense is shown in 12 personnel (two TEs: TE2 is the second TE on the Offense tab). The defense follows the Defensive Scheme (${threeFour ? "3-4: three DTs on the line, the edges standing up at linebacker" : "4-3: four down linemen, three linebackers"}); backups are set on the Offense and Defense tabs.`;
   wrap.append(field, note);
   return wrap;
+}
+
+// ---- Madden Depth Chart: the depth chart as a list, like Madden's Depth Chart screen ----
+// Left: the unit (Offense / Defense / Special Teams / Specialists) and its positions, each with its starter. Right: the
+// chosen position's depth order, one row per spot (#1 first), with the player's position, overall and the Madden
+// attributes that matter there. Click a name to change him; ▲/▼ move him up or down the order (same saving and stream
+// updates as the other tabs).
+let dcmSide = "Offense", dcmSlot = "QB";
+// Kicking ratings for K/P/KOS columns (the attribute files have them; the specialist formulas just don't use them).
+if (typeof specialistFormulaConfig !== "undefined") {
+  specialistFormulaConfig.attributeCodes.KPW ??= "kickPower";
+  specialistFormulaConfig.attributeCodes.KAC ??= "kickAccuracy";
+}
+const dcmAttrSets = {
+  QB: ["THP", "SAC", "MAC", "DAC", "TUP", "TOR", "AWR"],
+  RB: ["SPD", "ACC", "AGI", "CAR", "BCV", "BTK", "TRK", "JKM"],
+  FB: ["RBK", "LBK", "IBL", "STR", "CAR", "TRK", "CTH"],
+  WR: ["SPD", "CTH", "CIT", "SPC", "SRR", "MRR", "DRR", "REL"],
+  TE: ["CTH", "CIT", "SRR", "MRR", "RBK", "PBK", "SPD", "STR"],
+  OL: ["PBK", "PBP", "PBF", "RBK", "RBP", "RBF", "IBL", "STR"],
+  DL: ["SPD", "STR", "PMV", "FMV", "BSH", "TAK", "PUR", "PRC"],
+  LB: ["SPD", "TAK", "PUR", "PRC", "BSH", "ZON", "MAN", "POW"],
+  CB: ["SPD", "MAN", "ZON", "PRS", "AGI", "PRC", "CTH", "TAK"],
+  S: ["SPD", "ZON", "MAN", "PRC", "TAK", "POW", "PUR", "CTH"],
+  K: ["KPW", "KAC", "AWR"],
+  RET: ["SPD", "ACC", "AGI", "RET", "CTH", "BCV", "CAR"],
+  LS: ["PBK", "RBK", "STR", "AWR"]
+};
+const dcmGroup = {
+  QB: "QB", HB: "RB", "3DRB": "RB", PWHB: "RB", GAD: "RB", FB: "FB", WR: "WR", SLWR: "WR", TE: "TE",
+  LT: "OL", LG: "OL", C: "OL", RG: "OL", RT: "OL", LS: "LS",
+  LE: "DL", RE: "DL", DT: "DL", NT: "DL", RLE: "DL", RRE: "DL", RDT: "DL",
+  SAM: "LB", MIKE: "LB", WILL: "LB", SUBLB: "LB", CB: "CB", SLCB: "CB", FS: "S", SS: "S",
+  K: "K", P: "K", KOS: "K", KR: "RET", PR: "RET"
+};
+const dcmNames = {
+  QB: "Quarterback", HB: "Halfback", FB: "Fullback", WR: "Wide Receiver", TE: "Tight End", LT: "Left Tackle", LG: "Left Guard",
+  C: "Center", RG: "Right Guard", RT: "Right Tackle", LE: "Left End", DT: "Defensive Tackle", RE: "Right End",
+  SAM: "Strongside Linebacker", MIKE: "Middle Linebacker", WILL: "Weakside Linebacker", CB: "Cornerback", FS: "Free Safety",
+  SS: "Strong Safety", K: "Kicker", P: "Punter", LS: "Long Snapper", KR: "Kick Returner", PR: "Punt Returner",
+  KOS: "Kickoff Specialist", "3DRB": "Third-Down Back", GAD: "Gadget", PWHB: "Power Back", SLWR: "Slot Receiver",
+  RLE: "Rush Left End", RRE: "Rush Right End", RDT: "Rush Defensive Tackle", NT: "Nose Tackle", SUBLB: "Sub Linebacker",
+  SLCB: "Slot Corner"
+};
+const dcmSideLabels = { Offense: "Offense", Defense: "Defense", "Special Teams": "Special Teams", Specialists: "Specialists" };
+
+function dcMaddenView(chart, roster) {
+  const sections = Object.fromEntries(depthChartSections);
+  if (!sections[dcmSide]) dcmSide = "Offense";
+  if (!sections[dcmSide].some(([slot]) => slot === dcmSlot)) dcmSlot = sections[dcmSide][0][0];
+  const startingAt = dcStartersById(chart);
+  const starterSpots = dcStarterSpots(chart);
+  const startSlots = new Set([...starterSpots.keys()].map((k) => k.split(":")[0]));
+  const isStarter = (slot, i) => (startSlots.has(slot) ? starterSpots.has(`${slot}:${i}`) : i === 0);
+
+  const box = document.createElement("div");
+  box.className = "dcm";
+  // Unit switcher (Madden's bumpers).
+  const sides = document.createElement("div");
+  sides.className = "dcm-sides";
+  sides.setAttribute("role", "tablist");
+  for (const [side] of depthChartSections) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "dcm-side";
+    b.dataset.dcmSide = side;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(side === dcmSide));
+    b.textContent = dcmSideLabels[side] || side;
+    sides.append(b);
+  }
+  box.append(sides);
+
+  const body = document.createElement("div");
+  body.className = "dcm-body";
+  // Position list with each position's starter.
+  const list = document.createElement("ul");
+  list.className = "dcm-positions";
+  for (const [slot] of sections[dcmSide]) {
+    const id = (chart.slots[slot] || [])[0] || "";
+    const found = id ? findPlayerById(officeData, id) : null;
+    const ovr = found ? slotOvr(slot, id) : null;
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "dcm-pos";
+    b.dataset.dcmSlot = slot;
+    b.setAttribute("aria-pressed", String(slot === dcmSlot));
+    b.title = dcmNames[slot] || slot;
+    b.append(Object.assign(document.createElement("b"), { textContent: slot }),
+      Object.assign(document.createElement("span"), { className: `dcm-pos-name${found ? "" : " is-empty"}`, textContent: found ? dcShortName(found.player.name) : "—" }),
+      Object.assign(document.createElement("i"), { className: dcTier(ovr), textContent: ovr === null ? "" : String(ovr) }));
+    li.append(b);
+    list.append(li);
+  }
+  body.append(list);
+
+  // The chosen position's depth order.
+  const slot = dcmSlot;
+  const size = depthSlotSizes[slot];
+  const ids = chart.slots[slot] || [];
+  const attrs = dcmAttrSets[dcmGroup[slot]] || [];
+  const haveRatings = dcSpec.state === "ready";
+  const panel = document.createElement("section");
+  panel.className = "dcm-panel";
+  const head = document.createElement("header");
+  head.className = "dcm-head";
+  const starterId = ids[0] || "";
+  head.append(dcPhoto(starterId));
+  const titles = document.createElement("div");
+  titles.append(Object.assign(document.createElement("span"), { className: "dcm-eyebrow", textContent: `${dcmSideLabels[dcmSide]} · ${slot}` }),
+    Object.assign(document.createElement("h4"), { textContent: dcmNames[slot] || slot }),
+    Object.assign(document.createElement("span"), { className: "dcm-sub", textContent: `${ids.filter(Boolean).length} of ${size} spots filled` }));
+  head.append(titles);
+  panel.append(head);
+
+  const table = document.createElement("table");
+  table.className = "dcm-table";
+  const hr = table.createTHead().insertRow();
+  for (const [text, cls] of [["#", "dcm-num"], ["Player", "dcm-player"], ["POS", ""], ["OVR", "dcm-ovr-col"], ...(haveRatings ? attrs.map((a) => [a, "dcm-attr"]) : []), ["", "dcm-move-col"]]) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = text;
+    if (cls) th.className = cls;
+    if (cls === "dcm-attr") th.title = specialistFormulaConfig?.attributeCodes?.[text] || text;
+    hr.append(th);
+  }
+  const tb = table.createTBody();
+  for (let i = 0; i < size; i += 1) {
+    const id = ids[i] || "";
+    const found = id ? findPlayerById(officeData, id) : null;
+    const rosterEntry = id ? roster.find((p) => p.id === id) : null;
+    const ovr = id ? slotOvr(slot, id) : null;
+    const tr = tb.insertRow();
+    tr.className = `${isStarter(slot, i) ? "is-starter" : ""}${id ? "" : " is-empty"}`.trim();
+    const num = tr.insertCell();
+    num.className = "dcm-num";
+    num.textContent = String(i + 1);
+    // Name: the (invisible) dropdown sits on top, as on the lineup cards.
+    const nameCell = tr.insertCell();
+    nameCell.className = "dcm-player";
+    const taken = starterSpots.has(`${slot}:${i}`) ? new Map([...startingAt].filter(([pid]) => pid !== id)) : null;
+    const select = slotSelect(slot, i, id, roster, false, taken);
+    select.setAttribute("aria-label", `${slot} ${i + 1}`);
+    const label = document.createElement("label");
+    label.className = "dcm-name";
+    const shown = document.createElement("span");
+    shown.className = `dcm-name-text${found ? "" : " is-empty"}${select.classList.contains("is-stale") ? " is-stale" : ""}`;
+    shown.textContent = found ? found.player.name : id ? "Removed player" : "Empty — pick a player";
+    if (select.classList.contains("is-changed")) { tr.classList.add("is-changed"); tr.title = select.title; }
+    label.append(shown, select);
+    nameCell.append(label);
+    tr.insertCell().textContent = rosterEntry?.position || (found ? String(playerDisplayPosition(found.player, currentLeagueYear()) || "").toUpperCase() : "");
+    const ovrCell = tr.insertCell();
+    ovrCell.className = "dcm-ovr-col";
+    if (ovr !== null) ovrCell.append(Object.assign(document.createElement("span"), { className: `dcm-ovr ${dcTier(ovr)}`, textContent: String(ovr) }));
+    if (haveRatings) {
+      const ratings = id ? dcSpec.byPlayer?.get(id)?.ratings : null;
+      for (const a of attrs) {
+        const td = tr.insertCell();
+        td.className = "dcm-attr";
+        const v = ratings?.[a];
+        td.textContent = typeof v === "number" ? String(v) : "";
+        if (typeof v === "number") td.classList.add(v >= 90 ? "is-elite" : v >= 80 ? "is-good" : v < 60 ? "is-low" : "is-mid");
+      }
+    }
+    const move = tr.insertCell();
+    move.className = "dcm-move-col";
+    for (const [dir, text, ok] of [[-1, "▲", i > 0], [1, "▼", i < size - 1]]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "dcm-move";
+      b.dataset.dcmMove = String(dir);
+      b.dataset.dcmIndex = String(i);
+      b.textContent = text;
+      b.disabled = !storageIsAvailable || !ok || (!id && !(ids[i + dir]));
+      b.setAttribute("aria-label", `Move ${slot} ${i + 1} ${dir < 0 ? "up" : "down"}`);
+      move.append(b);
+    }
+  }
+  const scroller = document.createElement("div");
+  scroller.className = "dcm-scroll";
+  scroller.append(table);
+  panel.append(scroller);
+  const note = document.createElement("p");
+  note.className = "dc-scheme-note";
+  note.textContent = haveRatings
+    ? "Click a name to change who's in that spot; ▲/▼ move a player up or down the order. Highlighted rows are starters. Attribute columns are his latest Madden ratings."
+    : `Click a name to change who's in that spot; ▲/▼ move a player up or down the order. Highlighted rows are starters.${dcSpec.state === "loading" ? " Loading Madden attributes…" : " Madden attribute columns show once players have Madden IDs and the attribute files can be read."}`;
+  panel.append(note);
+  body.append(panel);
+  box.append(body);
+  return box;
 }
 
 // "Josh Allen" → "J.Allen" (Madden lineup style; "Jr."/"III" kept).
@@ -942,10 +1045,40 @@ depthPanel?.addEventListener("click", async (event) => {
   if (specBtn) { dcSpecSlot = specBtn.dataset.specSlot; renderDepthChart(); return; }
   const tab = event.target.closest("[data-dc-tab]");
   if (tab) { dcTab = tab.dataset.dcTab; renderDepthChart(); return; }
-  const msec = event.target.closest("[data-dc-msec]");
-  if (msec) { dcMaddenSection = msec.dataset.dcMsec; dcMaddenSlot = ""; renderDepthChart(); return; }
-  const mslot = event.target.closest("[data-dc-mslot]");
-  if (mslot) { dcMaddenSlot = mslot.dataset.dcMslot; renderDepthChart(); return; }
+  const dcmSideBtn = event.target.closest("[data-dcm-side]");
+  if (dcmSideBtn) { dcmSide = dcmSideBtn.dataset.dcmSide; renderDepthChart(); return; }
+  const dcmSlotBtn = event.target.closest("[data-dcm-slot]");
+  if (dcmSlotBtn) { dcmSlot = dcmSlotBtn.dataset.dcmSlot; renderDepthChart(); return; }
+  const dcmMoveBtn = event.target.closest("[data-dcm-move]");
+  if (dcmMoveBtn) {
+    if (!storageIsAvailable) return;
+    const chart = depthChartFor(activeTeamId);
+    const slot = dcmSlot;
+    const i = Number(dcmMoveBtn.dataset.dcmIndex);
+    const j = i + Number(dcmMoveBtn.dataset.dcmMove);
+    const size = depthSlotSizes[slot];
+    if (j < 0 || j >= size) return;
+    const before = copySlots(chart);
+    const ids = [...(chart.slots[slot] || [])];
+    while (ids.length < size) ids.push("");
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    // A player may start at only one Offense/Defense spot: don't move someone into a starting spot he already starts elsewhere.
+    const spots = dcStarterSpots(chart);
+    for (const k of [i, j]) {
+      const label = spots.get(`${slot}:${k}`);
+      const pid = ids[k];
+      if (!label || !pid) continue;
+      const elsewhere = dcStartersById({ ...chart, slots: { ...chart.slots, [slot]: [] } }).get(pid);
+      if (elsewhere) { saveOfficeData(`${depthName(pid)} already starts at ${elsewhere}, so he can't also start at ${label}. Pick someone else there.`); renderDepthChart(); return; }
+    }
+    while (ids.length && !ids[ids.length - 1]) ids.pop();
+    if (ids.length) chart.slots[slot] = ids; else delete chart.slots[slot];
+    const moved = depthName(ids[j]) || "Empty spot";
+    queueStream(slotChanges(before, chart.slots));
+    saveOfficeData(`${moved} moved to ${slot} ${j + 1}. Sent to the commissioner's stream updates.`);
+    renderDepthChart();
+    return;
+  }
   const button = event.target.closest("[data-action]");
   if (!button || !storageIsAvailable) return;
   const chart = depthChartFor(activeTeamId);

@@ -5181,39 +5181,71 @@ body > .site-header .primary-nav > * { flex-shrink: 0; }
 .th-sort:hover, .th-sort:focus-visible { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 th.is-sorted { color: #8fd0ff; }
 
-/* Depth chart › Madden View (like the in-game depth chart screen) */
-.dcm { display: grid; gap: 10px; }
-.dcm-bar { display: flex; flex-wrap: wrap; gap: 6px; }
-.dcm-sec { padding: 7px 14px; border: 1px solid #31527a; background: #0b2342; color: #cfe1f5; font: 800 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
-.dcm-sec.is-active { background: #f4f6fa; color: #0b1a2e; border-color: #f4f6fa; }
-.dcm-body { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 12px; align-items: start; }
-@media (max-width: 760px) { .dcm-body { grid-template-columns: 1fr; } }
-.dcm-positions { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 640px; overflow-y: auto; }
-.dcm-pos { display: grid; grid-template-columns: 52px minmax(0, 1fr) 30px; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-left: 4px solid transparent; background: rgba(8, 25, 48, .85); color: #e9f1fb; font: 13px var(--body); text-align: left; cursor: pointer; }
-.dcm-pos b { font: 800 13px var(--mono); letter-spacing: .04em; }
-.dcm-pos span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dcm-pos span.is-empty { color: #7f95b0; font-style: italic; }
-.dcm-pos i { font-style: normal; font-weight: 800; text-align: right; }
-.dcm-pos:hover { background: rgba(30, 60, 100, .9); }
-.dcm-pos.is-active { background: #f4f6fa; color: #0b1a2e; border-left-color: #b8f36a; }
-.dcm-pos.is-active span.is-empty { color: #5a6b80; }
-.dcm-pos.is-changed { border-left-color: #ffd166; }
-.dcm-order { border: 1px solid #31527a; background: rgba(8, 25, 48, .85); }
-.dcm-head { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: linear-gradient(90deg, #12355f, #0b2342); border-bottom: 1px solid #31527a; }
-.dcm-head .dc-photo { width: 64px; height: 64px; flex: none; }
-.dcm-head > div { display: grid; gap: 2px; }
-.dcm-kicker { font: 800 11px var(--mono); letter-spacing: .08em; color: #8fd0ff; }
-.dcm-head strong { font: 800 22px var(--display, inherit); text-transform: uppercase; }
-.dcm-head small { color: #cfe1f5; font: 700 12px var(--mono); }
-.dcm-table { width: 100%; border-collapse: collapse; }
-.dcm-table th { padding: 6px 10px; font: 800 11px var(--mono); letter-spacing: .06em; color: #8fa6c2; text-align: left; border-bottom: 1px solid #31527a; }
-.dcm-table td { padding: 5px 10px; border-bottom: 1px solid rgba(255,255,255,.06); font: 13px var(--body); }
-.dcm-table td:first-child { width: 34px; font: 800 14px var(--mono); color: #8fa6c2; }
-.dcm-table tr.is-starter td:first-child { color: #b8f36a; }
-.dcm-table td:nth-child(3) { width: 70px; font: 700 12px var(--mono); }
-.dcm-table td.dcm-ovr { width: 54px; font: 800 16px var(--mono); text-align: right; }
-.dcm-table .dcm-select { width: 100%; max-width: 360px; }
-.dcm-table tr.is-changed td { background: rgba(255, 209, 102, .12); }
-.dcm-table th, .dcm-table td { text-align: left !important; }
-.dcm-table th:last-child, .dcm-table td.dcm-ovr { text-align: right !important; }
-.dcm-table .dcm-select { text-align: left; text-align-last: left; }
+/* Depth chart › Madden Depth Chart (list view, like Madden's Depth Chart screen) */
+.dcm { color: #fff; }
+.dcm-sides { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.dcm-side { padding: 7px 16px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 999px; background: #0b1c33; color: #c5d5e8; font: 700 12px var(--body); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.dcm-side:hover { color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+.dcm-side[aria-selected="true"] { background: #c8f25a; border-color: #c8f25a; color: #0b1c33; }
+.dcm-body { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 14px; align-items: start; }
+.dcm-positions { margin: 0; padding: 6px; list-style: none; border-radius: 8px; background: linear-gradient(180deg, #0d2344, #071528); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.dcm-pos { display: grid; grid-template-columns: 52px minmax(0, 1fr) 30px; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-left: 3px solid transparent; border-radius: 4px; background: transparent; color: #fff; text-align: left; cursor: pointer; }
+.dcm-pos:hover { background: rgba(255, 255, 255, 0.06); }
+.dcm-pos[aria-pressed="true"] { border-left-color: #c8f25a; background: linear-gradient(90deg, rgba(200, 242, 90, 0.22), rgba(200, 242, 90, 0.04)); }
+.dcm-pos b { font: 800 14px var(--body); letter-spacing: 0.04em; }
+.dcm-pos-name { overflow: hidden; font: 600 12px var(--body); text-transform: uppercase; text-overflow: ellipsis; white-space: nowrap; color: #c5d5e8; }
+.dcm-pos-name.is-empty { color: rgba(255, 255, 255, 0.35); }
+.dcm-pos i { font: 800 12px var(--mono); font-style: normal; text-align: right; }
+.dcm-pos i.is-elite, .dcm-ovr.is-elite { color: #f2c84b; } .dcm-pos i.is-good, .dcm-ovr.is-good { color: #e4e9f0; }
+.dcm-pos i.is-mid, .dcm-ovr.is-mid { color: #f0a050; } .dcm-pos i.is-low, .dcm-ovr.is-low { color: #f08a8c; }
+.dcm-panel { min-width: 0; border-radius: 8px; overflow: hidden; background: #0a1a30; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.dcm-head { position: relative; display: flex; align-items: flex-end; gap: 14px; min-height: 96px; padding: 12px 16px 12px 112px; background: linear-gradient(110deg, #1b3e6e 0%, #0d2344 60%, #0a1a30 100%); border-bottom: 3px solid #c8f25a; }
+.dcm-head .dc-photo { left: 10px; right: auto; width: 96px; inset-block: 0; }
+.dcm-head h4 { margin: 2px 0; font: 800 24px var(--display, var(--body)); text-transform: uppercase; letter-spacing: 0.02em; color: #fff; }
+.dcm-eyebrow { color: #c8f25a; font: 700 11px var(--body); letter-spacing: 0.12em; text-transform: uppercase; }
+.dcm-sub { color: #9fb3cc; font-size: 12px; }
+.dcm-scroll { overflow-x: auto; }
+main .dcm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+main .dcm-table th { padding: 8px 8px !important; background: #071528; color: #9fb3cc; font: 700 11px var(--body); letter-spacing: 0.08em; text-align: center !important; text-transform: uppercase; white-space: nowrap; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+main .dcm-table td { padding: 0 8px !important; height: 40px; text-align: center !important; border-bottom: 1px solid rgba(255, 255, 255, 0.06); color: #dbe6f3; white-space: nowrap; }
+main .dcm-table th.dcm-player, main .dcm-table td.dcm-player { text-align: left !important; min-width: 190px; }
+main .dcm-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.025); }
+main .dcm-table tbody tr:hover { background: rgba(255, 255, 255, 0.07); }
+main .dcm-table tr.is-starter { background: linear-gradient(90deg, rgba(200, 242, 90, 0.16), rgba(200, 242, 90, 0.02)) !important; box-shadow: inset 3px 0 0 #c8f25a; }
+main .dcm-table tr.is-changed { background: rgba(255, 209, 102, 0.16) !important; box-shadow: inset 3px 0 0 #ffd166; }
+main .dcm-table tr.is-changed .dcm-name-text { color: #ffd166; }
+.dcm-num { width: 34px; font: 800 14px var(--mono); color: #fff !important; }
+.dcm-name { position: relative; display: block; cursor: pointer; text-align: left; }
+.dcm-name-text { display: block; overflow: hidden; font: 800 13px var(--body); text-transform: uppercase; letter-spacing: 0.02em; text-overflow: ellipsis; color: #fff; }
+.dcm-name:hover .dcm-name-text, .dcm-name:focus-within .dcm-name-text { text-decoration: underline; }
+.dcm-name-text.is-empty { color: rgba(255, 255, 255, 0.38); font-weight: 600; text-transform: none; }
+.dcm-name-text.is-stale { color: #f2b950; }
+.dcm-name .depth-select { position: absolute; inset: -8px 0; width: 100%; opacity: 0; cursor: pointer; }
+.dcm-name .depth-select option { background: #071a33; color: #fff; }
+.dcm-ovr { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding: 0 4px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); font: 800 14px var(--mono); }
+main .dcm-table td.dcm-attr { font: 700 13px var(--mono); color: #c5d5e8; }
+main .dcm-table td.dcm-attr.is-elite { color: #f2c84b; } main .dcm-table td.dcm-attr.is-good { color: #fff; } main .dcm-table td.dcm-attr.is-low { color: #f08a8c; }
+.dcm-move-col { width: 64px; }
+.dcm-move { width: 24px; height: 24px; margin: 0 2px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; background: #12294a; color: #fff; font-size: 10px; cursor: pointer; }
+.dcm-move:hover:not(:disabled) { background: #c8f25a; border-color: #c8f25a; color: #0b1c33; }
+.dcm-move:disabled { opacity: 0.25; cursor: default; }
+.dcm-panel > .dc-scheme-note { margin: 0; padding: 10px 16px 12px; }
+@media (max-width: 800px) {
+  .dcm-body { grid-template-columns: 1fr; }
+  .dcm-positions { display: flex; overflow-x: auto; gap: 4px; }
+  .dcm-pos { grid-template-columns: auto; justify-items: center; gap: 2px; min-width: 76px; border-left: 0; border-bottom: 3px solid transparent; }
+  .dcm-pos[aria-pressed="true"] { border-bottom-color: #c8f25a; }
+  .dcm-pos-name { max-width: 70px; }
+}
+main .dcm-table .dcm-name { display: flex !important; justify-content: flex-start !important; align-items: center; width: 100%; }
+main .dcm-table .dcm-name-text { flex: 1 1 auto; width: 100%; min-width: 0; text-align: left !important; font-size: 13px !important; white-space: nowrap; }
+/* Keep the Madden list dark (its own card) under every site theme. */
+html main .dcm .dcm-table thead th { background: #071528 !important; color: #9fb3cc !important; border-color: rgba(255, 255, 255, 0.1) !important; }
+html main .dcm .dcm-table td { color: #dbe6f3 !important; border-color: rgba(255, 255, 255, 0.06) !important; }
+html main .dcm .dcm-table td.dcm-num { color: #fff !important; }
+html main .dcm .dcm-table td.dcm-attr.is-elite, html main .dcm .dcm-ovr.is-elite { color: #f2c84b !important; }
+html main .dcm .dcm-table td.dcm-attr.is-good, html main .dcm .dcm-ovr.is-good { color: #fff !important; }
+html main .dcm .dcm-table td.dcm-attr.is-low, html main .dcm .dcm-ovr.is-low { color: #f08a8c !important; }
+html main .dcm .dcm-ovr.is-mid { color: #f0a050 !important; }
+html main .dcm .dcm-head .dc-initials { color: rgba(255, 255, 255, 0.85) !important; }
+html main .dcm .dcm-panel > .dc-scheme-note { color: #9fb3cc !important; }
