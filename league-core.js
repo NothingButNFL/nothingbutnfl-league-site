@@ -6308,8 +6308,7 @@ function bettingSettle(data, bet) {
 // ---- Pick'em lineups: each member picks 1 QB, 1 RB, 1 WR, 1 TE, 1 FLEX (RB/WR/TE) and 1 D/ST a week ----
 // data.lineups = [{ season, week, member, slots: { QB|RB|WR|TE|FLEX: { name, team, pos }, DST: teamId } }]. Scored from the
 // box scores (half-point PPR): pass yd 0.04, pass TD 4, INT −2, rush/rec yd 0.1, rush/rec TD 6, reception 0.5.
-// D/ST: sack 1, INT 2, fumble recovery 2, defensive TD 6, plus points allowed (0: 10, 1–6: 7, 7–13: 4, 14–20: 1,
-// 21–27: 0, 28–34: −1, 35+: −4).
+// D/ST: see pickemDefensePoints (points and yards allowed, sacks, takeaways, TDs).
 const pickemSlots = [["QB", ["QB"]], ["RB", ["RB", "HB", "FB"]], ["WR", ["WR"]], ["TE", ["TE"]], ["FLEX", ["RB", "HB", "FB", "WR", "TE"]], ["DST", []]];
 function validLineups(list) {
   if (list === undefined) return true;
@@ -6339,17 +6338,32 @@ function pickemPlayerPoints(data, season, week, pick) {
   return { points: pickemRound(points), played: true, line: bits.join(" · ") };
 }
 // { points, played, line } for a team defense.
+// League D/ST scoring: points allowed (0: 14, 1–6: 10, 7–13: 6, 14–20: 4, 21–27: 2, 28–34: −2, 35+: −4) + total yards
+// allowed (under 100: 17, 100–199: 8, 200–299: 3, 300–349: 0, 350–399: −1, 400–449: −3, 450–499: −5, 500–549: −6,
+// 550+: −7) + sack 1, INT 2, fumble recovery 2, forced fumble 1, safety 2, blocked kick 2, defensive TD 6, special
+// teams (kick/punt return) TD 6, INT and fumble return yards 0.1 each. Tackles and passes defended score 0.
+const pickemDstPointsAllowed = [[0, 14], [6, 10], [13, 6], [20, 4], [27, 2], [34, -2], [Infinity, -4]];
+const pickemDstYardsAllowed = [[99, 17], [199, 8], [299, 3], [349, 0], [399, -1], [449, -3], [499, -5], [549, -6], [Infinity, -7]];
 function pickemDefensePoints(data, season, week, teamId) {
   const game = pickemGame(data, season, week, teamId);
   if (!game) return { points: 0, played: false, line: "" };
   const opp = game.teams.find((t) => t.team !== teamId);
   const lines = (game.players?.defense || []).filter((l) => l.team === teamId);
-  const sum = (k) => lines.reduce((t, l) => t + (Number(l[k]) || 0), 0);
-  const sacks = sum("sacks"), ints = sum("int"), fr = sum("fr"), tds = sum("td");
+  const sum = (k, list = lines) => list.reduce((t, l) => t + (Number(l[k]) || 0), 0);
+  const sacks = sum("sacks"), ints = sum("int"), fr = sum("fr"), ff = sum("ff"), sfty = sum("sfty"), blk = sum("blk"), tds = sum("td");
+  const retYds = sum("intYds") + sum("frYds");
+  const stTds = ["kickReturn", "puntReturn"].reduce((t, k) => t + sum("td", (game.players?.[k] || []).filter((l) => l.team === teamId)), 0);
   const pa = opp ? opp.score : 0;
-  const tier = pa === 0 ? 10 : pa <= 6 ? 7 : pa <= 13 ? 4 : pa <= 20 ? 1 : pa <= 27 ? 0 : pa <= 34 ? -1 : -4;
-  return { points: pickemRound(sacks + ints * 2 + fr * 2 + tds * 6 + tier), played: true,
-    line: `${pa} pts allowed${sacks ? `, ${sacks} sk` : ""}${ints ? `, ${ints} INT` : ""}${fr ? `, ${fr} FR` : ""}${tds ? `, ${tds} TD` : ""}` };
+  const paPts = pickemDstPointsAllowed.find(([max]) => pa <= max)[1];
+  // Total yards allowed: the opponent's offensive yards from the team stats (passing + rushing when that's all there is).
+  const os = opp ? game.teamStats?.[opp.team] : null;
+  const ya = Number.isFinite(Number(os?.totalOffense)) && os?.totalOffense !== null ? Number(os.totalOffense)
+    : os && Number.isFinite(Number(os.passYds)) && Number.isFinite(Number(os.rushYds)) && os.passYds !== null && os.rushYds !== null ? Number(os.passYds) + Number(os.rushYds) : null;
+  const yaPts = ya === null ? 0 : pickemDstYardsAllowed.find(([max]) => ya <= max)[1];
+  const points = paPts + yaPts + sacks + ints * 2 + fr * 2 + ff + sfty * 2 + blk * 2 + (tds + stTds) * 6 + retYds * 0.1;
+  const bits = [`${pa} pts allowed`, ya === null ? "" : `${ya} yds allowed`, sacks ? `${sacks} sk` : "", ints ? `${ints} INT` : "", fr ? `${fr} FR` : "",
+    ff ? `${ff} FF` : "", sfty ? `${sfty} safety` : "", blk ? `${blk} blk` : "", tds ? `${tds} def TD` : "", stTds ? `${stTds} ST TD` : ""].filter(Boolean);
+  return { points: pickemRound(points), played: true, line: bits.join(", ") };
 }
 // A lineup's total and each slot's score.
 function pickemLineupPoints(data, lineup) {

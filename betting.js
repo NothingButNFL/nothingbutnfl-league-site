@@ -594,7 +594,7 @@ function renderPickem() {
     lockBar.append(lock, betEl("small", "", "Once locked in, your lineup can't be changed this week."));
   }
   head.append(lockBar);
-  card.append(head, betEl("p", "hs-help", "Pick 1 QB, 1 RB, 1 WR, 1 TE, 1 FLEX (RB, WR or TE) and 1 D/ST from teams playing this week. Each spot locks once that player's game is final. Scoring: half-point PPR (passing yard 0.04, TD 4, INT −2; rushing/receiving yard 0.1, TD 6, catch 0.5); D/ST gets sacks, takeaways, TDs and points allowed."));
+  card.append(head, betEl("p", "hs-help", "Pick 1 QB, 1 RB, 1 WR, 1 TE, 1 FLEX (RB, WR or TE) and 1 D/ST from teams playing this week. Each spot locks once that player's game is final. Scoring: half-point PPR (passing yard 0.04, TD 4, INT −2; rushing/receiving yard 0.1, TD 6, catch 0.5); D/ST: points allowed (0 = 14 down to 35+ = −4), yards allowed (under 100 = 17 down to 550+ = −7), sack 1, INT 2, fumble recovery 2, forced fumble 1, safety 2, blocked kick 2, defensive or return TD 6, 0.1 per INT/fumble return yard."));
   const list = betEl("div", "pk-slots");
   for (const [slot, positions] of pickemSlots) {
     const row = betEl("div", "pk-slot");
