@@ -371,7 +371,7 @@ function renderOwners() {
   const first = leagueFirstSeason(officeData), last = leagueCurrentSeason(officeData);
   document.querySelector("#own-span").textContent = first === last ? String(first) : `${first}–${last}`;
   const rows = ownerRecords(officeData);
-  const value = (r) => ({ name: r.name, teams: [...r.teams].join(" "), seasons: r.seasons.size, record: r.w, pct: ownPct(r), trips: r.trips, bowls: r.bowls, titles: r.titles })[ownSort.key];
+  const value = (r) => ({ name: r.name, teams: [...r.teams].join(" "), seasons: r.seasons.size, record: r.w, pct: ownPct(r), playoffs: r.pw * 100 - r.pl + r.trips / 100, bowls: r.bowls, titles: r.titles })[ownSort.key];
   rows.sort((a, b) => sortValues(value(a), value(b), ownSort.dir) || b.titles - a.titles || b.trips - a.trips || b.w - a.w || a.name.localeCompare(b.name));
   sortableHeads(ownTable, ownSort, renderOwners);
   const fragment = document.createDocumentFragment();
@@ -389,7 +389,8 @@ function renderOwners() {
     ownCell(tr, ownRec(r), "num");
     const pct = ownPct(r);
     ownCell(tr, pct === null ? "—" : pct.toFixed(3).replace(/^0/, ""), "num");
-    ownCell(tr, String(r.trips), "num");
+    const po = ownCell(tr, r.trips ? `${r.pw}-${r.pl}` : "—", "num");
+    po.title = `${r.trips} playoff trip${r.trips === 1 ? "" : "s"}`;
     ownCell(tr, String(r.bowls), "num");
     const titles = ownCell(tr, r.titles ? `${r.titles} 🏆` : "0", "num");
     if (r.titleYears.length) titles.title = r.titleYears.sort((a, b) => a - b).join(", ");
@@ -401,7 +402,7 @@ function renderOwners() {
       const list = document.createElement("ul");
       for (const e of [...r.log].sort((a, b) => b.season - a.season)) {
         const li = document.createElement("li");
-        const marks = [e.title ? "Super Bowl champion" : e.bowl ? "Super Bowl" : e.playoffs ? "Playoffs" : ""].filter(Boolean).join("");
+        const marks = e.playoffs ? [`Playoffs${e.playoffRecord ? ` ${e.playoffRecord.w}-${e.playoffRecord.l}` : ""}`, e.title ? "Super Bowl champion" : e.bowl ? "lost Super Bowl" : ""].filter(Boolean).join(" · ") : "";
         li.textContent = `${e.season} · ${teamName(e.teamId)}${e.weeks ? ` (${e.weeks})` : ""} · ${e.noRecord ? "record not entered" : ownRec(e)}${marks ? ` · ${marks}` : ""}`;
         list.append(li);
       }
@@ -487,7 +488,10 @@ function renderSeasonRecords() {
   recText.value = [...nflTeams].sort((a, b) => a.name.localeCompare(b.name))
     .map(({ id, name }) => { const r = seasonRecordFor(officeData, id, season); return r ? `${name}, ${recLine(r)}` : null; })
     .filter(Boolean).join("\n");
-  recPlayoffs.value = [...leaguePlayoffTeams(officeData, season)].sort().join(", ");
+  recPlayoffs.value = [...leaguePlayoffTeams(officeData, season)].sort().map((id) => {
+    const r = officeData.playoffResults?.[season]?.[id]; // only what was entered here (not worked out from other data)
+    return r ? `${id} ${r.w}-${r.l}` : id;
+  }).join(", ");
 }
 recSeason.addEventListener("change", () => { recStatus.textContent = ""; renderSeasonRecords(); });
 document.querySelector("#rec-save").addEventListener("click", () => {
@@ -504,9 +508,13 @@ document.querySelector("#rec-save").addEventListener("click", () => {
     rows[id] = r;
   }
   const playoffs = [], badPlayoff = [];
-  for (const token of recPlayoffs.value.split(/[,\n;\t]+/).map((x) => x.trim()).filter(Boolean)) {
-    const id = teamIdFromText(token);
-    if (!id) badPlayoff.push(token); else if (!playoffs.includes(id)) playoffs.push(id);
+  const results = {};
+  for (const token of recPlayoffs.value.split(/[,\n;]+/).map((x) => x.trim()).filter(Boolean)) {
+    const m = token.match(/^(.*?)(?:[\s\t]+(\d)\s*[-–\s\t]\s*(\d))?$/);
+    const id = m && teamIdFromText(m[1]);
+    if (!id || (m[2] && (Number(m[2]) > 4 || Number(m[3]) > 1))) { badPlayoff.push(token); continue; }
+    if (!playoffs.includes(id)) playoffs.push(id);
+    if (m[2]) results[id] = { w: Number(m[2]), l: Number(m[3]) };
   }
   if (skipped.length || badPlayoff.length) {
     recStatus.textContent = `Not saved. Couldn't read: ${[...skipped, ...badPlayoff].join("; ")}. Use a team name or code and a record like 12-5.`;
@@ -518,6 +526,9 @@ document.querySelector("#rec-save").addEventListener("click", () => {
   officeData.playoffTeams = { ...(officeData.playoffTeams || {}) };
   if (playoffs.length) officeData.playoffTeams[season] = playoffs; else delete officeData.playoffTeams[season];
   if (!Object.keys(officeData.playoffTeams).length) delete officeData.playoffTeams;
+  officeData.playoffResults = { ...(officeData.playoffResults || {}) };
+  if (Object.keys(results).length) officeData.playoffResults[season] = results; else delete officeData.playoffResults[season];
+  if (!Object.keys(officeData.playoffResults).length) delete officeData.playoffResults;
   save(`Saved ${season}: ${Object.keys(rows).length} team records, ${playoffs.length} playoff teams.`);
   recStatus.textContent = `${season} saved: ${Object.keys(rows).length} records, ${playoffs.length} playoff teams.`;
   renderOwners();
@@ -527,6 +538,7 @@ document.querySelector("#rec-clear").addEventListener("click", async () => {
   if (typeof confirmAction === "function" && !(await confirmAction(`Remove the ${season} records and playoff teams entered here?`, { confirmLabel: "Clear season", danger: true }))) return;
   if (officeData.seasonRecords?.[season]) { delete officeData.seasonRecords[season]; if (!Object.keys(officeData.seasonRecords).length) delete officeData.seasonRecords; }
   if (officeData.playoffTeams?.[season]) { delete officeData.playoffTeams[season]; if (!Object.keys(officeData.playoffTeams).length) delete officeData.playoffTeams; }
+  if (officeData.playoffResults?.[season]) { delete officeData.playoffResults[season]; if (!Object.keys(officeData.playoffResults).length) delete officeData.playoffResults; }
   save(`${season} records and playoff teams cleared.`);
   recStatus.textContent = `${season} cleared.`;
   renderOwners();

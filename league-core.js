@@ -187,7 +187,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -6310,6 +6310,32 @@ function validPlayoffTeams(list) {
   return Object.entries(list).every(([year, ids]) => isIntegerInRange(Number(year), 1990, 2100) && Array.isArray(ids) && ids.length <= 32 &&
     new Set(ids).size === ids.length && ids.every((id) => nflTeams.some((t) => t.id === id)));
 }
+// data.playoffResults = { [season]: { [teamId]: { w, l } } }: a past league season's playoff wins and losses, entered on
+// the Members page when the site has no playoff box scores for it.
+function validPlayoffResults(list) {
+  if (list === undefined) return true;
+  if (!list || typeof list !== "object" || Array.isArray(list)) return false;
+  return Object.entries(list).every(([year, row]) => isIntegerInRange(Number(year), 1990, 2100) && row && typeof row === "object" && !Array.isArray(row) &&
+    Object.entries(row).every(([id, r]) => nflTeams.some((t) => t.id === id) && r && isIntegerInRange(r.w ?? 0, 0, 4) && isIntegerInRange(r.l ?? 0, 0, 1)));
+}
+// A team's playoff record for a league season: entered results, else its playoff box scores, plus the Super Bowl from
+// the Super Bowls page when there's no box score for it. null when the team has no playoff games on record.
+function teamPlayoffRecord(data, teamId, season, games = null) {
+  const entered = data.playoffResults?.[season]?.[teamId];
+  if (entered) return { w: entered.w || 0, l: entered.l || 0 };
+  if (!games) { try { games = archivedGames(data); } catch { games = []; } }
+  let r = null, hadBowlGame = false;
+  for (const g of games) {
+    if (g.season !== season || !(g.week > 18) || (g.away !== teamId && g.home !== teamId)) continue;
+    r ||= { w: 0, l: 0 };
+    const mine = g.away === teamId ? g.awayScore : g.homeScore, theirs = g.away === teamId ? g.homeScore : g.awayScore;
+    if (mine > theirs) r.w += 1; else if (mine < theirs) r.l += 1;
+    if (g.week === 22) hadBowlGame = true;
+  }
+  const bowl = (data.championships || []).find((c) => c.season === season && (c.champion === teamId || c.runnerUp === teamId));
+  if (bowl && !hadBowlGame) { r ||= { w: 0, l: 0 }; if (bowl.champion === teamId) r.w += 1; else r.l += 1; }
+  return r;
+}
 // A team from pasted text: its code (DET), full name (Detroit Lions), nickname (Lions) or city (Detroit).
 function teamIdFromText(text) {
   const t = String(text || "").trim().toLowerCase().replace(/[^a-z0-9 .]/g, "").replace(/\s+/g, " ");
@@ -6343,6 +6369,7 @@ function leaguePlayoffTeams(data, season, games = null) {
   for (const g of games) if (g.season === season && g.week > 18) { teams.add(g.away); teams.add(g.home); }
   for (const c of data.championships || []) if (c.season === season) { teams.add(c.champion); if (c.runnerUp) teams.add(c.runnerUp); }
   for (const id of data.playoffTeams?.[season] || []) teams.add(id);
+  for (const id of Object.keys(data.playoffResults?.[season] || {})) teams.add(id);
   if (data.playoffSeeds?.season === season) for (const id of [...(data.playoffSeeds.AFC || []), ...(data.playoffSeeds.NFC || [])]) teams.add(id);
   teams.delete(undefined);
   return teams;
@@ -6356,7 +6383,7 @@ function ownerRecords(data) {
   const byName = new Map();
   const rowFor = (name) => {
     const key = name.trim().toLowerCase();
-    if (!byName.has(key)) byName.set(key, { name: name.trim(), teams: new Set(), seasons: new Set(), w: 0, l: 0, t: 0, trips: 0, bowls: 0, titles: 0, titleYears: [], log: [] });
+    if (!byName.has(key)) byName.set(key, { name: name.trim(), teams: new Set(), seasons: new Set(), w: 0, l: 0, t: 0, trips: 0, pw: 0, pl: 0, bowls: 0, titles: 0, titleYears: [], log: [] });
     return byName.get(key);
   };
   for (let season = first; season <= last; season += 1) {
@@ -6388,15 +6415,16 @@ function ownerRecords(data) {
         // Playoffs and Super Bowls go to whoever had the team at the end of the regular season.
         const atEnd = !part || (entry.to || 18) >= 18;
         const made = atEnd && playoff.has(id), inBowl = atEnd && bowl && (bowl.champion === id || bowl.runnerUp === id), won = atEnd && bowl?.champion === id;
-        if (made) row.trips += 1;
+        const pr = made ? teamPlayoffRecord(data, id, season, games) : null;
+        if (made) { row.trips += 1; if (pr) { row.pw += pr.w; row.pl += pr.l; } }
         if (inBowl) row.bowls += 1;
         if (won) { row.titles += 1; row.titleYears.push(season); }
-        row.log.push({ season, teamId: id, ...r, noRecord: !found, weeks: part ? `wk ${entry.from || 1}-${entry.to || 18}` : "", playoffs: made, bowl: Boolean(inBowl), title: Boolean(won) });
+        row.log.push({ season, teamId: id, ...r, noRecord: !found, playoffRecord: pr, weeks: part ? `wk ${entry.from || 1}-${entry.to || 18}` : "", playoffs: made, bowl: Boolean(inBowl), title: Boolean(won) });
       }
     }
     if (bowl?.gm && !teamStaffFor(data, bowl.champion, season).some((n) => n.trim().toLowerCase() === bowl.gm.trim().toLowerCase())) {
       const row = rowFor(bowl.gm);
-      row.teams.add(bowl.champion); row.titles += 1; row.titleYears.push(season); row.bowls += 1; row.trips += 1;
+      row.teams.add(bowl.champion); row.titles += 1; row.titleYears.push(season); row.bowls += 1; row.trips += 1; row.pw += 1;
     }
   }
   return [...byName.values()];

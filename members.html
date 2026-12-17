@@ -42,10 +42,10 @@
     </script>
     <script src="teams.js?v=358ec0c4" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=ebdbf452" defer></script>
+    <script src="league-core.js?v=0c750cfb" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="members.js?v=d443bee6" defer></script>
+    <script src="members.js?v=c41e9b5b" defer></script>
   </head>
   <body class="admin-page members-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -235,11 +235,11 @@
           <div class="management-panel" id="own-panel">
             <div class="panel-heading">
               <div><span class="panel-index">04 / OWNERS</span><h3>Owner records</h3></div>
-              <p>Every owner's totals across the league's seasons (<span id="own-span">—</span>), with every team they've run. Regular-season record; playoff trips, Super Bowl trips and titles. Click a column to sort; click a name for season by season.</p>
+              <p>Every owner's totals across the league's seasons (<span id="own-span">—</span>), with every team they've run. Regular-season record, playoff record, Super Bowl trips and titles. Click a column to sort; click a name for season by season.</p>
             </div>
             <div class="management-table-wrap">
               <table class="management-table own-table" id="own-table">
-                <thead><tr><th scope="col" data-sort="name">OWNER</th><th scope="col" data-sort="teams">TEAM(S)</th><th scope="col" data-sort="seasons" data-sort-default="desc">SEASONS</th><th scope="col" data-sort="record" data-sort-default="desc" title="Sorts by wins">RECORD</th><th scope="col" data-sort="pct" data-sort-default="desc">WIN %</th><th scope="col" data-sort="trips" data-sort-default="desc">PLAYOFFS</th><th scope="col" data-sort="bowls" data-sort-default="desc">SUPER BOWLS</th><th scope="col" data-sort="titles" data-sort-default="desc">TITLES</th></tr></thead>
+                <thead><tr><th scope="col" data-sort="name">OWNER</th><th scope="col" data-sort="teams">TEAM(S)</th><th scope="col" data-sort="seasons" data-sort-default="desc">SEASONS</th><th scope="col" data-sort="record" data-sort-default="desc" title="Sorts by wins">RECORD</th><th scope="col" data-sort="pct" data-sort-default="desc">WIN %</th><th scope="col" data-sort="playoffs" data-sort-default="desc" title="Playoff wins and losses (sorts by wins)">PLAYOFF RECORD</th><th scope="col" data-sort="bowls" data-sort-default="desc">SUPER BOWLS</th><th scope="col" data-sort="titles" data-sort-default="desc">TITLES</th></tr></thead>
                 <tbody id="own-rows"></tbody>
               </table>
             </div>
@@ -263,7 +263,7 @@
           <div class="management-panel" id="own-records-panel" hidden>
             <div class="panel-heading">
               <div><span class="panel-index">06 / SEASONS</span><h3>Season records &amp; playoff teams</h3></div>
-              <p>For league seasons the site has no standings or box scores for. One team per line with its regular-season record (ties last): <code>Detroit Lions, 12-5</code>, <code>DET 8-8-1</code> or pasted from a spreadsheet. Playoff teams: their names or codes, separated by commas or lines. These count toward each team's all-time record and playoff trips and each owner's records.</p>
+              <p>For league seasons the site has no standings or box scores for. One team per line with its regular-season record (ties last): <code>Detroit Lions, 12-5</code>, <code>DET 8-8-1</code> or pasted from a spreadsheet. Playoff teams: their names or codes, separated by commas or lines, each with its playoff record if the site has no playoff box scores for that season (<code>DET 2-1</code>; the Super Bowl counts, the champion is 4-0 or 3-0 with a bye). These count toward each team's all-time record and playoff trips and each owner's records.</p>
             </div>
             <div class="contracts-toolbar">
               <label>Season<select id="rec-season"></select></label>
@@ -271,7 +271,7 @@
             </div>
             <div class="rec-grid">
               <label>Regular-season records<textarea id="rec-text" rows="12" placeholder="ARI, 3-14&#10;ATL, 8-9&#10;BAL, 13-4"></textarea></label>
-              <label>Playoff teams<textarea id="rec-playoffs" rows="12" placeholder="KC, BUF, BAL, HOU, PIT, LAC, DEN&#10;PHI, DET, LAR, TB, MIN, WAS, GB"></textarea></label>
+              <label>Playoff teams<textarea id="rec-playoffs" rows="12" placeholder="KC 3-0, BUF 1-1, BAL 0-1&#10;PHI 4-0, DET 0-1"></textarea></label>
             </div>
             <div class="hs-actions">
               <button class="button button-lime" type="button" id="rec-save">Save season</button>
