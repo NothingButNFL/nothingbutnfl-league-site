@@ -1,7 +1,7 @@
 // Team sheet Team Actions › Free Agents: this team's offers on current free agents (league-core.js submitFaOffer).
 // Offers go to Admin › Free Agent Offers. Uses front-office.js globals (officeData, activeTeamId, saveOfficeData).
 const teamFaRows = document.querySelector("#team-fa-rows");
-const teamFaSort = { key: null, dir: -1 }; // null: your offers first, then the biggest last contract
+const teamFaSort = { key: null, dir: -1 }; // null: your offers first, then the highest overall
 const teamFaSearch = document.querySelector("#team-fa-search");
 const teamFaPos = document.querySelector("#team-fa-pos");
 const teamFaFormPanel = document.querySelector("#team-fa-form-panel");
@@ -103,11 +103,11 @@ function renderTeamFreeAgents() {
   const mine = new Map(pendingFaOffers(officeData).filter((o) => o.teamId === activeTeamId).map((o) => [o.playerId, o]));
   const shown = all.filter((p) => (!teamFaPos.value || positionGroupFor(p.position) === teamFaPos.value) && (!query || p.name.toLowerCase().includes(query)));
   const ovr = currentOveralls(officeData, shown.map((p) => p.id));
-  // Column sort (click a heading). The default keeps players you've made an offer to on top, then the biggest last contract.
+  // Column sort (click a heading). The default keeps players you've made an offer to on top, then the highest overall.
   const value = (p) => ({ name: p.name, pos: p.position || "", ovr: ovr[p.id] ?? null, age: playerAge(p), exp: p.experience ?? null,
     type: p.restricted ? restrictedLabel(p.restricted) : faTypeInfo(p).text || "", contract: contractAav(playerContract(p)), offer: mine.has(p.id) ? 1 : null })[teamFaSort.key];
   shown.sort((a, b) => (teamFaSort.key ? sortValues(value(a), value(b), teamFaSort.dir)
-    : (mine.has(b.id) ? 1 : 0) - (mine.has(a.id) ? 1 : 0) || (contractAav(playerContract(b)) ?? -1) - (contractAav(playerContract(a)) ?? -1)) || a.name.localeCompare(b.name));
+    : (mine.has(b.id) ? 1 : 0) - (mine.has(a.id) ? 1 : 0) || sortValues(ovr[a.id] ?? null, ovr[b.id] ?? null, -1)) || a.name.localeCompare(b.name));
   const table = teamFaRows.closest("table");
   if (table) sortableHeads(table, teamFaSort, renderTeamFreeAgents);
   teamFaRows.replaceChildren(...shown.map((p) => {

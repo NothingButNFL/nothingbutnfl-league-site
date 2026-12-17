@@ -54,8 +54,8 @@ function lastContract(player) {
   return [c.length ? `${c.length} yr${c.length === 1 ? "" : "s"}` : "", c.totalValue !== null ? shortMoney(c.totalValue) : "", aav !== null ? `${shortMoney(aav)} AAV` : ""].filter(Boolean).join(" · ");
 }
 
-// Column sort (click a heading); starts with the biggest last contract first, as before.
-const faSort = { key: "contract", dir: -1 };
+// Column sort (click a heading); starts with the highest overall first.
+const faSort = { key: "ovr", dir: -1 };
 function faSortValue(p, key, ovr) {
   switch (key) {
     case "name": return p.name;
