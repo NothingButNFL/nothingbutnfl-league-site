@@ -582,7 +582,7 @@ function discordStreamItems(data) {
   const base = discordSiteBase();
   const cutoff = Date.now() - 14 * 86400000;
   const label = (c) => c.slot.startsWith("scheme:") ? `Scheme (${c.slot.slice(7)})`
-    : c.slot.startsWith("sub:") ? `${c.slot.split(":")[1]} ${c.slot.split(":")[2] === "in" ? "in" : "out"}` : `${c.slot} ${(c.index || 0) + 1}`;
+    : c.slot.startsWith("sub:") ? `${c.slot.split(":")[1]} ${c.slot.split(":")[2] === "in" ? "in" : "out"}` : `${({ LE: "LEDG", RE: "REDG" })[c.slot] || c.slot} ${(c.index || 0) + 1}`;
   return (data.streamUpdates || []).filter((u) => u && nflTeams.some((t) => t.id === u.teamId) && Date.parse(u.updatedAt || u.createdAt || 0) >= cutoff).map((u) => {
     const changes = u.changes || [];
     const lines = changes.slice(0, 25).map((c) => `• **${label(c)}:** ${c.from || "empty"} → ${c.to || "empty"}`);
@@ -696,7 +696,7 @@ function discordAlerts(data) {
   const doneSince = Date.parse(discordDoneNoticesSince);
   const doneAfter = (u) => Date.parse(u.doneAt || "") >= doneSince;
   const slotLabel = (c) => String(c.slot || "").startsWith("scheme:") ? `Scheme (${c.slot.slice(7)})`
-    : String(c.slot || "").startsWith("sub:") ? `${c.slot.split(":")[1]} ${c.slot.split(":")[2] === "in" ? "in" : "out"}` : `${c.slot} ${(c.index || 0) + 1}`;
+    : String(c.slot || "").startsWith("sub:") ? `${c.slot.split(":")[1]} ${c.slot.split(":")[2] === "in" ? "in" : "out"}` : `${({ LE: "LEDG", RE: "REDG" })[c.slot] || c.slot} ${(c.index || 0) + 1}`;
   for (const u of data.streamUpdates || []) if (u && u.done && doneAfter(u)) {
     const changes = u.changes || [];
     const lines = changes.slice(0, 20).map((c) => `• **${slotLabel(c)}:** ${c.from || "empty"} → ${c.to || "empty"}`);

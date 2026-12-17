@@ -4098,6 +4098,8 @@ function positionGroupFor(position) {
 
 // ---- Depth charts (team sheet "Depth Chart" tab) ----
 // data.depthCharts = { [teamId]: { slots: { QB: [playerId or "", …], … }, schemes: { offense, defense, offPlaybook, defPlaybook } } }
+// LE/RE stay the stored slot keys; Madden calls them LEDG/REDG, so that's what the site shows.
+const depthSlotLabel = (slot) => ({ LE: "LEDG", RE: "REDG" })[slot] || slot;
 const depthChartSections = [
   ["Offense", [["QB", 3], ["HB", 4], ["FB", 3], ["WR", 6], ["TE", 4], ["LT", 3], ["LG", 3], ["C", 3], ["RG", 3], ["RT", 3]]],
   ["Defense", [["LE", 3], ["DT", 6], ["RE", 3], ["SAM", 3], ["MIKE", 4], ["WILL", 3], ["CB", 6], ["FS", 3], ["SS", 3]]],

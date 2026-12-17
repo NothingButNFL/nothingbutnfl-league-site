@@ -539,7 +539,7 @@ const dcmGroup = {
 };
 const dcmNames = {
   QB: "Quarterback", HB: "Halfback", FB: "Fullback", WR: "Wide Receiver", TE: "Tight End", LT: "Left Tackle", LG: "Left Guard",
-  C: "Center", RG: "Right Guard", RT: "Right Tackle", LE: "Left End", DT: "Defensive Tackle", RE: "Right End",
+  C: "Center", RG: "Right Guard", RT: "Right Tackle", LE: "Left Edge", DT: "Defensive Tackle", RE: "Right Edge",
   SAM: "Strongside Linebacker", MIKE: "Middle Linebacker", WILL: "Weakside Linebacker", CB: "Cornerback", FS: "Free Safety",
   SS: "Strong Safety", K: "Kicker", P: "Punter", LS: "Long Snapper", KR: "Kick Returner", PR: "Punt Returner",
   KOS: "Kickoff Specialist", "3DRB": "Third-Down Back", GAD: "Gadget", PWHB: "Power Back", SLWR: "Slot Receiver",
@@ -591,7 +591,7 @@ function dcMaddenView(chart, roster) {
     b.dataset.dcmSlot = slot;
     b.setAttribute("aria-pressed", String(slot === dcmSlot));
     b.title = dcmNames[slot] || slot;
-    b.append(Object.assign(document.createElement("b"), { textContent: slot }),
+    b.append(Object.assign(document.createElement("b"), { textContent: depthSlotLabel(slot) }),
       Object.assign(document.createElement("span"), { className: `dcm-pos-name${found ? "" : " is-empty"}`, textContent: found ? dcShortName(found.player.name) : "—" }),
       Object.assign(document.createElement("i"), { className: dcTier(ovr), textContent: ovr === null ? "" : String(ovr) }));
     li.append(b);
@@ -612,7 +612,7 @@ function dcMaddenView(chart, roster) {
   const starterId = ids[0] || "";
   head.append(dcPhoto(starterId));
   const titles = document.createElement("div");
-  titles.append(Object.assign(document.createElement("span"), { className: "dcm-eyebrow", textContent: `${dcmSideLabels[dcmSide]} · ${slot}` }),
+  titles.append(Object.assign(document.createElement("span"), { className: "dcm-eyebrow", textContent: `${dcmSideLabels[dcmSide]} · ${depthSlotLabel(slot)}` }),
     Object.assign(document.createElement("h4"), { textContent: dcmNames[slot] || slot }),
     Object.assign(document.createElement("span"), { className: "dcm-sub", textContent: `${ids.filter(Boolean).length} of ${size} spots filled` }));
   head.append(titles);
@@ -645,7 +645,7 @@ function dcMaddenView(chart, roster) {
     nameCell.className = "dcm-player";
     const taken = starterSpots.has(`${slot}:${i}`) ? new Map([...startingAt].filter(([pid]) => pid !== id)) : null;
     const select = slotSelect(slot, i, id, roster, false, taken);
-    select.setAttribute("aria-label", `${slot} ${i + 1}`);
+    select.setAttribute("aria-label", `${depthSlotLabel(slot)} ${i + 1}`);
     const label = document.createElement("label");
     label.className = "dcm-name";
     const shown = document.createElement("span");
@@ -678,7 +678,7 @@ function dcMaddenView(chart, roster) {
       b.dataset.dcmIndex = String(i);
       b.textContent = text;
       b.disabled = !storageIsAvailable || !ok || (!id && !(ids[i + dir]));
-      b.setAttribute("aria-label", `Move ${slot} ${i + 1} ${dir < 0 ? "up" : "down"}`);
+      b.setAttribute("aria-label", `Move ${depthSlotLabel(slot)} ${i + 1} ${dir < 0 ? "up" : "down"}`);
       move.append(b);
     }
   }
@@ -705,7 +705,7 @@ function slotSelect(slot, index, chosen, roster, short = false, taken = null) {
   select.className = "depth-select";
   select.dataset.slot = slot;
   select.dataset.index = String(index);
-  select.setAttribute("aria-label", `${slot} ${index + 1}`);
+  select.setAttribute("aria-label", `${depthSlotLabel(slot)} ${index + 1}`);
   const pending = dcPendingMap.get(`${slot}:${index}`);
   if (pending) { select.classList.add("is-changed"); select.title = dcChangedTitle(pending); }
   select.append(new Option("—", ""));
@@ -720,7 +720,7 @@ function slotSelect(slot, index, chosen, roster, short = false, taken = null) {
   select.append(...fits.map((p) => {
     const option = new Option(label(p), p.id);
     // Picking someone already listed swaps the two players (see the change handler).
-    if (sameSlot.has(p.id)) option.textContent += ` — ${slot} ${sameSlot.get(p.id) + 1} (swap)`;
+    if (sameSlot.has(p.id)) option.textContent += ` — ${depthSlotLabel(slot)} ${sameSlot.get(p.id) + 1} (swap)`;
     else if (taken?.has(p.id)) option.textContent += ` — starts at ${taken.get(p.id)} (swap)`;
     return option;
   }));
@@ -981,7 +981,7 @@ depthPanel?.addEventListener("change", (event) => {
     const j = picked ? ids.findIndex((id, i) => id === picked && i !== index) : -1;
     if (j >= 0) {
       ids[j] = replaced;
-      swapped = replaced ? ` ${nameOf(replaced)} moves to ${slot} ${j + 1}.` : ` ${slot} ${j + 1} is now empty.`;
+      swapped = replaced ? ` ${nameOf(replaced)} moves to ${depthSlotLabel(slot)} ${j + 1}.` : ` ${depthSlotLabel(slot)} ${j + 1} is now empty.`;
     }
     ids[index] = picked;
     store(slot, ids);
@@ -1003,7 +1003,7 @@ depthPanel?.addEventListener("change", (event) => {
     }
     const player = picked ? (nameOf(picked) || select.selectedOptions[0].textContent.replace(/ · \d+$/, "")) : "empty";
     queueStream(slotChanges(before, chart.slots));
-    saveOfficeData(`${slot} ${index + 1}: ${player}.${swapped} Sent to the commissioner's stream updates.`);
+    saveOfficeData(`${depthSlotLabel(slot)} ${index + 1}: ${player}.${swapped} Sent to the commissioner's stream updates.`);
     renderDepthChart();
     return;
   }
@@ -1075,7 +1075,7 @@ depthPanel?.addEventListener("click", async (event) => {
     if (ids.length) chart.slots[slot] = ids; else delete chart.slots[slot];
     const moved = depthName(ids[j]) || "Empty spot";
     queueStream(slotChanges(before, chart.slots));
-    saveOfficeData(`${moved} moved to ${slot} ${j + 1}. Sent to the commissioner's stream updates.`);
+    saveOfficeData(`${moved} moved to ${depthSlotLabel(slot)} ${j + 1}. Sent to the commissioner's stream updates.`);
     renderDepthChart();
     return;
   }

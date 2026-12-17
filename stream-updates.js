@@ -40,7 +40,7 @@ function when(iso) {
 }
 
 const changeLabel = (c) => (c.slot.startsWith("scheme:") ? schemeLabels[c.slot.slice(7)] || "Scheme"
-  : c.slot.startsWith("sub:") ? `${c.slot.split(":")[1]} ${c.slot.split(":")[2] === "in" ? "In" : "Out"}` : `${c.slot} ${c.index + 1}`);
+  : c.slot.startsWith("sub:") ? `${c.slot.split(":")[1]} ${c.slot.split(":")[2] === "in" ? "In" : "Out"}` : `${depthSlotLabel(c.slot)} ${c.index + 1}`);
 const sortedChanges = (changes) => [...changes].sort((a, b) => {
   const rank = (c) => (c.slot.startsWith("scheme:") ? -1 : c.slot.startsWith("sub:") ? 1000 + autoSubKeys.indexOf(c.slot.split(":")[1]) * 2 + (c.slot.endsWith(":out") ? 1 : 0) : slotOrder.indexOf(c.slot));
   const sa = rank(a);

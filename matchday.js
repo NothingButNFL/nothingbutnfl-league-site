@@ -744,7 +744,7 @@ function mdStarters(teamId, side) {
             capHitFor(seasonEntry(b, year)) - capHitFor(seasonEntry(a, year)))[0] || null;
       }
       if (player) used.add(player.id);
-      rows.push({ slot, label: count > 1 ? `${slot}${i + 1}` : slot, player, fromChart: Boolean(id && player && player.id === id) });
+      rows.push({ slot, label: count > 1 ? `${depthSlotLabel(slot)}${i + 1}` : depthSlotLabel(slot), player, fromChart: Boolean(id && player && player.id === id) });
     }
   }
   return rows;
