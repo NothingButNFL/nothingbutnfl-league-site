@@ -3238,6 +3238,60 @@ function previousMediaRankings(media, post) {
 
 // NBNFL Twitter (twitter.html): short posts by GMs and commissioners.
 // data.tweets = [{ id, author, teamId?, text, image?, date (ISO time), likes: [names], replyTo? }]
+// What a tweet's image/GIF link shows. A direct picture or clip ({ img } / { video }) shows as is; a GIF site's page link
+// becomes that site's own picture link where it can be worked out (Giphy), { klipy } for a Klipy page (its GIF is looked
+// up with klipyMediaUrl), else the site's embeddable player ({ frame }: Tenor). page: true when the link is a page, not the picture itself (Discord then needs the picture looked up).
+function tweetMedia(link) {
+  let u;
+  try { u = new URL(String(link || "")); } catch { return null; }
+  if (u.protocol !== "https:") return null;
+  const host = u.hostname.replace(/^www\./, "").toLowerCase();
+  const path = u.pathname;
+  if (/\.(gif|png|jpe?g|webp|avif)$/i.test(path)) return { img: u.href };
+  if (/\.(mp4|webm)$/i.test(path)) return { video: u.href };
+  if (host === "giphy.com" || host === "media.giphy.com") {
+    const id = path.match(/^\/(?:gifs|stickers|embed)\/(?:[\w-]*-)?([A-Za-z0-9]{6,})\/?$/)?.[1] || path.match(/^\/media\/([A-Za-z0-9]+)/)?.[1];
+    if (id) return { img: `https://media.giphy.com/media/${id}/giphy.gif`, page: !/\.gif$/.test(path) };
+  }
+  if (host === "klipy.com") {
+    const m = path.match(/^\/(gifs|stickers|clips)\/([\w-]+)/);
+    if (m) return { klipy: { kind: m[1], slug: m[2] }, page: true }; // looked up with klipyMediaUrl
+  }
+  if (host === "tenor.com") {
+    const id = path.match(/-(\d{5,})\/?$/)?.[1] || path.match(/^\/embed\/(\d+)/)?.[1];
+    if (id) return { frame: `https://tenor.com/embed/${id}`, page: true };
+  }
+  if (host === "imgur.com") {
+    const id = path.match(/^\/([A-Za-z0-9]{5,8})$/)?.[1];
+    if (id) return { img: `https://i.imgur.com/${id}.gif`, page: true };
+  }
+  return { img: u.href }; // anything else: try it as a picture (the post links to it if it doesn't load)
+}
+
+// A Klipy page's GIF (or, for a clip, its MP4), from Klipy's public lookup by slug. Remembered per page; null if not found.
+const klipyMediaCache = new Map();
+function klipyMediaUrl(kind, slug) {
+  const key = `${kind}/${slug}`;
+  if (!klipyMediaCache.has(key)) {
+    klipyMediaCache.set(key, fetch(`https://api.klipy.com/api/v1/${kind}/${encodeURIComponent(slug)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const f = j?.data?.file || {};
+        const pick = (fmt) => ["md", "hd", "sm", "xs"].map((size) => f[size]?.[fmt]?.url).find((u) => /^https:\/\//.test(u || ""));
+        return pick("gif") || pick("webp") || pick("mp4") || null;
+      })
+      .catch(() => null));
+  }
+  return klipyMediaCache.get(key);
+}
+// The link to store for a tweet's image: a Klipy page link becomes its GIF's own link (so it shows on the site and in
+// Discord); any other link stays as typed.
+async function resolveTweetImage(link) {
+  const media = tweetMedia(link);
+  if (media?.klipy) return (await klipyMediaUrl(media.klipy.kind, media.klipy.slug)) || link;
+  return link;
+}
+
 const tweetLimits = { text: 280, author: 80, image: 500, count: 3000 };
 function validTweets(list) {
   if (list === undefined) return true;

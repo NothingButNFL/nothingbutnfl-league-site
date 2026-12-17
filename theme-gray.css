@@ -481,7 +481,8 @@ html[data-theme="gray"] .tw-team-filter select { border-top-color: #47494f; bord
 html[data-theme="gray"] .tw-feed { border-top-color: #303236; }
 html[data-theme="gray"] .tw-card { border-bottom-color: #303236; }
 html[data-theme="gray"] .tw-avatar { color: #18191b; }
-html[data-theme="gray"] .tw-image img { border-top-color: #303236; border-right-color: #303236; border-bottom-color: #303236; border-left-color: #303236; }
+html[data-theme="gray"] .tw-image img, html[data-theme="gray"] .tw-image video { border-top-color: #303236; border-right-color: #303236; border-bottom-color: #303236; border-left-color: #303236; }
+html[data-theme="gray"] .tw-image-frame { border-top-color: #303236; border-right-color: #303236; border-bottom-color: #303236; border-left-color: #303236; }
 html[data-theme="gray"] .dc-ov-spot .depth-select option { background-color: #18191b; }
 html[data-theme="gray"] .news-chip { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #1e1f22; color: #e2e3e6; }
 html[data-theme="gray"] .news-chip[aria-pressed="true"] { color: #18191b; }

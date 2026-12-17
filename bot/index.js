@@ -123,7 +123,53 @@ function cleanEmbed(embed, color) {
   if (!web(e.url)) delete e.url;
   if (e.author && !web(e.author.icon_url)) delete e.author.icon_url;
   if (e.thumbnail && !web(e.thumbnail.url)) delete e.thumbnail;
+  if (e.image && !web(e.image.url)) delete e.image;
+  delete e.nbnflMedia;
   return e;
+}
+// A tweet's GIF given as a page link (Klipy, Tenor, Giphy…): Discord cards only show a picture link, so read the page's
+// preview picture (og:image) and use that. Remembered per link. Falls back to null (the link is then posted as text,
+// which Discord previews itself).
+const mediaCache = new Map();
+async function resolveMediaPage(link) {
+  if (mediaCache.has(link)) return mediaCache.get(link);
+  let found = null;
+  // Klipy pages sit behind a browser check; its public lookup by slug gives the GIF instead.
+  const klipy = String(link).match(/^https:\/\/(?:www\.)?klipy\.com\/(gifs|stickers|clips)\/([\w-]+)/);
+  if (klipy) {
+    try {
+      const j = await (await fetch(`https://api.klipy.com/api/v1/${klipy[1]}/${klipy[2]}`, { signal: AbortSignal.timeout(8000) })).json();
+      const f = j?.data?.file || {};
+      found = ["md", "hd", "sm"].map((size) => f[size]?.gif?.url).find(Boolean) || null;
+    } catch { /* fall back to Discord's own preview */ }
+    mediaCache.set(link, found);
+    return found;
+  }
+  try {
+    const res = await fetch(link, { headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36", accept: "text/html" }, signal: AbortSignal.timeout(8000) });
+    const type = res.headers.get("content-type") || "";
+    if (res.ok && type.startsWith("image/")) found = link;
+    else if (res.ok) {
+      const html = (await res.text()).slice(0, 400000);
+      const meta = (prop) => html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*content=["']([^"']+)["']`, "i"))?.[1]
+        || html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']${prop}["']`, "i"))?.[1];
+      const pic = meta("og:image") || meta("twitter:image") || meta("og:image:url");
+      if (pic && /^https:\/\//.test(pic)) found = pic.replace(/&amp;/g, "&");
+    }
+  } catch { /* unreachable page: leave it to Discord's own preview */ }
+  mediaCache.set(link, found);
+  return found;
+}
+// Fills in tweet cards' GIFs; returns the links Discord should preview itself (ones that couldn't be looked up).
+async function resolveMessageMedia(message) {
+  const leftovers = [];
+  for (const e of message.embeds) {
+    if (!e.nbnflMedia) continue;
+    const pic = await resolveMediaPage(e.nbnflMedia);
+    if (pic) e.image = { url: pic };
+    else if (!e.image) leftovers.push(e.nbnflMedia);
+  }
+  return leftovers;
 }
 const typeColors = { alerts: 0x64748b, schedule: 0x1d4ed8, news: 0xd7ff3f, insider: 0xf59e0b, transactions: 0x64748b, trades: 0x8b5cf6, waivers: 0xef4444, boxscores: 0x10b981, potw: 0xeab308, records: 0xdc2626, tweets: 0x1d9bf0 };
 
@@ -235,7 +281,9 @@ async function postNew(client, state) {
         : items.map((i) => ({ embeds: [i.embed], keys: [i.key] }))), [type, list, { ...teamIcons, "@roles": roles }]);
       for (const message of messages) {
         try {
-          await channel.send({ content: message.content || undefined, embeds: message.embeds.map((e) => cleanEmbed(e, typeColors[type])),
+          const mediaLinks = await resolveMessageMedia(message);
+          const content = [message.content || "", ...mediaLinks].filter(Boolean).join("\n");
+          await channel.send({ content: content || undefined, embeds: message.embeds.map((e) => cleanEmbed(e, typeColors[type])),
             allowedMentions: type === "schedule" || type === "injuries" ? { parse: [], roles: Object.values(roles) } : { parse: [] } });
           state.sent[type] = [...(state.sent[type] || []), ...message.keys];
           saveState(state);

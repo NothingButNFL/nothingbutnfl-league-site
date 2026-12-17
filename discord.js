@@ -295,10 +295,13 @@ function discordItems(data, type) {
         const handle = handleOf(t);
         return { key: t.id, embed: {
           author: { name: discordClip(`${t.author} @${handle}${t.teamId ? ` · ${t.teamId}` : ""}`, 250),
-            ...(acct?.avatar ? { icon_url: acct.avatar } : {}),
-            ...(t.teamId ? { icon_url: `https://a.espncdn.com/i/teamlogos/nfl/500/${nflTeams.find((x) => x.id === t.teamId)?.logo || t.teamId.toLowerCase()}.png` } : {}) },
+            // The account's own profile picture first (as on the site), else the team's logo.
+            ...(acct?.avatar ? { icon_url: acct.avatar }
+              : t.teamId ? { icon_url: `https://a.espncdn.com/i/teamlogos/nfl/500/${nflTeams.find((x) => x.id === t.teamId)?.logo || t.teamId.toLowerCase()}.png` } : {}) },
           description: discordClip(`${parent ? `↪ Replying to @${handleOf(parent)}\n` : ""}${t.text || ""}`, 1800),
-          ...(t.image ? { image: { url: t.image } } : {}),
+          // A picture link goes in as the card's image. A GIF site's page (Klipy, Tenor) or a clip isn't a picture Discord
+          // can show in a card: nbnflMedia asks the bot to look up the page's GIF (webhooks post the link for Discord to preview).
+          ...discordTweetMedia(t.image),
           url: `${base}twitter.html#tw-${encodeURIComponent(t.id)}`,
           footer: { text: "NBNFL Twitter" }, timestamp: t.date } };
       });
@@ -473,6 +476,14 @@ function discordUpgradeItems(data) {
   }).filter(Boolean);
 }
 
+// A tweet's image/GIF for its Discord card (see tweetMedia in league-core.js).
+function discordTweetMedia(link) {
+  if (!link) return {};
+  const media = typeof tweetMedia === "function" ? tweetMedia(link) : { img: link };
+  if (media?.img && !media.page) return { image: { url: media.img } };
+  if (media?.img) return { image: { url: media.img }, nbnflMedia: link }; // e.g. Giphy: worked out, but the bot double-checks
+  return media ? { nbnflMedia: link } : {};
+}
 // Turns pending items into Discord messages [{ content?, embeds, keys }]: a week's box scores share one card (up to
 // 12 games, three across), the schedule is text with headings, everything else is up to 10 embeds per message.
 function discordMessages(type, items, icons = {}, color) {
@@ -761,14 +772,17 @@ async function discordPost(data, types, { limit = 30 } = {}) {
     for (const message of discordMessages(type, items, {}, color)) {
       try {
         // Discord only accepts http(s) links in an embed (a copy opened from a file has none).
+        // Discord previews a GIF page or clip link written in the message (the card itself can only take a picture link).
+        const mediaLinks = message.embeds.filter((e) => e.nbnflMedia && !e.image).map((e) => e.nbnflMedia);
         await discordSend(url, message.embeds.map((embed) => {
           const e = { ...embed };
+          delete e.nbnflMedia;
           const web = (u) => /^https?:\/\//.test(u || "");
           if (!web(e.url)) delete e.url;
           if (e.author && !web(e.author.icon_url)) delete e.author.icon_url;
           if (e.thumbnail && !web(e.thumbnail.url)) delete e.thumbnail;
           return e;
-        }), message.content || "");
+        }), [message.content || "", ...mediaLinks].filter(Boolean).join("\n"));
         const fresh = discordConfig() || cfg;
         fresh.sent[type] = [...(fresh.sent[type] || []), ...message.keys];
         discordSaveConfig(fresh);

@@ -81,6 +81,44 @@ const twTagsIn = (text) => [...String(text).matchAll(/#([A-Za-z]{2,3})\b/g)].map
 const twMentions = (text) => [...String(text).matchAll(/@([A-Za-z0-9_]+)/g)].map((m) => m[1].toLowerCase());
 
 const twPlayerLinks = (segment, tags) => playerLinkNodes(twData, segment, tags, "tw-player");
+// A post's image/GIF: a picture, a looping clip, or a GIF site's own player (Klipy, Tenor page links), with the link under it.
+function twMediaBlock(link) {
+  const media = tweetMedia(link) || { img: link };
+  const box = twEl("div", "tw-image");
+  const open = twEl("a", "tw-image-link"); open.href = link; open.target = "_blank"; open.rel = "noopener noreferrer";
+  const broken = () => { open.textContent = "Image couldn't load: open link"; open.className = "tw-image-broken"; box.replaceChildren(open); };
+  if (media.klipy) {
+    // A Klipy page link (posts made before links were looked up when posting): fetch its GIF now.
+    open.textContent = "Loading GIF…"; open.className = "tw-image-source";
+    box.append(open);
+    klipyMediaUrl(media.klipy.kind, media.klipy.slug).then((url) => {
+      if (!url) { broken(); return; }
+      const shown = /\.(mp4|webm)$/i.test(url) ? Object.assign(twEl("video"), { src: url, autoplay: true, loop: true, muted: true, playsInline: true }) : Object.assign(twEl("img"), { src: url, alt: "Posted GIF" });
+      shown.addEventListener("error", broken);
+      open.className = "tw-image-link"; open.replaceChildren(shown);
+    });
+    return box;
+  }
+  if (media.frame) {
+    const frame = twEl("iframe", "tw-image-frame");
+    frame.src = media.frame; frame.title = "Posted GIF"; frame.loading = "lazy";
+    frame.setAttribute("allowfullscreen", ""); frame.referrerPolicy = "no-referrer-when-downgrade";
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups");
+    open.textContent = "Open GIF ↗"; open.className = "tw-image-source";
+    box.append(frame, open);
+    return box;
+  }
+  if (media.video) {
+    const v = twEl("video"); v.src = media.video; v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true; v.preload = "metadata";
+    v.addEventListener("error", broken);
+    open.append(v); box.append(open);
+    return box;
+  }
+  const img = twEl("img"); img.src = media.img; img.alt = "Posted image"; img.loading = "lazy";
+  img.addEventListener("error", broken);
+  open.append(img); box.append(open);
+  return box;
+}
 // Post text with #TEAM links, @mentions, player links and plain links (built with DOM nodes, never HTML).
 function twBody(text) {
   const p = twEl("p", "tw-text");
@@ -184,13 +222,7 @@ function twCard(t, { reply = false } = {}) {
     if (parent && !reply) main.append(twEl("p", "tw-replying", `Replying to @${twHandleOf(parent)}`));
   }
   if (t.text) main.append(twBody(t.text));
-  if (t.image) {
-    const a = twEl("a", "tw-image"); a.href = t.image; a.target = "_blank"; a.rel = "noopener noreferrer";
-    const img = twEl("img"); img.src = t.image; img.alt = "Posted image"; img.loading = "lazy";
-    img.addEventListener("error", () => { a.replaceChildren(twEl("span", "tw-image-broken", "Image couldn't load: open link")); });
-    a.append(img);
-    main.append(a);
-  }
+  if (t.image) main.append(twMediaBlock(t.image));
   const replies = twTweets().filter((x) => x.replyTo === t.id).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
   const actions = twEl("div", "tw-actions");
   const canAct = siteMayEditPage();
@@ -357,19 +389,23 @@ function twUpdateCount() {
 }
 
 twText.addEventListener("input", twUpdateCount);
-twForm.addEventListener("submit", (event) => {
+twForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const text = twText.value.trim();
   const image = twImage.value.trim();
   if (!text && !image) { twStatus.textContent = "Write something or add an image link first."; return; }
   if (text.length > 280) { twStatus.textContent = "Posts are limited to 280 characters."; return; }
-  if (image && (!/^https:\/\/\S+$/i.test(image) || image.length > tweetLimits.image)) { twStatus.textContent = "Image links must start with https:// (Giphy, Tenor, Imgur, Discord…)."; return; }
+  if (image && (!/^https:\/\/\S+$/i.test(image) || image.length > tweetLimits.image)) { twStatus.textContent = "Image links must start with https:// (Klipy, Giphy, Tenor, Imgur, Discord…)."; return; }
   const me = twMe();
   const acct = twPostAs ? twMyAccounts().find((a) => a.id === twPostAs) : null;
   const tweet = { id: `tw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, author: acct ? acct.name : me.name, text, date: new Date().toISOString(), likes: [] };
   if (acct) { tweet.account = acct.id; tweet.by = me.name; }
   else if (me.teamId && nflTeams.some((t) => t.id === me.teamId)) tweet.teamId = me.teamId;
-  if (image) tweet.image = image;
+  if (image) {
+    twStatus.textContent = "Getting the GIF…";
+    const direct = await resolveTweetImage(image);
+    tweet.image = direct.length <= tweetLimits.image ? direct : image;
+  }
   const replyTo = twReplyTo;
   if (replyTo) tweet.replyTo = replyTo;
   if (twChange((data) => { data.tweets.push(tweet); }, replyTo ? "Reply posted." : "Posted.")) {

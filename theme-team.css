@@ -672,7 +672,10 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-tag, html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-mention, html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-link, html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-player { color: rgb(var(--tm-4fb4ff)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .player-link-inline { text-decoration-color: rgb(var(--tm-8fd0ff) / 0.7); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .player-link-inline:hover { color: rgb(var(--tm-8fd0ff)); }
-html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-image img { border-top-color: rgb(var(--tm-1d3a5f)); border-right-color: rgb(var(--tm-1d3a5f)); border-bottom-color: rgb(var(--tm-1d3a5f)); border-left-color: rgb(var(--tm-1d3a5f)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-image img, html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-image video { border-top-color: rgb(var(--tm-1d3a5f)); border-right-color: rgb(var(--tm-1d3a5f)); border-bottom-color: rgb(var(--tm-1d3a5f)); border-left-color: rgb(var(--tm-1d3a5f)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-image-frame { border-top-color: rgb(var(--tm-1d3a5f)); border-right-color: rgb(var(--tm-1d3a5f)); border-bottom-color: rgb(var(--tm-1d3a5f)); border-left-color: rgb(var(--tm-1d3a5f)); background-color: rgb(var(--tm-06111f)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-image-source { color: rgb(var(--tm-8fa3bf)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-image-source:hover { color: rgb(var(--tm-4fb4ff)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-image-broken { color: rgb(var(--tm-4fb4ff)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-action { color: rgb(var(--tm-8ba3c2)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-action:hover:not(:disabled) { color: rgb(var(--tm-4fb4ff)); }
