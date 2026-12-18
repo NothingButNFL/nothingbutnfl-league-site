@@ -5,7 +5,7 @@ It runs on your PC. It reads the league from **nfl.nbn.today** in a hidden brows
 and reuses the site's own code, so its posts look exactly like the webhook posts from **Admin › Notification Settings**.
 
 **Posts:** the weekly schedule, recent news, Insider Wire, transactions, trades, waivers and claims, box scores,
-Players of the Week, NBNFL records broken and NBNFL Twitter posts.
+Players of the Week, NBNFL records broken (league-wide and each franchise's single-game records) and NBNFL Twitter posts.
 **Transactions by type:** signings, releases, extensions, restructures and other moves can each go to their own channel
 (`CHANNEL_TX_…`); trades and waivers have theirs.
 **Front office alerts** (to each team's private channel, `CHANNEL_TEAM_KC` etc.): a trade offer received; a trade accepted by

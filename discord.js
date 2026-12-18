@@ -13,11 +13,13 @@
 //   boxscores     a week's box scores, once the league week advances past it (playoff rounds once the next round's
 //                 games are logged; the Super Bowl right away)
 //   potw          AFC / NFC Offensive and Defensive Players of the Week, once the league week advances past it
-//   records       NBNFL single-game records broken
+//   records       NBNFL single-game records broken, league-wide and each franchise's own (NBNFL games)
 //   tweets        NBNFL Twitter posts and replies (twitter.html)
 const discordKey = "nbnfl-discord-v1";
 // New injuries post to the injury report from this point on (older ones were never announced, so they stay unposted).
 const discordInjuryReportSince = "2026-12-16T02:30:00.000Z";
+// Franchise single-game records broken post from this point on (older ones stay unposted, so the channel isn't flooded).
+const discordFranchiseRecordsSince = "2026-12-18T05:20:00.000Z";
 // "Done" notices to a team (its upgrades or depth chart changes were made) start from this point on, so updates marked
 // done before this was added don't all post at once.
 const discordDoneNoticesSince = "2026-12-17T00:00:00.000Z";
@@ -30,7 +32,7 @@ const discordTypes = [
   ["waivers", "Waivers and claims", 0xef4444],
   ["boxscores", "Box scores", 0x10b981],
   ["potw", "Players of the Week", 0xeab308],
-  ["records", "NBNFL records broken", 0xdc2626],
+  ["records", "NBNFL and franchise records broken", 0xdc2626],
   ["tweets", "NBNFL Twitter", 0x1d9bf0],
   ["injuries", "Injury report", 0x22c55e]
 ];
@@ -352,7 +354,11 @@ function discordItems(data, type) {
         description: picks.map((p) => `**${p.label}:** ${p.player} (${p.team}) · ${p.line}`).join("\n"),
         url: `${base}stats.html` } }));
     case "records":
-      return discordRecordsBroken(data).map((r) => ({ key: r.key, embed: {
+      return discordRecordsBroken(data).map((r) => (r.franchise ? { key: r.key, embed: {
+        ...discordTeamsHeader([r.franchise]),
+        title: discordClip(`🏈 ${discordTeam(r.franchise)} franchise record: ${r.label}`, 250),
+        description: discordClip(`**${r.player}** put up **${r.value}** ${r.label.toLowerCase()} in ${r.when}, breaking the ${discordTeam(r.franchise)}' single-game record of ${r.prevValue} by ${r.prevPlayer} (${r.prevWhen}).`, 1500),
+        url: `${base}record-book.html?team=${r.franchise}` } } : { key: r.key, embed: {
         title: discordClip(`🏆 NBNFL record: ${r.label}`, 250),
         description: discordClip(`**${r.player}** (${r.team}) put up **${r.value}** ${r.label.toLowerCase()} in ${r.when}, breaking the single-game record of ${r.prevValue} by ${r.prevPlayer} (${r.prevTeam}, ${r.prevWhen}).`, 1500),
         url: `${base}record-book.html` } }));
@@ -565,6 +571,7 @@ function discordRecordsBroken(data) {
   const games = allCountedGames(data).filter((g) => g.players).map((g, i) => ({ g, i, s: boxSeason(data, g).season }))
     .sort((a, b) => (a.s - b.s) || ((a.g.week ?? 0) - (b.g.week ?? 0)) || String(a.g.addedAt || "").localeCompare(String(b.g.addedAt || "")) || a.i - b.i);
   const best = {};
+  const teamGames = {};
   const out = [];
   games.forEach(({ g, s }, n) => {
     const when = `${s} ${typeof gameWeekLabel === "function" ? gameWeekLabel(g) : `Week ${g.week}`}`;
@@ -576,8 +583,25 @@ function discordRecordsBroken(data) {
       const prev = best[k];
       if (prev && value > prev.value && n >= 16) out.push({ key: `${g.id}-${k}`, label, player: top.player, team: top.team, value, when,
         prevValue: prev.value, prevPlayer: prev.player, prevTeam: prev.team, prevWhen: prev.when });
+      const leagueRecord = prev && value > prev.value && n >= 16;
       if (!prev || value > prev.value) best[k] = { value, player: top.player, team: top.team, when };
+      // Franchise records: each team's own best in NBNFL games. Posted for games added from discordFranchiseRecordsSince
+      // on, once the team has 8 games behind it, and not when the same performance already broke the league record.
+      for (const team of new Set((g.players[cat] || []).map((p) => p.team).filter(Boolean))) {
+        const mine = (g.players[cat] || []).filter((p) => p.team === team && Number.isFinite(Number(p[field]))).sort((a, b) => Number(b[field]) - Number(a[field]))[0];
+        if (!mine) continue;
+        const v = Number(mine[field]);
+        const fk = `${team}.${k}`;
+        const fprev = best[fk];
+        if (fprev && v > fprev.value && (teamGames[team] || 0) >= 8 && String(g.addedAt || "") >= discordFranchiseRecordsSince &&
+            !(leagueRecord && mine === top)) {
+          out.push({ key: `${g.id}-${fk}`, franchise: team, label, player: mine.player, team: mine.team, value: v, when,
+            prevValue: fprev.value, prevPlayer: fprev.player, prevTeam: fprev.team, prevWhen: fprev.when });
+        }
+        if (!fprev || v > fprev.value) best[fk] = { value: v, player: mine.player, team: mine.team, when };
+      }
     }
+    for (const t of new Set((g.teams || []).map((x) => x.team))) teamGames[t] = (teamGames[t] || 0) + 1;
   });
   return out;
 }
