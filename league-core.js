@@ -3506,7 +3506,8 @@ function awardFromText(text) {
 // ---- Award voting and Pro Bowl ballots (Season Information › Award Race) ----
 // data.awardVotes = { [season]: { status?: "open" | "closed", ballots: { [memberId]: { awards?: { [award short]: [id, label] },
 //   proBowl?: { ["AFC-QB"]: [[id, label], ...] } } } } }. One vote per award and up to a position's spots per Pro Bowl
-// position, per member. Voting opens when the regular season ends (or when the commissioner opens it).
+// position, per member. Voting opens when the regular season ends (or when the commissioner opens it). marked: the Pro
+// Bowlers whose "made a Pro Bowl" box (data.ppe.inputs) the vote checked, so closing again can take it back.
 const awardVoteKeys = ["MVP", "OPOY", "DPOY", "OROY", "DROY", "CPOY", "COTY", "GMOY", "KW", "SB", "HW"];
 const proBowlSlots = [["QB", 3], ["RB", 3], ["FB", 1], ["WR", 4], ["TE", 2], ["OT", 3], ["OG", 3], ["C", 2], ["DE", 3], ["DT", 3],
   ["OLB", 3], ["ILB", 2], ["CB", 4], ["S", 3], ["K", 1], ["P", 1], ["LS", 1]];
@@ -3516,6 +3517,7 @@ function validAwardVotes(votes) {
   const pair = (v) => Array.isArray(v) && v.length === 2 && typeof v[0] === "string" && v[0].length <= 80 && typeof v[1] === "string" && v[1].length <= 160;
   return Object.entries(votes).every(([year, s]) => isIntegerInRange(Number(year), 1990, 2100) && s && typeof s === "object" &&
     (s.status === undefined || s.status === "open" || s.status === "closed") &&
+    (s.marked === undefined || (Array.isArray(s.marked) && s.marked.length <= 200 && s.marked.every((id) => typeof id === "string" && id.length <= 80))) &&
     s.ballots && typeof s.ballots === "object" && !Array.isArray(s.ballots) && Object.keys(s.ballots).length <= 300 &&
     Object.entries(s.ballots).every(([who, b]) => who.length <= 80 && b && typeof b === "object" &&
       (b.awards === undefined || (typeof b.awards === "object" && Object.entries(b.awards).every(([k, v]) => awardVoteKeys.includes(k) && pair(v)))) &&

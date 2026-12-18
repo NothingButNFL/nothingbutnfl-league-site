@@ -230,7 +230,7 @@ function arBuild() {
       const prod = r ? r.prod : 0;
       const over = Number.isFinite(o[p.id]) ? o[p.id] : null;
       const key = `${conf}-${slot}`;
-      (pool[key] ||= []).push({ id: `p:${normalizePlayerName(p.name)}`, label: p.name, team: teamId, pos, score: (over ?? 60) + prod * 0.25,
+      (pool[key] ||= []).push({ id: `p:${normalizePlayerName(p.name)}`, playerId: p.id, label: p.name, team: teamId, pos, score: (over ?? 60) + prod * 0.25,
         detail: [over != null ? `${over} OVR` : "", r ? statLine(r, ["DE", "DT", "OLB", "ILB", "CB", "S"].includes(slot) ? "def" : "off") : ""].filter(Boolean).join(" · ") });
     }
   }
@@ -349,8 +349,15 @@ async function arClose() {
     const cand = (arModel.awards[key] || []).find((c) => c.id === t.id);
     return { key, name, label: t.label, team: cand?.team || "", pos: cand?.pos || "", detail: cand?.detail || "" };
   }).filter(Boolean);
+  // Pro Bowl rosters: the most votes at each position (ties go to the higher-ranked player).
+  const pbIn = [];
+  for (const conf of ["AFC", "NFC"]) for (const [pos, spots] of proBowlSlots) {
+    const key = `${conf}-${pos}`, pool = arModel.pool[key] || [], tally = arPbTally(key);
+    pool.filter((c) => tally.has(c.id)).sort((a, b) => tally.get(b.id).votes - tally.get(a.id).votes || b.score - a.score)
+      .slice(0, spots).forEach((c) => { if (c.playerId) pbIn.push(c); });
+  }
   const replacing = winners.filter((w) => (officeData.awards || []).some((a) => a.season === season && a.award === w.name));
-  const text = `Close voting and name ${winners.length} winner${winners.length === 1 ? "" : "s"} on the Awards page?${replacing.length ? ` This replaces the ${season} ${replacing.map((w) => w.key).join(", ")} already entered.` : ""}`;
+  const text = `Close voting, name ${winners.length} winner${winners.length === 1 ? "" : "s"} on the Awards page and mark ${pbIn.length} Pro Bowler${pbIn.length === 1 ? "" : "s"} for the Proven Performance Escalators?${replacing.length ? ` This replaces the ${season} ${replacing.map((w) => w.key).join(", ")} already entered.` : ""}`;
   if (typeof confirmAction === "function" && !(await confirmAction(text, { confirmLabel: "Close voting" }))) return;
   const ok = arSave((s) => {
     s.status = "closed";
@@ -362,7 +369,24 @@ async function arClose() {
       if (w.key === "HW" && w.detail) entry.notes = w.detail.slice(0, awardTextLimits.notes);
       officeData.awards.push(entry);
     }
-  }, `Voting closed: ${winners.map((w) => `${w.key} ${w.label}`).join(" · ") || "no votes were cast"}.`);
+    // Pro Bowlers count for the Proven Performance Escalators (Admin): mark "made a Pro Bowl" on each. Ones this vote
+    // marked before (closing again after reopening) and who dropped out are unmarked; marks entered by hand stay.
+    const inputs = { ...(officeData.ppe?.inputs || {}) };
+    const now = new Set(pbIn.map((c) => c.playerId));
+    for (const id of s.marked || []) if (!now.has(id) && inputs[id]?.proBowl) {
+      const { proBowl, ...rest } = inputs[id];
+      if (Object.keys(rest).length) inputs[id] = rest; else delete inputs[id];
+    }
+    const newlyMarked = [];
+    for (const id of now) {
+      if (!inputs[id]?.proBowl) newlyMarked.push(id);
+      inputs[id] = { ...(inputs[id] || {}), proBowl: true };
+    }
+    s.marked = [...new Set([...(s.marked || []).filter((id) => now.has(id)), ...newlyMarked])];
+    if (!s.marked.length) delete s.marked;
+    officeData.ppe = { ...(officeData.ppe || {}), inputs };
+    if (!Object.keys(inputs).length) delete officeData.ppe.inputs;
+  }, `Voting closed: ${winners.map((w) => `${w.key} ${w.label}`).join(" · ") || "no award votes were cast"}.${pbIn.length ? ` ${pbIn.length} Pro Bowler${pbIn.length === 1 ? "" : "s"} marked for the escalators.` : ""}`);
   if (ok) arRender();
 }
 function arRenderAwards() {
