@@ -1,4 +1,5 @@
-// Admin → Stream Updates → Player Upgrades: upgrades teams have locked in (officeData.upgradeLocks, league-core.js).
+// Admin → Stream Updates → Player Upgrades: upgrades teams have locked in (officeData.upgradeLocks, league-core.js), and
+// each week's automatic updates (±3 or more), which don't wait for a lock.
 const suList = document.querySelector("#su-list");
 const suStatus = document.querySelector("#su-status");
 const suNotice = document.querySelector("#su-storage-notice");
@@ -38,10 +39,19 @@ function when(iso) {
 const gmOf = (teamId) => teamManagers(officeData, teamId).map((m) => m.name).join(" & ");
 const ovrText = (p) => (p.from === null && p.to === null ? "no Madden overall" : `${p.from ?? "—"} → ${p.to ?? "—"}`);
 
+// Locked-in picks plus each team-week's automatic updates (a change of 3 or more, league-core.js autoUpgradeEntries),
+// which are queued as soon as the ratings are in, without waiting for a lock.
+function allEntries() {
+  let autos = [];
+  try { autos = autoUpgradeEntries(officeData); } catch { autos = []; }
+  return [...officeData.upgradeLocks, ...autos];
+}
+const changeText = (p) => (p.from !== null && p.to !== null ? ` (${p.to - p.from >= 0 ? "+" : ""}${p.to - p.from})` : "");
+
 function lockAsText(u) {
   const gm = gmOf(u.teamId);
-  const lines = u.players.length ? u.players.map((p) => `${p.position ? `${p.position} ` : ""}${p.name}: ${ovrText(p)}`) : ["No upgrades this week"];
-  return [`${teamName(u.teamId)} player upgrades, ${u.season} ${ratingWeekLabel(u.week)}${gm ? ` (${gm})` : ""} · ${when(u.createdAt)}`, ...lines].join("\n");
+  const lines = u.players.length ? u.players.map((p) => `${p.position ? `${p.position} ` : ""}${p.name}: ${ovrText(p)}${u.auto ? changeText(p) : ""}`) : ["No upgrades this week"];
+  return [`${teamName(u.teamId)} ${u.auto ? "automatic rating updates" : "player upgrades"}, ${u.season} ${ratingWeekLabel(u.week)}${gm ? ` (${gm})` : ""} · ${when(u.createdAt)}`, ...lines].join("\n");
 }
 
 function renderLocks() {
@@ -49,7 +59,7 @@ function renderLocks() {
   suTeam.replaceChildren(new Option("All teams", ""), ...nflTeams.map(({ id, name }) => new Option(`${name} (${id})`, id)));
   suTeam.value = keep;
   const state = suState.value;
-  const shown = officeData.upgradeLocks
+  const shown = allEntries()
     .filter((u) => (state === "all" || (state === "done") === u.done) && (!suTeam.value || u.teamId === suTeam.value))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   suList.replaceChildren(...shown.map((u) => {
@@ -66,15 +76,16 @@ function renderLocks() {
     const meta = document.createElement("span");
     meta.className = "su-meta";
     const gm = gmOf(u.teamId);
-    meta.textContent = [`${u.season} ${ratingWeekLabel(u.week)}`, `locked ${when(u.createdAt)}`, gm ? `GM ${gm}` : "",
-      `${u.players.length} ${u.players.length === 1 ? "upgrade" : "upgrades"}`, u.done && u.doneAt ? `done ${when(u.doneAt)}` : ""].filter(Boolean).join(" · ");
+    meta.textContent = [`${u.season} ${ratingWeekLabel(u.week)}`, u.auto ? "automatic (±3 or more)" : `locked ${when(u.createdAt)}`, gm ? `GM ${gm}` : "",
+      `${u.players.length} ${u.auto ? (u.players.length === 1 ? "change" : "changes") : u.players.length === 1 ? "upgrade" : "upgrades"}`, u.done && u.doneAt ? `done ${when(u.doneAt)}` : ""].filter(Boolean).join(" · ");
+    if (u.auto) card.classList.add("is-auto");
     head.append(team, meta);
     const body = document.createElement("div");
     body.className = "su-groups";
     const block = document.createElement("div");
     block.className = "su-group";
     const h = document.createElement("h4");
-    h.textContent = "Players to upgrade";
+    h.textContent = u.auto ? "Automatic updates (no lock needed)" : "Players to upgrade";
     const list = document.createElement("ul");
     list.className = "su-up-list";
     if (!u.players.length) {
@@ -90,7 +101,7 @@ function renderLocks() {
       const name = document.createElement("a");
       name.className = "su-up-name";
       name.href = `player.html?id=${encodeURIComponent(p.id)}`;
-      name.textContent = p.name;
+      name.textContent = u.auto && p.change ? `${p.name} (${p.change > 0 ? "+" : ""}${p.change})` : p.name;
       const from = document.createElement("span");
       from.className = "su-up-from";
       from.textContent = p.from ?? "—";
@@ -129,11 +140,11 @@ function renderLocks() {
     done.dataset.action = u.done ? "reopen" : "done";
     done.textContent = u.done ? "Move back to waiting" : "Mark done ✓";
     done.disabled = !canSave;
-    actions.append(open, copy, unlock, done);
+    actions.append(open, copy, ...(u.auto ? [] : [unlock]), done);
     card.append(head, body, actions);
     return card;
   }));
-  const waiting = officeData.upgradeLocks.filter((u) => !u.done).length;
+  const waiting = allEntries().filter((u) => !u.done).length;
   document.querySelector("#su-count").textContent = String(waiting);
   document.querySelector("#su-done-all").disabled = !canSave || !waiting;
   document.querySelector("#su-copy-all").disabled = !waiting;
@@ -163,7 +174,7 @@ suTeam.addEventListener("change", renderLocks);
 suList.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
   const card = button?.closest("[data-lock-id]");
-  const u = card && officeData.upgradeLocks.find(({ id }) => id === card.dataset.lockId);
+  const u = card && allEntries().find(({ id }) => id === card.dataset.lockId);
   if (!u) return;
   const label = `${teamName(u.teamId)} ${ratingWeekLabel(u.week)}`;
   if (button.dataset.action === "copy") { copyText(lockAsText(u), `${label} upgrades copied.`); return; }
@@ -172,23 +183,24 @@ suList.addEventListener("click", async (event) => {
     if (!await confirmAction(`Unlock ${label} upgrades? The team can change its picks and lock in again; this entry is removed.`, { confirmLabel: "Unlock" })) return;
     officeData.upgradeLocks = officeData.upgradeLocks.filter((x) => x !== u);
     save(`${label} unlocked.`);
-  } else if (button.dataset.action === "done") { u.done = true; u.doneAt = new Date().toISOString(); save(`${label} upgrades marked done.`); }
+  } else if (u.auto) { setAutoUpgradeDone(officeData, u, button.dataset.action === "done"); save(`${label} automatic updates ${button.dataset.action === "done" ? "marked done" : "moved back to waiting"}.`); }
+  else if (button.dataset.action === "done") { u.done = true; u.doneAt = new Date().toISOString(); save(`${label} upgrades marked done.`); }
   else { u.done = false; delete u.doneAt; save(`${label} upgrades moved back to waiting.`); }
   renderLocks();
 });
 
 document.querySelector("#su-done-all").addEventListener("click", async () => {
-  const waiting = officeData.upgradeLocks.filter((u) => !u.done);
+  const waiting = allEntries().filter((u) => !u.done);
   if (!waiting.length || !canSave) return;
   if (!await confirmAction(`Mark all ${waiting.length} waiting ${waiting.length === 1 ? "lock-in" : "lock-ins"} done?`, { confirmLabel: "Mark all done" })) return;
   const now = new Date().toISOString();
-  waiting.forEach((u) => { u.done = true; u.doneAt = now; });
+  waiting.forEach((u) => { if (u.auto) setAutoUpgradeDone(officeData, u, true); else { u.done = true; u.doneAt = now; } });
   save(`${waiting.length} ${waiting.length === 1 ? "lock-in" : "lock-ins"} marked done.`);
   renderLocks();
 });
 
 document.querySelector("#su-copy-all").addEventListener("click", () => {
-  const waiting = officeData.upgradeLocks.filter((u) => !u.done).sort((a, b) => teamName(a.teamId).localeCompare(teamName(b.teamId)) || a.week - b.week);
+  const waiting = allEntries().filter((u) => !u.done).sort((a, b) => teamName(a.teamId).localeCompare(teamName(b.teamId)) || a.week - b.week);
   if (!waiting.length) return;
   copyText(waiting.map(lockAsText).join("\n\n"), `${waiting.length} waiting ${waiting.length === 1 ? "lock-in" : "lock-ins"} copied.`);
 });

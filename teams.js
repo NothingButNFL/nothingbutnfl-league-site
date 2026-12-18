@@ -687,6 +687,8 @@ function refreshNavNotifications() {
     }
     if (Array.isArray(data?.availabilityReports)) availability = data.availabilityReports.filter((r) => r?.status === "open").length;
     if (Array.isArray(data?.upgradeLocks)) upgrades = data.upgradeLocks.filter((u) => u && !u.done).length;
+    // Automatic rating updates (±3 or more) waiting for the stream (league-core.js; counted once it has loaded).
+    try { if (typeof autoUpgradeEntries === "function") upgrades += autoUpgradeEntries(data).filter((u) => !u.done).length; } catch { /* just the locks */ }
     if (Array.isArray(data?.extensionOffers)) extensions = data.extensionOffers.filter((o) => o?.status === "pending").length;
   } catch {
     trades = 0;

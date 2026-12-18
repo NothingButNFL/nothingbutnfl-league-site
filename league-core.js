@@ -187,7 +187,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -4321,6 +4321,56 @@ const upgradeLockFor = (data, season, teamId, week) => (data.upgradeLocks || [])
 const ratingWeekClosed = (data, week) => { try { return week < leagueCurrentWeek(data).week; } catch { return false; } };
 const ratingMayEditWeek = (data, week) => !ratingWeekClosed(data, week) || (typeof siteIsCommissioner === "function" ? siteIsCommissioner() : true);
 const ratingWeekClosedText = (week) => `${ratingWeekLabel(week)} is over, so its upgrades are closed. Ask the commissioner if something needs changing.`;
+// ---- Automatic rating updates (a change of 3 or more, up or down) ----
+// They apply on their own (ratingTimeline), so they don't wait for a team to lock in: they're queued for the stream
+// (Admin › Player Upgrades) and posted to Discord as soon as the ratings are in. Weeks before autoUpgradeSince (when
+// this started) aren't queued. data.autoUpgradeDone = { [season]: { [week]: { [teamId]: doneAt } } }.
+const autoUpgradeSince = { 2026: 14 };
+function validAutoUpgradeDone(v) {
+  if (v === undefined) return true;
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  return Object.entries(v).every(([year, weeks]) => isIntegerInRange(Number(year), 1990, 2100) && weeks && typeof weeks === "object" &&
+    Object.entries(weeks).every(([w, teams]) => isIntegerInRange(Number(w), 1, ratingWeeks) && teams && typeof teams === "object" &&
+      Object.entries(teams).every(([id, at]) => nflTeams.some((t) => t.id === id) && typeof at === "string" && at.length <= 40)));
+}
+// [{ id, teamId, season, week, auto: true, done, doneAt?, createdAt, players: [{ id, name, position, from, to }] }] for each
+// team-week with automatic changes (from autoUpgradeSince on), in the same shape as an upgrade lock.
+function autoUpgradeEntries(data, season = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0]) {
+  const since = autoUpgradeSince[season] ?? 1;
+  const latest = ratingLatestWeek(data, season);
+  if (latest < since) return [];
+  const createdAt = data.ratings?.[season]?.ea?.updatedAt || new Date().toISOString();
+  const out = new Map();
+  for (const { id: teamId } of nflTeams) {
+    for (const player of data.teams?.[teamId]?.roster || []) {
+      if (!isPlayerOnSeason(player, season)) continue;
+      let rows;
+      try { rows = ratingTimeline(data, season, player.id); } catch { continue; }
+      for (let w = since; w <= latest; w += 1) {
+        const row = rows[w];
+        if (!row || Math.abs(row.change) < ratingAutoThreshold || row.overall === null) continue;
+        const key = `${w}-${teamId}`;
+        if (!out.has(key)) {
+          const doneAt = data.autoUpgradeDone?.[season]?.[w]?.[teamId];
+          out.set(key, { id: `auto-${season}-${w}-${teamId}`, teamId, season, week: w, auto: true, done: Boolean(doneAt), ...(doneAt ? { doneAt } : {}), createdAt, players: [] });
+        }
+        out.get(key).players.push({ id: player.id, name: player.name, position: String(player.seasons?.[season]?.position || "").slice(0, 12),
+          from: rows[w - 1]?.overall ?? null, to: row.overall, change: row.change });
+      }
+    }
+  }
+  return [...out.values()];
+}
+function setAutoUpgradeDone(data, entry, done) {
+  const all = { ...(data.autoUpgradeDone || {}) };
+  const season = { ...(all[entry.season] || {}) };
+  const week = { ...(season[entry.week] || {}) };
+  if (done) week[entry.teamId] = new Date().toISOString(); else delete week[entry.teamId];
+  if (Object.keys(week).length) season[entry.week] = week; else delete season[entry.week];
+  if (Object.keys(season).length) all[entry.season] = season; else delete all[entry.season];
+  if (Object.keys(all).length) data.autoUpgradeDone = all; else delete data.autoUpgradeDone;
+}
+
 // Lock a team's picks for a week and queue them for the stream. Returns the entry, or { error }.
 function lockRatingUpgrades(data, season, teamId, week) {
   if (upgradeLockFor(data, season, teamId, week)) return { error: `${ratingWeekLabel(week)} is already locked in.` };

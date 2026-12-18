@@ -828,3 +828,4 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ho
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .home-tweet-media { color: rgb(var(--tm-8fa3bf)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .home-tweet-stats { color: rgb(var(--tm-8ba3c2)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .home-tweets-empty { color: rgb(var(--tm-a7bdd7)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .su-card.is-auto { border-left-color: rgb(var(--tm-4fb4ff)); }
