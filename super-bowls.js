@@ -251,7 +251,7 @@ function fillSuggestions() {
   document.querySelector("#sb-gms").replaceChildren(...(officeData.members || []).map((m) => {
     const option = document.createElement("option");
     option.value = m.name;
-    option.label = [m.role, m.teamId].filter(Boolean).join(" · ");
+    option.label = [memberRoleText(m), m.teamId].filter(Boolean).join(" · ");
     return option;
   }));
 }
@@ -259,7 +259,7 @@ function fillSuggestions() {
 // The GM listed for a team on the Members page.
 function gmFor(teamId) {
   const members = (officeData.members || []).filter((m) => m.teamId === teamId);
-  return (members.find((m) => /^general manager$/i.test(m.role || "")) || members.find((m) => /^owner$/i.test(m.role || "")) || members[0])?.name || "";
+  return (members.find((m) => memberHasRole(m, /^general manager$/i)) || members.find((m) => memberHasRole(m, /^owner$/i)) || members[0])?.name || "";
 }
 
 function resetForm() {

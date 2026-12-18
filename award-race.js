@@ -119,8 +119,8 @@ function arBuild() {
   }
   const staffNames = (id, role) => {
     const people = (data.members || []).filter((m) => m.teamId === id);
-    const coach = people.filter((m) => role.test(m.role || ""));
-    return (coach.length ? coach : people.filter((m) => /owner|general manager|commissioner/i.test(m.role || "Owner"))).map((m) => m.name);
+    const match = people.filter((m) => memberHasRole(m, role));
+    return (match.length ? match : people.filter((m) => memberHasRole(m, /owner|general manager|commissioner/i) || !m.role)).map((m) => m.name);
   };
   // COTY: the best-performing team on both sides of the ball (points per game scored minus allowed), and its record.
   out.COTY = nflTeams.map(({ id, name }) => {

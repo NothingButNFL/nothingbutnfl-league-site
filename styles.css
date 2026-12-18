@@ -5336,3 +5336,12 @@ html main .dcm .dcm-panel > .dc-scheme-note { color: #9fb3cc !important; }
 .ar-pb-in { padding: 2px 6px; border-radius: 4px; background: #f2b950; color: #0a2647; font: 800 10px var(--display); letter-spacing: .06em; }
 .ar-more { margin-top: 10px; }
 @media (max-width: 520px) { .ar-grid { grid-template-columns: 1fr; } }
+
+/* Members: a member's extra roles. */
+.mem-roles { display: grid; gap: 4px; min-width: 150px; }
+.mem-role-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.mem-role-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 4px 1px 7px; border: 1px solid #31527a; border-radius: 999px; background: rgba(79, 180, 255, .12); font-size: 11px; font-weight: 700; }
+.mem-role-chip.is-implied { padding-right: 7px; opacity: .7; border-style: dashed; }
+.mem-role-chip button { padding: 0 4px; border: 0; background: none; color: inherit; font-size: 13px; line-height: 1; cursor: pointer; }
+.mem-role-chip button:hover { color: #ff9a9a; }
+.mem-role-add { padding: 1px 4px; font-size: 11px; max-width: 90px; }

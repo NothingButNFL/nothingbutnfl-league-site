@@ -2187,7 +2187,7 @@ document.title = `${currentTeam.name} Salary Sheet — Nothing But NFL`;
     const rank = (m) => { const i = memberRoles.indexOf(m.role); return i === -1 ? memberRoles.length : i; };
     const byRole = new Map();
     for (const m of [...managers].sort((a, b) => rank(a) - rank(b))) {
-      const role = m.role || "General Manager";
+      const role = memberRoleText(m) || "General Manager";
       byRole.set(role, [...(byRole.get(role) || []), m.name]);
     }
     gm.textContent = [...byRole].map(([role, names]) => `${role} ${names.join(" & ")}`).join(" · ");

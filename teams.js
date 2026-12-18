@@ -54,9 +54,21 @@ const siteCanManageTeam = (teamId) => siteIsCommissioner() ||
   (siteMe().access === "member" && siteMe().canEdit !== false && Boolean(teamId) && String(siteMe().teamId || "").toUpperCase() === String(teamId).toUpperCase());
 // Roster moves by a team's General Manager or Coach wait for an OK from that team's Owner, a Co-Commissioner or the
 // Commissioner (see holdRosterMoves in league-core.js). Consultants and Owners save as before.
-const siteRoleIs = (pattern) => pattern.test(String(siteMe().role || "").trim());
+// The signed-in person's roles: the one the sign-in server gives, plus any others on their Members entry (a member can
+// have several, e.g. General Manager and Owner).
+function siteMyRoles() {
+  const roles = [String(siteMe().role || "").trim()].filter(Boolean);
+  try {
+    const id = window.nbnfl?.member?.id;
+    const entry = id ? (siteStoredOfficeRaw()?.members || []).find((m) => m.id === id) : null;
+    for (const r of [entry?.role, ...(Array.isArray(entry?.roles) ? entry.roles : [])]) if (r && !roles.includes(String(r).trim())) roles.push(String(r).trim());
+  } catch { /* just the server's role */ }
+  return roles;
+}
+const siteRoleIs = (pattern) => siteMyRoles().some((r) => pattern.test(r));
+// A GM or Coach's roster moves wait for an Owner's OK, unless they're an Owner (or a commissioner) themselves.
 const siteNeedsMoveApproval = () => siteHosted() && !siteIsCommissioner() && siteMe().access === "member" &&
-  siteRoleIs(/^(general\s*manager|gm|coach)$/i);
+  siteRoleIs(/^(general\s*manager|gm|coach)$/i) && !siteRoleIs(/^owner$/i);
 const siteMayApproveMoves = (teamId) => siteIsCommissioner() ||
   (siteMe().access === "member" && siteMe().canEdit !== false && siteRoleIs(/^owner$/i) && Boolean(teamId) &&
    String(siteMe().teamId || "").toUpperCase() === String(teamId).toUpperCase());

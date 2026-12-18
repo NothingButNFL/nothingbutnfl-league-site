@@ -1403,3 +1403,5 @@ html[data-theme="light"] .ar-vote { border-top-color: #eceef0; }
 html[data-theme="light"] .ar-tab { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; color: #121213; }
 html[data-theme="light"] .ar-pb-row { background-color: rgba(18, 18, 19, 0.042); }
 html[data-theme="light"] .ar-pb-in { background-color: #d6981f; }
+html[data-theme="light"] .mem-role-chip { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
+html[data-theme="light"] .mem-role-chip button:hover { color: #d0021b; }

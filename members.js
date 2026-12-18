@@ -84,9 +84,49 @@ function textCell(member, field, label, placeholder = "—") {
   return input;
 }
 
+// Role cell: the main role (what the sign-in server reads), then any other roles as chips with an "Add role" picker.
+// Commissioners and Co-Commissioners count as owners, shown as an "Owner" chip they can't remove.
+function roleCell(member) {
+  const wrap = document.createElement("div");
+  wrap.className = "mem-roles";
+  wrap.append(textCell(member, "role", "Main role", "General Manager"));
+  const chips = document.createElement("div");
+  chips.className = "mem-role-chips";
+  for (const role of member.roles || []) {
+    const chip = document.createElement("span");
+    chip.className = "mem-role-chip";
+    chip.append(role);
+    if (canSave) {
+      const x = document.createElement("button");
+      x.type = "button"; x.dataset.action = "remove-role"; x.dataset.role = role; x.textContent = "×";
+      x.setAttribute("aria-label", `Remove the ${role} role from ${member.name}`);
+      chip.append(x);
+    }
+    chips.append(chip);
+  }
+  const all = memberRoleList(member);
+  if (all.includes("Owner") && ![member.role, ...(member.roles || [])].some((r) => /^owner$/i.test(r || ""))) {
+    const implied = document.createElement("span");
+    implied.className = "mem-role-chip is-implied";
+    implied.textContent = "Owner";
+    implied.title = "Commissioners and Co-Commissioners are owners too";
+    chips.append(implied);
+  }
+  if (canSave) {
+    const add = document.createElement("select");
+    add.className = "mem-role-add";
+    add.dataset.action = "add-role";
+    add.setAttribute("aria-label", `Add a role for ${member.name}`);
+    add.append(new Option("+ Role", ""), ...memberRoles.filter((r) => !all.includes(r)).map((r) => new Option(r, r)));
+    chips.append(add);
+  }
+  wrap.append(chips);
+  return wrap;
+}
+
 function fillRoleFilter() {
   const keep = memFilterRole.value;
-  const roles = [...new Set([...memberRoles, ...officeData.members.map((m) => m.role).filter(Boolean)])];
+  const roles = [...new Set([...memberRoles, ...officeData.members.flatMap((m) => memberRoleList(m))])];
   memFilterRole.replaceChildren(new Option("All roles", ""), ...roles.map((role) => new Option(role, role)));
   memFilterRole.value = roles.includes(keep) ? keep : "";
 }
@@ -95,7 +135,7 @@ function renderMembers() {
   fillRoleFilter();
   const query = memSearch.value.trim().toLowerCase();
   const shown = sortedMembers().filter((m) =>
-    (!memFilterRole.value || m.role === memFilterRole.value) &&
+    (!memFilterRole.value || memberRoleList(m).includes(memFilterRole.value)) &&
     (!query || `${m.name} ${m.contact || ""} ${m.notes || ""} ${m.teamId ? `${m.teamId} ${teamName(m.teamId)}` : ""}`.toLowerCase().includes(query)));
 
   const fragment = document.createDocumentFragment();
@@ -148,7 +188,7 @@ function renderMembers() {
         nameCell.append(make);
       }
     }
-    tr.insertCell().append(textCell(member, "role", "Role", "General Manager"));
+    tr.insertCell().append(roleCell(member));
     tr.insertCell().append(textCell(member, "contact", "Contact"));
     const joinedCell = tr.insertCell();
     const joined = document.createElement("input");
@@ -207,6 +247,29 @@ function renderMembers() {
 memSearch.addEventListener("input", renderMembers);
 memFilterRole.addEventListener("change", renderMembers);
 
+// Adding and removing extra roles.
+memRows.addEventListener("change", (event) => {
+  const add = event.target.closest('[data-action="add-role"]');
+  const tr = add?.closest("tr");
+  const member = tr && officeData.members.find(({ id }) => id === tr.dataset.memberId);
+  if (!member || !canSave || !add.value) return;
+  const role = add.value;
+  if (!member.role) member.role = role; else member.roles = [...new Set([...(member.roles || []), role])].slice(0, 6);
+  save(`${member.name} is now also ${/^[aeiou]/i.test(role) ? "an" : "a"} ${role}.`);
+  renderMembers();
+  renderOwners();
+});
+memRows.addEventListener("click", (event) => {
+  const x = event.target.closest('[data-action="remove-role"]');
+  const tr = x?.closest("tr");
+  const member = tr && officeData.members.find(({ id }) => id === tr.dataset.memberId);
+  if (!member || !canSave) return;
+  member.roles = (member.roles || []).filter((r) => r !== x.dataset.role);
+  if (!member.roles.length) delete member.roles;
+  save(`${member.name} is no longer ${/^[aeiou]/i.test(x.dataset.role) ? "an" : "a"} ${x.dataset.role}.`);
+  renderMembers();
+  renderOwners();
+});
 memRows.addEventListener("change", (event) => {
   const input = event.target.closest("[data-field]");
   const tr = input?.closest("tr");
@@ -229,7 +292,7 @@ memRows.addEventListener("change", (event) => {
     if (value) member[field] = value.slice(0, memberTextLimits[field]); else delete member[field];
   }
   save(`${member.name}: ${field} updated.`);
-  if (field === "role") renderMembers();
+  if (field === "role") { renderMembers(); renderOwners(); }
 });
 
 memRows.addEventListener("click", async (event) => {

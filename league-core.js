@@ -3163,6 +3163,16 @@ function injuryForPlayer(data, player, teamId) {
 // Team staff roles: any role without "Commissioner" in it can save everything but the Members list on nfl.nbn.today.
 const memberRoles = ["Commissioner", "Co-Commissioner", "Owner", "General Manager", "Coach", "Consultant", "Waitlist"];
 const memberTextLimits = { name: 60, role: 30, contact: 80, notes: 200 };
+// A member's roles: role (the main one, which the sign-in server reads) plus roles (any others, e.g. a General Manager
+// who is also an Owner). Commissioners and Co-Commissioners are owners too.
+function memberRoleList(member) {
+  const list = [member?.role || "", ...(Array.isArray(member?.roles) ? member.roles : [])].map((r) => String(r).trim()).filter(Boolean);
+  if (list.some((r) => /^(co[\s-]*)?commissioner$/i.test(r)) && !list.some((r) => /^owner$/i.test(r))) list.push("Owner");
+  return [...new Set(list)];
+}
+const memberHasRole = (member, pattern) => memberRoleList(member).some((r) => pattern.test(r));
+// "Commissioner & Owner": the roles as entered (an implied Owner isn't repeated).
+const memberRoleText = (member) => [member?.role, ...(member?.roles || [])].filter(Boolean).join(" & ");
 
 function validMembers(members) {
   if (members === undefined) return true;
@@ -3176,6 +3186,8 @@ function validMembers(members) {
     for (const field of ["role", "contact", "notes"]) {
       if (member[field] !== undefined && (typeof member[field] !== "string" || member[field].length > memberTextLimits[field])) return false;
     }
+    if (member.roles !== undefined && (!Array.isArray(member.roles) || member.roles.length > 6 ||
+        !member.roles.every((r) => typeof r === "string" && r.trim() && r.length <= memberTextLimits.role))) return false;
     ids.add(member.id);
   }
   return true;
@@ -6379,7 +6391,7 @@ function teamIdFromText(text) {
   return city.length === 1 ? city[0].id : null;
 }
 function currentTeamStaff(data, teamId) {
-  return (data.members || []).filter((m) => m.teamId === teamId && ownerRoles.includes(m.role || "Owner")).map((m) => m.name);
+  return (data.members || []).filter((m) => m.teamId === teamId && (m.role || m.roles?.length ? memberRoleList(m).some((r) => ownerRoles.includes(r)) : true)).map((m) => m.name);
 }
 // Entries (names or part-season objects) for a team's season; teamStaffFor gives just the names.
 function teamStaffEntries(data, teamId, season) {
