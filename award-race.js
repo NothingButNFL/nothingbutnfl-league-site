@@ -495,6 +495,7 @@ function arRenderProBowl() {
       });
       li.append(box);
     } else if (state === "closed" && i < spots) li.append(arEl("span", "ar-pb-in", "PRO BOWL"));
+    else li.append(arEl("span", "ar-rank", String(i + 1))); // keeps the columns lined up when there's no checkbox
     li.append(arLogo(c.team));
     const who = arEl("span", "ar-who");
     const name = arEl("strong", "");
