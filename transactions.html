@@ -45,7 +45,7 @@
     <script src="league-core.js?v=f2e3d1d6" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="transactions.js?v=bc3bd0ef" defer></script>
+    <script src="transactions.js?v=f9c3291a" defer></script>
   </head>
   <body class="admin-page transactions-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -195,10 +195,11 @@
               <span>The next trade the commissioner approves is logged with this number, then it counts up. Edit the number on any logged trade to renumber it.</span>
             </div>
             <details class="salary-import-panel" id="txn-import-panel">
-              <summary>Paste transaction rows <span>Adds each row to the log</span></summary>
+              <summary>Paste transaction rows <span>Spreadsheet rows or trades from Discord</span></summary>
               <label for="txn-paste-input">Copy and paste rows from your spreadsheet, including the header row</label>
               <textarea id="txn-paste-input" rows="5" spellcheck="false" placeholder="Date&#9;Type&#9;Team&#9;Player&#9;Details"></textarea>
               <p>Recognized columns: Date, Type (Trade, Release, Waiver, Extension, Signing / Free Agent Signing, Other), Team, Player, Details. Teams can be abbreviations, nicknames or full names; use FA for free agents. For trades, "Trade 112" anywhere in Details sets the trade number, and **double asterisks** make text bold. Rows with a problem are skipped and listed.</p>
+              <p><strong>Trades from Discord:</strong> copy your trade posts straight from Discord (as many as you like) and paste them here: <code>Trade 119:</code>, then each <code>Team Name Trade:</code> with its <code>- WR Keenan Allen</code> / <code>- 2027 7th (CAR)</code> lines. Each trade is logged with its number and both sides. When Discord's message times come along in the copy, each trade gets its post's date; otherwise the Date above. Trade numbers already in the log are skipped.</p>
               <button class="button button-lime" id="txn-paste-import" type="button">Import transaction rows</button>
             </details>
           </div>

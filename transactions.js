@@ -376,6 +376,65 @@ function txnDateFromText(text) {
   return Number.isNaN(parsed.getTime()) ? null : localDateString(parsed);
 }
 
+// ---- Trades copied from Discord ----
+// **Trade 119:** / **Tampa Bay Buccaneers Trade:** / - WR Keenan Allen / **New York Jets Trade:** / - 2027 7th (CAR).
+// Discord's own message headers ("Rodney — 12/14/2026 3:22 PM", "Today at 3:22 PM") set the date of the trades under
+// them; otherwise the Date box above is used. Returns { trades: [{ number, date, sides: [{ teamId, items }] }], problems }.
+function parseDiscordTrades(text, fallbackDate) {
+  const clean = (line) => line.replace(/\*\*|__|~~|`/g, "").replace(/^>\s*/, "").trim();
+  const trades = [], problems = [];
+  let date = fallbackDate, trade = null, side = null;
+  const dayOffset = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return localDateString(d); };
+  for (const raw of String(text).replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const line = clean(raw);
+    if (!line) continue;
+    const stamp = line.match(/(?:^|[—–-]\s*|\s)(\d{1,2}\/\d{1,2}\/\d{2,4})(?:,?\s+\d{1,2}:\d{2}\s*[AP]M)?\s*$/i);
+    if (stamp && !/^[-•*]/.test(line)) { date = txnDateFromText(stamp[1]) || date; continue; }
+    if (/(?:^|[—–-]\s*)today at \d{1,2}:\d{2}/i.test(line)) { date = dayOffset(0); continue; }
+    if (/(?:^|[—–-]\s*)yesterday at \d{1,2}:\d{2}/i.test(line)) { date = dayOffset(1); continue; }
+    const head = line.match(/^trade\s*#?\s*(\d{1,7})\s*:?$/i);
+    if (head) { trade = { number: Number(head[1]), date, sides: [] }; trades.push(trade); side = null; continue; }
+    const team = line.match(/^(.+?)\s+trade\s*:?$/i);
+    if (team && trade) {
+      const teamId = lookupTeamId(team[1]);
+      if (!teamId) { problems.push(`Trade ${trade.number}: team "${team[1]}"`); side = null; trade.bad = true; continue; }
+      side = { teamId, items: [] };
+      trade.sides.push(side);
+      continue;
+    }
+    const item = line.match(/^[-•*]\s*(.+)$/);
+    if (item && side) { side.items.push(item[1].trim().slice(0, 200)); continue; }
+  }
+  return { trades: trades.filter((t) => !t.bad), problems };
+}
+function importDiscordTrades(text) {
+  const fallback = addForm.elements.date.value || localDateString();
+  const { trades, problems } = parseDiscordTrades(text, fallback);
+  if (!trades.length) return false;
+  let added = 0;
+  const skipped = [];
+  for (const t of trades) {
+    if (t.sides.length < 2) { problems.push(`Trade ${t.number}: needs at least two teams`); continue; }
+    if (t.sides.length > 3) { problems.push(`Trade ${t.number}: more than three teams`); continue; }
+    if ((officeData.transactions || []).some((e) => e.type === "trade" && e.tradeNumber === t.number)) { skipped.push(t.number); continue; }
+    const entry = logTransaction(officeData, { date: t.date, type: "trade", teams: [...new Set(t.sides.map((x) => x.teamId))], sides: t.sides, tradeNumber: t.number });
+    if (!entry) { problems.push(`Trade ${t.number}: the log is full`); continue; }
+    added += 1;
+  }
+  const parts = [`Added ${added} trade${added === 1 ? "" : "s"} from Discord to the log.`];
+  if (skipped.length) parts.push(`Already in the log, so skipped: Trade ${skipped.join(", ")}.`);
+  if (problems.length) parts.push(`Couldn't read: ${problems.slice(0, 10).join("; ")}${problems.length > 10 ? "; …" : ""}.`);
+  if (added) {
+    document.querySelector("#txn-paste-input").value = "";
+    document.querySelector("#txn-import-panel").open = false;
+    save(parts.join(" "));
+  } else {
+    txnStatus.textContent = parts.join(" ");
+  }
+  renderLog();
+  return true;
+}
+
 document.querySelector("#txn-paste-import").addEventListener("click", () => {
   if (!canSave) return;
   const lines = document.querySelector("#txn-paste-input").value.replace(/^﻿/, "").split(/\r?\n/)
@@ -384,6 +443,9 @@ document.querySelector("#txn-paste-import").addEventListener("click", () => {
     const fields = line.split("\t").map(txnFieldForHeader);
     return fields.includes("type") && (fields.includes("player") || fields.includes("details"));
   });
+  // No spreadsheet header: trades copied from Discord ("Trade 119:" then "<Team> Trade:" and "- item" lines)?
+  if (headerIndex === -1 && /^\W*trade\s*#?\s*\d+\s*:/im.test(document.querySelector("#txn-paste-input").value) &&
+      importDiscordTrades(document.querySelector("#txn-paste-input").value)) return;
   if (headerIndex === -1) {
     txnStatus.textContent = "Couldn't find a header row with a Type column and a Player or Details column. Include your header row when you copy. No changes were made.";
     return;
