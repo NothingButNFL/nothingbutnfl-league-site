@@ -271,7 +271,11 @@ async function postNew(client, state) {
     }
     for (const [channelId, list] of groups) {
       const label = type === "alerts" ? `alerts (${[...new Set(list.map((i) => i.scope))].join(", ")})` : type;
-      if (!channelId) { state.sent[type] = [...(state.sent[type] || []), ...list.map((i) => i.key)]; saveState(state); continue; } // not posting these
+      if (!channelId) { // not posting these: no channel set for them
+        state.sent[type] = [...(state.sent[type] || []), ...list.map((i) => i.key)]; saveState(state);
+        log(`Skipped ${list.length} ${label}: no channel set (${type === "alerts" ? "CHANNEL_ADMIN / CHANNEL_TEAM_…" : `CHANNEL_${type.toUpperCase()}`} in .env).`);
+        continue;
+      }
       const channel = await client.channels.fetch(channelId).catch(() => null);
       if (!channel?.isTextBased()) { log(`Can't post ${label}: channel ${channelId} not found or the bot can't see it.`); continue; }
       // The site's discordMessages lays them out (a week's box scores in one card, the schedule as text) and puts in the logos.
@@ -712,6 +716,9 @@ async function answer(name, opts) {
   await openSite();
   client.once(Events.ClientReady, async () => {
     log(`Logged in as ${client.user.tag}.`);
+    // Kinds of posts with no channel set aren't posted at all (and are skipped for good), so say which.
+    const off = TYPES.filter((t) => !channelFor(t));
+    if (off.length) log(`Not posting (no channel in .env): ${off.map((t) => `${t} (CHANNEL_${t.toUpperCase()})`).join(", ")}.`);
     try {
       await new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN)
         .put(Routes.applicationGuildCommands(process.env.CLIENT_ID, process.env.GUILD_ID), { body: commandDefs });
