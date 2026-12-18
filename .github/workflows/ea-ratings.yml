@@ -1,13 +1,13 @@
 # Pulls Madden ratings from EA's ratings website into ea-ratings.json (tools/ea_ratings.py) and commits it when
-# EA has published something new. Admin › Madden Ratings › "Update ratings from EA" then applies it to the league.
-# Runs a few times a day Tuesday–Friday (when EA's weekly roster updates come out) and whenever you press
-# "Run workflow" on the Actions tab.
+# EA has published something new.
+# Runs every hour, every day, and whenever you press "Run workflow" on the Actions tab. The site applies new
+# ratings to the league on its own (league-core.js eaAutoApply) the next time a member opens the home or team page.
 name: EA Madden ratings
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 */4 * * 2-5"
+    - cron: "17 * * * *"
 
 permissions:
   contents: write

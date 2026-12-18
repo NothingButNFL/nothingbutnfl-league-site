@@ -2744,3 +2744,10 @@ document.querySelector("#pick-year-tabs")?.addEventListener("click", (event) => 
   pickYearTab = Number(tab.dataset.pickYear);
   renderPickRows();
 });
+
+// New EA ratings: applied on their own when they're out (league-core.js eaAutoApply), then shown here.
+if (typeof eaAutoApply === "function") eaAutoApply((data) => {
+  officeData = loadStoredOfficeData(JSON.parse(JSON.stringify(data)));
+  renderFrontOffice();
+  workspaceStatus.textContent = `New Madden ratings are in (${data.ratings?.[seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0]]?.ea?.labels?.slice(-1)[0] || "EA"}): ready for upgrades.`;
+});

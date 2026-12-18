@@ -7535,6 +7535,37 @@ function validEaRatingsFile(ea) {
     ea.releases.every((r) => r && Number.isInteger(r.week) && r.week >= 0 && r.week <= ratingWeeks && r.ratings && typeof r.ratings === "object") &&
     ea.releases.some((r) => r.week === 0);
 }
+// New EA ratings go into the league on their own: when someone who can save opens the home page or their team page
+// on the site, and ea-ratings.json (refreshed hourly by the "EA Madden ratings" GitHub Action) has releases the league
+// hasn't applied yet, they're applied and saved, so the new week's ratings can be picked for upgrades right away.
+// Checked at most every 15 minutes per browser. onApplied(data) lets the page show the new ratings.
+async function eaAutoApply(onApplied) {
+  try {
+    if (typeof siteHosted !== "function" || !siteHosted() || location.protocol === "file:") return false;
+    const me = siteMe();
+    if (me.canEdit === false || !(me.isCommissioner || me.access === "member")) return false;
+    if (typeof siteMayEditPage === "function" && !siteMayEditPage()) return false;
+    const key = "nbnfl-ea-auto";
+    const last = Number(localStorage.getItem(key)) || 0;
+    if (Date.now() - last < 15 * 60 * 1000) return false;
+    localStorage.setItem(key, String(Date.now()));
+    const response = await fetch(`ea-ratings.json?h=${Math.floor(Date.now() / 600000)}`);
+    if (!response.ok) return false;
+    const ea = await response.json();
+    if (!validEaRatingsFile(ea)) return false;
+    const data = readStoredOffice();
+    if (!data) return false;
+    const season = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
+    const applied = data.ratings?.[season]?.ea?.labels || [];
+    const labels = [...ea.releases].sort((a, b) => a.week - b.week).map((r) => String(r.label || ratingWeekLabel(r.week)).slice(0, 40));
+    if (labels.length <= applied.length && labels.every((l, i) => l === applied[i])) return false; // nothing new
+    const result = applyEaRatings(data, ea, season);
+    if (result.error) return false;
+    if (writeStoredOffice(data) === false) return false;
+    onApplied?.(data, result);
+    return true;
+  } catch { return false; } // never get in the way of the page
+}
 function applyEaRatings(data, ea, season = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0]) {
   if (!validEaRatingsFile(ea)) return { error: "That isn't an EA ratings file from tools/ea_ratings.py (it needs Launch Ratings and the weekly releases)." };
   const releases = [...ea.releases].sort((a, b) => a.week - b.week);

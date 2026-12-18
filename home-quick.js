@@ -38,3 +38,6 @@
   box.replaceChildren(head, card, tiles);
   box.hidden = false;
 })();
+
+// Applies new EA ratings when they're out (league-core.js eaAutoApply).
+if (typeof eaAutoApply === "function") eaAutoApply();
