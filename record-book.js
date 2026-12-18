@@ -159,11 +159,16 @@
     const list = franchise
       ? (fr && typeof nflFranchiseRecords !== "undefined" ? (nflFranchiseRecords.teams[franchise]?.[viewKey]?.[statKey] || []).filter((e) => e.y <= fr.through && (!e.y2 || e.y2 <= fr.through)).map((e) => ({ ...e, t: franchise })) : [])
       : data.importedRecords?.views?.[viewKey]?.[statKey] || [];
-    return list.map((e) => {
+    // Typed-in franchise records (data.franchiseLeaders) win over an imported line for the same player (and season).
+    const typed = franchise ? (data.franchiseLeaders?.[franchise]?.[viewKey]?.[statKey] || []).map((e) => ({ ...e, t: franchise, ns: e.y2 ? e.y2 - e.y + 1 : 1, typed: true })) : [];
+    const sameAs = (a, b) => normalizePlayerName(a.n) === normalizePlayerName(b.n) && (viewKey === "career" || a.y === b.y);
+    const merged = [...typed, ...list.filter((e) => !typed.some((t) => sameAs(t, e)))];
+    return merged.map((e) => {
       let context;
       if (viewKey === "game" || viewKey === "rookie-game") context = `${e.y}${e.w ? ` · Wk ${e.w}` : ""}${e.o ? ` ${e.h === false ? "@" : "vs"} ${e.o}` : ""}`;
       else if (viewKey === "career") context = statKey === "fgLong" ? `${e.y}${e.t ? ` · ${e.t}` : ""}` : `${e.y}${e.y2 && e.y2 !== e.y ? `–${e.y2}` : ""} · ${e.ns || 1} season${e.ns === 1 ? "" : "s"}`;
       else context = `${e.y}${e.t ? ` · ${e.t}` : ""}`;
+      if (e.typed && viewKey === "career") context = `${e.y}${e.y2 && e.y2 !== e.y ? `–${e.y2}` : ""}`;
       return { name: e.n, team: e.t, value: e.v, context, nfl: true, year: String(e.y) };
     });
   }
@@ -285,7 +290,110 @@
     if (view === "career") cards.push(card("Longest Field Goal Made", withImported(careerEntries("kicking", "lng"), "career", "fgLong"), false, " yds"));
     renderImport();
     grid.replaceChildren(...cards);
+    renderLeaderEditor();
   }
+
+  // ---------- Typing in franchise records (commissioner, team view) ----------
+  // For the years the NFL files don't cover (before 1999): one line per record, "Name, season(s), value[, opponent]",
+  // e.g. "Barry Sanders, 1989-1998, 15269" for a career or "Barry Sanders, 1997, 2053" for a season.
+  const editor = document.querySelector("#records-typed");
+  function typedList(view_, stat) { return data.franchiseLeaders?.[franchise]?.[view_]?.[stat] || []; }
+  function parseTypedLine(line, isCareer) {
+    const parts = line.split(/\s*[|,\t]\s*/).map((x) => x.trim()).filter(Boolean);
+    let name, years, value, opp;
+    if (parts.length >= 3) [name, years, value, opp] = parts;
+    else {
+      const m = /^(.+?)\s+(\d{4}(?:\s*[-–]\s*\d{4})?)\s+([\d,.]+)(?:\s+(?:vs\.?|@)?\s*(\S+))?$/i.exec(line.trim());
+      if (!m) return { error: "use Name, season(s), value" };
+      [, name, years, value, opp] = m;
+    }
+    const ym = /^(\d{4})(?:\s*[-–]\s*(\d{4}))?$/.exec(String(years || "").trim());
+    if (!ym) return { error: "the season isn't a year (e.g. 1997, or 1989-1998 for a career)" };
+    const y = Number(ym[1]);
+    const y2 = ym[2] ? Number(ym[2]) : undefined;
+    if (y < 1920 || y > 2100 || (y2 !== undefined && (y2 < y || y2 > 2100))) return { error: "the season is out of range" };
+    if (y2 !== undefined && !isCareer) return { error: "one season only (a range is for careers)" };
+    const v = Number(String(value || "").replace(/,/g, ""));
+    if (!Number.isFinite(v) || v < 0 || v > 100000) return { error: "the value isn't a number" };
+    const entry = { id: newRecordId("fl"), n: name.replace(/^["']|["']$/g, "").slice(0, 80), y, v };
+    if (isCareer && y2 !== undefined) entry.y2 = y2;
+    if (opp && !isCareer) entry.o = String(opp).replace(/^(vs\.?|@)\s*/i, "").slice(0, 30);
+    return { entry };
+  }
+  function renderLeaderEditor() {
+    if (!editor) return;
+    editor.hidden = !franchise || !canSave;
+    if (editor.hidden) return;
+    const statSel = editor.querySelector("#records-typed-stat");
+    if (!statSel.options.length) {
+      statSel.append(...stats.map(([k, label]) => new Option(label, k)), new Option("Longest Field Goal Made", "fgLong"));
+      statSel.addEventListener("change", renderLeaderEditor);
+    }
+    const isCareer = view === "career";
+    if (!isCareer && statSel.value === "fgLong") statSel.value = "passYds";
+    statSel.querySelector('option[value="fgLong"]').hidden = !isCareer;
+    const viewLabel = views.find(([k]) => k === view)[1];
+    editor.querySelector("#records-typed-title").textContent = `Type in ${teamName(franchise)} records: ${viewLabel}`;
+    editor.querySelector("#records-typed-help").textContent = isCareer
+      ? "One per line: Name, first–last season with the team, career total. e.g. Barry Sanders, 1989-1998, 15269"
+      : view.endsWith("game") ? "One per line: Name, season, value, opponent (optional). e.g. Barry Sanders, 1997, 216, TB"
+      : "One per line: Name, season, value. e.g. Barry Sanders, 1997, 2053";
+    editor.querySelector("#records-typed-input").placeholder = isCareer ? "Barry Sanders, 1989-1998, 15269" : view.endsWith("game") ? "Barry Sanders, 1997, 216, TB" : "Barry Sanders, 1997, 2053";
+    const list = editor.querySelector("#records-typed-list");
+    const entries = [...typedList(view, statSel.value)].sort((a, b) => b.v - a.v);
+    list.replaceChildren(...entries.map((e) => {
+      const li = el("li");
+      li.append(el("span", "", `${e.n} · ${e.y}${e.y2 && e.y2 !== e.y ? `–${e.y2}` : ""}${e.o ? ` vs ${e.o}` : ""} · `), el("b", "", fmt(e.v, true)));
+      const x = el("button", "records-typed-remove", "✕");
+      x.type = "button";
+      x.title = `Remove ${e.n}`;
+      x.setAttribute("aria-label", `Remove ${e.n}`);
+      x.addEventListener("click", () => {
+        try { data = readStoredOffice() || data; } catch { /* keep */ }
+        const all = data.franchiseLeaders?.[franchise]?.[view];
+        if (!all?.[statSel.value]) return;
+        all[statSel.value] = all[statSel.value].filter((y) => y.id !== e.id);
+        cleanLeaders();
+        saveData(`Removed ${e.n}.`);
+      });
+      li.append(x);
+      return li;
+    }));
+    if (!entries.length) list.append(el("li", "record-empty", "None typed in yet for this stat."));
+  }
+  function cleanLeaders() {
+    const fl = data.franchiseLeaders || {};
+    for (const [team, byView] of Object.entries(fl)) {
+      for (const [v, byStat] of Object.entries(byView)) {
+        for (const [k, list] of Object.entries(byStat)) if (!list.length) delete byStat[k];
+        if (!Object.keys(byStat).length) delete byView[v];
+      }
+      if (!Object.keys(byView).length) delete fl[team];
+    }
+    if (!Object.keys(fl).length) delete data.franchiseLeaders;
+  }
+  editor?.querySelector("#records-typed-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!canSave || !franchise) return;
+    const box = editor.querySelector("#records-typed-input");
+    const stat = editor.querySelector("#records-typed-stat").value;
+    const lines = box.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) { status.textContent = "Type a record first."; return; }
+    const added = [];
+    const bad = [];
+    for (const line of lines) {
+      const r = parseTypedLine(line, view === "career");
+      if (r.error) bad.push(`"${line}": ${r.error}`); else added.push(r.entry);
+    }
+    if (bad.length) { status.textContent = `Nothing added. Fix ${bad.length === 1 ? "this line" : "these lines"}: ${bad.join("; ")}.`; return; }
+    try { data = readStoredOffice() || data; } catch { /* keep */ }
+    const byStat = ((data.franchiseLeaders ||= {})[franchise] ||= {})[view] ||= {};
+    // The same player (and season) typed again replaces the old line.
+    const list = (byStat[stat] || []).filter((e) => !added.some((a) => normalizePlayerName(a.n) === normalizePlayerName(e.n) && (view === "career" || a.y === e.y)));
+    byStat[stat] = [...list, ...added].sort((a, b) => b.v - a.v).slice(0, 50);
+    box.value = "";
+    saveData(`Added ${added.length} ${teamName(franchise)} record${added.length === 1 ? "" : "s"}. They show marked NFL.`);
+  });
 
   // ---------- Import NFL records button ----------
   const importBtn = document.querySelector("#records-import");

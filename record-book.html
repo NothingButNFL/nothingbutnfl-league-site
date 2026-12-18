@@ -10,10 +10,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=89792444">
-    <link rel="stylesheet" href="theme-light.css?v=68dcdee2">
+    <link rel="stylesheet" href="styles.css?v=bddf917c">
+    <link rel="stylesheet" href="theme-light.css?v=bd36790a">
     <link rel="stylesheet" href="theme-gray.css?v=4c43d05c">
-    <link rel="stylesheet" href="theme-espn.css?v=b656e814">
+    <link rel="stylesheet" href="theme-espn.css?v=21d30169">
     <link rel="stylesheet" href="theme-team.css?v=b15fd3b6">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
@@ -42,13 +42,13 @@
     </script>
     <script src="teams.js?v=0363ae61" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=c5579b69" defer></script>
+    <script src="league-core.js?v=ebb1a1c1" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
     <script src="stat-totals.js?v=2ac76f90" defer></script>
     <script src="career-core.js?v=c46fd854" defer></script>
     <script src="nfl-experience.js?v=fa36c2d5" defer></script>
-    <script src="record-book.js?v=150f5917" defer></script>
+    <script src="record-book.js?v=6e379666" defer></script>
   </head>
   <body class="stats-page career-page record-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -172,6 +172,16 @@
           </div>
           <p class="hub-note" id="records-note"></p>
           <div class="records-grid" id="records-grid"></div>
+          <section class="records-typed" id="records-typed" hidden aria-labelledby="records-typed-title">
+            <h3 id="records-typed-title">Type in franchise records</h3>
+            <p class="hub-note">For years the NFL franchise records don't cover (they start in 1999). What you type here shows in this team's records, marked NFL, and replaces an imported line for the same player. The tab above picks game, season or career.</p>
+            <form id="records-typed-form" class="records-typed-form">
+              <label>Stat <select id="records-typed-stat"></select></label>
+              <label class="records-typed-text"><span id="records-typed-help"></span><textarea id="records-typed-input" rows="4" placeholder="Barry Sanders, 1989-1998, 15269"></textarea></label>
+              <button class="workspace-button" type="submit">Add</button>
+            </form>
+            <ul class="records-typed-list" id="records-typed-list"></ul>
+          </section>
         </div>
       </section>
     </main>

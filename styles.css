@@ -5385,3 +5385,14 @@ html main .dcm .dcm-panel > .dc-scheme-note { color: #9fb3cc !important; }
 .su-auto-change { margin-left: 8px; font: 800 12px var(--mono); }
 .su-auto-change.is-up { color: #c6f432; }
 .su-auto-change.is-down { color: #ff8a8a; }
+
+/* Record Book: typing in franchise records */
+.records-typed { margin-top: 22px; padding: 16px; border: 1px solid rgba(255,255,255,.14); border-radius: 12px; background: rgba(255,255,255,.04); }
+.records-typed h3 { margin: 0 0 4px; font: 900 16px var(--display); letter-spacing: .03em; text-transform: uppercase; }
+.records-typed-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 10px; }
+.records-typed-form label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; }
+.records-typed-text { flex: 1 1 320px; }
+.records-typed-text textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.records-typed-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; }
+.records-typed-list li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.records-typed-remove { margin-left: auto; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: inherit; cursor: pointer; }
