@@ -53,9 +53,9 @@ function arBuild() {
   const ovr = currentOveralls(data, rows.map((r) => r.playerId).filter(Boolean));
   for (const r of rows) r.ovr = r.playerId ? ovr[r.playerId] ?? null : null;
 
-  // The season line, shortened to its first few numbers ("off" or "def" side).
+  // The season line ("off" or "def" side), without the per-carry / per-catch averages.
   const statLine = (r, side) => {
-    try { return (potwStatLine(r.v, side === "def" ? "defense" : "offense") || "").split(", ").filter((x) => !/ AVG$/.test(x)).slice(0, 4).join(", "); } catch { return ""; }
+    try { return (potwStatLine(r.v, side === "def" ? "defense" : "offense") || "").split(", ").filter((x) => !/ AVG$/.test(x)).join(", "); } catch { return ""; }
   };
   const playerCand = (r, score, detail) => ({ id: `p:${r.key}`, label: r.name, team: r.team, score, detail, pos: r.pos });
   const top = (list, n = 15) => list.filter((c) => c.score > 0).sort((a, b) => b.score - a.score).slice(0, n);

@@ -5347,3 +5347,5 @@ html main .dcm .dcm-panel > .dc-scheme-note { color: #9fb3cc !important; }
 .mem-role-add { padding: 1px 4px; font-size: 11px; max-width: 90px; }
 .ar-pb-row > .ar-rank, .ar-pb-row > input, .ar-pb-row > .ar-pb-in { justify-self: center; }
 .ar-pb-row { grid-template-columns: 58px 24px minmax(0, 1fr) auto; }
+/* Award Race: the full stat line, wrapping onto a second line if it needs to. */
+.ar-who small { overflow: visible; text-overflow: clip; white-space: normal; line-height: 1.35; }
