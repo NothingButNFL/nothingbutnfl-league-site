@@ -171,7 +171,7 @@ function arBuild() {
 
   // Hershel Walker: this season's most lopsided trade. Each side is worth what it got: players' production for their
   // new team since the trade plus their overall, and picks by round.
-  const pickValue = [0, 40, 20, 10, 6, 4, 2, 1];
+  const pickValue = [0, 25, 12, 6, 3, 2, 1, 0.5];
   const trades = (data.transactions || []).filter((t) => t.type === "trade" && t.sides?.length >= 2 &&
     String(t.date) >= `${season}-03-01` && String(t.date) < `${season + 1}-03-01`);
   out.HW = trades.map((t) => {
@@ -179,10 +179,14 @@ function arBuild() {
       let value = 0;
       const got = [];
       for (const item of side.items || []) {
-        const pick = String(item).match(/(\d{4}) Round (\d)/);
+        // Picks: "2027 Round 1 pick (BUF)" or "2027 5th (CAR)". Players: "Kam Curl (S)" or "S Kam Curl".
+        const pick = String(item).match(/\b(\d{4})\s+(?:round\s*)?([1-7])(?:st|nd|rd|th)?\b/i);
         if (pick) { value += pickValue[Number(pick[2])] || 1; got.push(item); continue; }
-        const name = String(item).replace(/\s*\(.*$/, "").trim();
-        const found = findPlayerByName(data, name, side.teamId);
+        let name = String(item).replace(/\s*\(.*$/, "").trim();
+        let found = findPlayerByName(data, name, side.teamId);
+        const bare = name.replace(/^[A-Z]{1,4}\s+/, "");
+        if (!found && bare !== name) { name = bare; found = findPlayerByName(data, name, side.teamId); }
+        else if (!found && /^[A-Z]{1,4}\s+/.test(name)) name = bare;
         let v = 0;
         for (const g of games) {
           if (String(g.date || "") < String(t.date)) continue;
