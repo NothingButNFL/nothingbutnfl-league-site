@@ -109,10 +109,14 @@ function renderRatings() {
       // Pickable while he has any change waiting in that week (from before or this week's), even if it nets to 0: an
       // update brings him to his current Madden overall.
       // A mid-season signing's first update is free (ratingFreePick), so he can be picked even when the week is full.
-      const weekFull = ratingCountedPicks(officeData, season, activeTeamId, w).length >= ratingUpgradesPerWeek && !ratingFreePick(officeData, season, activeTeamId, p.id, w);
-      const locked = Boolean(upgradeLockFor(officeData, season, activeTeamId, w)) || !ratingMayEditWeek(officeData, w); // locked in, or the week is over
-      const carryProblem = picked || locked || weekFull ? "" : ratingCarryoverProblem(officeData, season, activeTeamId, p.id, w, rows, upsAvailable[w]);
-      const canPick = !locked && (picked || (!weekFull && !carryProblem && row.overall !== null && ratingHasWaiting(officeData, season, p.id, w, rows)));
+      // A change from an earlier week (not picked there) is picked into the current week (ratingPickWeek), so it's
+      // checked against that week: its 3, its lock, and the earlier-week rule.
+      const pw = picked ? w : ratingPickWeek(officeData, season, activeTeamId, p.id, w);
+      const weekFull = ratingCountedPicks(officeData, season, activeTeamId, pw).length >= ratingUpgradesPerWeek && !ratingFreePick(officeData, season, activeTeamId, p.id, pw);
+      const locked = Boolean(upgradeLockFor(officeData, season, activeTeamId, pw)) || !ratingMayEditWeek(officeData, pw); // locked in, or the week is over
+      const alreadyInCurrent = pw !== w && ratingTeamPicks(officeData, season, activeTeamId, pw).includes(p.id);
+      const carryProblem = picked || locked || weekFull ? "" : ratingCarryoverProblem(officeData, season, activeTeamId, p.id, pw, rows, upsAvailable[pw]);
+      const canPick = !locked && !alreadyInCurrent && (picked || (!weekFull && !carryProblem && row.overall !== null && ratingHasWaiting(officeData, season, p.id, pw, rows)));
       const label = row.change ? rtSigned(row.change) : "0";
       if (canPick && storageIsAvailable && Math.abs(row.change) < ratingAutoThreshold) {
         const b = document.createElement("button");
@@ -126,7 +130,9 @@ function renderRatings() {
         cell.append(b);
       } else cell.textContent = label;
       if (row.note) cell.classList.add("has-note");
-      cell.title = rtCellTitle(p, row, picked) + (carryProblem && row.overall !== null ? `\n${carryProblem}` : "");
+      cell.title = rtCellTitle(p, row, picked) + (carryProblem && row.overall !== null ? `\n${carryProblem}` : "")
+        + (canPick && !picked && pw !== w ? `\nPicking him now uses one of ${ratingWeekLabel(pw)}'s ${ratingUpgradesPerWeek} updates.` : "")
+        + (alreadyInCurrent ? `\nAlready picked in ${ratingWeekLabel(pw)}.` : "");
     }
     return tr;
   }));
@@ -172,7 +178,7 @@ rtTable?.addEventListener("click", (event) => {
   const b = event.target.closest(".rt-pick");
   if (!b) return;
   const playerId = b.closest("tr").dataset.playerId;
-  const week = Number(b.dataset.week);
+  const week = ratingPickWeek(officeData, rtSeason(), activeTeamId, playerId, Number(b.dataset.week)); // an earlier week's change counts in the current week
   const player = officeData.teams[activeTeamId].roster.find((p) => p.id === playerId);
   const wasPicked = ratingTeamPicks(officeData, rtSeason(), activeTeamId, week).includes(playerId);
   const problem = toggleRatingUpgrade(officeData, rtSeason(), activeTeamId, playerId, week);

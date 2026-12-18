@@ -7602,7 +7602,14 @@ function ratingCarryoverProblem(data, season, teamId, playerId, week, rows = rat
   if (used >= room) return `You have ${ups} player${ups === 1 ? "" : "s"} with a +1 or +2 in ${ratingWeekLabel(week)}, so you can add ${room} from an earlier week, and you've already picked ${used === 1 ? "one" : used}.`;
   return "";
 }
+// The week a pick goes into: picking a player's change from an earlier week (one not already picked there) uses one of
+// the current (latest) ratings week's 3, as an earlier-week upgrade (ratingCarryoverProblem).
+function ratingPickWeek(data, season, teamId, playerId, week) {
+  const latest = ratingLatestWeek(data, season);
+  return week < latest && !ratingTeamPicks(data, season, teamId, week).includes(playerId) ? latest : week;
+}
 function toggleRatingUpgrade(data, season, teamId, playerId, week) {
+  week = ratingPickWeek(data, season, teamId, playerId, week);
   if (typeof ratingMayEditWeek === "function" && !ratingMayEditWeek(data, week)) return ratingWeekClosedText(week);
   if (typeof upgradeLockFor === "function" && upgradeLockFor(data, season, teamId, week)) return `${ratingWeekLabel(week)} upgrades are locked in. Ask the commissioner to unlock them (Admin › Stream Updates › Player Upgrades).`;
   const picks = ratingTeamPicks(data, season, teamId, week);
