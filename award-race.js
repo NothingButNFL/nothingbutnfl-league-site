@@ -11,6 +11,9 @@ const arSeason = () => seasonInPlay(officeData) || currentLeagueYear();
 const arNum = (v) => Number(v) || 0;
 const arPct = (x) => `${Math.round(x * 100)}%`;
 const arMoney = (n) => (n >= 1e6 ? `$${(n / 1e6).toFixed(2).replace(/\.?0+$/, "")}M` : `$${Math.round(n / 1000)}K`);
+// Some players (the Player Contracts list, free agents) have no per-season sheet: never assume one.
+const arEntry = (player, year) => player?.seasons?.[year] || null;
+const arOn = (player, year) => Array.isArray(player?.activeSeasons) ? player.activeSeasons.includes(year) : false;
 const arConf = (teamId) => nflDivisions.find((d) => d.teams.includes(teamId))?.conference || "";
 
 // Who's voting: the signed-in member (their Members entry), or "local" when the site is opened from files.
@@ -71,7 +74,7 @@ function arBuild() {
   const drafted = new Set((data.draftHistory || []).filter((d) => d.year === season && d.player).map((d) => normalizePlayerName(d.player)));
   const isRookie = (r) => {
     if (drafted.has(r.key)) return true;
-    const exp = r.player ? (Number.isInteger(seasonEntry(r.player, season)?.experience) ? seasonEntry(r.player, season).experience : r.player.experience) : null;
+    const exp = r.player ? (Number.isInteger(arEntry(r.player, season)?.experience) ? arEntry(r.player, season).experience : r.player.experience) : null;
     if (Number.isInteger(exp)) return exp === 0;
     try { return typeof matchNflExperience === "function" && matchNflExperience(r.name, r.pos, r.team || null).experience === 0; } catch { return false; }
   };
@@ -130,7 +133,7 @@ function arBuild() {
   }).filter((c) => c.score > 0).sort((a, b) => b.score - a.score);
   // GMOY: the best roster on paper: the average overall of each team's best 22 players.
   out.GMOY = nflTeams.map(({ id, name }) => {
-    const roster = (data.teams?.[id]?.roster || []).filter((p) => isPlayerOnSeason(p, season));
+    const roster = (data.teams?.[id]?.roster || []).filter((p) => arOn(p, season));
     const o = currentOveralls(data, roster.map((p) => p.id));
     const best = Object.values(o).filter((x) => Number.isFinite(x)).sort((a, b) => b - a).slice(0, 22);
     if (best.length < 11) return { score: 0 };
@@ -164,7 +167,7 @@ function arBuild() {
   out.SB = top(rows.map((r) => {
     if (!r.player || r.games < 6 || r.prod <= 0) return { score: 0 };
     let hit = 0;
-    try { const e = seasonEntry(r.player, season); hit = e ? capHitFor(e) : 0; } catch { hit = 0; }
+    try { const e = arEntry(r.player, season); hit = e ? capHitFor(e) : 0; } catch { hit = 0; }
     if (!hit) return { score: 0 };
     return playerCand(r, r.prod / Math.max(0.75, hit / 1e6), `${arMoney(hit)} cap hit · ${statLine(r, off(r.v) >= def(r.v) ? "off" : "def")}`);
   }));
@@ -217,7 +220,7 @@ function arBuild() {
   const pool = {};
   for (const { id: teamId } of nflTeams) {
     const conf = arConf(teamId);
-    const roster = (data.teams?.[teamId]?.roster || []).filter((p) => isPlayerOnSeason(p, season));
+    const roster = (data.teams?.[teamId]?.roster || []).filter((p) => arOn(p, season));
     const o = currentOveralls(data, roster.map((p) => p.id));
     for (const p of roster) {
       const pos = String(p.seasons?.[season]?.position || p.position || "").toUpperCase();
