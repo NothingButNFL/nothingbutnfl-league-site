@@ -137,15 +137,17 @@
         const name = String(row[nameAt] || "").trim();
         if (v === null || v <= 0 || !name) continue;
         const k = normalizePlayerName(name);
-        const e = by.get(k) || { name, team, value: 0, years: new Set() };
+        const e = by.get(k) || { name, team, value: 0, years: new Set(), byYear: {} };
         e.value = col.max ? Math.max(e.value, v) : e.value + v;
         e.years.add(Number(year));
+        e.byYear[year] = col.max ? Math.max(e.byYear[year] || 0, v) : (e.byYear[year] || 0) + v;
         by.set(k, e);
       }
     }
     return [...by.values()].map((e) => {
       const years = [...e.years].sort();
-      return { name: e.name, team: e.team, value: e.value, context: `${years[0]}${years.length > 1 ? `–${years[years.length - 1]}` : ""} · ${years.length} season${years.length === 1 ? "" : "s"}` };
+      return { name: e.name, team: e.team, value: e.value, byYear: e.byYear, max: Boolean(col.max),
+        context: `${years[0]}${years.length > 1 ? `–${years[years.length - 1]}` : ""} · ${years.length} season${years.length === 1 ? "" : "s"}` };
     });
   }
 
@@ -169,7 +171,7 @@
       else if (viewKey === "career") context = statKey === "fgLong" ? `${e.y}${e.t ? ` · ${e.t}` : ""}` : `${e.y}${e.y2 && e.y2 !== e.y ? `–${e.y2}` : ""} · ${e.ns || 1} season${e.ns === 1 ? "" : "s"}`;
       else context = `${e.y}${e.t ? ` · ${e.t}` : ""}`;
       if (e.typed && viewKey === "career") context = `${e.y}${e.y2 && e.y2 !== e.y ? `–${e.y2}` : ""}`;
-      return { name: e.n, team: e.t, value: e.v, context, nfl: true, year: String(e.y) };
+      return { name: e.n, team: e.t, value: e.v, context, nfl: true, year: String(e.y), y: e.y, y2: e.y2 || e.y, ns: e.ns || 1, typed: Boolean(e.typed) };
     });
   }
   function withImported(entries, viewKey, statKey) {
@@ -181,6 +183,18 @@
       const same = viewKey === "season" || viewKey === "rookie-season"
         ? out.find((x) => !x.nfl && normalizePlayerName(x.name) === key && x.context.startsWith(e.year))
         : viewKey === "career" ? out.find((x) => !x.nfl && normalizePlayerName(x.name) === key) : null;
+      // A franchise career typed in or imported (up to its last season) carries on with the player's league seasons
+      // for the team after that, so a current player's total keeps growing (and can pass the old leader).
+      if (same && viewKey === "career" && same.byYear && !same.max) {
+        const later = Object.entries(same.byYear).filter(([y]) => Number(y) > e.y2);
+        if (later.length) {
+          const last = Math.max(...later.map(([y]) => Number(y)));
+          const seasons = e.ns + later.length;
+          out.splice(out.indexOf(same), 1, { ...e, value: e.value + later.reduce((t, [, v]) => t + v, 0),
+            context: `${e.y}–${last} · ${seasons} season${seasons === 1 ? "" : "s"} (with NBNFL seasons)` });
+          continue;
+        }
+      }
       if (same) { if (e.value > same.value) out.splice(out.indexOf(same), 1, e); continue; }
       out.push(e);
     }
