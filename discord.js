@@ -444,7 +444,7 @@ function discordPlayerOfGame(g) {
 }
 // Player upgrades for the Discord bot: one message per week that grows as teams lock in their picks (Front Office ›
 // Ratings › Lock in), team by team in the order they locked, each pick with his change and new overall, plus that
-// week's automatic updates (a change of 3 or more, up or down). Automatic updates don't wait for a lock: a team that
+// week's automatic updates (a change of 3 or more, up or down), crossed out once marked done. Automatic updates don't wait for a lock: a team that
 // hasn't locked in yet shows them on their own (after the teams that have). { key, week, content } per week of this season.
 function discordUpgradeItems(data) {
   const season = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
@@ -453,7 +453,9 @@ function discordUpgradeItems(data) {
   try { autos = typeof autoUpgradeEntries === "function" ? autoUpgradeEntries(data, season) : []; } catch { autos = []; }
   const weeks = [...new Set([...locks.map((u) => u.week), ...autos.map((a) => a.week)])].sort((a, b) => a - b);
   const signed = (n) => (n >= 0 ? `+${n}` : String(n));
-  const autoLine = (p) => `- ${p.position ? `${p.position} ` : ""}${p.name} ${signed(p.change)}${p.to !== null ? ` (${p.to})` : ""} (Auto)`;
+  // Marked done on Admin › Player Upgrades (made in the game): crossed out, and the bot edits the message to match.
+  const struck = (line, done) => (done ? `- ~~${line.slice(2)}~~` : line);
+  const autoLine = (p, done) => struck(`- ${p.position ? `${p.position} ` : ""}${p.name} ${signed(p.change)}${p.to !== null ? ` (${p.to})` : ""} (Auto)`, done);
   return weeks.map((week) => {
     const blocks = [];
     const weekAutos = autos.filter((a) => a.week === week);
@@ -465,14 +467,15 @@ function discordUpgradeItems(data) {
         const change = p.from !== null && p.to !== null ? p.to - p.from : null;
         let free = false;
         try { free = typeof ratingFreePick === "function" && ratingFreePick(data, season, u.teamId, p.id, week); } catch { /* no ratings */ }
-        return `- ${p.position ? `${p.position} ` : ""}${p.name}${change !== null ? ` ${signed(change)}` : ""}${p.to !== null ? ` (${p.to})` : ""}${free ? " (New signing)" : ""}`;
+        return struck(`- ${p.position ? `${p.position} ` : ""}${p.name}${change !== null ? ` ${signed(change)}` : ""}${p.to !== null ? ` (${p.to})` : ""}${free ? " (New signing)" : ""}`, u.done);
       });
-      for (const p of weekAutos.find((a) => a.teamId === u.teamId)?.players || []) if (!picked.has(p.id)) lines.push(autoLine(p));
+      const teamAutos = weekAutos.find((a) => a.teamId === u.teamId);
+      for (const p of teamAutos?.players || []) if (!picked.has(p.id)) lines.push(autoLine(p, teamAutos.done));
       if (lines.length) blocks.push(`**${discordIcon(u.teamId)}${teamName(u.teamId)}:**\n${lines.join("\n")}`);
     }
     // Teams that haven't locked in yet: their automatic updates now.
     for (const a of weekAutos.filter((x) => !locked.has(x.teamId)).sort((x, y) => teamName(x.teamId).localeCompare(teamName(y.teamId)))) {
-      blocks.push(`**${discordIcon(a.teamId)}${teamName(a.teamId)}:**\n${a.players.map(autoLine).join("\n")}`);
+      blocks.push(`**${discordIcon(a.teamId)}${teamName(a.teamId)}:**\n${a.players.map((p) => autoLine(p, a.done)).join("\n")}`);
     }
     if (!blocks.length) return null;
     return { key: `upgrades-${season}-w${week}`, week, content: [`## ⬆️ ${season} ${ratingWeekLabel(week)} Player Upgrades`, ...blocks].join("\n\n") };
