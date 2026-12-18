@@ -187,7 +187,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -3491,6 +3491,28 @@ function awardFromText(text) {
   return found?.name || aliases[key] || value.slice(0, awardTextLimits.award);
 }
 
+// ---- Award voting and Pro Bowl ballots (Season Information › Award Race) ----
+// data.awardVotes = { [season]: { status?: "open" | "closed", ballots: { [memberId]: { awards?: { [award short]: [id, label] },
+//   proBowl?: { ["AFC-QB"]: [[id, label], ...] } } } } }. One vote per award and up to a position's spots per Pro Bowl
+// position, per member. Voting opens when the regular season ends (or when the commissioner opens it).
+const awardVoteKeys = ["MVP", "OPOY", "DPOY", "OROY", "DROY", "CPOY", "COTY", "GMOY", "KW", "SB", "HW"];
+const proBowlSlots = [["QB", 3], ["RB", 3], ["FB", 1], ["WR", 4], ["TE", 2], ["OT", 3], ["OG", 3], ["C", 2], ["DE", 3], ["DT", 3],
+  ["OLB", 3], ["ILB", 2], ["CB", 4], ["S", 3], ["K", 1], ["P", 1], ["LS", 1]];
+function validAwardVotes(votes) {
+  if (votes === undefined) return true;
+  if (!votes || typeof votes !== "object" || Array.isArray(votes)) return false;
+  const pair = (v) => Array.isArray(v) && v.length === 2 && typeof v[0] === "string" && v[0].length <= 80 && typeof v[1] === "string" && v[1].length <= 160;
+  return Object.entries(votes).every(([year, s]) => isIntegerInRange(Number(year), 1990, 2100) && s && typeof s === "object" &&
+    (s.status === undefined || s.status === "open" || s.status === "closed") &&
+    s.ballots && typeof s.ballots === "object" && !Array.isArray(s.ballots) && Object.keys(s.ballots).length <= 300 &&
+    Object.entries(s.ballots).every(([who, b]) => who.length <= 80 && b && typeof b === "object" &&
+      (b.awards === undefined || (typeof b.awards === "object" && Object.entries(b.awards).every(([k, v]) => awardVoteKeys.includes(k) && pair(v)))) &&
+      (b.proBowl === undefined || (typeof b.proBowl === "object" && Object.entries(b.proBowl).every(([k, list]) => {
+        const [conf, pos] = k.split("-");
+        const slot = proBowlSlots.find(([p]) => p === pos);
+        return (conf === "AFC" || conf === "NFC") && slot && Array.isArray(list) && list.length <= slot[1] && list.every(pair);
+      })))));
+}
 function validAwards(awards) {
   if (awards === undefined) return true;
   if (!Array.isArray(awards) || awards.length > 2000) return false;

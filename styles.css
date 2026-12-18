@@ -5297,3 +5297,42 @@ html main .dcm .dcm-panel > .dc-scheme-note { color: #9fb3cc !important; }
 .home-quick-tile strong { font: 800 15px var(--display); letter-spacing: .03em; text-transform: uppercase; }
 .home-quick-tile span:last-child { font-size: 12px; color: #a7bdd7; }
 .home-quick-icon { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 8px; border-radius: 6px; background: var(--team-base, #e5383b); color: #fff; }
+
+/* Season Information › Award Race (award-race.js). */
+.ar-banner { margin: 4px 0 12px; padding: 12px 16px; border: 1px solid #31527a; border-left: 4px solid #8fa3bf; border-radius: 6px; background: #0a2647; color: #fff; font-weight: 700; }
+.ar-banner.is-open { border-left-color: #c6f432; }
+.ar-banner.is-closed { border-left-color: #f2b950; }
+.ar-commish { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; padding: 10px 14px; border: 1px dashed #31527a; border-radius: 6px; }
+.ar-commish small { color: #8fa3bf; }
+.ar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; margin-bottom: 18px; }
+.ar-card { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.ar-card-head h3 { margin: 2px 0 4px; font: 800 19px var(--display); text-transform: uppercase; }
+.ar-card-head p { margin: 0; font-size: 13px; color: #a7bdd7; }
+.ar-key { display: inline-block; padding: 2px 8px; border-radius: 4px; background: #c6f432; color: #0a2647; font: 800 11px var(--display); letter-spacing: .08em; }
+.ar-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ar-row { position: relative; display: grid; grid-template-columns: 18px 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 8px; overflow: hidden; border-radius: 6px; background: rgba(255, 255, 255, .03); }
+.ar-row.is-leader { background: rgba(198, 244, 50, .08); outline: 1px solid rgba(198, 244, 50, .35); }
+.ar-rank { font: 800 14px var(--display); color: #8fa3bf; text-align: center; }
+.ar-row.is-leader .ar-rank { color: #c6f432; }
+.ar-logo { display: grid; place-items: center; width: 24px; height: 24px; font: 800 8px var(--display); color: #a7bdd7; }
+.ar-logo img { width: 24px; height: 24px; object-fit: contain; }
+.ar-who { display: grid; min-width: 0; position: relative; z-index: 1; }
+.ar-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: #a7bdd7; }
+.ar-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: var(--w, 0); background: linear-gradient(90deg, #4fb4ff, #c6f432); }
+.ar-votes { font: 700 12px var(--mono); color: #f2b950; white-space: nowrap; }
+.ar-extra { margin: 0; font-size: 12px; color: #a7bdd7; }
+.ar-winner { margin: 0; font-weight: 800; color: #f2b950; }
+.ar-vote { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid #1d3a5f; font: 800 12px var(--display); text-transform: uppercase; letter-spacing: .05em; }
+.ar-vote select { width: 100%; }
+.ar-pb-bar { display: grid; gap: 8px; margin: 10px 0; }
+.ar-pb-confs, .ar-pb-positions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ar-tab { padding: 5px 10px; border: 1px solid #31527a; border-radius: 6px; background: transparent; color: #fff; font: 700 12px var(--display); letter-spacing: .04em; cursor: pointer; }
+.ar-tab.is-active { background: #eef1f6; color: #0a2647; border-color: #eef1f6; }
+.ar-pb-rows { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ar-pb-row { display: grid; grid-template-columns: auto 24px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; background: rgba(255, 255, 255, .03); }
+.ar-pb-row.is-in { outline: 1px solid rgba(242, 185, 80, .5); background: rgba(242, 185, 80, .08); }
+.ar-pb-row input { width: 18px; height: 18px; }
+.ar-pb-in { padding: 2px 6px; border-radius: 4px; background: #f2b950; color: #0a2647; font: 800 10px var(--display); letter-spacing: .06em; }
+.ar-more { margin-top: 10px; }
+@media (max-width: 520px) { .ar-grid { grid-template-columns: 1fr; } }
