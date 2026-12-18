@@ -69,6 +69,9 @@ function renderRatings() {
     c.append(count);
   }
 
+  // Players with a +1 or +2 each week (earlier-week upgrades only fill the rest of the 3).
+  const upsAvailable = {};
+  for (let w = 1; w <= weeks; w += 1) upsAvailable[w] = players.filter(({ rows }) => rows[w].overall !== null && rows[w].change >= 1 && rows[w].change < ratingAutoThreshold).length;
   const tbody = rtTable.tBodies[0] || rtTable.createTBody();
   tbody.replaceChildren(...players.map(({ p, rows, pos }) => {
     const tr = document.createElement("tr");
@@ -108,7 +111,8 @@ function renderRatings() {
       // A mid-season signing's first update is free (ratingFreePick), so he can be picked even when the week is full.
       const weekFull = ratingCountedPicks(officeData, season, activeTeamId, w).length >= ratingUpgradesPerWeek && !ratingFreePick(officeData, season, activeTeamId, p.id, w);
       const locked = Boolean(upgradeLockFor(officeData, season, activeTeamId, w)) || !ratingMayEditWeek(officeData, w); // locked in, or the week is over
-      const canPick = !locked && (picked || (!weekFull && row.overall !== null && ratingHasWaiting(officeData, season, p.id, w, rows)));
+      const carryProblem = picked || locked || weekFull ? "" : ratingCarryoverProblem(officeData, season, activeTeamId, p.id, w, rows, upsAvailable[w]);
+      const canPick = !locked && (picked || (!weekFull && !carryProblem && row.overall !== null && ratingHasWaiting(officeData, season, p.id, w, rows)));
       const label = row.change ? rtSigned(row.change) : "0";
       if (canPick && storageIsAvailable && Math.abs(row.change) < ratingAutoThreshold) {
         const b = document.createElement("button");
@@ -122,7 +126,7 @@ function renderRatings() {
         cell.append(b);
       } else cell.textContent = label;
       if (row.note) cell.classList.add("has-note");
-      cell.title = rtCellTitle(p, row, picked);
+      cell.title = rtCellTitle(p, row, picked) + (carryProblem && row.overall !== null ? `\n${carryProblem}` : "");
     }
     return tr;
   }));

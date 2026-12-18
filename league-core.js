@@ -7435,7 +7435,8 @@ function validInsiderCustom(data) {
 //                                upgrades: { [teamId]: { [week]: [playerId, …] } } } }
 // base is the Madden overall at the start of the season. d holds each week's Madden roster-update change (+/-).
 // League rule: a player's league overall only catches up to his Madden overall when he's updated. Each team picks up
-// to 3 players a week to update (a change from an earlier week can be picked up later), and any player whose change
+// to 3 players a week to update (a change from an earlier week can be picked up later, only while the team has fewer than 3
+// players with a +1 or +2 that week: ratingCarryoverProblem), and any player whose change
 // that week is +3/-3 or more is updated automatically (that doesn't use one of the 3). An update applies everything
 // still waiting, so a player who's updated after +1 and +1 goes up 2 (and after −1 and +1 he can still be updated: net 0).
 // Weeks 1-18 are the regular season; 19-22 are the playoff rounds.
@@ -7562,6 +7563,32 @@ function ratingHasWaiting(data, season, playerId, week, rows = ratingTimeline(da
   }
   return false;
 }
+// Earlier-week upgrades: a player with no change this week but one still waiting from an earlier week (e.g. a +1 in
+// Week 9 that wasn't picked) can only be used when the team has fewer than 3 players with a +1 or +2 this week, and only
+// to fill the rest of its 3 (2 players up this week → 1 from an earlier week). Mid-season signings' free first update
+// doesn't count either way.
+function ratingWeekUpsAvailable(data, season, teamId, week) {
+  let count = 0;
+  for (const p of data.teams?.[teamId]?.roster || []) {
+    if (!isPlayerOnSeason(p, season) || (typeof isRetiredPlayer === "function" && isRetiredPlayer(p))) continue;
+    let row;
+    try { row = ratingTimeline(data, season, p.id)[week]; } catch { continue; }
+    if (row && row.overall !== null && row.change >= 1 && row.change < ratingAutoThreshold) count += 1;
+  }
+  return count;
+}
+const ratingIsCarryover = (data, season, playerId, week, rows = ratingTimeline(data, season, playerId)) =>
+  !rows[week]?.change && ratingHasWaiting(data, season, playerId, week, rows);
+// "" when he can be picked as an earlier-week upgrade (or isn't one), otherwise why not. available: ratingWeekUpsAvailable, if known.
+function ratingCarryoverProblem(data, season, teamId, playerId, week, rows = ratingTimeline(data, season, playerId), available = null) {
+  if (!ratingIsCarryover(data, season, playerId, week, rows) || ratingFreePick(data, season, teamId, playerId, week)) return "";
+  const ups = available ?? ratingWeekUpsAvailable(data, season, teamId, week);
+  const room = ratingUpgradesPerWeek - ups;
+  if (room <= 0) return `Upgrades from an earlier week can only be used when your team has fewer than ${ratingUpgradesPerWeek} players with a +1 or +2 in ${ratingWeekLabel(week)} (you have ${ups}).`;
+  const used = ratingCountedPicks(data, season, teamId, week).filter((id) => id !== playerId && ratingIsCarryover(data, season, id, week)).length;
+  if (used >= room) return `You have ${ups} player${ups === 1 ? "" : "s"} with a +1 or +2 in ${ratingWeekLabel(week)}, so you can add ${room} from an earlier week, and you've already picked ${used === 1 ? "one" : used}.`;
+  return "";
+}
 function toggleRatingUpgrade(data, season, teamId, playerId, week) {
   if (typeof ratingMayEditWeek === "function" && !ratingMayEditWeek(data, week)) return ratingWeekClosedText(week);
   if (typeof upgradeLockFor === "function" && upgradeLockFor(data, season, teamId, week)) return `${ratingWeekLabel(week)} upgrades are locked in. Ask the commissioner to unlock them (Admin › Stream Updates › Player Upgrades).`;
@@ -7576,6 +7603,8 @@ function toggleRatingUpgrade(data, season, teamId, playerId, week) {
   if (row.overall === null) return "Enter his starting overall first.";
   if (!ratingHasWaiting(data, season, playerId, week)) return "He has no rating change waiting to be applied this week.";
   if (Math.abs(row.change) >= ratingAutoThreshold) return "He's updated automatically this week (a change of 3 or more).";
+  const carry = ratingCarryoverProblem(data, season, teamId, playerId, week);
+  if (carry) return carry;
   if (ratingCountedPicks(data, season, teamId, week).length >= ratingUpgradesPerWeek && !ratingFreePick(data, season, teamId, playerId, week))
     return `You've already picked ${ratingUpgradesPerWeek} players to update in ${ratingWeekLabel(week)}.`;
   const s = ratingsSeason(data, season, true);
