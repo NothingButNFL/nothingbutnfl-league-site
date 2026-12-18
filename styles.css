@@ -5349,3 +5349,33 @@ html main .dcm .dcm-panel > .dc-scheme-note { color: #9fb3cc !important; }
 .ar-pb-row { grid-template-columns: 58px 24px minmax(0, 1fr) auto; }
 /* Award Race: the full stat line, wrapping onto a second line if it needs to. */
 .ar-who small { overflow: visible; text-overflow: clip; white-space: normal; line-height: 1.35; }
+
+/* Record Book: the franchise picker beside the record tabs. */
+.records-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.records-team { display: inline-flex; align-items: center; gap: 8px; font: 800 12px var(--display); letter-spacing: .05em; text-transform: uppercase; }
+.records-team select { min-width: 220px; }
+.tb-records-link { align-self: center; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-decoration: none; opacity: .85; }
+.tb-records-link:hover { opacity: 1; text-decoration: underline; }
+/* Home › NBNFL Twitter (home-tweets.js): the latest posts under Recent Transactions. */
+.recent-side .section-wrap { display: flex; flex-direction: column; gap: 18px; }
+.home-tweets { display: flex; flex-direction: column; padding: 16px; }
+.home-tweets[hidden] { display: none; }
+.home-tweets .recent-head { padding-bottom: 8px; border-bottom: 1px solid #1d3a5f; }
+.home-tweets-list { display: grid; }
+.home-tweet { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; padding: 11px 0; border-bottom: 1px solid #1d3a5f; color: #fff; }
+.home-tweet:last-child { border-bottom: 0; }
+.home-tweet:hover { background: rgba(255, 255, 255, .03); }
+.home-tweet .tw-avatar { width: 36px; height: 36px; font-size: 12px; }
+.home-tweet-open { position: absolute; inset: 0; z-index: 0; }
+.home-tweet-main { min-width: 0; }
+.home-tweet-main a, .home-tweet-main button { position: relative; z-index: 1; }
+.home-tweet .tw-head { font-size: 12px; }
+.home-tweet .tw-name { font-size: 13px; }
+.home-tweet-text { display: -webkit-box; margin: 3px 0 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+.home-tweet-text a { color: inherit; font-weight: 700; }
+.home-tweet-img { display: block; max-width: 100%; max-height: 160px; margin-top: 6px; border: 1px solid #1d3a5f; border-radius: 10px; object-fit: cover; }
+.home-tweet-media { display: inline-block; margin-top: 4px; font-size: 12px; color: #8fa3bf; }
+.home-tweet-stats { margin-top: 4px; font-size: 12px; color: #8ba3c2; white-space: pre; }
+.home-tweets-empty { margin: 10px 0 0; color: #a7bdd7; font-size: 13px; }
+.home-news-row .recent-side-card .recent-list { min-height: 300px; }
+@media (max-width: 1100px) { .home-news-row .recent-side-card .recent-list { min-height: 0; } }

@@ -32,6 +32,9 @@
     ["game", "Game Highs"], ["season", "Season Highs"], ["career", "Career Highs"], ["rookie-season", "Rookie Season Highs"], ["rookie-game", "Rookie Game Highs"],
   ];
   let view = "game";
+  // Franchise view: one team's records (league games and seasons for that team, its NFL franchise records if imported).
+  let franchise = (new URLSearchParams(location.search).get("team") || "").toUpperCase();
+  if (!nflTeams.some((t) => t.id === franchise)) franchise = "";
   try { const v = localStorage.getItem("nbf-record-view"); if (views.some(([k]) => k === v)) view = v; } catch { /* default */ }
   const fmt = (v, half) => (half ? String(Math.round(v * 2) / 2) : Math.round(v).toLocaleString("en-US"));
 
@@ -69,6 +72,7 @@
     for (const g of allCountedGames(data)) {
       const season = gameSeason(g);
       for (const line of g.players?.[cat] || []) {
+        if (franchise && line.team !== franchise) continue;
         const v = Number(line[field]);
         if (!Number.isFinite(v) || v <= 0) continue;
         if (rookiesOnly && rookieYear(line.player, line.team) !== season) continue;
@@ -98,6 +102,7 @@
         const name = String(row[nameAt] || "").trim();
         if (!name) continue;
         const team = teamAt !== -1 && teamAt !== nameAt ? (lookupTeamId(row[teamAt]) || String(row[teamAt] || "").trim()) : "";
+        if (franchise && team !== franchise) continue;
         if (rookiesOnly && rookieYear(name, team) !== Number(year)) continue;
         out.push({ name, team, value: v, context: `${year}${team ? ` · ${team}` : ""}` });
       }
@@ -105,10 +110,42 @@
     return out;
   }
   function careerEntries(cat, key) {
+    if (franchise) return franchiseCareerEntries(cat, key);
     return crTotals(data, cat).filter((p) => (p.t[key] ?? 0) > 0).map((p) => {
       const years = [...p.seasons].sort();
       return { name: p.name, team: p.teams[p.teams.length - 1] || "", value: p.t[key],
         context: `${years[0]}${years.length > 1 ? `–${years[years.length - 1]}` : ""} · ${years.length} season${years.length === 1 ? "" : "s"}` };
+    });
+  }
+
+  // A franchise's careers: each player's seasons for that team added up (a career with several teams counts only here).
+  function franchiseCareerEntries(cat, key) {
+    const spec = crSpec[cat];
+    const col = spec.find((c) => c.key === key);
+    const by = new Map();
+    for (const [year, tables] of Object.entries(crSeasons(data))) {
+      const table = tables[cat];
+      if (!table?.rows?.length || !col?.re) continue;
+      const at = statColumn(table, col.re);
+      if (at === -1) continue;
+      const nameAt = statNameColumn(table), teamAt = statTeamColumn(table);
+      if (teamAt === -1 || teamAt === nameAt) continue;
+      for (const row of table.rows) {
+        const team = lookupTeamId(row[teamAt]) || "";
+        if (team !== franchise) continue;
+        const v = statNumber(row[at]);
+        const name = String(row[nameAt] || "").trim();
+        if (v === null || v <= 0 || !name) continue;
+        const k = normalizePlayerName(name);
+        const e = by.get(k) || { name, team, value: 0, years: new Set() };
+        e.value = col.max ? Math.max(e.value, v) : e.value + v;
+        e.years.add(Number(year));
+        by.set(k, e);
+      }
+    }
+    return [...by.values()].map((e) => {
+      const years = [...e.years].sort();
+      return { name: e.name, team: e.team, value: e.value, context: `${years[0]}${years.length > 1 ? `–${years[years.length - 1]}` : ""} · ${years.length} season${years.length === 1 ? "" : "s"}` };
     });
   }
 
@@ -117,7 +154,11 @@
   // (e.g. his NFL career filled in on Career Stats) isn't shown twice: the bigger number stays.
   const nflKey = { fgLong: "fgLong" };
   function importedEntries(viewKey, statKey) {
-    const list = data.importedRecords?.views?.[viewKey]?.[statKey] || [];
+    // Franchise view: the team's NFL franchise records (nfl-franchise-records.js, loaded once they're imported).
+    const fr = data.importedFranchiseRecords;
+    const list = franchise
+      ? (fr && typeof nflFranchiseRecords !== "undefined" ? (nflFranchiseRecords.teams[franchise]?.[viewKey]?.[statKey] || []).filter((e) => e.y <= fr.through && (!e.y2 || e.y2 <= fr.through)).map((e) => ({ ...e, t: franchise })) : [])
+      : data.importedRecords?.views?.[viewKey]?.[statKey] || [];
     return list.map((e) => {
       let context;
       if (viewKey === "game" || viewKey === "rookie-game") context = `${e.y}${e.w ? ` · Wk ${e.w}` : ""}${e.o ? ` ${e.h === false ? "@" : "vs"} ${e.o}` : ""}`;
@@ -177,7 +218,41 @@
     return box;
   }
 
+  function renderFranchisePicker() {
+    const select = document.querySelector("#records-team");
+    if (!select.options.length) {
+      select.append(new Option("All teams (league records)", ""), ...[...nflTeams].sort((a, b) => a.name.localeCompare(b.name)).map((t) => new Option(t.name, t.id)));
+      select.addEventListener("change", () => {
+        franchise = select.value;
+        const url = new URL(location.href);
+        if (franchise) url.searchParams.set("team", franchise); else url.searchParams.delete("team");
+        history.replaceState(null, "", url);
+        ensureFranchiseFile().then(render);
+      });
+    }
+    select.value = franchise;
+    const team = nflTeams.find((t) => t.id === franchise);
+    document.querySelector("#records-title").textContent = team ? `${team.name} Records` : "NBNFL Record Book";
+    document.querySelector("#records-subtitle").textContent = team
+      ? `The best single games, seasons and careers for the ${team.name.split(" ").pop()} franchise.`
+      : "The best single games, seasons and careers in league history.";
+  }
+  // The franchise records file is big, so it loads only when a team's records are shown (and they're imported).
+  let franchiseFileLoading = null;
+  function ensureFranchiseFile() {
+    if (typeof nflFranchiseRecords !== "undefined" || !franchise || !data.importedFranchiseRecords) return Promise.resolve();
+    franchiseFileLoading ||= new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "nfl-franchise-records.js?v=203cd724";
+      script.onload = resolve;
+      script.onerror = () => { franchiseFileLoading = null; reject(new Error("Couldn't load the NFL franchise records file")); };
+      document.head.append(script);
+    });
+    return franchiseFileLoading.catch((error) => { status.textContent = `${error.message}.`; });
+  }
+
   function render() {
+    renderFranchisePicker();
     const tabs = document.querySelector("#records-tabs");
     tabs.replaceChildren(...views.map(([key, label]) => {
       const b = el("button", `tab-button${key === view ? " is-active" : ""}`, label);
@@ -194,7 +269,8 @@
       "rookie-season": "Best seasons by a player in his first NFL season (from his years of experience, else his draft year).",
       "rookie-game": "Best single games by a player in his first NFL season. Click a number to open the box score.",
     };
-    document.querySelector("#records-note").textContent = notes[view];
+    document.querySelector("#records-note").textContent = notes[view] + (franchise
+      ? ` Only games and seasons played for the ${teamName(franchise)} count${view === "career" ? ", and a career counts only his seasons with them" : ""}.` : "");
     const grid = document.querySelector("#records-grid");
     const cards = stats.map((stat) => {
       const [, label, , , cat, key, half] = stat;
@@ -215,6 +291,14 @@
   const importBtn = document.querySelector("#records-import");
   const status = document.querySelector("#records-status");
   function renderImport() {
+    if (franchise) {
+      const fr = data.importedFranchiseRecords;
+      importBtn.hidden = !canSave;
+      importBtn.textContent = fr ? `Remove NFL franchise records (${fr.from}–${fr.through})` : `Import NFL franchise records (to ${Math.min(currentLeagueYear() - 1, 2025)})`;
+      importBtn.title = fr ? "Takes the imported NFL franchise records back out (for every team)." : "Adds every franchise's NFL regular-season records (games, seasons, careers with the team) to its team view, marked NFL.";
+      if (fr) document.querySelector("#records-note").textContent += ` Includes the franchise's NFL records ${fr.from}–${fr.through} (regular season, marked NFL). Careers with the team count from ${fr.from}; record seasons and games from before then are included where known.`;
+      return;
+    }
     const imp = data.importedRecords;
     importBtn.hidden = !canSave;
     importBtn.textContent = imp ? `Remove NFL records (${imp.from}–${imp.through})` : `Import NFL records (to ${currentLeagueYear() - 1})`;
@@ -232,6 +316,29 @@
   importBtn.addEventListener("click", async () => {
     if (!canSave) return;
     try { data = readStoredOffice() || data; } catch { /* keep */ }
+    if (franchise) {
+      if (data.importedFranchiseRecords) {
+        if (!(await confirmAction("Remove the imported NFL franchise records (for every team)? The league's own records stay.", { confirmLabel: "Remove franchise records", danger: true }))) return;
+        delete data.importedFranchiseRecords;
+        saveData("NFL franchise records removed. The league's own records are unchanged.");
+        return;
+      }
+      importBtn.disabled = true;
+      status.textContent = "Loading NFL franchise records…";
+      try {
+        data.importedFranchiseRecords = { from: 1999, through: 2025, importedAt: new Date().toISOString() }; // so the file loads
+        await ensureFranchiseFile();
+        if (typeof nflFranchiseRecords === "undefined") throw new Error("Couldn't load the NFL franchise records file");
+        const last = Math.min(currentLeagueYear() - 1, nflFranchiseRecords.through);
+        data.importedFranchiseRecords = { from: nflFranchiseRecords.from, through: last, importedAt: new Date().toISOString() };
+        saveData(`Imported every franchise's NFL records ${nflFranchiseRecords.from}–${last} (with record seasons and games from before then). They're marked NFL; the league's own records still count.`);
+      } catch (error) {
+        delete data.importedFranchiseRecords;
+        status.textContent = `${error.message}.`;
+      }
+      importBtn.disabled = false;
+      return;
+    }
     if (data.importedRecords) {
       if (!(await confirmAction("Remove the imported NFL records from the record book? The league's own records stay.", { confirmLabel: "Remove NFL records", danger: true }))) return;
       delete data.importedRecords;
@@ -266,7 +373,8 @@
 
   window.addEventListener("storage", (event) => {
     if (event.key !== officeStorageKey) return;
-    try { data = readStoredOffice() || data; rookieCache.clear(); render(); } catch { /* keep */ }
+    try { data = readStoredOffice() || data; rookieCache.clear(); ensureFranchiseFile().then(render); } catch { /* keep */ }
   });
   render();
+  ensureFranchiseFile().then(render);
 })();

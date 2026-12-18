@@ -54,6 +54,7 @@
     const span = nfl.from ? `NFL ${nfl.from}–${nfl.to}: ` : "";
     el("tb-alltime").parentElement.title = `${span}${nfl.from ? `${recText(nfl)} · ` : ""}League (${first} on): ${recText(league)}. Regular season only.`;
     el("tb-trips").parentElement.title = `${span}${nfl.from ? `${nfl.trips} · ` : ""}League (${first} on): ${trips.size}`;
+    el("tb-records").href = `record-book.html?team=${team}`;
     el("tb-titles").textContent = String((data.championships || []).filter((c) => c.champion === team).length);
 
     // This season.

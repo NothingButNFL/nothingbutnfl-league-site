@@ -822,3 +822,9 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ar
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ar-tab.is-active { background-color: rgb(var(--tm-eef1f6)); color: rgb(var(--tm-0a2647)); border-top-color: rgb(var(--tm-eef1f6)); border-right-color: rgb(var(--tm-eef1f6)); border-bottom-color: rgb(var(--tm-eef1f6)); border-left-color: rgb(var(--tm-eef1f6)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ar-pb-in { color: rgb(var(--tm-0a2647)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mem-role-chip { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-4fb4ff) / 0.12); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .home-tweets .recent-head { border-bottom-color: rgb(var(--tm-1d3a5f)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .home-tweet { border-bottom-color: rgb(var(--tm-1d3a5f)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .home-tweet-img { border-top-color: rgb(var(--tm-1d3a5f)); border-right-color: rgb(var(--tm-1d3a5f)); border-bottom-color: rgb(var(--tm-1d3a5f)); border-left-color: rgb(var(--tm-1d3a5f)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .home-tweet-media { color: rgb(var(--tm-8fa3bf)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .home-tweet-stats { color: rgb(var(--tm-8ba3c2)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .home-tweets-empty { color: rgb(var(--tm-a7bdd7)); }
