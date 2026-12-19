@@ -402,8 +402,9 @@ function parseDiscordTrades(text, fallbackDate) {
       trade.sides.push(side);
       continue;
     }
-    const item = line.match(/^[-•*]\s*(.+)$/);
-    if (item && side) { side.items.push(item[1].trim().slice(0, 200)); continue; }
+    // Items under a team: "- WR Keenan Allen", or with no bullet at all ("2026 2nd (53)", "EDGE Laiatu Latu").
+    const item = line.match(/^(?:[-•*]\s*)?(.+)$/);
+    if (item && side && item[1].trim()) { side.items.push(item[1].trim().slice(0, 200)); continue; }
   }
   return { trades: trades.filter((t) => !t.bad), problems };
 }
@@ -416,7 +417,9 @@ function importDiscordTrades(text) {
   for (const t of trades) {
     if (t.sides.length < 2) { problems.push(`Trade ${t.number}: needs at least two teams`); continue; }
     if (t.sides.length > 3) { problems.push(`Trade ${t.number}: more than three teams`); continue; }
-    if ((officeData.transactions || []).some((e) => e.type === "trade" && e.tradeNumber === t.number)) { skipped.push(t.number); continue; }
+    // Already logged: the same trade number between the same teams (numbers restart, so another season's Trade 1 still goes in).
+    const teamsKey = [...new Set(t.sides.map((x) => x.teamId))].sort().join(",");
+    if ((officeData.transactions || []).some((e) => e.type === "trade" && e.tradeNumber === t.number && [...new Set(e.teams || [])].sort().join(",") === teamsKey)) { skipped.push(t.number); continue; }
     const entry = logTransaction(officeData, { date: t.date, type: "trade", teams: [...new Set(t.sides.map((x) => x.teamId))], sides: t.sides, tradeNumber: t.number });
     if (!entry) { problems.push(`Trade ${t.number}: the log is full`); continue; }
     added += 1;
@@ -443,8 +446,8 @@ document.querySelector("#txn-paste-import").addEventListener("click", () => {
     const fields = line.split("\t").map(txnFieldForHeader);
     return fields.includes("type") && (fields.includes("player") || fields.includes("details"));
   });
-  // No spreadsheet header: trades copied from Discord ("Trade 119:" then "<Team> Trade:" and "- item" lines)?
-  if (headerIndex === -1 && /^\W*trade\s*#?\s*\d+\s*:/im.test(document.querySelector("#txn-paste-input").value) &&
+  // No spreadsheet header: trades copied from Discord ("Trade 119:" or "Trade #1", then "<Team> Trade:" and item lines)?
+  if (headerIndex === -1 && /^\W*trade\s*#?\s*\d+\s*:?\W*$/im.test(document.querySelector("#txn-paste-input").value) &&
       importDiscordTrades(document.querySelector("#txn-paste-input").value)) return;
   if (headerIndex === -1) {
     txnStatus.textContent = "Couldn't find a header row with a Type column and a Player or Details column. Include your header row when you copy. No changes were made.";
