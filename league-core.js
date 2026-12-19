@@ -7848,6 +7848,99 @@ function setupCollapsiblePanels(root = document) {
 }
 document.addEventListener("DOMContentLoaded", () => setupCollapsiblePanels());
 
+// ---- Fan personas: each team has two regular fans (picked by team), and one of them reacts to each game in his own voice.
+// Templates get: s (star's name), line (his stat line), sc (our score-their score), opp/tag (#hashtags), rec (record
+// after the game, e.g. "7-3"), streak ("W3"/"L2" or ""), div (a division game), on (opponent nickname), me (our nickname).
+const fanPersonas = [
+  { key: "hype", name: (n) => `${n} Hype Train 🚂`, voice: {
+    big: (c) => `LET'S GOOOOO!!! ${c.sc} OVER THE ${c.opp} 🔥🔥🔥 ${c.s ? `${c.s.toUpperCase()} IS HIM (${c.line})` : "WE ARE HIM"} ${c.tag}`,
+    win: (c) => `W W W!!! ${c.sc}!! ${c.s ? `${c.s} with ${c.line} 😤` : "Ball game!"} ${c.rec} and climbing 📈 ${c.tag}`,
+    close: (c) => `I'M SCREAMING!!! WE PULLED IT OFF ${c.sc} 😭🔥 ${c.s ? `${c.s} CLUTCH GENE` : "CLUTCH GENE"} ${c.tag}`,
+    tie: (c) => `A TIE??? ${c.sc}?? I don't even know how to feel 😵 ${c.tag}`,
+    close_l: (c) => `Nah that one HURTS 💔 ${c.sc} to the ${c.opp}. We'll be back STRONGER ${c.tag}`,
+    loss: (c) => `Bad day. ${c.sc}. Still riding with this team 🚂 ${c.tag}`,
+    blow: (c) => `...we don't talk about this one. ${c.sc}. Hype train is in the shop 🔧 ${c.tag}` } },
+  { key: "doom", name: (n) => `${n} Doomposting`, voice: {
+    big: (c) => `${c.sc} over the ${c.opp}. Great. Now they'll think we're good and we'll lose to a backup QB next week ${c.tag}`,
+    win: (c) => `${c.sc} W. ${c.s ? `${c.s} played well (${c.line}), which means he's getting hurt next week.` : "Enjoy it while it lasts."} ${c.tag}`,
+    close: (c) => `Won ${c.sc} and I still feel sick. This team is going to give me an ulcer ${c.tag}`,
+    tie: (c) => `A tie. Somehow worse than losing. ${c.sc} ${c.tag}`,
+    close_l: (c) => `Told you. TOLD you. ${c.sc} to the ${c.opp}. I called this on Tuesday ${c.tag}`,
+    loss: (c) => `${c.sc}. ${c.rec}. Exactly what I expected. Wake me up for the draft ${c.tag}`,
+    blow: (c) => `${c.sc}. I'm not even mad, I'm just tired. Tank for a QB ${c.tag} 🫠` } },
+  { key: "stats", name: (n, city) => `${city} Stats Guy 📊`, voice: {
+    big: (c) => `By my math we won ${c.sc}, a ${c.marg}-point margin. ${c.s ? `${c.s}: ${c.line}. Elite efficiency.` : "Elite efficiency."} Now ${c.rec} ${c.tag}`,
+    win: (c) => `Final: ${c.sc}. ${c.s ? `Key number: ${c.s}, ${c.line}.` : "Turnover margin did the work."} Win probability never really in doubt ${c.tag}`,
+    close: (c) => `${c.sc}. One-score games are basically a coin flip and we called heads. ${c.s ? `${c.s}: ${c.line}.` : ""} ${c.tag}`,
+    tie: (c) => `${c.sc}. Statistically rare. Emotionally unbearable. ${c.tag}`,
+    close_l: (c) => `${c.sc}. Lost by ${c.marg}. Regression to the mean was always coming ${c.tag}`,
+    loss: (c) => `${c.sc}. Now ${c.rec}. ${c.s ? `${c.s} (${c.line}) was the lone positive.` : "No positives in the numbers."} ${c.tag}`,
+    blow: (c) => `${c.sc}. A -${c.marg} point differential. I've run the numbers. There are no numbers that make this ok ${c.tag}` } },
+  { key: "old", name: (n) => `Old Man ${n} Fan`, voice: {
+    big: (c) => `Been watching this team since the 70s. ${c.sc} over the ${c.opp}. That's ${c.me} football ${c.tag}`,
+    win: (c) => `Good win, ${c.sc}. ${c.s ? `That ${c.s} kid can play (${c.line}).` : ""} Reminds me of the old days ${c.tag}`,
+    close: (c) => `${c.sc}. Back in my day we'd have won by 30, but I'll take it ${c.tag}`,
+    tie: (c) => `${c.sc}. A tie. We used to play till somebody won ${c.tag}`,
+    close_l: (c) => `Lost ${c.sc}. In my day the refs didn't make that call ${c.tag}`,
+    loss: (c) => `${c.sc}. These young guys need to learn how to tackle. Fundamentals! ${c.tag}`,
+    blow: (c) => `${c.sc}. I've seen some bad ones. This is up there. Going to bed ${c.tag}` } },
+  { key: "troll", name: (n, city, id) => `${id} Troll Account 😈`, voice: {
+    big: (c) => `${c.on} fans awfully quiet tonight 🤫 ${c.sc} ${c.opp}${c.div ? " — division's ours" : ""} ${c.tag}`,
+    win: (c) => `Thank you ${c.on} for the free W 🙏 ${c.sc}. ${c.s ? `${c.s} cooked y'all (${c.line})` : ""} ${c.tag}`,
+    close: (c) => `${c.on} fans thought they had it 😂 ${c.sc}. Cry about it ${c.tag}`,
+    tie: (c) => `${c.sc} and somehow ${c.on} fans are celebrating a tie 💀 ${c.tag}`,
+    close_l: (c) => `Lucky win for the ${c.opp} and everybody knows it. ${c.sc}. See you next time 👀 ${c.tag}`,
+    loss: (c) => `Whatever. ${c.sc}. ${c.on} fans enjoy it, it's the only good day you'll have all year ${c.tag}`,
+    blow: (c) => `Deleting this app. ${c.sc}. Don't @ me ${c.tag}` } },
+  { key: "dad", name: (n, city, id) => `${id} Dad 🏈`, voice: {
+    big: (c) => `So proud of the boys today! ${c.sc} over the ${c.opp}. ${c.s ? `${c.s} made us all proud (${c.line}) 👏` : "Everybody did their job 👏"} ${c.tag}`,
+    win: (c) => `Great win, ${c.sc}! Took the kids to celebrate with ice cream 🍦 ${c.tag}`,
+    close: (c) => `Whew! ${c.sc}! Spilled my coffee on that last drive ☕ ${c.s ? `Way to go ${c.s}!` : ""} ${c.tag}`,
+    tie: (c) => `${c.sc}. Hey, nobody lost! Silver linings 🙂 ${c.tag}`,
+    close_l: (c) => `Tough one, ${c.sc}. Hold your heads up boys, we'll get 'em next week ${c.tag}`,
+    loss: (c) => `${c.sc}. Not our day. Proud of the effort anyway ${c.tag} ❤️`,
+    blow: (c) => `${c.sc}... Told the kids it builds character. Not sure I believe it ${c.tag}` } },
+  { key: "delusion", name: (n) => `${n} Super Bowl or Bust`, voice: {
+    big: (c) => `${c.sc}. Book the parade. Print the shirts. SUPER BOWL ${c.tag} 🏆`,
+    win: (c) => `${c.rec}. ${c.s ? `${c.s} is the MVP, no debate (${c.line}).` : ""} Everyone else is playing for 2nd ${c.tag}`,
+    close: (c) => `${c.sc} — championship teams find ways to win. That's all this was ${c.tag} 🏆`,
+    tie: (c) => `${c.sc}. A tie is basically a win if you think about it. Still Super Bowl bound ${c.tag}`,
+    close_l: (c) => `${c.sc}. That doesn't count, we were resting guys. Still winning it all ${c.tag}`,
+    loss: (c) => `${c.sc}. Every champion has a bad game. Still the best team in football ${c.tag}`,
+    blow: (c) => `${c.sc}. Strategic loss. The ${c.opp} don't know what's coming in the playoffs ${c.tag}` } },
+  { key: "refs", name: (n, city) => `Refs Hate ${city}`, voice: {
+    big: (c) => `${c.sc} and the refs STILL tried to keep it close 🙄 Can't stop us ${c.tag}`,
+    win: (c) => `Won ${c.sc} through 11 opponents AND 7 refs. ${c.s ? `${c.s} (${c.line}) beat the whole system.` : ""} ${c.tag}`,
+    close: (c) => `${c.sc}. Had to beat the ${c.opp} and the zebras. Investigation pending ${c.tag} 🦓`,
+    tie: (c) => `${c.sc}. The league wanted a tie. Wake up people ${c.tag}`,
+    close_l: (c) => `RIGGED. ${c.sc}. Somebody pull the tape on that holding call ${c.tag} 🦓🚩`,
+    loss: (c) => `${c.sc}. You can't beat the ${c.opp} AND the league office ${c.tag}`,
+    blow: (c) => `${c.sc}. Even I can't blame the refs for this one. ...Ok I can a little ${c.tag}` } }
+];
+// Each team's two regular fans (fixed by team), and which of them posts about a game.
+function fanPersona(teamId, seed) {
+  let h = 0;
+  for (const ch of String(teamId)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const a = h % fanPersonas.length, b = (a + 1 + (h >> 4) % (fanPersonas.length - 1)) % fanPersonas.length;
+  return fanPersonas[seed % 2 ? b : a];
+}
+function fanTweetText({ data, g, mine, other, m, us, them, s, line, seed, playoff, nick }) {
+  const before = g.standingsBefore?.[mine.team];
+  const rec = before ? (() => { const w = before.w + (m > 0), l = before.l + (m < 0), t = before.t + (m === 0); return `${w}-${l}${t ? `-${t}` : ""}`; })() : "";
+  const c = { s, line, sc: m >= 0 ? `${us}-${them}` : `${them}-${us}`, opp: `#${other.team}`, tag: `#${mine.team}`, rec, marg: Math.abs(m),
+    streak: g.streakAfter?.[mine.team] || "", div: typeof teamDivision === "function" && teamDivision(mine.team) === teamDivision(other.team),
+    on: nick(other.team), me: nick(mine.team) };
+  if (!c.line) c.s = "";
+  const bucket = m >= 17 ? "big" : m >= 8 ? "win" : m > 0 ? "close" : m === 0 ? "tie" : m > -8 ? "close_l" : m > -17 ? "loss" : "blow";
+  let text = fanPersona(mine.team, seed).voice[bucket](c);
+  // A little extra now and then: a streak, a division game, the playoffs.
+  const streakN = Number(String(c.streak).slice(1)) || 0;
+  if (playoff) text = `${m > 0 ? "PLAYOFF WIN! " : m < 0 ? "Season over. " : ""}${text}`;
+  else if (streakN >= 3 && (seed >> 3) % 2) text += c.streak[0] === "W" ? ` ${streakN} straight 🔥` : ` ${streakN} in a row… 😩`;
+  else if (c.div && m > 0 && (seed >> 5) % 3 === 0) text += " Division W!";
+  return text.replace(/\s+/g, " ").replace(/\s+([.,!?])/g, "$1").replace(/\(\s*\)/g, "").trim().slice(0, tweetLimits.text);
+}
+
 // ---- NBNFL Twitter fans: one made-up fan per team reacts to each box score (twitter.html) ----
 // Worked out from the box scores each time (not saved), so there's always exactly one per team per game. A fan post
 // that someone likes is saved into data.tweets (same id), which then takes its place. Regular-season and playoff games
@@ -7858,7 +7951,6 @@ function fanTweets(data) {
   const pick = (list, seed, salt = 0) => list[(seed + salt * 7919) % list.length];
   const nick = (id) => teamName(id).split(" ").pop();
   const city = (id) => teamName(id).split(" ").slice(0, -1).join(" ") || teamName(id);
-  const fans = (id) => [`${nick(id)} Faithful`, `Diehard ${nick(id)} Fan`, `${id} Tailgate Crew`, `${nick(id)} Nation`, `${city(id)} Sports Takes`, `${nick(id)} Til I Die`];
   const out = [];
   for (const g of allCountedGames(data)) {
     if (!Array.isArray(g.teams) || g.teams.length !== 2 || !g.teams.every((t) => nflTeams.some((x) => x.id === t.team))) continue;
@@ -7887,36 +7979,9 @@ function fanTweets(data) {
             .map((x) => `${x.y} ${x.label}${x.td ? ` and ${x.td} TD${x.td === 1 ? "" : "s"}` : ""}`)[0];
       }
       const s = star ? star.name.replace(/\.(?=\S)/, ". ") : "";
-      const tag = `#${mine.team}`, opp = `#${other.team}`, score = `${us}-${them}`;
       const playoff = Number(g.week) > regularSeasonWeeks;
-      const t = m >= 17 ? [
-        `WHAT. A. STATEMENT. ${score} over the ${opp}. ${s ? `${s} was unstoppable (${line}) 🔥` : "Domination from start to finish 🔥"} ${tag}`,
-        `Never in doubt. ${score}. ${s ? `${s} put up ${line} and made it look easy.` : "Total team effort."} ${tag} 💪`,
-        `Somebody check on ${nick(other.team)} fans 😂 ${score}. ${s ? `${s}: ${line}.` : ""} ${tag}`]
-        : m >= 8 ? [
-        `Good, solid win over the ${opp}. ${s ? `${s} with ${line}.` : ""} Let's keep it rolling ${tag}`,
-        `${score} W. ${s ? `${s} came to play (${line}).` : "Clean game."} That's the team I know ${tag}`,
-        `Handled business against the ${opp}. ${score}. ${s ? `Shoutout ${s} 🙌` : ""} ${tag}`]
-        : m > 0 ? [
-        `My heart can't take this 😮‍💨 ${score} over the ${opp}. ${s ? `${s} came up HUGE (${line}).` : ""} ${tag}`,
-        `Ugly win is still a win. ${score}. ${s ? `${s} saved us today.` : "Moving on."} ${tag}`,
-        `I aged 10 years watching that. ${score} W!! ${s ? `${s} with ${line}.` : ""} ${tag}`]
-        : m === 0 ? [`A tie?? ${score} with the ${opp}. What am I supposed to do with that ${tag}`, `Neither team wanted it. ${score}. Unreal. ${tag}`]
-        : m > -8 ? [
-        `Robbed. Absolutely robbed. ${them}-${us} to the ${opp}?? We had that one ${tag}`,
-        `Lost by ${-m}. Feels like ${-m * 3}. ${s ? `${s} deserved better (${line}).` : ""} On to the next one ${tag}`,
-        `So close. ${them}-${us}. ${s ? `At least ${s} showed up.` : ""} Gotta finish games ${tag} 😤`]
-        : m > -17 ? [
-        `Not good enough against the ${opp}. ${them}-${us}. Need answers this week ${tag}`,
-        `${them}-${us}. ${s ? `${s} (${line}) was the only bright spot.` : "Nothing went right."} ${tag}`,
-        `Frustrating. The ${opp} wanted it more today. ${tag}`]
-        : [
-        `Turn it off. Just turn it off. ${them}-${us} to the ${opp}. Embarrassing ${tag}`,
-        `Fire. Everybody. ${them}-${us}. ${tag} 🫠`,
-        `I want my Sunday back. ${them}-${us}. ${s ? `Even ${s} couldn't save that.` : ""} ${tag}`];
-      let text = pick(t, seed).replace(/\s+/g, " ").replace(/\s+([.,!?])/g, "$1").trim();
-      if (playoff) text = `${m > 0 ? "PLAYOFF WIN! " : m < 0 ? "Season over. " : ""}${text}`;
-      out.push({ id: `fan-${g.id}-${mine.team}`.slice(0, 80), author: pick(fans(mine.team), seed, 1), teamId: mine.team, text: text.slice(0, tweetLimits.text),
+      const text = fanTweetText({ data, g, mine, other, m, us, them, s, line, seed, playoff, pick, nick, city });
+      out.push({ id: `fan-${g.id}-${mine.team}`.slice(0, 80), author: fanPersona(mine.team, seed).name(nick(mine.team), city(mine.team), mine.team), teamId: mine.team, text: text.slice(0, tweetLimits.text),
         date: new Date(posted + (side + 1) * 90000).toISOString(), likes: [], fan: true, gameId: g.id });
     });
   }
