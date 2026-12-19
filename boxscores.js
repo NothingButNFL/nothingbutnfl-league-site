@@ -525,6 +525,25 @@ function addGame() {
     addedAt: new Date().toISOString()
   };
   officeData.games = officeData.games || [];
+  // The same game already entered with just its score (same season, week, teams and score, no stats yet): the stats
+  // fill that game in, so standings aren't counted twice.
+  const scoreOnly = officeData.games.find((g) => g.season === record.season && g.week === record.week && !g.preseason === !record.preseason &&
+    g.teams?.length === 2 && g.teams.every((t, i) => t.team === record.teams[i].team && t.score === record.teams[i].score) &&
+    !Object.values(g.players || {}).some((lines) => lines?.length) && !Object.keys(g.teamStats || {}).length);
+  if (scoreOnly) {
+    scoreOnly.teamStats = record.teamStats;
+    scoreOnly.players = record.players;
+    scoreOnly.statsAddedAt = record.addedAt;
+    pendingGame = null;
+    gameShotNote.textContent = gameShotDefault;
+    const [a, b] = record.teams;
+    saveStats(`Added the stats to ${a.team} ${a.score} – ${b.team} ${b.score}${record.week != null ? ` (week ${record.week})` : ""}, which was already entered with its score. Standings weren't changed.`);
+    renderGameReview();
+    nextQueuedGame();
+    renderGameLog();
+    renderStats();
+    return;
+  }
   lockPlayoffSeedsBeforeGame(officeData, record);
   applyGameToStandings(record);
   officeData.games.push(record);
