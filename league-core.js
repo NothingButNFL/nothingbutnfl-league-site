@@ -7859,7 +7859,12 @@ const fanPersonas = [
     tie: (c) => `A TIE??? ${c.sc}?? I don't even know how to feel 😵 ${c.tag}`,
     close_l: (c) => `Nah that one HURTS 💔 ${c.sc} to the ${c.opp}. We'll be back STRONGER ${c.tag}`,
     loss: (c) => `Bad day. ${c.sc}. Still riding with this team 🚂 ${c.tag}`,
-    blow: (c) => `...we don't talk about this one. ${c.sc}. Hype train is in the shop 🔧 ${c.tag}` } },
+    blow: (c) => `...we don't talk about this one. ${c.sc}. Hype train is in the shop 🔧 ${c.tag}` }, player: {
+    perf: (c) => `${c.n.toUpperCase()} IS HIM!!! ${c.what} 🔥🔥 ${c.tag}`,
+    ms: (c) => `${c.n} just hit ${c.ms}!!! PUT HIM IN CANTON 🏆🔥 ${c.tag}`,
+    hurt: (c) => `Get well soon ${c.n} 🙏 ${c.inj}. We'll hold it down til you're back 💪 ${c.tag}`,
+    hurtLong: (c) => `NOOOOO not ${c.n} 😭 ${c.inj}. Next man up, LET'S RALLY ${c.tag}`,
+    back: (c) => `${c.n.toUpperCase()} IS BACK!!! 🚨🚨 ${c.tag}` } },
   { key: "doom", name: (n) => `${n} Doomposting`, voice: {
     big: (c) => `${c.sc} over the ${c.opp}. Great. Now they'll think we're good and we'll lose to a backup QB next week ${c.tag}`,
     win: (c) => `${c.sc} W. ${c.s ? `${c.s} played well (${c.line}), which means he's getting hurt next week.` : "Enjoy it while it lasts."} ${c.tag}`,
@@ -7867,7 +7872,12 @@ const fanPersonas = [
     tie: (c) => `A tie. Somehow worse than losing. ${c.sc} ${c.tag}`,
     close_l: (c) => `Told you. TOLD you. ${c.sc} to the ${c.opp}. I called this on Tuesday ${c.tag}`,
     loss: (c) => `${c.sc}. ${c.rec}. Exactly what I expected. Wake me up for the draft ${c.tag}`,
-    blow: (c) => `${c.sc}. I'm not even mad, I'm just tired. Tank for a QB ${c.tag} 🫠` } },
+    blow: (c) => `${c.sc}. I'm not even mad, I'm just tired. Tank for a QB ${c.tag} 🫠` }, player: {
+    perf: (c) => `${c.n}: ${c.what}. Enjoy it. Contract year probably ${c.tag}`,
+    ms: (c) => `${c.n} reaches ${c.ms}. Watch him leave in free agency ${c.tag}`,
+    hurt: (c) => `${c.n} out (${c.inj}). Of course. Of COURSE ${c.tag}`,
+    hurtLong: (c) => `${c.n} ${c.inj}. Season's over. It was over in August, honestly ${c.tag} 🫠`,
+    back: (c) => `${c.n} is back. Give it a week before something else happens ${c.tag}` } },
   { key: "stats", name: (n, city) => `${city} Stats Guy 📊`, voice: {
     big: (c) => `By my math we won ${c.sc}, a ${c.marg}-point margin. ${c.s ? `${c.s}: ${c.line}. Elite efficiency.` : "Elite efficiency."} Now ${c.rec} ${c.tag}`,
     win: (c) => `Final: ${c.sc}. ${c.s ? `Key number: ${c.s}, ${c.line}.` : "Turnover margin did the work."} Win probability never really in doubt ${c.tag}`,
@@ -7875,7 +7885,12 @@ const fanPersonas = [
     tie: (c) => `${c.sc}. Statistically rare. Emotionally unbearable. ${c.tag}`,
     close_l: (c) => `${c.sc}. Lost by ${c.marg}. Regression to the mean was always coming ${c.tag}`,
     loss: (c) => `${c.sc}. Now ${c.rec}. ${c.s ? `${c.s} (${c.line}) was the lone positive.` : "No positives in the numbers."} ${c.tag}`,
-    blow: (c) => `${c.sc}. A -${c.marg} point differential. I've run the numbers. There are no numbers that make this ok ${c.tag}` } },
+    blow: (c) => `${c.sc}. A -${c.marg} point differential. I've run the numbers. There are no numbers that make this ok ${c.tag}` }, player: {
+    perf: (c) => `Box score doesn't lie: ${c.n}, ${c.what}. That's a top-5 game at his position this week ${c.tag} 📊`,
+    ms: (c) => `Milestone: ${c.n} has crossed ${c.ms} on the season. Pace is absurd ${c.tag} 📈`,
+    hurt: (c) => `${c.n} out (${c.inj}). Losing that production costs us real win probability ${c.tag}`,
+    hurtLong: (c) => `${c.n} ${c.inj}. Replacement-level drop-off is going to be brutal ${c.tag} 📉`,
+    back: (c) => `${c.n} returns. Expect the offense's numbers to bounce back ${c.tag} 📊` } },
   { key: "old", name: (n) => `Old Man ${n} Fan`, voice: {
     big: (c) => `Been watching this team since the 70s. ${c.sc} over the ${c.opp}. That's ${c.me} football ${c.tag}`,
     win: (c) => `Good win, ${c.sc}. ${c.s ? `That ${c.s} kid can play (${c.line}).` : ""} Reminds me of the old days ${c.tag}`,
@@ -7883,7 +7898,12 @@ const fanPersonas = [
     tie: (c) => `${c.sc}. A tie. We used to play till somebody won ${c.tag}`,
     close_l: (c) => `Lost ${c.sc}. In my day the refs didn't make that call ${c.tag}`,
     loss: (c) => `${c.sc}. These young guys need to learn how to tackle. Fundamentals! ${c.tag}`,
-    blow: (c) => `${c.sc}. I've seen some bad ones. This is up there. Going to bed ${c.tag}` } },
+    blow: (c) => `${c.sc}. I've seen some bad ones. This is up there. Going to bed ${c.tag}` }, player: {
+    perf: (c) => `${c.n} with ${c.what}. Haven't seen a game like that since the old Pro Bowl days ${c.tag}`,
+    ms: (c) => `${c.n} hits ${c.ms}. In my day that'd get you a statue ${c.tag}`,
+    hurt: (c) => `${c.n} out (${c.inj}). We used to rub some dirt on it ${c.tag}`,
+    hurtLong: (c) => `${c.n} ${c.inj}. Shame. Kid plays the game the right way ${c.tag}`,
+    back: (c) => `Good to have ${c.n} back. Tough as nails, that one ${c.tag}` } },
   { key: "troll", name: (n, city, id) => `${id} Troll Account 😈`, voice: {
     big: (c) => `${c.on} fans awfully quiet tonight 🤫 ${c.sc} ${c.opp}${c.div ? " — division's ours" : ""} ${c.tag}`,
     win: (c) => `Thank you ${c.on} for the free W 🙏 ${c.sc}. ${c.s ? `${c.s} cooked y'all (${c.line})` : ""} ${c.tag}`,
@@ -7891,7 +7911,12 @@ const fanPersonas = [
     tie: (c) => `${c.sc} and somehow ${c.on} fans are celebrating a tie 💀 ${c.tag}`,
     close_l: (c) => `Lucky win for the ${c.opp} and everybody knows it. ${c.sc}. See you next time 👀 ${c.tag}`,
     loss: (c) => `Whatever. ${c.sc}. ${c.on} fans enjoy it, it's the only good day you'll have all year ${c.tag}`,
-    blow: (c) => `Deleting this app. ${c.sc}. Don't @ me ${c.tag}` } },
+    blow: (c) => `Deleting this app. ${c.sc}. Don't @ me ${c.tag}` }, player: {
+    perf: (c) => `${c.n} put up ${c.what} and ${c.on} fans are still typing 😂 ${c.tag}`,
+    ms: (c) => `${c.n}: ${c.ms}. Name a better player. You can't 😈 ${c.tag}`,
+    hurt: (c) => `${c.n} out (${c.inj}) and we're STILL better than half this league 😤 ${c.tag}`,
+    hurtLong: (c) => `${c.n} ${c.inj}. Rival fans celebrating an injury, classy as always 🙄 ${c.tag}`,
+    back: (c) => `${c.n} is back. Everybody in the division should be scared 😈 ${c.tag}` } },
   { key: "dad", name: (n, city, id) => `${id} Dad 🏈`, voice: {
     big: (c) => `So proud of the boys today! ${c.sc} over the ${c.opp}. ${c.s ? `${c.s} made us all proud (${c.line}) 👏` : "Everybody did their job 👏"} ${c.tag}`,
     win: (c) => `Great win, ${c.sc}! Took the kids to celebrate with ice cream 🍦 ${c.tag}`,
@@ -7899,7 +7924,12 @@ const fanPersonas = [
     tie: (c) => `${c.sc}. Hey, nobody lost! Silver linings 🙂 ${c.tag}`,
     close_l: (c) => `Tough one, ${c.sc}. Hold your heads up boys, we'll get 'em next week ${c.tag}`,
     loss: (c) => `${c.sc}. Not our day. Proud of the effort anyway ${c.tag} ❤️`,
-    blow: (c) => `${c.sc}... Told the kids it builds character. Not sure I believe it ${c.tag}` } },
+    blow: (c) => `${c.sc}... Told the kids it builds character. Not sure I believe it ${c.tag}` }, player: {
+    perf: (c) => `What a game from ${c.n}! ${c.what}. My son wants his jersey now 😄 ${c.tag}`,
+    ms: (c) => `Congrats to ${c.n} on ${c.ms}! Hard work pays off 👏 ${c.tag}`,
+    hurt: (c) => `Praying for a quick recovery, ${c.n} 🙏 ${c.inj} ${c.tag}`,
+    hurtLong: (c) => `Rough news on ${c.n} (${c.inj}). Health comes first. Get well, young man ❤️ ${c.tag}`,
+    back: (c) => `So glad ${c.n} is healthy again! Welcome back 🙌 ${c.tag}` } },
   { key: "delusion", name: (n) => `${n} Super Bowl or Bust`, voice: {
     big: (c) => `${c.sc}. Book the parade. Print the shirts. SUPER BOWL ${c.tag} 🏆`,
     win: (c) => `${c.rec}. ${c.s ? `${c.s} is the MVP, no debate (${c.line}).` : ""} Everyone else is playing for 2nd ${c.tag}`,
@@ -7907,7 +7937,12 @@ const fanPersonas = [
     tie: (c) => `${c.sc}. A tie is basically a win if you think about it. Still Super Bowl bound ${c.tag}`,
     close_l: (c) => `${c.sc}. That doesn't count, we were resting guys. Still winning it all ${c.tag}`,
     loss: (c) => `${c.sc}. Every champion has a bad game. Still the best team in football ${c.tag}`,
-    blow: (c) => `${c.sc}. Strategic loss. The ${c.opp} don't know what's coming in the playoffs ${c.tag}` } },
+    blow: (c) => `${c.sc}. Strategic loss. The ${c.opp} don't know what's coming in the playoffs ${c.tag}` }, player: {
+    perf: (c) => `${c.n} with ${c.what}. MVP. Hall of Fame. Greatest of all time. Not up for debate ${c.tag} 🏆`,
+    ms: (c) => `${c.n} hits ${c.ms}. Single-season record next. Then the Super Bowl ${c.tag} 🏆`,
+    hurt: (c) => `${c.n} out (${c.inj}). Doesn't matter. Still winning it all ${c.tag}`,
+    hurtLong: (c) => `${c.n} ${c.inj}? He'll be back for the Super Bowl run. Book it ${c.tag} 🏆`,
+    back: (c) => `${c.n} is BACK. Ring is basically on our fingers already ${c.tag} 💍` } },
   { key: "refs", name: (n, city) => `Refs Hate ${city}`, voice: {
     big: (c) => `${c.sc} and the refs STILL tried to keep it close 🙄 Can't stop us ${c.tag}`,
     win: (c) => `Won ${c.sc} through 11 opponents AND 7 refs. ${c.s ? `${c.s} (${c.line}) beat the whole system.` : ""} ${c.tag}`,
@@ -7915,7 +7950,12 @@ const fanPersonas = [
     tie: (c) => `${c.sc}. The league wanted a tie. Wake up people ${c.tag}`,
     close_l: (c) => `RIGGED. ${c.sc}. Somebody pull the tape on that holding call ${c.tag} 🦓🚩`,
     loss: (c) => `${c.sc}. You can't beat the ${c.opp} AND the league office ${c.tag}`,
-    blow: (c) => `${c.sc}. Even I can't blame the refs for this one. ...Ok I can a little ${c.tag}` } }
+    blow: (c) => `${c.sc}. Even I can't blame the refs for this one. ...Ok I can a little ${c.tag}` }, player: {
+    perf: (c) => `${c.n} put up ${c.what} even with the refs flagging everything we do ${c.tag} 🦓`,
+    ms: (c) => `${c.n} hits ${c.ms}. The league office is NOT happy about it ${c.tag}`,
+    hurt: (c) => `${c.n} out (${c.inj}) and of course there was no flag on that hit 🚩 ${c.tag}`,
+    hurtLong: (c) => `${c.n} ${c.inj}. Dirty play, zero flags. The league protects everybody but us ${c.tag} 🦓`,
+    back: (c) => `${c.n} is back and the league can't stop him ${c.tag}` } }
 ];
 // Each team's two regular fans (fixed by team), and which of them posts about a game.
 function fanPersona(teamId, seed) {
@@ -7984,6 +8024,74 @@ function fanTweets(data) {
       out.push({ id: `fan-${g.id}-${mine.team}`.slice(0, 80), author: fanPersona(mine.team, seed).name(nick(mine.team), city(mine.team), mine.team), teamId: mine.team, text: text.slice(0, tweetLimits.text),
         date: new Date(posted + (side + 1) * 90000).toISOString(), likes: [], fan: true, gameId: g.id });
     });
+  }
+  try { out.push(...fanPlayerTweets(data, season, { hash, nick, city })); } catch { /* fan posts about players are extras */ }
+  return out;
+}
+// Fans reacting to players: a big game (one per team per game), a season milestone, an injury, a return from injury.
+// Same rules as fanTweets: worked out each time, current season only, one of the team's two fans posts.
+const fanMilestones = [["passYds", "yds passing", [3000, 4000, 5000]], ["passTd", "TD passes", [30, 40, 50]], ["rushYds", "rushing yards", [1000, 1500, 2000]],
+  ["rushTd", "rushing TDs", [10, 15, 20]], ["recYds", "receiving yards", [1000, 1500, 2000]], ["rec", "catches", [100, 125]], ["recTd", "receiving TDs", [10, 15]],
+  ["sacks", "sacks", [10, 15, 20]], ["defInt", "interceptions", [5, 8, 10]]];
+function fanPlayerTweets(data, season, { hash, nick }) {
+  const out = [];
+  const n = potwNum;
+  const pretty = (name) => String(name).replace(/\.(?=\S)/, ". ");
+  const ctx = (teamId, name, extra = {}) => {
+    const div = nflDivisions.find((d) => d.teams.includes(teamId));
+    return { n: pretty(name), tag: `#${teamId}`, on: "rival", div: div ? div.name.replace(/^(AFC|NFC)\s*/, "$1 ") : "rest of the division", ...extra };
+  };
+  const post = (id, teamId, text, date, extra = {}) => out.push({ id: `fan-${id}`.slice(0, 80), author: fanPersona(teamId, hash(id)).name(nick(teamId), teamName(teamId).split(" ").slice(0, -1).join(" ") || teamName(teamId), teamId),
+    teamId, text: text.replace(/\s+/g, " ").replace(/\s+([.,!?])/g, "$1").trim().slice(0, tweetLimits.text), date, likes: [], fan: true, ...extra });
+  const voice = (teamId, id) => fanPersona(teamId, hash(id)).player;
+  const games = allCountedGames(data).filter((g) => Array.isArray(g.teams) && g.teams.length === 2 && boxSeason(data, g).season === season)
+    .sort((a, b) => (Number(a.week) || 0) - (Number(b.week) || 0) || String(a.date).localeCompare(String(b.date)));
+  const totals = new Map();
+  for (const g of games) {
+    let performers = [];
+    try { performers = potwGamePerformers(g); } catch { continue; }
+    const posted = Date.parse(g.addedAt || "") || Date.parse(`${g.date || localDateString()}T23:00:00`);
+    const best = {};
+    for (const p of performers) {
+      if (!g.teams.some((t) => t.team === p.team)) continue;
+      const v = p.values;
+      const bits = [];
+      if (n(v.passYds) >= 350 || n(v.passTd) >= 4) bits.push(`${n(v.passYds)} passing yards${n(v.passTd) ? `, ${n(v.passTd)} TD` : ""}`);
+      if (n(v.rushYds) >= 150 || n(v.rushTd) >= 3) bits.push(`${n(v.rushYds)} rushing yards${n(v.rushTd) ? `, ${n(v.rushTd)} TD` : ""}`);
+      if (n(v.recYds) >= 150 || n(v.recTd) >= 3) bits.push(`${n(v.rec)} catches, ${n(v.recYds)} yards${n(v.recTd) ? `, ${n(v.recTd)} TD` : ""}`);
+      if (n(v.sacks) >= 3) bits.push(`${n(v.sacks)} sacks`);
+      if (n(v.defInt) >= 2) bits.push(`${n(v.defInt)} interceptions`);
+      if (n(v.defTd) >= 1) bits.push("a defensive TD");
+      const pts = Math.max(potwOffScore(v), potwDefScore(v));
+      if (bits.length && (!best[p.team] || pts > best[p.team].pts)) best[p.team] = { p, pts, what: bits.slice(0, 2).join(" and ") };
+      // Season totals and milestones crossed in this game.
+      const key = `${p.team}|${normalizePlayerName(p.name)}`;
+      const t = totals.get(key) || {};
+      for (const [stat, label, marks] of fanMilestones) {
+        const before = n(t[stat]), after = before + n(v[stat]);
+        t[stat] = after;
+        const mark = [...marks].reverse().find((m) => before < m && after >= m);
+        if (mark) {
+          const id = `ms-${g.id}-${p.team}-${stat}-${normalizePlayerName(p.name)}`;
+          post(id, p.team, voice(p.team, id).ms(ctx(p.team, p.name, { ms: `${mark.toLocaleString("en-US")} ${label}` })), new Date(posted + 300000).toISOString(), { gameId: g.id });
+        }
+      }
+      totals.set(key, t);
+    }
+    for (const [team, b] of Object.entries(best)) {
+      const id = `pf-${g.id}-${team}`;
+      const other = g.teams.find((t) => t.team !== team)?.team;
+      post(id, team, voice(team, id).perf(ctx(team, b.p.name, { what: b.what, on: other ? nick(other) : "rival" })), new Date(posted + 240000).toISOString(), { gameId: g.id });
+    }
+  }
+  for (const e of data.injuryLog || []) {
+    if (e.season !== season || !e.player || !nflTeams.some((t) => t.id === e.teamId) || !["injured", "healthy"].includes(e.type)) continue;
+    const id = `inj-${e.id}`;
+    const v = voice(e.teamId, id);
+    const long = e.ir || n(e.weeks) >= 4;
+    const inj = `${e.injury ? e.injury.toLowerCase() : "injury"}${Number.isInteger(e.weeks) ? `, out ${e.weeks} week${e.weeks === 1 ? "" : "s"}` : ""}${e.ir ? ", on IR" : ""}`;
+    const text = e.type === "healthy" ? v.back(ctx(e.teamId, e.player)) : (long ? v.hurtLong : v.hurt)(ctx(e.teamId, e.player, { inj }));
+    post(id, e.teamId, text, new Date((Date.parse(e.at || "") || Date.now()) + 600000).toISOString());
   }
   return out;
 }
