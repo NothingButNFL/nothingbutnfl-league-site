@@ -45,7 +45,7 @@
     <script src="league-core.js?v=4da8034d" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="upgrade-updates.js?v=a81010eb" defer></script>
+    <script src="upgrade-updates.js?v=e396f9e5" defer></script>
   </head>
   <body class="admin-page stream-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -182,6 +182,8 @@
           <div class="contracts-toolbar su-toolbar">
             <label>Show<select id="su-filter-state"><option value="open">Waiting</option><option value="done">Done</option><option value="all">All</option></select></label>
             <label>Team<select id="su-filter-team"></select></label>
+            <label>Week<select id="su-filter-week"></select></label>
+            <label>Sort<select id="su-sort"><option value="week-desc">Week (latest first)</option><option value="week-asc">Week (earliest first)</option><option value="recent">Most recently locked</option><option value="team">Team A–Z</option></select></label>
             <div class="contracts-total"><span>WAITING</span><strong id="su-count">0</strong></div>
             <button class="workspace-button" id="su-copy-all" type="button">Copy waiting upgrades</button>
             <button class="workspace-button" id="su-done-all" type="button">Mark all done</button>

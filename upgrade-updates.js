@@ -6,6 +6,8 @@ const suNotice = document.querySelector("#su-storage-notice");
 const suEmpty = document.querySelector("#su-empty");
 const suState = document.querySelector("#su-filter-state");
 const suTeam = document.querySelector("#su-filter-team");
+const suWeek = document.querySelector("#su-filter-week");
+const suSort = document.querySelector("#su-sort");
 
 let officeData = emptyOfficeData();
 let canSave = siteMayEditPage(); // nfl.nbn.today: who may change this page (teams.js)
@@ -59,9 +61,23 @@ function renderLocks() {
   suTeam.replaceChildren(new Option("All teams", ""), ...nflTeams.map(({ id, name }) => new Option(`${name} (${id})`, id)));
   suTeam.value = keep;
   const state = suState.value;
-  const shown = allEntries()
-    .filter((u) => (state === "all" || (state === "done") === u.done) && (!suTeam.value || u.teamId === suTeam.value))
-    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const entries = allEntries();
+  // Week filter: every season-week with upgrades, latest first.
+  const weekKey = (u) => `${u.season}-${String(u.week).padStart(2, "0")}`;
+  const keepWeek = suWeek.value;
+  const weeks = [...new Set(entries.map(weekKey))].sort().reverse();
+  suWeek.replaceChildren(new Option("All weeks", ""), ...weeks.map((k) => { const [s, w] = k.split("-"); return new Option(`${s} ${ratingWeekLabel(Number(w))}`, k); }));
+  suWeek.value = weeks.includes(keepWeek) ? keepWeek : "";
+  const byWeek = (a, b) => a.season - b.season || a.week - b.week;
+  const sorts = {
+    "week-desc": (a, b) => byWeek(b, a) || teamName(a.teamId).localeCompare(teamName(b.teamId)),
+    "week-asc": (a, b) => byWeek(a, b) || teamName(a.teamId).localeCompare(teamName(b.teamId)),
+    recent: (a, b) => String(b.createdAt).localeCompare(String(a.createdAt)),
+    team: (a, b) => teamName(a.teamId).localeCompare(teamName(b.teamId)) || byWeek(b, a)
+  };
+  const shown = entries
+    .filter((u) => (state === "all" || (state === "done") === u.done) && (!suTeam.value || u.teamId === suTeam.value) && (!suWeek.value || weekKey(u) === suWeek.value))
+    .sort(sorts[suSort.value] || sorts["week-desc"]);
   suList.replaceChildren(...shown.map((u) => {
     const card = document.createElement("article");
     card.className = `su-card${u.done ? " is-done" : ""}`;
@@ -170,6 +186,8 @@ async function copyText(text, done) {
 
 suState.addEventListener("change", renderLocks);
 suTeam.addEventListener("change", renderLocks);
+suWeek.addEventListener("change", renderLocks);
+suSort.addEventListener("change", renderLocks);
 
 suList.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
