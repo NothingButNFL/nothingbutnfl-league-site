@@ -4175,7 +4175,8 @@ function validSchedule(schedule) {
         !(isPreseasonScheduled(game) ? preseasonWeeks.includes(game.week) : isIntegerInRange(game.week, 1, 22)) || !teamIds.has(game.away) || !teamIds.has(game.home) || game.away === game.home ||
         (game.date !== undefined && (typeof game.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(game.date))) ||
         (game.time !== undefined && (typeof game.time !== "string" || game.time.length > 20)) ||
-        (game.note !== undefined && (typeof game.note !== "string" || game.note.length > 80))) return false;
+        (game.note !== undefined && (typeof game.note !== "string" || game.note.length > 80)) ||
+        (game.streamer !== undefined && (typeof game.streamer !== "string" || game.streamer.length > 60))) return false;
     ids.add(game.id);
   }
   return true;

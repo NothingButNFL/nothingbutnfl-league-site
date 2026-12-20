@@ -111,6 +111,12 @@ function gameRow(game, focusTeam) {
   const day = document.createElement("span");
   day.textContent = [game.date ? formatDay(game.date) : "", game.time || ""].filter(Boolean).join(" · ") || "TBD";
   when.append(day);
+  if (!game.result) {
+    const who = document.createElement("small");
+    who.className = "sched-streamer";
+    who.textContent = `Streamer: ${game.streamer || "TBD"}`;
+    when.append(who);
+  }
   const matchup = document.createElement("div");
   matchup.className = "sched-matchup";
   const score = game.result ? scoreLine(game) : null;
@@ -140,6 +146,14 @@ function gameRow(game, focusTeam) {
     status.append(note);
   }
   if (canSave && !game.fromBoxScore) {
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "sched-edit";
+    edit.dataset.action = "edit";
+    edit.textContent = "Edit";
+    edit.title = "Set the time slot, streamer or note";
+    edit.setAttribute("aria-label", `Edit ${game.away} at ${game.home}`);
+    status.append(edit);
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "row-delete";
@@ -214,6 +228,33 @@ scheduleWeeks.addEventListener("click", (event) => {
   renderSchedule();
 });
 
+// Editing a game: fills the form with it (saving the same matchup updates it).
+scheduleList.addEventListener("click", (event) => {
+  const button = event.target.closest('[data-action="edit"]');
+  const row = button?.closest("[data-game-id]");
+  const game = row && officeData.schedule.find(({ id }) => id === row.dataset.gameId);
+  if (!game || !canSave) return;
+  const f = scheduleForm.elements;
+  f.season.value = game.season;
+  f.week.value = scheduleWeekKey(game);
+  f.away.value = game.away;
+  f.home.value = game.home;
+  f.date.value = game.date || "";
+  f.time.value = game.time || "";
+  f.streamer.value = game.streamer || "";
+  f.note.value = game.note || "";
+  document.querySelector("#schedule-editor").open = true;
+  scheduleForm.scrollIntoView({ behavior: "smooth", block: "center" });
+  f.time.focus();
+  scheduleStatus.textContent = `Editing ${game.away} at ${game.home}. Change the time slot, streamer or note and save.`;
+});
+// Members' names to pick a streamer from.
+{
+  const list = document.querySelector("#schedule-streamers");
+  const names = [...new Set((officeData.members || []).map((m) => m.name).filter(Boolean))].sort();
+  list?.replaceChildren(...names.map((n) => new Option(n, n)));
+}
+
 scheduleList.addEventListener("click", async (event) => {
   const button = event.target.closest('[data-action="remove"]');
   const row = button?.closest("[data-game-id]");
@@ -241,8 +282,8 @@ function upsertGame(fields) {
   const game = existing || { id: newRecordId("sched"), season: fields.season, week: fields.week, ...(pre ? { preseason: true } : {}) };
   game.away = fields.away;
   game.home = fields.home;
-  for (const field of ["date", "time", "note"]) {
-    if (fields[field]) game[field] = fields[field]; else if (!existing) delete game[field];
+  for (const field of ["date", "time", "streamer", "note"]) {
+    if (fields[field]) game[field] = fields[field]; else if (!existing || fields.clear) delete game[field];
   }
   if (!existing) officeData.schedule.push(game);
   return { game, updated: Boolean(existing), busy };
@@ -255,12 +296,12 @@ scheduleForm.addEventListener("submit", (event) => {
   if (f.away.value === f.home.value) { scheduleStatus.textContent = "Pick two different teams."; return; }
   if (officeData.schedule.length >= 3000) { scheduleStatus.textContent = "The schedule has reached its 3,000-game limit."; return; }
   const { game, updated, busy } = upsertGame({ season: Number(f.season.value), ...parseScheduleWeekKey(f.week.value), away: f.away.value, home: f.home.value,
-    date: f.date.value, time: f.time.value.trim().slice(0, 20), note: f.note.value.trim().slice(0, 80) });
+    date: f.date.value, time: f.time.value.trim().slice(0, 20), streamer: f.streamer.value.trim().slice(0, 60), note: f.note.value.trim().slice(0, 80), clear: true });
   viewSeason = game.season;
   viewWeek = scheduleWeekKey(game);
   scheduleTeamSelect.value = "";
   save(`${updated ? "Updated" : "Added"} ${game.away} at ${game.home}, ${scheduledWeekName(game)}.${busy ? ` ${busy.away} at ${busy.home} is also scheduled that week.` : ""}`);
-  for (const name of ["away", "home", "time", "note"]) f[name].value = "";
+  for (const name of ["away", "home", "time", "streamer", "note"]) f[name].value = "";
   renderSchedule();
   f.away.focus();
 });
@@ -274,6 +315,7 @@ function schedField(header) {
   if (["date", "day", "gamedate"].includes(h)) return "date";
   if (["time", "kickoff", "kick", "start"].includes(h)) return "time";
   if (["note", "notes", "network", "tv", "location"].includes(h)) return "note";
+  if (["streamer", "stream", "streamedby", "host", "broadcaster"].includes(h)) return "streamer";
   return null;
 }
 
@@ -325,7 +367,7 @@ document.querySelector("#schedule-paste-import").addEventListener("click", () =>
     const date = dateFromText(cell("date"));
     if (date === null) { problems.push(`${row}: date "${cell("date")}"`); continue; }
     if (officeData.schedule.length >= 3000) { problems.push(`${row}: the schedule is full`); continue; }
-    const result = upsertGame({ season, week, preseason: wk.preseason, away, home, date, time: cell("time").slice(0, 20), note: cell("note").slice(0, 80) });
+    const result = upsertGame({ season, week, preseason: wk.preseason, away, home, date, time: cell("time").slice(0, 20), streamer: cell("streamer").slice(0, 60), note: cell("note").slice(0, 80) });
     if (result.updated) updated += 1; else added += 1;
   }
   const parts = [`Added ${added} and updated ${updated} ${added + updated === 1 ? "game" : "games"} for ${season}.`];

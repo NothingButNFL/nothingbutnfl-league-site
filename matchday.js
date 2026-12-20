@@ -294,7 +294,7 @@ function mdWeekSlate(data, pick, games) {
   const resultFor = (away, home) => results.find((g) => g.teams.some((t) => t.team === away) && g.teams.some((t) => t.team === home));
   const sched = regularSchedule(data).filter((s) => s.week === pick.week && (!season || !s.season || s.season === season));
   const slate = sched.length
-    ? sched.map((s) => ({ away: s.away, home: s.home, game: resultFor(s.away, s.home) || null }))
+    ? sched.map((s) => ({ away: s.away, home: s.home, game: resultFor(s.away, s.home) || null, sched: s }))
     : results.map((g) => ({ away: g.teams[0].team, home: g.teams[1].team, game: g }));
   for (const g of results) if (!slate.some((s) => s.game === g)) slate.push({ away: g.teams[0].team, home: g.teams[1].team, game: g });
   const featured = (s) => s.away === pick.away && s.home === pick.home;
@@ -427,21 +427,39 @@ function renderScoreboard(data, pick, games, records) {
   }
   head.append(toggle);
   const slate = mdWeekSlate(data, week === thisWeek ? pick : { week, away: "", home: "" }, games);
+  // ESPN-style: a date heading when the games have dates, then each game as two team rows (logo, nickname, score or
+  // record) with the status on the right: FINAL, or the time slot and streamer (TBD when not set yet).
   const list = mdEl("ol", "md-board-list");
-  for (const item of slate) {
-    const li = mdEl("li", `md-board-game${item.featured ? " is-featured" : ""}${item.game ? " is-final" : ""}`);
-    li.title = item.featured ? "Game of the Week" : "";
+  const dayOf = (item) => item.game?.date || item.sched?.date || "";
+  const dayText = (d) => { const t = new Date(`${d}T12:00:00`); return Number.isNaN(t.getTime()) ? "" : t.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }); };
+  const ordered = slate.some(dayOf) ? [...slate].sort((a, b) => (dayOf(a) || "9").localeCompare(dayOf(b) || "9") || (b.featured - a.featured)) : slate;
+  let lastDay = null;
+  for (const item of ordered) {
+    const d = slate.some(dayOf) ? dayOf(item) : null;
+    if (d !== null && d !== lastDay) { list.append(mdEl("li", "md-board-day", d ? dayText(d) : "Date TBD")); lastDay = d; }
     const g = item.game;
+    const li = mdEl("li", `md-board-game${item.featured ? " is-featured" : ""}${g ? " is-final" : ""}`);
+    li.title = item.featured ? "Game of the Week" : "";
     const scoreOf = (id) => g?.teams.find((t) => t.team === id)?.score;
     const winner = g && g.teams[0].score !== g.teams[1].score ? (g.teams[0].score > g.teams[1].score ? g.teams[0].team : g.teams[1].team) : null;
-    const side = (id) => {
+    const teams = mdEl("div", "md-board-teams");
+    for (const id of [item.away, item.home]) {
       const a = mdEl("a", `md-board-team${winner === id ? " is-winner" : ""}${winner && winner !== id ? " is-loser" : ""}`);
       a.href = `team.html?team=${encodeURIComponent(id)}`;
-      a.title = teamName(id);
-      a.append(overviewLogo(id), mdEl("b", "", id), mdEl("span", "md-board-num", g ? String(scoreOf(id)) : mdRecordText(records[id])));
-      return a;
-    };
-    li.append(side(item.away), mdEl("span", "md-board-at", "@"), side(item.home), mdEl("span", "md-board-status", g ? "F" : ""));
+      a.title = `${teamName(id)} (${mdRecordText(records[id])})`;
+      a.append(overviewLogo(id), mdEl("b", "md-board-name", mdNick(id)), mdEl("span", "md-board-num", g ? String(scoreOf(id)) : mdRecordText(records[id])));
+      const arrow = mdEl("span", "md-board-arrow", winner === id ? "◀" : "");
+      arrow.setAttribute("aria-hidden", "true");
+      a.append(arrow);
+      teams.append(a);
+    }
+    const status = mdEl("div", "md-board-status");
+    if (g) {
+      status.append(mdEl("strong", "md-board-final", "FINAL"));
+    } else {
+      status.append(mdEl("strong", "md-board-time", item.sched?.time || "TBD"), mdEl("span", "md-board-streamer", item.sched?.streamer ? `🎥 ${item.sched.streamer}` : "Streamer TBD"));
+    }
+    li.append(teams, status);
     list.append(li);
   }
   if (!slate.length) list.append(mdEl("li", "md-board-empty", "No games scheduled."));

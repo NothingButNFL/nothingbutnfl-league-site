@@ -1414,3 +1414,7 @@ html[data-theme="espn"] .home-tweet-img { border-top-color: #eceef0; border-righ
 html[data-theme="espn"] .home-tweets-empty { color: #6c6d6f; }
 html[data-theme="espn"] .records-typed { border-top-color: rgba(18, 18, 19, 0.196); border-right-color: rgba(18, 18, 19, 0.196); border-bottom-color: rgba(18, 18, 19, 0.196); border-left-color: rgba(18, 18, 19, 0.196); background-color: rgba(18, 18, 19, 0.056); }
 html[data-theme="espn"] .records-typed-remove { border-top-color: rgba(18, 18, 19, 0.350); border-right-color: rgba(18, 18, 19, 0.350); border-bottom-color: rgba(18, 18, 19, 0.350); border-left-color: rgba(18, 18, 19, 0.350); }
+html[data-theme="espn"] .md-board-team.is-winner .md-board-name { color: #121213; }
+html[data-theme="espn"] .md-board-arrow { color: #121213; }
+html[data-theme="espn"] .md-board-status { border-left-color: #dcdddf; }
+html[data-theme="espn"] .md-board-day { border-bottom-color: #dcdddf; }

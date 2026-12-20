@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=bddf917c">
-    <link rel="stylesheet" href="theme-light.css?v=bd36790a">
-    <link rel="stylesheet" href="theme-gray.css?v=4c43d05c">
-    <link rel="stylesheet" href="theme-espn.css?v=21d30169">
-    <link rel="stylesheet" href="theme-team.css?v=b15fd3b6">
+    <link rel="stylesheet" href="styles.css?v=52b938de">
+    <link rel="stylesheet" href="theme-light.css?v=2b4fee84">
+    <link rel="stylesheet" href="theme-gray.css?v=7c1a9f5a">
+    <link rel="stylesheet" href="theme-espn.css?v=635d8719">
+    <link rel="stylesheet" href="theme-team.css?v=9db9cfd9">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -42,10 +42,10 @@
     </script>
     <script src="teams.js?v=0363ae61" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=81296994" defer></script>
+    <script src="league-core.js?v=4da8034d" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="schedule.js?v=4e978cc7" defer></script>
+    <script src="schedule.js?v=d38a592f" defer></script>
   </head>
   <body class="admin-page schedule-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -186,7 +186,7 @@
           <p class="empty-state" id="schedule-empty" hidden></p>
 
           <details class="management-panel schedule-editor" id="schedule-editor">
-            <summary><span class="panel-index">EDIT</span><strong>Add games to the schedule</strong><span class="media-compose-plus" aria-hidden="true">+</span></summary>
+            <summary><span class="panel-index">EDIT</span><strong>Add or edit games (time slot, streamer)</strong><span class="media-compose-plus" aria-hidden="true">+</span></summary>
             <form class="management-form schedule-form" id="schedule-form">
               <label>Season<input name="season" type="number" min="2000" max="2100" step="1" required></label>
               <label>Week<select name="week" required></select></label>
@@ -194,8 +194,10 @@
               <label>Home<select name="home" required></select></label>
               <label>Date<input name="date" type="date"></label>
               <label>Kickoff<input name="time" maxlength="20" placeholder="e.g. 1:00 PM"></label>
+              <label>Streamer<input name="streamer" maxlength="60" list="schedule-streamers" placeholder="Who streams it (blank = TBD)"></label>
+              <datalist id="schedule-streamers"></datalist>
               <label class="schedule-note-field">Note<input name="note" maxlength="80" placeholder="e.g. Sunday Night Football, London"></label>
-              <button class="button button-lime add-button" type="submit">Add game <span aria-hidden="true">+</span></button>
+              <button class="button button-lime add-button" type="submit">Save game <span aria-hidden="true">+</span></button>
             </form>
             <div class="schedule-paste">
               <label for="schedule-paste-input">Or paste rows from a spreadsheet, including the header row</label>

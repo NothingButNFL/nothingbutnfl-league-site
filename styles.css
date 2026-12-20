@@ -5396,3 +5396,21 @@ html main .dcm .dcm-panel > .dc-scheme-note { color: #9fb3cc !important; }
 .records-typed-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; }
 .records-typed-list li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .records-typed-remove { margin-left: auto; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: inherit; cursor: pointer; }
+
+/* Home scoreboard, ESPN style: date headings, two team rows per game, status on the right */
+.md-board-game { display: grid !important; grid-template-columns: minmax(0, 1fr) 104px !important; height: auto !important; gap: 0 !important; padding: 8px 4px 8px 6px !important; }
+.md-board-teams { display: grid; gap: 6px; padding-right: 10px; }
+.md-board-team { display: grid !important; grid-template-columns: 22px minmax(0, 1fr) auto 12px; align-items: center; gap: 8px; }
+.md-board-name { font: 700 15px var(--display) !important; letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-board-num { margin-left: 0 !important; text-align: right; font: 600 14px var(--mono); opacity: .75; }
+.md-board-game.is-final .md-board-num { font: 800 17px var(--mono); opacity: .55; }
+.md-board-game.is-final .md-board-team.is-winner .md-board-num { opacity: 1; }
+.md-board-team.is-winner .md-board-name { font-weight: 900 !important; color: #fff; }
+.md-board-team.is-loser { opacity: .62; }
+.md-board-arrow { font-size: 10px; color: #fff; }
+.md-board-status { display: grid; align-content: center; gap: 2px; padding-left: 12px; border-left: 1px solid #31527a; opacity: 1 !important; min-height: 44px; }
+.md-board-final { font: 900 14px var(--display); letter-spacing: .04em; }
+.md-board-time { font: 800 13px var(--display); }
+.md-board-streamer { font: 500 11px var(--body); opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-board-day { padding: 10px 6px 6px; border-bottom: 1px dashed #31527a; font: 700 13px var(--body); opacity: .9; }
+.md-board-list { max-height: 560px !important; }
