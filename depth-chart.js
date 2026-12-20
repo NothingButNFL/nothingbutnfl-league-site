@@ -861,6 +861,8 @@ function renderDepthChart() {
 globalThis.renderDepthChart = renderDepthChart;
 
 // ---- Auto subs: In / Out thresholds (0–100) per position group, like Madden's auto-sub sliders. ----
+// Not set = the league default (In 80, Out 60), shown on the slider and in the box (dimmed) without being saved.
+const autoSubDefaults = { in: 80, out: 60 };
 function autoSubsSection(chart) {
   chart.autoSubs = chart.autoSubs || {};
   const section = document.createElement("section");
@@ -869,7 +871,7 @@ function autoSubsSection(chart) {
   h4.textContent = "Auto Subs";
   const note = document.createElement("p");
   note.className = "depth-subs-note";
-  note.textContent = "Drag a slider or type a number from 0 to 100. Blank means not set.";
+  note.textContent = `Drag a slider or type a number from 0 to 100. Not set uses the default: In ${autoSubDefaults.in}, Out ${autoSubDefaults.out} (clear the box to go back to it).`;
   const tables = document.createElement("div");
   tables.className = "depth-subs-tables";
   for (const [side, groups] of autoSubGroups) {
@@ -903,7 +905,7 @@ function autoSubsSection(chart) {
         range.min = "0";
         range.max = "100";
         range.step = "1";
-        range.value = String(value ?? 50);
+        range.value = String(value ?? autoSubDefaults[dir]);
         range.dataset.sub = group;
         range.dataset.dir = dir;
         range.setAttribute("aria-label", `${group} auto sub ${dir}`);
@@ -915,7 +917,8 @@ function autoSubsSection(chart) {
         number.step = "1";
         number.inputMode = "numeric";
         number.value = value == null ? "" : String(value);
-        number.placeholder = "—";
+        number.placeholder = String(autoSubDefaults[dir]);
+        if (value == null) number.title = `Default (${autoSubDefaults[dir]})`;
         number.dataset.sub = group;
         number.dataset.dir = dir;
         number.setAttribute("aria-label", `${group} auto sub ${dir} value`);
@@ -1025,7 +1028,7 @@ depthPanel?.addEventListener("change", (event) => {
     if (value === null) delete entry[dir]; else entry[dir] = value;
     if (Object.keys(entry).length) chart.autoSubs[group] = entry; else delete chart.autoSubs[group];
     if ((previous ?? null) !== value) queueStream([{ slot: `sub:${group}:${dir}`, index: -1, from: previous == null ? "" : String(previous), to: value === null ? "" : String(value) }]);
-    saveOfficeData(`${group} auto sub ${dir === "in" ? "In" : "Out"}: ${value === null ? "not set" : value}. Sent to the commissioner's stream updates.`);
+    saveOfficeData(`${group} auto sub ${dir === "in" ? "In" : "Out"}: ${value === null ? `default (${autoSubDefaults[dir]})` : value}. Sent to the commissioner's stream updates.`);
     renderDepthChart();
     return;
   }
