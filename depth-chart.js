@@ -26,7 +26,8 @@ const depthTiers = {
   C: [["C"], [...posIOL, ...posOT, "OL", ...posTE]],
   LE: [posEdge, [...posDL, ...posLBall]], RE: [posEdge, [...posDL, ...posLBall]],
   DT: [posDL, posEdge],
-  SAM: [posOLB2, [...posLBall, ...posEdge]], MIKE: [[...posILB, "LB"], posLBall], WILL: [posOLB2, [...posLBall, ...posEdge]],
+  // Linebacker spots: edge rushers can stand up at SAM / WILL, but no DL (league rule).
+  SAM: [posOLB2, [...posLBall, ...posEdge.filter((p) => p !== "DL")]], MIKE: [[...posILB, "LB"], posLBall], WILL: [posOLB2, [...posLBall, ...posEdge.filter((p) => p !== "DL")]],
   CB: [posCB, ["FS", "SS", "S", "SAF", "DB", ...posWR]],
   FS: [posS, [...posCB, "DB"]], SS: [posS, [...posCB, "DB"]],
   K: [posK, posP], P: [posP, posK],
