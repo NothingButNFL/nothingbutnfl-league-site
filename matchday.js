@@ -432,7 +432,9 @@ function renderScoreboard(data, pick, games, records) {
   const list = mdEl("ol", "md-board-list");
   const dayOf = (item) => item.game?.date || item.sched?.date || "";
   const dayText = (d) => { const t = new Date(`${d}T12:00:00`); return Number.isNaN(t.getTime()) ? "" : t.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }); };
-  const ordered = slate.some(dayOf) ? [...slate].sort((a, b) => (dayOf(a) || "9").localeCompare(dayOf(b) || "9") || (b.featured - a.featured)) : slate;
+  // Games still to be played first (so members see them without scrolling), then the finals; by date within each.
+  const byDay = (a, b) => (dayOf(a) || "9").localeCompare(dayOf(b) || "9") || (b.featured - a.featured);
+  const ordered = [...slate.filter((x) => !x.game).sort(byDay), ...slate.filter((x) => x.game).sort(byDay)];
   let lastDay = null;
   for (const item of ordered) {
     const d = slate.some(dayOf) ? dayOf(item) : null;
