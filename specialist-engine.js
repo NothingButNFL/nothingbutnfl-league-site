@@ -113,8 +113,10 @@ function positionOverall(ratings, formulaKey) {
   const pos = typeof positionFormulaConfig !== "undefined" ? positionFormulaConfig.positions[formulaKey] : null;
   if (!pos || !ratings) return null;
   let best = null;
-  for (const [archetype, weights] of Object.entries(pos.archetypes)) {
-    const r = specialistOverall({ ratings }, { weights, desired_low: pos.desired_low, desired_high: pos.desired_high, min_ovr_floor: 40, max_ovr_cap: 99 });
+  for (const [archetype, arch] of Object.entries(pos.archetypes)) {
+    // Each archetype has its own L/H ({ weights, desired_low, desired_high }); older files had plain weights and L/H per position.
+    const weights = arch.weights || arch;
+    const r = specialistOverall({ ratings }, { weights, desired_low: arch.desired_low ?? pos.desired_low, desired_high: arch.desired_high ?? pos.desired_high, min_ovr_floor: 40, max_ovr_cap: 99 });
     if (r && (!best || r.specialist_ovr > best.ovr)) best = { ovr: r.specialist_ovr, archetype };
   }
   return best;

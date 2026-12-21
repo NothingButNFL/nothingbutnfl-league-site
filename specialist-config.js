@@ -204,19 +204,22 @@ const specialistFormulaConfig = {
     "PWHB": {
       "label": "Power back",
       "eligible_positions": ["RB", "HB", "FB"],
-      "desired_low": 48.3,
-      "desired_high": 90.8,
+      "_note": "Madden's Power Back archetype, fitted to EA's Week 14 overalls (David Montgomery 82; Madden shows 83).",
+      "desired_low": 52.13,
+      "desired_high": 93.89,
       "min_ovr_floor": 40,
       "max_ovr_cap": 99,
       "weights": {
-        "TRK": 0.25,
-        "STR": 0.15,
-        "BTK": 0.15,
-        "SFA": 0.1,
-        "CAR": 0.15,
-        "BCV": 0.1,
-        "AWR": 0.05,
-        "ACC": 0.05
+        "CAR": 0.144,
+        "TRK": 0.134,
+        "AWR": 0.117,
+        "BTK": 0.105,
+        "SFA": 0.101,
+        "ACC": 0.091,
+        "STR": 0.091,
+        "SPD": 0.084,
+        "BCV": 0.084,
+        "AGI": 0.049
       }
     },
     "KR": {
