@@ -7737,9 +7737,21 @@ function ratingCarryoverProblem(data, season, teamId, playerId, week, rows = rat
 }
 // The week a pick goes into: picking a player's change from an earlier week (one not already picked there) uses one of
 // the current (latest) ratings week's 3, as an earlier-week upgrade (ratingCarryoverProblem).
-function ratingPickWeek(data, season, teamId, playerId, week) {
+// The week a team is picking for now: its earliest ratings week that's still open (not over in the league, not locked
+// in) and has something to pick (a +1/+2) or picks already. Teams work through the weeks in order, so with Week 10
+// still open, Week 10's picks go to Week 10 even if EA is up to Week 15.
+function ratingCurrentPickWeek(data, season, teamId) {
   const latest = ratingLatestWeek(data, season);
-  return week < latest && !ratingTeamPicks(data, season, teamId, week).includes(playerId) ? latest : week;
+  for (let w = 1; w <= latest; w += 1) {
+    if (ratingWeekClosed(data, w) || upgradeLockFor(data, season, teamId, w)) continue;
+    if (ratingTeamPicks(data, season, teamId, w).length || ratingWeekUpsAvailable(data, season, teamId, w) > 0) return w;
+  }
+  return latest;
+}
+// Picking a change from a week before the team's current pick week (one that week is over or locked) uses one of the
+// current week's 3, as an earlier-week upgrade (ratingCarryoverProblem). Any other week's change is picked in its own week.
+function ratingPickWeek(data, season, teamId, playerId, week, current = ratingCurrentPickWeek(data, season, teamId)) {
+  return week < current && !ratingTeamPicks(data, season, teamId, week).includes(playerId) ? current : week;
 }
 function toggleRatingUpgrade(data, season, teamId, playerId, week) {
   week = ratingPickWeek(data, season, teamId, playerId, week);

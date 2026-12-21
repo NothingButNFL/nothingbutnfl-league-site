@@ -70,6 +70,7 @@ function renderRatings() {
   }
 
   // Players with a +1 or +2 each week (earlier-week upgrades only fill the rest of the 3).
+  const currentPickWeek = ratingCurrentPickWeek(officeData, season, activeTeamId); // where earlier-week changes are picked
   const upsAvailable = {};
   for (let w = 1; w <= weeks; w += 1) upsAvailable[w] = players.filter(({ rows }) => rows[w].overall !== null && rows[w].change >= 1 && rows[w].change < ratingAutoThreshold).length;
   const tbody = rtTable.tBodies[0] || rtTable.createTBody();
@@ -111,7 +112,7 @@ function renderRatings() {
       // A mid-season signing's first update is free (ratingFreePick), so he can be picked even when the week is full.
       // A change from an earlier week (not picked there) is picked into the current week (ratingPickWeek), so it's
       // checked against that week: its 3, its lock, and the earlier-week rule.
-      const pw = picked ? w : ratingPickWeek(officeData, season, activeTeamId, p.id, w);
+      const pw = picked ? w : ratingPickWeek(officeData, season, activeTeamId, p.id, w, currentPickWeek);
       const weekFull = ratingCountedPicks(officeData, season, activeTeamId, pw).length >= ratingUpgradesPerWeek && !ratingFreePick(officeData, season, activeTeamId, p.id, pw);
       const locked = Boolean(upgradeLockFor(officeData, season, activeTeamId, pw)) || !ratingMayEditWeek(officeData, pw); // locked in, or the week is over
       const alreadyInCurrent = pw !== w && ratingTeamPicks(officeData, season, activeTeamId, pw).includes(p.id);
