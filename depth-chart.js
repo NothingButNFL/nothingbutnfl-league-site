@@ -798,6 +798,18 @@ function renderDepthChart() {
   bestBtn.textContent = "Generate best lineup";
   bestBtn.title = "Puts the best available player (highest league overall) at every spot; no one starts at two offensive/defensive positions";
   actions.append(bestBtn, auto, clear);
+  // Commissioner: mark this team's waiting changes done right here (same as Stream Updates › Mark done).
+  const openUpdates = (officeData.streamUpdates || []).filter((u) => u && u.teamId === activeTeamId && !u.done);
+  if (siteIsCommissioner() && openUpdates.length) {
+    const n = openUpdates.reduce((t, u) => t + (u.changes?.length || 0), 0);
+    const doneBtn = document.createElement("button");
+    doneBtn.type = "button";
+    doneBtn.className = "button button-lime";
+    doneBtn.dataset.action = "stream-done";
+    doneBtn.textContent = `Mark ${n} change${n === 1 ? "" : "s"} done ✓`;
+    doneBtn.title = "Made in the game: clears the highlights and the waiting update on Stream Updates";
+    actions.prepend(doneBtn);
+  }
   head.append(title, actions);
   if (dcPendingMap.size) {
     const note = document.createElement("p");
@@ -1086,6 +1098,15 @@ depthPanel?.addEventListener("click", async (event) => {
   }
   const button = event.target.closest("[data-action]");
   if (!button || !storageIsAvailable) return;
+  if (button.dataset.action === "stream-done") {
+    if (!siteIsCommissioner()) return;
+    const now = new Date().toISOString();
+    const open = (officeData.streamUpdates || []).filter((u) => u && u.teamId === activeTeamId && !u.done);
+    open.forEach((u) => { u.done = true; u.doneAt = now; });
+    saveOfficeData(`${teamName(activeTeamId)} depth chart changes marked done.`);
+    renderDepthChart();
+    return;
+  }
   const chart = depthChartFor(activeTeamId);
   if (button.dataset.action === "clear") {
     if (!await confirmAction("Clear every spot on this depth chart? Team schemes are kept.", { confirmLabel: "Clear depth chart", danger: true })) return;

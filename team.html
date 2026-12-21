@@ -10,10 +10,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=22a72f4e">
-    <link rel="stylesheet" href="theme-light.css?v=e6f156af">
+    <link rel="stylesheet" href="styles.css?v=7278c530">
+    <link rel="stylesheet" href="theme-light.css?v=69be0215">
     <link rel="stylesheet" href="theme-gray.css?v=6a8f44fc">
-    <link rel="stylesheet" href="theme-espn.css?v=41b7ecc5">
+    <link rel="stylesheet" href="theme-espn.css?v=4dc1dd9f">
     <link rel="stylesheet" href="theme-team.css?v=5db7c5f9">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
@@ -42,14 +42,14 @@
     </script>
     <script src="teams.js?v=25e03331" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=7401cfdc" defer></script>
+    <script src="league-core.js?v=8fc1c9a7" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="front-office.js?v=b95f8ff6" defer></script>
+    <script src="front-office.js?v=91795b82" defer></script>
     <script src="specialist-config.js?v=4fbe3b60" defer></script>
     <script src="position-formulas.js?v=49effd89" defer></script>
     <script src="specialist-engine.js?v=90515833" defer></script>
-    <script src="depth-chart.js?v=6bb8dfa2" defer></script>
+    <script src="depth-chart.js?v=26965c06" defer></script>
     <script src="multi-year.js?v=b303cbd4" defer></script>
     <script src="contract-editor.js?v=c3454436" defer></script>
     <script src="team-fa.js?v=1ed0a962" defer></script>
@@ -58,7 +58,7 @@
     <script src="nfl-team-history.js?v=0b53ffd3" defer></script>
     <script src="team-banner.js?v=11a1363f" defer></script>
     <script src="team-history.js?v=c5ae4543" defer></script>
-    <script src="team-options.js?v=483128f7" defer></script>
+    <script src="team-options.js?v=55e7009b" defer></script>
     <script src="team-tenders.js?v=b6169ce8" defer></script>
     <script src="extend.js?v=0317b099" defer></script>
     <script src="stat-totals.js?v=2ac76f90" defer></script>
@@ -220,6 +220,11 @@
           </div>
           <p class="storage-notice" id="storage-notice" role="status">Edits are saved in this browser only. This workspace has no league sync or live NFL data.</p>
           <p class="workspace-status" id="workspace-status" role="status" aria-live="polite"></p>
+          <!-- What If mode (front-office.js): try moves on the salary sheet without saving them. -->
+          <div class="what-if-bar" id="what-if-bar">
+            <button class="what-if-button" id="what-if-toggle" type="button">What If mode</button>
+            <span class="what-if-note" id="what-if-note">Try releases, trades and signings to see your cap in future years, without saving them.</span>
+          </div>
           <!-- Roster moves by this team's GM or Coach waiting for the Owner / a commissioner (team-approvals.js). -->
           <section class="team-fa-pending move-approvals" id="move-approvals" aria-labelledby="move-approvals-title" hidden>
             <h4 class="team-fa-pending-title" id="move-approvals-title">Roster moves waiting for approval <span class="fa-offer-count" id="move-approvals-count">0</span></h4>

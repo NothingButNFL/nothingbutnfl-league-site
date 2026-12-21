@@ -275,7 +275,30 @@ function updateSavingsAppearance(cell, value) {
   cell.classList.toggle("is-negative-savings", value < 0);
 }
 
+// ---- What If mode: try roster moves without saving. Everything on the team page works as usual, but nothing is
+// written; leaving What If reloads the page from what's saved, so every change made in it is thrown away.
+let whatIfActive = false;
+function setWhatIf(on) {
+  if (!on) { whatIfActive = false; location.reload(); return; }
+  whatIfActive = true;
+  document.body.classList.add("what-if");
+  const bar = document.querySelector("#what-if-bar");
+  if (bar) {
+    bar.querySelector("#what-if-toggle").textContent = "Exit What If (discard changes)";
+    bar.querySelector("#what-if-note").textContent = "WHAT IF MODE: release, trade, sign, restructure or extend players to see your cap in future years. Nothing is saved, and it's all thrown away when you exit.";
+  }
+  workspaceStatus.textContent = "What If mode is on. Nothing you change now is saved.";
+}
+document.querySelector("#what-if-toggle")?.addEventListener("click", async () => {
+  if (!whatIfActive) { setWhatIf(true); return; }
+  if (await confirmAction("Leave What If mode? Every change you made in it is thrown away (nothing was saved).", { confirmLabel: "Exit What If" })) setWhatIf(false);
+});
+window.addEventListener("beforeunload", (event) => { if (whatIfActive) { event.preventDefault(); event.returnValue = ""; } });
 function saveOfficeData(statusMessage) {
+  if (whatIfActive) { // What If: show it, don't save it
+    if (statusMessage) workspaceStatus.textContent = `What If (not saved): ${statusMessage}`;
+    return;
+  }
   if (storageIsAvailable) {
     try {
       officeData.selectedTeam = activeTeamId;
@@ -2689,6 +2712,7 @@ salaryRows.addEventListener("click", (event) => {
 
 
 window.addEventListener("storage", (event) => {
+  if (whatIfActive) return; // keep the What If scenario on screen
   if (event.key !== officeStorageKey) return;
   if (event.newValue === null) {
     officeData = emptyOfficeData(activeTeamId);

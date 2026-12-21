@@ -76,6 +76,14 @@ function renderFifthYear() {
       select.dataset.fyoTier = "1";
       body.append(select);
     } else body.append(fyoEl("span", "fa-restricted is-rfa", fifthYearTiers[c.tier]));
+    // Projection from his first three seasons (Pro Bowls, snap %).
+    const pr = c.projection;
+    if (pr && !decision) {
+      const proj = fyoEl("p", "fa-offer-meta fyo-projection");
+      proj.append(fyoEl("strong", "", `Projected: ${fifthYearTiers[pr.tier]}${c.projectedAmount !== null ? ` · ${formatCurrency(c.projectedAmount)}` : ""}`),
+        ` — ${pr.why}${pr.estimated.some(Boolean) ? " (* estimated from the games he played in the box scores; enter real snap % on Proven Performance Escalators)" : ""}${c.tierSet && c.tier !== pr.tier ? `. The commissioner set ${fifthYearTiers[c.tier]}.` : ""}`);
+      body.append(proj);
+    }
     body.append(fyoEl("span", "rfa-amount", c.amount !== null ? `${c.optionYear} option ${formatCurrency(c.amount)}` : "Set his position to work out the amount"));
     body.append(fyoEl("p", "fa-offer-meta", decision
       ? (decision.status === "exercised" ? `Exercised ${decision.date}: on the ${decision.year} salary sheet, fully guaranteed.` : `Declined ${decision.date}: he becomes a free agent after ${decision.year - 1}.`)

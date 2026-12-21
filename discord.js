@@ -281,7 +281,7 @@ function discordItems(data, type) {
           footer: { text: [discordTeam(e.teamId), String(e.at || "").slice(0, 10)].filter(Boolean).join(" · ") } } : {
           ...discordTeamsHeader([e.teamId]),
           title: discordClip(`🚑 Injury: ${who}`, 250),
-          description: discordClip(`${e.player} of the ${discordTeam(e.teamId)} is out${Number.isInteger(e.weeks) ? ` ${weeksText(e.weeks)}` : ""}${e.injury ? ` with ${/^[aeiou]/i.test(e.injury) ? "an" : "a"} ${e.injury.toLowerCase()}` : ""}${e.ir ? " and goes on Injured Reserve" : ""}.${e.week <= regularSeasonWeeks ? ` (Week ${e.week})` : ""}`, 1000),
+          description: discordClip(`${e.player} of the ${discordTeam(e.teamId)} is out${Number.isInteger(e.weeks) ? ` ${Number.isInteger(e.weeksMax) && e.weeksMax > e.weeks ? injuryWeeksText(e.weeks, e.weeksMax) : weeksText(e.weeks)}` : ""}${e.injury ? ` with ${/^[aeiou]/i.test(e.injury) ? "an" : "a"} ${e.injury.toLowerCase()}` : ""}${e.ir ? " and goes on Injured Reserve" : ""}.${e.week <= regularSeasonWeeks ? ` (Week ${e.week})` : ""}`, 1000),
           url: `${base}injuries.html`,
           footer: { text: [discordTeam(e.teamId), String(e.at || "").slice(0, 10)].filter(Boolean).join(" · ") } };
         return { key: e.id, kind: e.type, content: `{{mention:${e.teamId}}}`, attach: [embed], embed };

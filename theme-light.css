@@ -1420,3 +1420,6 @@ html[data-theme="light"] .player-popup { border-top-color: #dcdddf; border-right
 html[data-theme="light"] .player-popup::backdrop { background-color: rgba(0, 0, 0, 0.150); }
 html[data-theme="light"] .player-popup-close { border-top-color: rgba(18, 18, 19, 0.466); border-right-color: rgba(18, 18, 19, 0.466); border-bottom-color: rgba(18, 18, 19, 0.466); border-left-color: rgba(18, 18, 19, 0.466); color: #121213; }
 html[data-theme="light"] .draft-dupes-row { border-bottom-color: rgba(18, 18, 19, 0.112); }
+html[data-theme="light"] .what-if-button { color: #121213; }
+html[data-theme="light"] body.what-if .what-if-bar { box-shadow: rgba(0, 0, 0, 0.100) 0px 4px 18px; }
+html[data-theme="light"] body.what-if .what-if-note { color: #121213; }

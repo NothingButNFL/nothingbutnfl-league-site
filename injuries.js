@@ -155,6 +155,21 @@ function renderReport() {
     weeks.setAttribute("aria-label", `Weeks left for ${entry.player}`);
     weeks.disabled = !canSave;
     clockCell.append(weeks);
+    // The top of a range (Madden's "2-4 weeks"); blank for an exact number.
+    const maxIn = document.createElement("input");
+    maxIn.type = "number";
+    maxIn.min = "0";
+    maxIn.max = "52";
+    maxIn.step = "1";
+    maxIn.inputMode = "numeric";
+    maxIn.className = "inj-max";
+    maxIn.dataset.field = "weeksMax";
+    maxIn.value = left !== null && entry.weeksExtra ? String(left + entry.weeksExtra) : "";
+    maxIn.placeholder = "max";
+    maxIn.title = "Most weeks left, for a range like 2-4 weeks. Blank: exactly the weeks left.";
+    maxIn.setAttribute("aria-label", `Most weeks left for ${entry.player}`);
+    maxIn.disabled = !canSave || left === null;
+    clockCell.append(document.createTextNode(" – "), maxIn);
     if (left === 0 || entry.returnRequest) {
       const ready = document.createElement("span");
       ready.className = "inj-ready";
@@ -228,6 +243,19 @@ injRows.addEventListener("change", (event) => {
   const entry = tr && officeData.injuries.find(({ id }) => id === tr.dataset.injId);
   if (!entry || !canSave) return;
   const field = input.dataset.field;
+  if (field === "weeksMax") {
+    const raw = input.value.trim();
+    const left = injuryWeeksLeft(officeData, entry);
+    if (left === null) return;
+    if (raw !== "" && !(Number.isInteger(Number(raw)) && Number(raw) >= 0 && Number(raw) <= 52)) { injStatus.textContent = "The most weeks must be a whole number from 0 to 52."; return; }
+    if (raw === "" || Number(raw) <= left) delete entry.weeksExtra; else entry.weeksExtra = Number(raw) - left;
+    entry.duration = injuryWeeksText(left, entry.weeksExtra ? left + entry.weeksExtra : null);
+    entry.updatedAt = new Date().toISOString();
+    logInjury(officeData, "updated", entry, entry.weeksExtra ? `Out ${injuryWeeksText(left, left + entry.weeksExtra)}` : `Out ${injuryWeeksText(left)}`);
+    save(`${entry.player}: out ${entry.weeksExtra ? injuryWeeksText(left, left + entry.weeksExtra) : injuryWeeksText(left)}.`);
+    renderReport();
+    return;
+  }
   if (field === "weeks") {
     const raw = input.value.trim();
     if (raw !== "" && !(Number.isInteger(Number(raw)) && Number(raw) >= 0 && Number(raw) <= 52)) { injStatus.textContent = "Weeks left must be a whole number from 0 to 52."; return; }
@@ -295,7 +323,8 @@ function upsertInjury(fields) {
   }
   if (!record.position && known?.position) record.position = known.position;
   const weeksText = fields.weeks === undefined || fields.weeks === null ? "" : String(fields.weeks).trim();
-  if (weeksText !== "" && /^\d{1,2}$/.test(weeksText)) setInjuryClock(officeData, record, Number(weeksText));
+  const maxText = fields.weeksMax === undefined || fields.weeksMax === null ? "" : String(fields.weeksMax).trim();
+  if (weeksText !== "" && /^\d{1,2}$/.test(weeksText)) setInjuryClock(officeData, record, Number(weeksText), /^\d{1,2}$/.test(maxText) ? Number(maxText) : (existing ? undefined : null));
   else if (!existing && !Number.isInteger(record.weeks)) startLegacyInjuryClocks({ injuries: [record], games: countedGames(officeData), currentWeek: officeData.currentWeek });
   record.updatedAt = new Date().toISOString();
   if (!existing) officeData.injuries.push(record);
@@ -313,9 +342,9 @@ injForm.addEventListener("submit", (event) => {
   const f = injForm.elements;
   const { record, updated } = upsertInjury({
     player: f.player.value.trim(), teamId: f.team.value, position: f.position.value, injury: f.injury.value,
-    weeks: f.weeks.value, ir: f.ir.checked, date: f.date.value, notes: f.notes.value
+    weeks: f.weeks.value, weeksMax: f.weeksMax.value, ir: f.ir.checked, date: f.date.value, notes: f.notes.value
   });
-  for (const name of ["player", "position", "injury", "weeks", "notes"]) f[name].value = "";
+  for (const name of ["player", "position", "injury", "weeks", "weeksMax", "notes"]) f[name].value = "";
   f.team.value = "";
   f.ir.checked = false;
   save(`${record.player} ${updated ? "updated on" : "added to"} the injury report${record.ir ? " on Injured Reserve" : ""}.`);
@@ -387,7 +416,7 @@ document.querySelector("#inj-paste-import").addEventListener("click", () => {
     const date = cell("date") ? injDateFromText(cell("date")) : localDateString();
     if (!date) { problems.push(`${row}: date "${cell("date")}"`); continue; }
     if (officeData.injuries.length >= 5000) { problems.push(`${row}: the report is full`); continue; }
-    const result = upsertInjury({ player, teamId, date, ir: columns.has("ir") ? injIrFromText(cell("ir")) : undefined, position: cell("position"), injury: cell("injury"), duration: cell("duration"), weeks: (cell("duration").match(/^\s*(?:\d{1,2}\s*[-–]\s*)?(\d{1,2})\s*(?:w|wk|wks|week|weeks)?\s*$/i) || [])[1], notes: cell("notes") });
+    const result = upsertInjury({ player, teamId, date, ir: columns.has("ir") ? injIrFromText(cell("ir")) : undefined, position: cell("position"), injury: cell("injury"), duration: cell("duration"), ...injParseWeeks(cell("duration")), notes: cell("notes") });
     if (result.updated) updated += 1; else added += 1;
   }
   const parts = [`Added ${added} and updated ${updated} ${added + updated === 1 ? "player" : "players"}.`];
@@ -415,6 +444,12 @@ window.addEventListener("storage", (event) => {
 });
 
 if (!canSave) for (const element of injForm.elements) element.disabled = true;
+// "3 weeks" → { weeks: 3 }; "2-4 weeks" → { weeks: 2, weeksMax: 4 } (Madden's ranges).
+function injParseWeeks(text) {
+  const m = String(text || "").match(/^\s*(\d{1,2})\s*(?:[-–]|to)?\s*(\d{1,2})?\s*(?:w|wk|wks|week|weeks)?\s*$/i);
+  if (!m) return {};
+  return m[2] && Number(m[2]) > Number(m[1]) ? { weeks: m[1], weeksMax: m[2] } : { weeks: m[1] };
+}
 // Injuries typed before the clock existed ("3 weeks") get a clock from this week, once.
 if (canSave && startLegacyInjuryClocks(officeData)) save("Injury clocks started for injuries with a number of weeks.");
 fillPlayerList();

@@ -2207,6 +2207,33 @@ function fifthYearWindow(data, lastYear, now = new Date()) {
 }
 const fifthYearDecision = (data, playerId) => (data.fifthYearOptions || []).find((o) => o.playerId === playerId) || null;
 const fifthYearTierFor = (data, playerId) => data.fifthYearTiers?.[playerId] || "basic";
+// His projected tier from his first three seasons (draftYear … draftYear + 2), by the rules above:
+//   Pro Bowls: League History › Awards entries named "Pro Bowl" for him in those seasons (plus the Pro Bowl mark on
+//     PPE / Award Race), and snap %: the ones entered on Proven Performance Escalators, else the share of his team's
+//     games he appears in the box scores (an estimate; real snap counts aren't tracked).
+// { tier, proBowls, snaps: [3 × pct|null], estimated: [3 × bool], why }
+function fifthYearProjection(data, player, draftYear, cache = {}) {
+  const years = [draftYear, draftYear + 1, draftYear + 2];
+  const name = normalizePlayerName(player.name);
+  const pbSeasons = new Set((data.awards || []).filter((a) => /pro\s*bowl/i.test(a.award) && years.includes(a.season) && normalizePlayerName(a.winner) === name).map((a) => a.season));
+  let proBowls = pbSeasons.size;
+  if (!proBowls && data.ppe?.inputs?.[player.id]?.proBowl) proBowls = 1;
+  const entered = data.ppe?.inputs?.[player.id]?.snaps || [];
+  const snaps = [], estimated = [];
+  years.forEach((y, i) => {
+    if (typeof entered[i] === "number") { snaps.push(entered[i]); estimated.push(false); return; }
+    let est = null;
+    try { est = ppeGamesShare(data, player.name, y, cache)?.pct ?? null; } catch { /* no box scores */ }
+    snaps.push(est); estimated.push(est !== null);
+  });
+  const known = snaps.filter((n) => typeof n === "number");
+  const playtime = known.filter((n) => n >= 75).length >= 2 || (known.length === 3 && known.reduce((a, b) => a + b, 0) / 3 >= 75) ||
+    (known.length === 3 && known.every((n) => n >= 50));
+  const tier = proBowls >= 2 ? "proBowl2" : proBowls === 1 ? "proBowl1" : playtime ? "playtime" : "basic";
+  const snapText = snaps.map((n, i) => (n === null ? "–" : `${n}%${estimated[i] ? "*" : ""}`)).join(" / ");
+  const why = `${proBowls ? `${proBowls} Pro Bowl${proBowls === 1 ? "" : "s"}${pbSeasons.size ? ` (${[...pbSeasons].sort().join(", ")})` : ""}` : "No Pro Bowls"} · snaps ${years.join("/")}: ${snapText}`;
+  return { tier, proBowls, snaps, estimated, why };
+}
 // The draft class whose options are being decided now: the window closes on the deadline (default May 1) of year O,
 // for the class drafted in O − 3 (their 3rd season ended the fall before). Dec 2026 → O = 2027 → the 2024 class.
 function fifthYearClassYear(data, now = new Date()) {
@@ -2234,6 +2261,7 @@ function draftSlotDuplicates(data) {
 function fifthYearCandidates(data, teamId) {
   const classYear = fifthYearClassYear(data);
   const out = [];
+  const projCache = {};
   for (const player of data.teams[teamId]?.roster || []) {
     if (isRetiredPlayer(player)) continue;
     const real = player.activeSeasons.filter((y) => !isFifthYearOption(seasonEntry(player, y)) && !isVoidSeason(seasonEntry(player, y)));
@@ -2248,10 +2276,14 @@ function fifthYearCandidates(data, teamId) {
     if (decision && decision.teamId !== teamId) continue;
     if (!seasons.includes(decision?.year ?? optionYear)) continue;
     const group = fifthYearGroupFor(seasonEntry(player, lastYear).position || player.position);
-    const tier = decision?.tier || fifthYearTierFor(data, player.id);
+    // Tier: the decision's, else the commissioner's choice, else the projection from his first three seasons.
+    const projection = fifthYearProjection(data, player, draft.year || classYear, projCache);
+    const tier = decision?.tier || data.fifthYearTiers?.[player.id] || projection.tier;
     const amount = decision?.amount ?? (group ? fifthYearAmounts(data, group)[tier] : null);
+    const projectedAmount = group ? fifthYearAmounts(data, group)[projection.tier] : null;
     const window = fifthYearWindow(data, decision ? decision.year - 1 : lastYear);
-    out.push({ player, lastYear: decision ? decision.year - 1 : lastYear, optionYear: decision?.year ?? optionYear, group, tier, amount, decision, placeholder, draft, window });
+    out.push({ player, lastYear: decision ? decision.year - 1 : lastYear, optionYear: decision?.year ?? optionYear, group, tier, amount, decision, placeholder, draft, window,
+      projection, projectedAmount, tierSet: Boolean(data.fifthYearTiers?.[player.id]) });
   }
   return out.sort((a, b) => a.player.name.localeCompare(b.player.name));
 }
@@ -3139,7 +3171,7 @@ function validInjuries(injuries) {
     if (entry.playerId !== undefined && typeof entry.playerId !== "string") return false;
     if (entry.returnRequest !== undefined && (!entry.returnRequest || typeof entry.returnRequest.at !== "string" || entry.returnRequest.at.length > 40 ||
         (entry.returnRequest.by !== undefined && (typeof entry.returnRequest.by !== "string" || entry.returnRequest.by.length > 70)))) return false;
-    if ((entry.weeks !== undefined && !isIntegerInRange(entry.weeks, 0, 52)) ||
+    if ((entry.weeks !== undefined && !isIntegerInRange(entry.weeks, 0, 52)) || (entry.weeksExtra !== undefined && !isIntegerInRange(entry.weeksExtra, 1, 52)) ||
         (entry.clockWeek !== undefined && !isIntegerInRange(entry.clockWeek, 1, regularSeasonWeeks + 1))) return false;
     ids.add(entry.id);
   }
@@ -3168,11 +3200,24 @@ function injuryReturnEligible(data, entry) {
   return left === null || left === 0;
 }
 // Starts (or restarts) the clock: the player sits out `weeks` more weeks from this league week.
-function setInjuryClock(data, entry, weeks) {
-  if (weeks === null || weeks === undefined || weeks === "") { delete entry.weeks; delete entry.clockWeek; return; }
+// weeksMax: a range like Madden's "2-4 weeks" (weeks = the least, weeksMax = the most; kept as entry.weeksExtra, the
+// difference, so it travels with the clock). undefined keeps the current range; null or ≤ weeks clears it.
+function setInjuryClock(data, entry, weeks, weeksMax) {
+  if (weeks === null || weeks === undefined || weeks === "") { delete entry.weeks; delete entry.clockWeek; delete entry.weeksExtra; return; }
   entry.weeks = Math.max(0, Math.min(52, Math.round(Number(weeks))));
   entry.clockWeek = injuryClockWeek(data);
-  entry.duration = `${entry.weeks} ${entry.weeks === 1 ? "week" : "weeks"}`;
+  if (weeksMax !== undefined) {
+    const max = weeksMax === null || weeksMax === "" ? null : Math.min(52, Math.round(Number(weeksMax)));
+    if (Number.isInteger(max) && max > entry.weeks) entry.weeksExtra = Math.min(52, max - entry.weeks); else delete entry.weeksExtra;
+  }
+  entry.duration = injuryWeeksText(entry.weeks, entry.weeksExtra ? entry.weeks + entry.weeksExtra : null);
+}
+// "3 weeks", or "2–4 weeks" for a range.
+const injuryWeeksText = (min, max) => (Number.isInteger(max) && max > min ? `${min}–${max} weeks` : `${min} ${min === 1 ? "week" : "weeks"}`);
+// The most weeks left (the range's top), or null.
+function injuryWeeksLeftMax(data, entry) {
+  const left = injuryWeeksLeft(data, entry);
+  return left === null ? null : left + (entry.weeksExtra || 0);
 }
 // Text for the duration everywhere the injury shows: the clock when there is one, else the typed duration.
 function injuryDurationText(data, entry) {
@@ -3180,7 +3225,9 @@ function injuryDurationText(data, entry) {
   if (left === null) return entry.duration || "";
   if (entry.returnRequest) return "Designated to return";
   if (left === 0 && entry.ir) return "Eligible to return";
-  return left === 0 ? "Pending - Needs Verification" : `${left} ${left === 1 ? "week" : "weeks"} left`;
+  const most = left + (entry.weeksExtra || 0);
+  if (left === 0) return entry.weeksExtra ? `Could return (up to ${most} more ${most === 1 ? "week" : "weeks"})` : "Pending - Needs Verification";
+  return most > left ? `${left}–${most} weeks left` : `${left} ${left === 1 ? "week" : "weeks"} left`;
 }
 // Waiting on the commissioner: non-IR players whose clock is at 0, and IR players their team designated to return.
 const injuriesReadyToReturn = (data) => (data.injuries || []).filter((entry) => entry.returnRequest || (!entry.ir && injuryWeeksLeft(data, entry) === 0));
@@ -3213,7 +3260,7 @@ function validInjuryLog(log) {
     if (!e || typeof e.id !== "string" || !e.id || ids.has(e.id) || typeof e.at !== "string" || !injuryLogTypes.includes(e.type) ||
         !nflTeams.some(({ id }) => id === e.teamId) || typeof e.player !== "string" || !e.player || e.player.length > 70 ||
         !isIntegerInRange(e.season, 1936, 2100) || !isIntegerInRange(e.week, 1, regularSeasonWeeks + 1) ||
-        (e.weeks !== undefined && e.weeks !== null && !isIntegerInRange(e.weeks, 0, 52)) || (e.ir !== undefined && typeof e.ir !== "boolean") ||
+        (e.weeks !== undefined && e.weeks !== null && !isIntegerInRange(e.weeks, 0, 52)) || (e.weeksMax !== undefined && !isIntegerInRange(e.weeksMax, 0, 104)) || (e.ir !== undefined && typeof e.ir !== "boolean") ||
         ["playerId", "position", "injury", "note"].some((k) => e[k] !== undefined && (typeof e[k] !== "string" || e[k].length > 300))) return false;
     ids.add(e.id);
   }
@@ -3227,7 +3274,7 @@ function logInjury(data, type, entry, note = "") {
   if (entry.position) row.position = entry.position;
   if (entry.injury) row.injury = entry.injury;
   const left = injuryWeeksLeft(data, entry);
-  if (left !== null && type !== "healthy") row.weeks = left;
+  if (left !== null && type !== "healthy") { row.weeks = left; if (entry.weeksExtra) row.weeksMax = left + entry.weeksExtra; }
   if (entry.ir !== undefined) row.ir = Boolean(entry.ir);
   if (note) row.note = String(note).slice(0, 300);
   data.injuryLog.push(row);
@@ -4473,13 +4520,14 @@ function lockRatingUpgrades(data, season, teamId, week) {
   return entry;
 }
 
-// Adds depth chart changes for a team to the stream queue. Changes made within 30 minutes of the team's last
-// open update are merged into it, keeping each spot's original "from"; a spot changed back is dropped.
+// Adds depth chart changes for a team to the stream queue. Every change goes into the team's one open (not done)
+// update, so a team has a single depth chart message until the commissioner marks it done (keeping each spot's
+// original "from"; a spot changed back is dropped). After it's done, the next change starts a new one.
 function recordStreamUpdate(data, teamId, changes) {
   if (!changes.length) return null;
   if (!Array.isArray(data.streamUpdates)) data.streamUpdates = [];
   const now = new Date();
-  let update = data.streamUpdates.find((u) => u.teamId === teamId && !u.done && now - new Date(u.updatedAt || u.createdAt) < 30 * 60 * 1000);
+  let update = data.streamUpdates.filter((u) => u.teamId === teamId && !u.done).sort((a, b) => String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)))[0];
   if (!update) {
     if (data.streamUpdates.length >= 3000) data.streamUpdates = data.streamUpdates.filter((u) => !u.done).slice(-2500);
     update = { id: newRecordId("stream"), teamId, createdAt: now.toISOString(), done: false, changes: [] };
@@ -8193,8 +8241,8 @@ function fanPlayerTweets(data, season, { hash, nick }) {
     if (e.season !== season || !e.player || !nflTeams.some((t) => t.id === e.teamId) || !["injured", "healthy"].includes(e.type)) continue;
     const id = `inj-${e.id}`;
     const v = voice(e.teamId, id);
-    const long = e.ir || n(e.weeks) >= 4;
-    const inj = `${e.injury ? e.injury.toLowerCase() : "injury"}${Number.isInteger(e.weeks) ? `, out ${e.weeks} week${e.weeks === 1 ? "" : "s"}` : ""}${e.ir ? ", on IR" : ""}`;
+    const long = e.ir || n(e.weeksMax ?? e.weeks) >= 4;
+    const inj = `${e.injury ? e.injury.toLowerCase() : "injury"}${Number.isInteger(e.weeks) ? `, out ${injuryWeeksText(e.weeks, e.weeksMax)}` : ""}${e.ir ? ", on IR" : ""}`;
     const text = e.type === "healthy" ? v.back(ctx(e.teamId, e.player)) : (long ? v.hurtLong : v.hurt)(ctx(e.teamId, e.player, { inj }));
     post(id, e.teamId, text, new Date((Date.parse(e.at || "") || Date.now()) + 600000).toISOString());
   }

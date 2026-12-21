@@ -178,14 +178,30 @@ function mdSeason(data) {
   const seasons = regularSchedule(data).map((s) => s.season).filter(Number.isInteger);
   return seasons.length ? Math.max(...seasons) : null;
 }
+// The Game of the Week is picked from the WHOLE week's slate using records from before the week (so it doesn't change,
+// or vanish, once some of the week's games are played). Once it's played it shows as a final (recap) until the
+// rest of the week is in.
 function mdPickUpcoming(data, records, nextWeek) {
   const season = mdSeason(data);
   const slate = regularSchedule(data).filter((s) => s.week === nextWeek && (!season || !s.season || s.season === season));
-  const played = new Set(countedGames(data).filter((g) => g.week === nextWeek).flatMap((g) => g.teams.map((t) => t.team)));
+  const weekGames = countedGames(data).filter((g) => g.week === nextWeek && g.teams?.length === 2);
+  const played = new Set(weekGames.flatMap((g) => g.teams.map((t) => t.team)));
   const open = slate.filter((s) => !played.has(s.away) && !played.has(s.home));
   if (!open.length) return null;
-  const score = (s) => mdPct(records[s.away]) + mdPct(records[s.home]) - Math.abs(mdPct(records[s.away]) - mdPct(records[s.home])) * 0.5;
-  const pick = [...open].sort((a, b) => score(b) - score(a))[0];
+  // Records before this week, from the box scores of earlier weeks (saved standings may or may not include this week).
+  const before = {};
+  for (const { id } of nflTeams) before[id] = { w: 0, l: 0, t: 0 };
+  for (const g of countedGames(data)) {
+    if (!(g.week < nextWeek) || g.week > 18 || g.teams?.length !== 2 || (season && g.season && g.season !== season)) continue;
+    const [a, b] = g.teams;
+    if (!before[a.team] || !before[b.team]) continue;
+    if (a.score === b.score) { before[a.team].t += 1; before[b.team].t += 1; }
+    else { before[a.score > b.score ? a.team : b.team].w += 1; before[a.score > b.score ? b.team : a.team].l += 1; }
+  }
+  const score = (s) => mdPct(before[s.away]) + mdPct(before[s.home]) - Math.abs(mdPct(before[s.away]) - mdPct(before[s.home])) * 0.5;
+  const pick = [...slate].sort((a, b) => score(b) - score(a) || String(a.away).localeCompare(String(b.away)))[0];
+  const game = weekGames.find((g) => g.teams.some((t) => t.team === pick.away) && g.teams.some((t) => t.team === pick.home));
+  if (game) return { kind: "final", week: nextWeek, game, away: game.teams[0].team, home: game.teams[1].team, date: game.date, weekOpen: open.length };
   return { kind: "upcoming", week: nextWeek, away: pick.away, home: pick.home, date: pick.date, time: pick.time, slate: open.length };
 }
 function mdPickFinal(games, week) {
@@ -297,7 +313,7 @@ function mdWeekSlate(data, pick, games) {
     ? sched.map((s) => ({ away: s.away, home: s.home, game: resultFor(s.away, s.home) || null, sched: s }))
     : results.map((g) => ({ away: g.teams[0].team, home: g.teams[1].team, game: g }));
   for (const g of results) if (!slate.some((s) => s.game === g)) slate.push({ away: g.teams[0].team, home: g.teams[1].team, game: g });
-  const featured = (s) => s.away === pick.away && s.home === pick.home;
+  const featured = (s) => (s.away === pick.away && s.home === pick.home) || (s.away === pick.home && s.home === pick.away);
   return [...slate.filter(featured), ...slate.filter((s) => !featured(s))].map((s) => ({ ...s, featured: featured(s) }));
 }
 
@@ -416,7 +432,7 @@ function renderScoreboard(data, pick, games, records) {
   head.append(mdEl("h3", "md-board-title", "Scoreboard"));
   const toggle = mdEl("div", "md-board-toggle");
   toggle.setAttribute("role", "tablist");
-  for (const [w, text] of [[lastWeek, lastWeek ? label(lastWeek) : ""], [thisWeek, `${label(thisWeek)}${pick.kind === "upcoming" ? " · This week" : ""}`]]) {
+  for (const [w, text] of [[lastWeek, lastWeek ? label(lastWeek) : ""], [thisWeek, `${label(thisWeek)}${pick.kind === "upcoming" || pick.weekOpen ? " · This week" : ""}`]]) {
     if (!w) continue;
     const b = mdEl("button", `md-board-tab${w === week ? " is-active" : ""}`, text);
     b.type = "button";
@@ -659,7 +675,7 @@ function renderMatchday() {
   // The ticker shows the newest scores, including a week that's still being filled in.
   const scoreWeek = games.length ? Math.max(...games.map((g) => g.week)) : week;
   const tickerGames = scoreWeek === week ? lastWeek : games.filter((g) => g.week === scoreWeek).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)));
-  renderTicker(tickerGames, scoreWeek, pick.kind === "upcoming" ? { week: pick.week, slate: mdWeekSlate(data, pick, games) } : null, records);
+  renderTicker(tickerGames, scoreWeek, pick.kind === "upcoming" || pick.weekOpen ? { week: pick.week, slate: mdWeekSlate(data, pick, games) } : null, records);
   renderGameOfWeek(pick, records);
   renderWeekSlate(mdWeekSlate(data, pick, games).filter((item) => !item.featured), pick, records); // the Game of the Week has its own panel
   renderScoreboard(data, pick, games, records);
