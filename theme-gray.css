@@ -546,3 +546,4 @@ html[data-theme="gray"] .home-tweet-img { border-top-color: #303236; border-righ
 html[data-theme="gray"] .home-tweets-empty { color: #b6b9be; }
 html[data-theme="gray"] .md-board-status { border-left-color: #47494f; }
 html[data-theme="gray"] .md-board-day { border-bottom-color: #47494f; }
+html[data-theme="gray"] .player-popup { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }

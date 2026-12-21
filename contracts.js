@@ -1024,6 +1024,63 @@ window.addEventListener("storage", (event) => {
 
 renderContracts();
 
+// ---- Draft slot duplicates (commissioner): players sharing a draft year, round and pick. Fix them right here, or open
+// a player's profile in a pop-up. Same check as the 5th-year options page (draftSlotDuplicates).
+function renderDraftDupes() {
+  const box = document.querySelector("#draft-dupes");
+  if (!box) return;
+  const dupes = siteIsCommissioner() ? draftSlotDuplicates(officeData) : [];
+  box.hidden = !dupes.length;
+  if (!dupes.length) { box.replaceChildren(); return; }
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const title = el("h3", "", `⚠ ${dupes.length} draft slot${dupes.length === 1 ? "" : "s"} shared by more than one player`);
+  title.id = "draft-dupes-title";
+  box.replaceChildren(title, el("p", "hub-note", "One player in each group has the wrong draft details. Fix his year, round or pick and save, or click his name to open his profile. 5th-year options use these."));
+  for (const g of dupes) {
+    const group = el("div", "draft-dupes-group");
+    group.append(el("strong", "", `${g.year} · Round ${g.round} · Pick ${g.pick}`));
+    for (const { player, teamId } of g.players) {
+      const row = el("div", "draft-dupes-row");
+      row.dataset.playerId = player.id;
+      row.dataset.teamId = teamId;
+      const name = el("button", "player-name-link", player.name);
+      name.type = "button";
+      name.dataset.dupeOpen = "1";
+      name.title = "Open his profile";
+      const p = playerProfile(player);
+      const num = (field, value, min, max, label) => { const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = value ?? ""; i.name = field; i.setAttribute("aria-label", `${player.name} ${label}`); return i; };
+      const saveBtn = el("button", "workspace-button", "Save");
+      saveBtn.type = "button";
+      saveBtn.dataset.dupeSave = "1";
+      row.append(name, el("span", "", `${teamName(teamId)} · ${player.position || seasonEntry(player, currentLeagueYear())?.position || ""}`),
+        el("label", "", "Year "), num("draftYear", p.draftYear ?? g.year, 1936, 2100, "draft year"),
+        el("label", "", "Rd "), num("draftRound", p.draftRound ?? g.round, 1, 20, "draft round"),
+        el("label", "", "Pick "), num("draftPick", p.draftPick ?? g.pick, 1, 400, "draft pick"), saveBtn);
+      group.append(row);
+    }
+    box.append(group);
+  }
+}
+document.querySelector("#draft-dupes")?.addEventListener("click", (event) => {
+  const row = event.target.closest(".draft-dupes-row");
+  if (!row) return;
+  const player = officeData.teams[row.dataset.teamId]?.roster.find(({ id }) => id === row.dataset.playerId);
+  if (!player) return;
+  if (event.target.closest("[data-dupe-open]")) {
+    openPlayerPopup(player.id, () => { officeData = readStoredOffice() || officeData; renderContracts(); renderDraftDupes(); });
+    return;
+  }
+  if (!event.target.closest("[data-dupe-save]") || !siteIsCommissioner()) return;
+  const v = (name) => { const x = row.querySelector(`[name="${name}"]`).value.trim(); return x === "" ? null : Number(x); };
+  const draftYear = v("draftYear"), draftRound = v("draftRound"), draftPick = v("draftPick");
+  if ([draftYear, draftRound, draftPick].some((x) => x !== null && !Number.isInteger(x))) { contractsStatus.textContent = "Year, round and pick must be whole numbers."; return; }
+  player.profile = { ...playerProfile(player), draftYear, draftRound, draftPick };
+  if (!validateOfficeData(officeData)) { officeData = readStoredOffice() || officeData; contractsStatus.textContent = "Those draft details aren't valid (year 1936–2100, round 1–20, pick 1–400)."; renderDraftDupes(); return; }
+  save(`${player.name}: drafted ${draftYear ?? "?"}, round ${draftRound ?? "?"}, pick ${draftPick ?? "?"}.`);
+  renderDraftDupes();
+});
+renderDraftDupes();
+
 // "Show more": also loads the next rows on its own when you scroll near the bottom of the list.
 document.querySelector("#contracts-more-button")?.addEventListener("click", () => showMoreContracts());
 document.querySelector("#contracts-all-button")?.addEventListener("click", () => showMoreContracts(true));

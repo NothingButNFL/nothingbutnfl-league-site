@@ -42,6 +42,7 @@ function renderFifthYear() {
       g.players.forEach(({ player, teamId }, i) => {
         const a = fyoEl("a", "player-name-link", `${player.name} (${teamId})`);
         a.href = profileUrl(player.id);
+        a.addEventListener("click", (event) => { event.preventDefault(); openPlayerPopup(player.id, () => { officeData = readStoredOffice() || officeData; renderFifthYear(); }); });
         li.append(...(i ? [", ", a] : [a]));
       });
       ul.append(li);

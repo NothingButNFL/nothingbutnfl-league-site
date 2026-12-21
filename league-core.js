@@ -3024,6 +3024,27 @@ function syncDraftProfiles(data, years = null) {
 function profileUrl(playerId) {
   return `player.html?id=${encodeURIComponent(playerId)}`;
 }
+// A player's profile in a pop-up (the profile page in a frame, without the site header/footer) instead of a new page.
+// onClose runs when it's closed (re-read the league: edits made in the pop-up are saved like on the page).
+function openPlayerPopup(playerId, onClose) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "player-popup";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "player-popup-close";
+  close.textContent = "✕";
+  close.setAttribute("aria-label", "Close");
+  close.addEventListener("click", () => dialog.close());
+  const frame = document.createElement("iframe");
+  frame.src = `${profileUrl(playerId)}&popup=1`;
+  frame.title = "Player profile";
+  dialog.append(close, frame);
+  dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); }); // click outside
+  dialog.addEventListener("close", () => { dialog.remove(); try { onClose?.(); } catch { /* page refresh is best effort */ } });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+if (typeof location !== "undefined" && new URLSearchParams(location.search).get("popup") === "1") document.documentElement.classList.add("in-popup");
 
 function formatHeight(inches) {
   return inches ? `${Math.floor(inches / 12)}'${inches % 12}"` : "";

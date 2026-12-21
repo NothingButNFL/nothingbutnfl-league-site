@@ -1416,3 +1416,7 @@ html[data-theme="light"] .md-board-team.is-winner .md-board-name { color: #12121
 html[data-theme="light"] .md-board-arrow { color: #121213; }
 html[data-theme="light"] .md-board-status { border-left-color: #dcdddf; }
 html[data-theme="light"] .md-board-day { border-bottom-color: #dcdddf; }
+html[data-theme="light"] .player-popup { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
+html[data-theme="light"] .player-popup::backdrop { background-color: rgba(0, 0, 0, 0.150); }
+html[data-theme="light"] .player-popup-close { border-top-color: rgba(18, 18, 19, 0.466); border-right-color: rgba(18, 18, 19, 0.466); border-bottom-color: rgba(18, 18, 19, 0.466); border-left-color: rgba(18, 18, 19, 0.466); color: #121213; }
+html[data-theme="light"] .draft-dupes-row { border-bottom-color: rgba(18, 18, 19, 0.112); }
