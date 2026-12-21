@@ -7765,6 +7765,26 @@ function validEaRatingsFile(ea) {
 // on the site, and ea-ratings.json (refreshed hourly by the "EA Madden ratings" GitHub Action) has releases the league
 // hasn't applied yet, they're applied and saved, so the new week's ratings can be picked for upgrades right away.
 // Checked at most every 15 minutes per browser. onApplied(data) lets the page show the new ratings.
+// Waivers whose timer has run out are processed on their own: the first signed-in member or commissioner to open a
+// page that calls this (home, front office, waiver wire) processes them, exactly as "Process all" would (claiming
+// team highest in the waiver order, or clears to free agency). onDone(data, messages) when something was processed.
+function waiverAutoProcess(onDone) {
+  try {
+    if (typeof siteHosted === "function" && siteHosted()) {
+      const me = siteMe();
+      if (me.canEdit === false || !(me.isCommissioner || me.access === "member")) return false;
+    }
+    if (typeof siteMayEditPage === "function" && !siteMayEditPage()) return false;
+    const data = readStoredOffice();
+    if (!data || !Array.isArray(data.waivers)) return false;
+    const expired = openWaivers(data).filter((w) => waiverExpired(w));
+    if (!expired.length) return false;
+    const messages = expired.map((w) => processWaiver(data, w));
+    if (writeStoredOffice(data) === false) return false;
+    onDone?.(data, messages);
+    return true;
+  } catch { return false; } // never get in the way of the page
+}
 async function eaAutoApply(onApplied) {
   try {
     if (typeof siteHosted !== "function" || !siteHosted() || location.protocol === "file:") return false;

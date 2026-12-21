@@ -41,3 +41,5 @@
 
 // Applies new EA ratings when they're out (league-core.js eaAutoApply).
 if (typeof eaAutoApply === "function") eaAutoApply();
+// Expired waivers are processed on their own (league-core.js waiverAutoProcess); the page reloads to show the moves.
+if (typeof waiverAutoProcess === "function") waiverAutoProcess(() => setTimeout(() => location.reload(), 300));

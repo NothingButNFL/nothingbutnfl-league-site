@@ -2749,6 +2749,12 @@ document.querySelector("#pick-year-tabs")?.addEventListener("click", (event) => 
   renderPickRows();
 });
 
+// Expired waivers: processed on their own (league-core.js waiverAutoProcess), then shown here.
+if (typeof waiverAutoProcess === "function") waiverAutoProcess((data, messages) => {
+  officeData = loadStoredOfficeData(JSON.parse(JSON.stringify(data)));
+  renderFrontOffice();
+  workspaceStatus.textContent = `Waivers processed automatically: ${messages.join(" ")}`;
+});
 // New EA ratings: applied on their own when they're out (league-core.js eaAutoApply), then shown here.
 if (typeof eaAutoApply === "function") eaAutoApply((data) => {
   officeData = loadStoredOfficeData(JSON.parse(JSON.stringify(data)));

@@ -282,3 +282,16 @@ setInterval(() => {
   if (!document.hidden && !busy) wwRender();
 }, 60000);
 wwRender();
+
+// Expired waivers process on their own (league-core.js waiverAutoProcess): now, and the moment a timer runs out while
+// this page is open.
+function wwAutoProcess() {
+  waiverAutoProcess((data, messages) => {
+    officeData = data;
+    if (!Array.isArray(officeData.waivers)) officeData.waivers = [];
+    wwStatus.textContent = `Waiver period over, processed automatically: ${messages.join(" ")}`;
+    wwRender();
+  });
+}
+wwAutoProcess();
+setInterval(wwAutoProcess, 15000);
