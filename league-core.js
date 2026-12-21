@@ -3036,20 +3036,27 @@ function differentPlayersByPosition(a, b) {
   const fa = positionFamily(a), fb = positionFamily(b);
   return fa >= 0 && fb >= 0 && fa !== fb;
 }
-function sameTeamMergeable(data, teamId, aId, bId) {
+// a, b: the two roster entries (objects, or their index on the team's roster). Two entries can even share an id
+// (copied rows), so they're told apart by position on the roster, not by id.
+function sameTeamMergeable(data, teamId, a, b) {
   const roster = data.teams[teamId]?.roster || [];
-  const a = roster.find((p) => p.id === aId), b = roster.find((p) => p.id === bId);
-  if (!a || !b || a === b || normalizePlayerName(a.name) !== normalizePlayerName(b.name)) return false;
+  if (typeof a === "number") a = roster[a];
+  if (typeof b === "number") b = roster[b];
+  if (!a || !b || a === b || !roster.includes(a) || !roster.includes(b) || normalizePlayerName(a.name) !== normalizePlayerName(b.name)) return false;
   if (differentPlayersByPosition(latestListedPosition(a), latestListedPosition(b))) return false;
   return !a.activeSeasons.some((y) => b.activeSeasons.includes(y));
 }
+// Other entries on the same team sheet that are the same player as this one (mergeable).
+function sameTeamTwins(data, teamId, player) {
+  return (data.teams[teamId]?.roster || []).filter((o) => o !== player && sameTeamMergeable(data, teamId, player, o));
+}
 // Merge b into a (keeps the one with the earliest season): b's seasons move onto a, a's blank profile fields are
 // filled from b, b is removed, and everything that pointed at b (transactions, ratings, depth charts…) points at a.
-// Returns the merged data (a new object) or { error }.
-function mergeSameTeamPlayers(data, teamId, aId, bId) {
-  if (!sameTeamMergeable(data, teamId, aId, bId)) return { error: "Those two can't be merged (a season has a contract on both)." };
+// a, b: roster indexes. Returns { data (a new object), kept } or { error }.
+function mergeSameTeamPlayers(data, teamId, aIndex, bIndex) {
+  if (!sameTeamMergeable(data, teamId, aIndex, bIndex)) return { error: "Those two can't be merged (a season has a contract on both, or they're at different positions)." };
   const roster = data.teams[teamId].roster;
-  let keep = roster.find((p) => p.id === aId), drop = roster.find((p) => p.id === bId);
+  let keep = roster[aIndex], drop = roster[bIndex];
   if (Math.min(...drop.activeSeasons) < Math.min(...keep.activeSeasons)) [keep, drop] = [drop, keep];
   for (const y of drop.activeSeasons) { keep.seasons[y] = drop.seasons[y]; keep.activeSeasons.push(y); }
   keep.activeSeasons.sort((x, y) => x - y);
@@ -3058,8 +3065,8 @@ function mergeSameTeamPlayers(data, teamId, aId, bId) {
     for (const [k, v] of Object.entries(drop.profile)) if ((kp[k] === undefined || kp[k] === null || kp[k] === "") && v !== null && v !== "") kp[k] = v;
   }
   data.teams[teamId].roster = roster.filter((p) => p !== drop);
-  // Ids are unique, so repointing every reference is a plain text swap.
-  const merged = JSON.parse(JSON.stringify(data).split(JSON.stringify(drop.id)).join(JSON.stringify(keep.id)));
+  // Ids are unique, so repointing every reference is a plain text swap (nothing to do when they shared one).
+  const merged = drop.id === keep.id ? JSON.parse(JSON.stringify(data)) : JSON.parse(JSON.stringify(data).split(JSON.stringify(drop.id)).join(JSON.stringify(keep.id)));
   if (!validateOfficeData(merged)) return { error: "The merge didn't produce valid league data, so nothing was changed." };
   return { data: merged, kept: keep.id };
 }
