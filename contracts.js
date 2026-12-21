@@ -377,6 +377,18 @@ function appendContractRows(from, to) {
       remove.textContent = "×";
       remove.setAttribute("aria-label", `Remove ${row.name} from Player Contracts`);
       actionCell.append(remove);
+    } else if (siteIsCommissioner()) {
+      // Commissioner: delete a team-sheet player from the site (e.g. listed on the wrong team by mistake).
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "row-delete";
+      remove.dataset.action = "delete-sheet";
+      remove.dataset.team = row.sheetTeamId;
+      remove.dataset.index = String(officeData.teams[row.sheetTeamId].roster.indexOf(row.player));
+      remove.textContent = "×";
+      remove.title = `Delete ${row.name} from the ${row.sheetTeamId} salary sheet (and the site)`;
+      remove.setAttribute("aria-label", `Delete ${row.name} from the ${row.sheetTeamId} salary sheet`);
+      actionCell.append(remove);
     }
     fragment.append(tr);
   }
@@ -630,6 +642,36 @@ contractsRows.addEventListener("click", async (event) => {
     renderContracts();
     return;
   }
+});
+contractsRows.addEventListener("click", async (event) => {
+  const sheetDelete = event.target.closest('[data-action="delete-sheet"]');
+  if (!sheetDelete || !siteIsCommissioner()) return;
+  const teamId = sheetDelete.dataset.team;
+  const roster = officeData.teams[teamId]?.roster || [];
+  const player = roster[Number(sheetDelete.dataset.index)];
+  if (!player) return;
+  const years = player.activeSeasons.join(", ") || "no seasons";
+  const ok = await confirmAction(`Delete ${player.name} (${teamId}, seasons ${years}) from the site? He comes off the ${teamName(teamId)} salary sheet and the depth chart, and his cap hits go with him. Past transactions and stats stay. This can't be undone.`,
+    { confirmLabel: "Delete player", danger: true });
+  if (!ok) return;
+  const before = JSON.stringify(officeData);
+  officeData.teams[teamId].roster = roster.filter((p) => p !== player);
+  // Take him off depth charts (any team) so no spot points at a player who isn't there.
+  const stillThere = nflTeams.some(({ id }) => officeData.teams[id].roster.some((p) => p.id === player.id));
+  if (!stillThere && officeData.depthCharts) {
+    const scrub = (v) => Array.isArray(v) ? v.map((x) => (x === player.id ? null : scrub(x))) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x === player.id ? null : scrub(x)])) : v;
+    const cleaned = scrub(officeData.depthCharts);
+    const trial = { ...officeData, depthCharts: cleaned };
+    if (validateOfficeData(trial)) officeData.depthCharts = cleaned;
+  }
+  if (!validateOfficeData(officeData)) {
+    officeData = JSON.parse(before);
+    contractsStatus.textContent = `${player.name} couldn't be deleted (the league data wouldn't be valid without him). Nothing was changed.`;
+    return;
+  }
+  save(`${player.name} deleted from the ${teamId} salary sheet.`);
+  renderContracts();
+  renderDraftDupes();
 });
 contractsRows.addEventListener("click", (event) => {
   const button = event.target.closest('[data-action="delete"]');
