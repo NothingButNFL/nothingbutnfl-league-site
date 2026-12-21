@@ -2207,11 +2207,32 @@ function fifthYearWindow(data, lastYear, now = new Date()) {
 }
 const fifthYearDecision = (data, playerId) => (data.fifthYearOptions || []).find((o) => o.playerId === playerId) || null;
 const fifthYearTierFor = (data, playerId) => data.fifthYearTiers?.[playerId] || "basic";
-// This team's players with a 5th-year option to decide (or decided): first-round picks whose rookie deal ends after this
-// season or next (his 3rd or 4th season), plus anyone with an undecided 5th-year option season already on his sheet.
+// The draft class whose options are being decided now: the window closes on the deadline (default May 1) of year O,
+// for the class drafted in O − 3 (their 3rd season ended the fall before). Dec 2026 → O = 2027 → the 2024 class.
+function fifthYearClassYear(data, now = new Date()) {
+  const mmdd = validFifthYearDeadline(data.fifthYearDeadline) && data.fifthYearDeadline ? data.fifthYearDeadline : fifthYearDeadlineDefault;
+  const y = now.getFullYear();
+  return (localDateString(now) < `${y}-${mmdd}` ? y : y + 1) - 3;
+}
+// Players sharing a draft slot (same year, round and pick): one of them has the wrong draft details.
+// [{ year, round, pick, players: [{ player, teamId }] }]
+function draftSlotDuplicates(data) {
+  const by = new Map();
+  for (const t of nflTeams) for (const player of data.teams[t.id]?.roster || []) {
+    if (isRetiredPlayer(player)) continue;
+    const d = fifthYearDraftInfo(player, t.id);
+    if (!d.year || !d.round || !d.pick) continue;
+    const key = `${d.year}-${d.round}-${d.pick}`;
+    if (!by.has(key)) by.set(key, { year: d.year, round: d.round, pick: Number(d.pick), players: [] });
+    by.get(key).players.push({ player, teamId: t.id });
+  }
+  return [...by.values()].filter((g) => g.players.length > 1).sort((a, b) => b.year - a.year || a.round - b.round || a.pick - b.pick);
+}
+// This team's players with a 5th-year option to decide (or decided): this cycle's class only (fifthYearClassYear),
+// first-round picks, plus any decision already made for that class.
 // [{ player, lastYear, optionYear, group, tier, amount, decision, placeholder }]
 function fifthYearCandidates(data, teamId) {
-  const now = faSigningYear(data);
+  const classYear = fifthYearClassYear(data);
   const out = [];
   for (const player of data.teams[teamId]?.roster || []) {
     if (isRetiredPlayer(player)) continue;
@@ -2222,12 +2243,8 @@ function fifthYearCandidates(data, teamId) {
     const optionYear = lastYear + 1;
     const decision = fifthYearDecision(data, player.id);
     const draft = fifthYearDraftInfo(player, teamId);
-    const firstRound = draft.round === 1;
-    const exp = projectedExperience(player, lastYear);
-    const fourthYear = exp === 3 || (exp == null && draft.year && lastYear - draft.year === 3);
-    const inWindow = lastYear === now || lastYear === now + 1;
-    const undecidedPlaceholder = placeholder !== null && !decision && capHitFor(seasonEntry(player, placeholder)) === 0;
-    if (!decision && !undecidedPlaceholder && !(firstRound && fourthYear && inWindow)) continue;
+    const eligible = draft.round === 1 && draft.year === classYear;
+    if (!eligible && !(decision && decision.year === classYear + 4)) continue;
     if (decision && decision.teamId !== teamId) continue;
     if (!seasons.includes(decision?.year ?? optionYear)) continue;
     const group = fifthYearGroupFor(seasonEntry(player, lastYear).position || player.position);

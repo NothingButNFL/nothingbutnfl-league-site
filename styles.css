@@ -5414,3 +5414,7 @@ html main .dcm .dcm-panel > .dc-scheme-note { color: #9fb3cc !important; }
 .md-board-streamer { font: 500 11px var(--body); opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .md-board-day { padding: 10px 6px 6px; border-bottom: 1px dashed #31527a; font: 700 13px var(--body); opacity: .9; }
 .md-board-list { max-height: 560px !important; }
+
+/* 5th-year options: players sharing a draft slot */
+.fyo-dupes { margin: 8px 0 14px; padding: 10px 14px; border: 1px solid #f59e0b; border-radius: 10px; background: rgba(245,158,11,.1); font-size: 13px; }
+.fyo-dupes ul { margin: 6px 0 0; padding-left: 18px; }

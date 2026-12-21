@@ -28,11 +28,32 @@ function renderFifthYear() {
   const items = fifthYearCandidates(officeData, activeTeamId);
   const editable = siteMayEditPage();
   const commissioner = siteIsCommissioner();
+  const classYear = fifthYearClassYear(officeData);
+  const head = fyoEl("p", "fa-offer-meta", `This cycle: ${classYear} first-round picks (options for ${classYear + 4}).`);
+  // Two players with the same draft year, round and pick: one has the wrong draft details (fix it on his profile).
+  const dupes = draftSlotDuplicates(officeData);
+  const warn = [];
+  if (dupes.length && (editable || commissioner)) {
+    const box = fyoEl("div", "fyo-dupes");
+    box.append(fyoEl("strong", "", `⚠ ${dupes.length} draft slot${dupes.length === 1 ? " is" : "s are"} shared by more than one player. Fix the draft year, round or pick on the wrong player's profile:`));
+    const ul = fyoEl("ul", "");
+    for (const g of dupes) {
+      const li = fyoEl("li", "", `${g.year} round ${g.round}, pick ${g.pick}: `);
+      g.players.forEach(({ player, teamId }, i) => {
+        const a = fyoEl("a", "player-name-link", `${player.name} (${teamId})`);
+        a.href = profileUrl(player.id);
+        li.append(...(i ? [", ", a] : [a]));
+      });
+      ul.append(li);
+    }
+    box.append(ul);
+    warn.push(box);
+  }
   if (!items.length) {
-    list.replaceChildren(fyoEl("p", "empty-state", "No 5th-year options to decide. First-round picks show up here the season before their rookie deal's last year, through that year."));
+    list.replaceChildren(head, ...warn, fyoEl("p", "empty-state", `No ${classYear} first-round picks on this roster. Only the ${classYear} draft's first round is eligible this cycle.`));
     return;
   }
-  list.replaceChildren(...items.map((c) => {
+  list.replaceChildren(head, ...warn, ...items.map((c) => {
     const { player, decision } = c;
     const row = fyoEl("article", `rfa-row fyo-row${decision ? ` is-${decision.status}` : ""}`);
     row.dataset.playerId = player.id;
