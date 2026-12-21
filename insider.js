@@ -31,7 +31,8 @@ function insiderMoney(amount) {
   if (amount >= 1e3) return `$${Math.round(amount / 1e3)}K`;
   return `$${amount}`;
 }
-const insiderDollars = (text) => [...String(text).matchAll(/\$\s?([\d,]+(?:\.\d+)?)\s*([MK])?/gi)]
+// "M"/"K" only as a unit on its own ("$1.5M", "$450 K"), not the first letter of the next word ("$1,075,000 minimum").
+const insiderDollars = (text) => [...String(text).matchAll(/\$\s?([\d,]+(?:\.\d+)?)\s*(?:([MK])(?![a-z]))?/gi)]
   .map(([, n, unit]) => Number(n.replace(/,/g, "")) * (unit?.toUpperCase() === "M" ? 1e6 : unit?.toUpperCase() === "K" ? 1e3 : 1));
 const insiderPlain = (text) => String(text || "").replace(/\*\*/g, "").replace(/^[•\-]\s*/gm, "").replace(/\s+/g, " ").trim();
 
@@ -41,7 +42,7 @@ function insiderContract(details) {
   const years = Number(text.match(/(\d+)[\s-]*years?/i)?.[1]) || null;
   const money = insiderDollars(text);
   const after = (word) => {
-    const m = text.match(new RegExp(`\\$\\s?([\\d,]+(?:\\.\\d+)?)\\s*([MK])?\\s*(?:in\\s+)?(?:total\\s+)?${word}`, "i"));
+    const m = text.match(new RegExp(`\\$\\s?([\\d,]+(?:\\.\\d+)?)\\s*(?:([MK])(?![a-z]))?\\s*(?:in\\s+)?(?:total\\s+)?${word}`, "i"));
     return m ? Number(m[1].replace(/,/g, "")) * (m[2]?.toUpperCase() === "M" ? 1e6 : m[2]?.toUpperCase() === "K" ? 1e3 : 1) : null;
   };
   return {
