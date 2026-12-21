@@ -3026,10 +3026,21 @@ function profileUrl(playerId) {
 }
 // Two entries for the same player on one team's salary sheet (e.g. one with 2026, one with 2027–2028, from a sheet
 // whose name was typed a little differently). Mergeable when no season has a contract on both.
+// A player's listed position (his latest season that has one).
+function latestListedPosition(player) {
+  for (const y of [...(player.activeSeasons || [])].sort((a, b) => b - a)) { const p = player.seasons?.[y]?.position; if (p) return p; }
+  return player.position || "";
+}
+// Same name but different position families (Lamar Jackson QB vs Lamar Jackson CB): different players.
+function differentPlayersByPosition(a, b) {
+  const fa = positionFamily(a), fb = positionFamily(b);
+  return fa >= 0 && fb >= 0 && fa !== fb;
+}
 function sameTeamMergeable(data, teamId, aId, bId) {
   const roster = data.teams[teamId]?.roster || [];
   const a = roster.find((p) => p.id === aId), b = roster.find((p) => p.id === bId);
   if (!a || !b || a === b || normalizePlayerName(a.name) !== normalizePlayerName(b.name)) return false;
+  if (differentPlayersByPosition(latestListedPosition(a), latestListedPosition(b))) return false;
   return !a.activeSeasons.some((y) => b.activeSeasons.includes(y));
 }
 // Merge b into a (keeps the one with the earliest season): b's seasons move onto a, a's blank profile fields are

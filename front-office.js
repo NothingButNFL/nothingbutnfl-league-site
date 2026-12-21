@@ -876,7 +876,9 @@ function importSalaryPaste() {
   for (const { name, entry } of importedRows) {
     // Same player when the names match ignoring case, punctuation, accents and Jr./III (so "Connor McGovern" and
     // "Connor McGovern Jr." don't become two players).
-    const matches = stagedRoster.filter((player) => normalizePlayerName(player.name) === normalizePlayerName(name));
+    // A different position family is a different player with the same name (Lamar Jackson QB / CB).
+    const matches = stagedRoster.filter((player) => normalizePlayerName(player.name) === normalizePlayerName(name) &&
+      !differentPlayersByPosition(latestListedPosition(player), entry.position));
     if (matches.length > 1) {
       workspaceStatus.textContent = `"${name}" matches multiple players already on this roster. Rename the duplicate before importing.`;
       return;
