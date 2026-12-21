@@ -3024,6 +3024,34 @@ function syncDraftProfiles(data, years = null) {
 function profileUrl(playerId) {
   return `player.html?id=${encodeURIComponent(playerId)}`;
 }
+// Two entries for the same player on one team's salary sheet (e.g. one with 2026, one with 2027–2028, from a sheet
+// whose name was typed a little differently). Mergeable when no season has a contract on both.
+function sameTeamMergeable(data, teamId, aId, bId) {
+  const roster = data.teams[teamId]?.roster || [];
+  const a = roster.find((p) => p.id === aId), b = roster.find((p) => p.id === bId);
+  if (!a || !b || a === b || normalizePlayerName(a.name) !== normalizePlayerName(b.name)) return false;
+  return !a.activeSeasons.some((y) => b.activeSeasons.includes(y));
+}
+// Merge b into a (keeps the one with the earliest season): b's seasons move onto a, a's blank profile fields are
+// filled from b, b is removed, and everything that pointed at b (transactions, ratings, depth charts…) points at a.
+// Returns the merged data (a new object) or { error }.
+function mergeSameTeamPlayers(data, teamId, aId, bId) {
+  if (!sameTeamMergeable(data, teamId, aId, bId)) return { error: "Those two can't be merged (a season has a contract on both)." };
+  const roster = data.teams[teamId].roster;
+  let keep = roster.find((p) => p.id === aId), drop = roster.find((p) => p.id === bId);
+  if (Math.min(...drop.activeSeasons) < Math.min(...keep.activeSeasons)) [keep, drop] = [drop, keep];
+  for (const y of drop.activeSeasons) { keep.seasons[y] = drop.seasons[y]; keep.activeSeasons.push(y); }
+  keep.activeSeasons.sort((x, y) => x - y);
+  if (drop.profile) {
+    const kp = keep.profile || (keep.profile = {});
+    for (const [k, v] of Object.entries(drop.profile)) if ((kp[k] === undefined || kp[k] === null || kp[k] === "") && v !== null && v !== "") kp[k] = v;
+  }
+  data.teams[teamId].roster = roster.filter((p) => p !== drop);
+  // Ids are unique, so repointing every reference is a plain text swap.
+  const merged = JSON.parse(JSON.stringify(data).split(JSON.stringify(drop.id)).join(JSON.stringify(keep.id)));
+  if (!validateOfficeData(merged)) return { error: "The merge didn't produce valid league data, so nothing was changed." };
+  return { data: merged, kept: keep.id };
+}
 // A player's profile in a pop-up (the profile page in a frame, without the site header/footer) instead of a new page.
 // onClose runs when it's closed (re-read the league: edits made in the pop-up are saved like on the page).
 function openPlayerPopup(playerId, onClose) {

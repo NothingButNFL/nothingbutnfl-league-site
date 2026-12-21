@@ -874,7 +874,9 @@ function importSalaryPaste() {
   let updatedCount = 0;
   let addedCount = 0;
   for (const { name, entry } of importedRows) {
-    const matches = stagedRoster.filter((player) => player.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase());
+    // Same player when the names match ignoring case, punctuation, accents and Jr./III (so "Connor McGovern" and
+    // "Connor McGovern Jr." don't become two players).
+    const matches = stagedRoster.filter((player) => normalizePlayerName(player.name) === normalizePlayerName(name));
     if (matches.length > 1) {
       workspaceStatus.textContent = `"${name}" matches multiple players already on this roster. Rename the duplicate before importing.`;
       return;

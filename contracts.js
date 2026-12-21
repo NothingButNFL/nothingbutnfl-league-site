@@ -263,6 +263,19 @@ function appendContractRows(from, to) {
         clear.textContent = "Not a duplicate";
         clear.title = `These are different players: stop flagging ${row.name}`;
         nameCell.append(" ", clear);
+        // Same team sheet, different seasons (e.g. 2026 on one, 2027–2028 on the other): one player, so merge them.
+        const twin = row.source === "sheet" && others.find((o) => o.source === "sheet" && o.sheetTeamId === row.sheetTeamId &&
+          sameTeamMergeable(officeData, row.sheetTeamId, row.player.id, o.player.id));
+        if (twin && siteIsCommissioner()) {
+          const merge = document.createElement("button");
+          merge.type = "button";
+          merge.className = "contracts-not-dup";
+          merge.dataset.action = "merge-duplicate";
+          merge.dataset.twin = twin.player.id;
+          merge.textContent = "Merge into one";
+          merge.title = `Same player on the ${row.sheetTeamId} sheet twice with different seasons: combine his seasons into one player`;
+          nameCell.append(" ", merge);
+        }
       }
     }
     if (bioMissingFilter.checked && row.bioMissing.length) {
@@ -584,7 +597,22 @@ contractsRows.addEventListener("change", (event) => {
   tr.querySelector(".contracts-aav").textContent = aav === null ? "—" : formatCurrency(aav);
 });
 
-contractsRows.addEventListener("click", (event) => {
+contractsRows.addEventListener("click", async (event) => {
+  const merge = event.target.closest('[data-action="merge-duplicate"]');
+  if (merge && siteIsCommissioner()) {
+    const tr = merge.closest("tr");
+    const row = contractsAllRows.find((r) => r.player.id === tr?.dataset.playerId);
+    if (!row) return;
+    const years = (id) => { const p = officeData.teams[row.sheetTeamId].roster.find((x) => x.id === id); return p ? p.activeSeasons.join(", ") : ""; };
+    const ok = await confirmAction(`Merge the two ${row.name} entries on the ${row.sheetTeamId} salary sheet (seasons ${years(row.player.id)} and ${years(merge.dataset.twin)}) into one player? His transactions, ratings and depth chart spots follow the merged player.`, { confirmLabel: "Merge" });
+    if (!ok) return;
+    const result = mergeSameTeamPlayers(officeData, row.sheetTeamId, row.player.id, merge.dataset.twin);
+    if (result.error) { contractsStatus.textContent = result.error; return; }
+    officeData = result.data;
+    save(`${row.name}: the two ${row.sheetTeamId} entries are now one player (seasons ${officeData.teams[row.sheetTeamId].roster.find((p) => p.id === result.kept).activeSeasons.join(", ")}).`);
+    renderContracts();
+    return;
+  }
   const notDup = event.target.closest('[data-action="not-duplicate"]');
   if (notDup && canSave) {
     const id = notDup.closest("tr")?.dataset.playerId;
