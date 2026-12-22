@@ -458,6 +458,7 @@ function discordPlayerOfGame(g) {
 // Ratings › Lock in), team by team in the order they locked, each pick with his change and new overall, plus that
 // week's automatic updates (a change of 3 or more, up or down), crossed out once marked done. Automatic updates don't wait for a lock: a team that
 // hasn't locked in yet shows them on their own (after the teams that have). { key, week, content } per week of this season.
+const upWeekLabel = (w) => { try { return ratingWeekLabel(w); } catch { return `Week ${w}`; } };
 function discordUpgradeItems(data) {
   const season = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
   const locks = (data.upgradeLocks || []).filter((u) => u && u.season === season).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
@@ -754,6 +755,10 @@ function discordAlerts(data) {
   }
   // Admin queues without a team decision
   for (const u of data.streamUpdates || []) if (u && !u.done) add(`admin-stream-${u.id}`, "admin:stream", [u.teamId], `Depth chart update: ${discordTeam(u.teamId)}`, `${(u.changes || []).length} change${(u.changes || []).length === 1 ? "" : "s"} to make before the stream.`, `${base}stream-updates.html`);
+  try {
+    for (const a of typeof autoUpgradeEntries === "function" ? autoUpgradeEntries(data) : []) if (!a.done) add(`admin-upgrade-${a.id}`, "admin:upgrades", [a.teamId], `Automatic rating updates: ${discordTeam(a.teamId)}`,
+      `${upWeekLabel(a.week)}: ${a.players.map((p) => `${p.name} ${p.change >= 0 ? "+" : ""}${p.change}`).join(", ")} (no lock-in needed).`, `${base}upgrade-updates.html`);
+  } catch { /* no ratings */ }
   for (const u of data.upgradeLocks || []) if (u && !u.done) add(`admin-upgrade-${u.id}`, "admin:upgrades", [u.teamId], `Player upgrades locked in: ${discordTeam(u.teamId)}`, `Week ${u.week}: ${(u.players || []).length} player${(u.players || []).length === 1 ? "" : "s"}.`, `${base}upgrade-updates.html`);
   // Done: the commissioner made the team's depth chart changes / player upgrades in the game. Goes to that team's channel.
   const doneSince = Date.parse(discordDoneNoticesSince);
@@ -767,14 +772,28 @@ function discordAlerts(data) {
     toTeam(u.teamId, `team-stream-done-${u.id}-${u.doneAt}`, "✅ Depth chart changes done",
       `The commissioner made your ${changes.length} depth chart change${changes.length === 1 ? "" : "s"} in the game.\n${lines.join("\n")}`, `${base}team.html?team=${u.teamId}#depth-chart`, [], green);
   }
+  // Automatic updates (a change of 3 or more) count too: they go with the team's lock-in that week, or on their own
+  // once marked done if the team never locked in.
+  let autoUps = [];
+  try { autoUps = typeof autoUpgradeEntries === "function" ? autoUpgradeEntries(data) : []; } catch { autoUps = []; }
+  const upLine = (p, auto) => `• ${p.position ? `${p.position} ` : ""}${p.name}: ${p.from ?? "—"} → ${p.to ?? "—"}${auto ? " (Auto)" : ""}`;
+  const upWeek = (w) => { try { return ratingWeekLabel(w); } catch { return `Week ${w}`; } };
+  const upSeason = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
   for (const u of data.upgradeLocks || []) if (u && u.done && doneAfter(u)) {
     const players = u.players || [];
-    const lines = players.slice(0, 20).map((p) => `• ${p.position ? `${p.position} ` : ""}${p.name}: ${p.from ?? "—"} → ${p.to ?? "—"}`);
-    let week = `Week ${u.week}`;
-    try { week = ratingWeekLabel(u.week); } catch { /* plain label */ }
-    toTeam(u.teamId, `team-upgrade-done-${u.id}-${u.doneAt}`, `✅ Player upgrades done: ${week}`,
-      players.length ? `The commissioner updated your player${players.length === 1 ? "" : "s"} in the game.\n${lines.join("\n")}` : "Your lock-in (no upgrades this week) was marked done.",
+    const picked = new Set(players.map((p) => p.id));
+    const autos = u.season === upSeason ? (autoUps.find((a) => a.teamId === u.teamId && a.week === u.week)?.players || []).filter((p) => !picked.has(p.id)) : [];
+    const lines = [...players.map((p) => upLine(p, false)), ...autos.map((p) => upLine(p, true))];
+    const shown = lines.slice(0, 20);
+    if (lines.length > 20) shown.push(`…and ${lines.length - 20} more`);
+    toTeam(u.teamId, `team-upgrade-done-${u.id}-${u.doneAt}`, `✅ Player upgrades done: ${upWeek(u.week)}`,
+      lines.length ? `The commissioner updated your player${lines.length === 1 ? "" : "s"} in the game.\n${shown.join("\n")}` : "Your lock-in (no upgrades this week) was marked done.",
       `${base}team.html?team=${u.teamId}#ratings`, [], green);
+  }
+  for (const a of autoUps) if (a.done && doneAfter(a) && !(data.upgradeLocks || []).some((u) => u && u.season === a.season && u.week === a.week && u.teamId === a.teamId)) {
+    toTeam(a.teamId, `team-upgrade-auto-done-${a.id}-${a.doneAt}`, `✅ Player upgrades done: ${upWeek(a.week)}`,
+      `The commissioner updated your player${a.players.length === 1 ? "" : "s"} in the game (automatic rating update${a.players.length === 1 ? "" : "s"}).\n${a.players.slice(0, 20).map((p) => upLine(p, true)).join("\n")}`,
+      `${base}team.html?team=${a.teamId}#ratings`, [], green);
   }
   // Invites to work on a consensus Power Rankings or Mock Draft go to the invited member's team channel.
   for (const m of data.media || []) for (const name of m.collaborators || []) {
