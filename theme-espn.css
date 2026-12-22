@@ -1425,3 +1425,4 @@ html[data-theme="espn"] .draft-dupes-row { border-bottom-color: rgba(18, 18, 19,
 html[data-theme="espn"] .what-if-button { color: #121213; }
 html[data-theme="espn"] body.what-if .what-if-bar { box-shadow: rgba(0, 0, 0, 0.100) 0px 4px 18px; }
 html[data-theme="espn"] body.what-if .what-if-note { color: #121213; }
+html[data-theme="espn"] .roster-floor { color: #121213; }

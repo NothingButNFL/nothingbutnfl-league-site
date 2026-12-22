@@ -779,6 +779,18 @@ function discordAlerts(data) {
   }
   for (const e of eligible) toTeam(e.teamId, `team-injury-eligible-${e.id}-${e.clockWeek || 0}-${e.weeks ?? "x"}`, `Eligible to return from IR: ${e.position ? `${e.position} ` : ""}${e.player}`,
     "He can come off Injured Reserve. To bring him back, open his ⚙ menu on your salary sheet and choose Designate To Return From IR; the commissioner approves it.", `${base}team.html?team=${e.teamId}`, [], green);
+  // Roster minimums (league-core.js rosterFloorShortfalls): once for each new set of short position groups, in season.
+  if (typeof rosterFloorShortfalls === "function" && inRegularSeasonOrLater(data)) {
+    for (const t of nflTeams) {
+      let short = [];
+      try { short = rosterFloorShortfalls(data, t.id); } catch { short = []; }
+      if (!short.length) continue;
+      toTeam(t.id, `team-roster-floor-${currentLeagueYear()}-${t.id}-${short.map((g) => `${g.label}${g.healthy}of${g.min}`).join("-")}`,
+        "⚠ Not enough healthy players to field a team",
+        `${short.map((g) => `• ${rosterFloorText(g)}`).join("\n")}\n\nInjured players don't count, on IR or not. Make a roster move (sign, trade or elevate) to get back to the minimum.`,
+        `${base}team.html?team=${t.id}#roster-floor`, [], red);
+    }
+  }
   return out;
 }
 

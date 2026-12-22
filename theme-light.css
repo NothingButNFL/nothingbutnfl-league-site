@@ -1423,3 +1423,4 @@ html[data-theme="light"] .draft-dupes-row { border-bottom-color: rgba(18, 18, 19
 html[data-theme="light"] .what-if-button { color: #121213; }
 html[data-theme="light"] body.what-if .what-if-bar { box-shadow: rgba(0, 0, 0, 0.100) 0px 4px 18px; }
 html[data-theme="light"] body.what-if .what-if-note { color: #121213; }
+html[data-theme="light"] .roster-floor { color: #121213; }

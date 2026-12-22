@@ -315,6 +315,7 @@ function saveOfficeData(statusMessage) {
     }
   }
   if (statusMessage) workspaceStatus.textContent = statusMessage;
+  try { window.renderRosterFloor?.(); } catch { /* warning only */ }
 }
 
 function textInput(value, label, field, type = "text", options = {}) {

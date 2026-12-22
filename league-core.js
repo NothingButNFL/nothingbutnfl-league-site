@@ -1178,6 +1178,75 @@ document.addEventListener("DOMContentLoaded", () => {
   note(`${waiting.length} roster ${waiting.length === 1 ? "move is" : "moves are"} waiting for your approval. Review →`, `team.html?team=${team}#move-approvals`);
 });
 
+// ---- Roster minimums: enough healthy players at each position to field a playable team ----
+// Counts the active roster plus elevated practice squad players, and leaves out anyone on the injury report (on IR or
+// not). The defensive front follows the team's Defensive Scheme on its depth chart: a 3-4 needs more DL, a 4-3 more LB.
+function rosterFloorRules(data, teamId) {
+  const threeFour = /3-4/.test(data?.depthCharts?.[teamId]?.schemes?.defense || "");
+  return [
+    { label: "QB", positions: ["QB"], min: 2 },
+    { label: "RB", positions: ["RB", "HB"], min: 2 },
+    { label: "WR", positions: ["WR"], min: 4 },
+    { label: "TE", positions: ["TE"], min: 2 },
+    { label: "OT", positions: ["OT", "T", "LT", "RT"], min: 2, note: "one each at LT and RT" },
+    { label: "IOL", positions: ["IOL", "OG", "G", "LG", "RG", "C"], min: 3, note: "one each at LG, C and RG" },
+    { label: "OL", positions: ["OT", "T", "LT", "RT", "IOL", "OG", "G", "LG", "RG", "C", "OL"], min: 8, note: "total offensive line" },
+    { label: "DL", positions: ["DL", "DT", "NT", "IDL"], min: threeFour ? 4 : 3, note: threeFour ? "3-4 front" : "4-3 front" },
+    { label: "EDGE", positions: ["EDGE", "DE", "LE", "RE", "LEDG", "REDG"], min: 3 },
+    { label: "LB", positions: ["LB", "ILB", "OLB", "MLB", "MIKE", "WILL", "SAM"], min: threeFour ? 3 : 4, note: threeFour ? "3-4 front" : "4-3 front" },
+    { label: "CB", positions: ["CB"], min: 4 },
+    { label: "S", positions: ["S", "FS", "SS"], min: 3 },
+    { label: "K", positions: ["K", "PK"], min: 1 },
+    { label: "P", positions: ["P"], min: 1 }
+  ];
+}
+// [{ label, min, healthy, injured: [names], note }] for each position group below its minimum.
+function rosterFloorShortfalls(data, teamId, year = currentLeagueYear()) {
+  const team = data?.teams?.[teamId];
+  if (!team || teamId === freeAgentTeamId) return [];
+  const players = [];
+  for (const player of team.roster || []) {
+    if (!isContractSeason(player, year)) continue;
+    const entry = seasonEntry(player, year);
+    if (isPracticeSquad(entry) ? !isPsElevated(entry) : isOnCel(entry)) continue;
+    const position = String(entry?.position || latestListedPosition(player) || "").toUpperCase().trim();
+    players.push({ name: player.name, position, injured: Boolean(injuryForPlayer(data, player, teamId)) });
+  }
+  return rosterFloorRules(data, teamId).map((rule) => {
+    const group = players.filter((p) => rule.positions.includes(p.position));
+    const healthy = group.filter((p) => !p.injured).length;
+    return { label: rule.label, min: rule.min, note: rule.note || "", healthy, injured: group.filter((p) => p.injured).map((p) => p.name) };
+  }).filter((g) => g.healthy < g.min);
+}
+const rosterFloorText = (g) => `${g.label}: ${g.healthy} healthy, needs ${g.min}${g.injured.length ? ` (injured: ${g.injured.join(", ")})` : ""}`;
+// On any page but the team sheet: tell the team's own GM/staff when their roster is short, once per visit per shortfall.
+document.addEventListener("DOMContentLoaded", () => {
+  if (typeof siteHosted !== "function" || !siteHosted() || sitePage === "team.html") return;
+  const team = String(siteMe().teamId || "").toUpperCase();
+  if (!team || !siteCanManageTeam(team)) return;
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem(officeStorageKey) || "null"); } catch { return; }
+  let short = [];
+  try { short = rosterFloorShortfalls(data, team); } catch { return; }
+  if (!short.length) return;
+  const key = short.map((g) => `${g.label}${g.healthy}`).join(",");
+  if (sessionStorage.getItem("nbnfl-floor-nudge") === key) return;
+  try { sessionStorage.setItem("nbnfl-floor-nudge", key); } catch { /* fine */ }
+  const box = document.createElement("a");
+  box.className = "site-blocked-note move-approval-note roster-floor-nudge";
+  box.setAttribute("role", "status");
+  box.href = `team.html?team=${team}#roster-floor`;
+  box.textContent = `⚠ Your roster can't field a playable team: short at ${short.map((g) => `${g.label} (${g.healthy}/${g.min})`).join(", ")}. Make a roster move →`;
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "move-approval-close";
+  close.setAttribute("aria-label", "Dismiss");
+  close.textContent = "×";
+  close.addEventListener("click", (event) => { event.preventDefault(); box.remove(); });
+  box.append(close);
+  document.body.append(box);
+});
+
 const tradeStatusLabels = {
   "awaiting-teams": "Waiting on teams",
   "awaiting-admin": "Awaiting admin approval",

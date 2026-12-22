@@ -94,3 +94,29 @@
   window.addEventListener("storage", (event) => { if (event.key === officeStorageKey) render(); });
   window.renderMoveApprovals = render;
 })();
+
+// Team page: position groups below the roster minimums (rosterFloorShortfalls in league-core.js).
+(() => {
+  const box = document.querySelector("#roster-floor");
+  if (!box) return;
+  const render = () => {
+    const team = (typeof activeTeamId !== "undefined" && activeTeamId) || new URLSearchParams(location.search).get("team")?.toUpperCase();
+    let short = [];
+    try { short = rosterFloorShortfalls(JSON.parse(localStorage.getItem(officeStorageKey) || "null"), team); } catch { short = []; }
+    box.hidden = !short.length;
+    box.querySelector("#roster-floor-list").replaceChildren(...short.map((g) => {
+      const li = document.createElement("li");
+      const b = document.createElement("strong");
+      b.textContent = `${g.label}: ${g.healthy} / ${g.min}`;
+      li.append(b, ` healthy${g.note ? ` (${g.note})` : ""}`);
+      if (g.injured.length) li.append(` · injured: ${g.injured.join(", ")}`);
+      return li;
+    }));
+  };
+  document.addEventListener("DOMContentLoaded", () => {
+    render();
+    if (location.hash === "#roster-floor" && !box.hidden) box.scrollIntoView({ block: "start" });
+  });
+  window.addEventListener("storage", (event) => { if (event.key === officeStorageKey) render(); });
+  window.renderRosterFloor = render;
+})();
