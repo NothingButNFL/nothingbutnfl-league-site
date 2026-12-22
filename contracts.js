@@ -1098,6 +1098,14 @@ window.addEventListener("storage", (event) => {
   }
 });
 
+// Commissioner: fix contracts of players signed from a practice squad before the contract was set on promotion.
+try {
+  if (siteIsCommissioner() && siteMayEditPage()) {
+    const fixed = repairPsActiveContracts(officeData);
+    if (fixed.length) save(`Fixed the contract total for ${fixed.length} player${fixed.length === 1 ? "" : "s"} signed from a practice squad to an active roster (now the 1-year minimum): ${fixed.join(", ")}.`);
+  }
+} catch { /* nothing to fix */ }
+
 renderContracts();
 
 // ---- Draft slot duplicates (commissioner): players sharing a draft year, round and pick. Fix them right here, or open

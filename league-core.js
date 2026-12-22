@@ -6418,11 +6418,31 @@ function psActiveContract(data, player, entry, year, { includeEarned = true } = 
 // Puts the contract on his sheet as an active-roster season.
 function applyActiveMinimum(player, entry, year, contract, data = fallbackOfficeData()) {
   player.seasons[year] = { ...emptySeasonData(entry.position, "Active"), experience: entry.experience ?? null, baseSalary: contract.prorated + contract.earned };
+  // His contract is now the 1-year minimum (full-season value; the cap hit above is prorated), not the practice squad deal.
+  player.contract = { length: 1, totalValue: contract.amount ?? contract.prorated, signingBonus: null, guaranteed: null };
   if (contract.earned) player.seasons[year].psEarned = contract.earned;
   stampJoinedWeek(data, player.seasons[year]);
   if (!player.activeSeasons.includes(year)) player.activeSeasons = [...player.activeSeasons, year].sort((a, b) => a - b);
 }
 
+// Players signed from a practice squad to an active roster before that set their contract still show the practice
+// squad deal as their contract (a total below this season's cap hit). Sets it to the 1-year minimum. Returns the names.
+function repairPsActiveContracts(data) {
+  const year = currentLeagueYear();
+  const fixed = [];
+  for (const team of Object.values(data.teams || {})) for (const player of team.roster || []) {
+    const entry = seasonEntry(player, year);
+    const c = player.contract;
+    if (!entry || !isPlayerOnSeason(player, year) || isPracticeSquad(entry) || !c || c.length !== 1) continue;
+    if (!(entry.psEarned !== undefined || entry.joinedWeek !== undefined)) continue;
+    if (!(Number(c.totalValue) > 0 && c.totalValue < (entry.baseSalary || 0)) || c.signingBonus || c.guaranteed) continue;
+    const amount = psActiveContract(data, player, entry, year, { includeEarned: false }).amount;
+    if (!(amount > c.totalValue)) continue;
+    player.contract = { ...c, totalValue: amount };
+    fixed.push(player.name);
+  }
+  return fixed;
+}
 const psOfferYear = () => (seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0]);
 function psOfferPlayer(data, offer) {
   const year = psOfferYear();
