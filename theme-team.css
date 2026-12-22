@@ -837,3 +837,5 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .me
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .media-drafts-title { color: rgb(var(--tm-b9c9de)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .media-draft-meta { color: rgb(var(--tm-9fb3cc)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .media-draft-note { color: rgb(var(--tm-9fb3cc)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .dc-submit-bar { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-0b2848)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .dc-submit-label { color: rgb(var(--tm-c9d6e6)); }

@@ -157,7 +157,7 @@ function dcOverall(id) {
 // (DT in a 4-3, MIKE in a 3-4, CB, WR) splits its depth: card 1 gets spots 1, k+1, 2k+1…, card 2 gets 2, k+2… (k = cards).
 // The defense's front follows the team's Defensive Scheme: 3-4 schemes show three DTs with the edges at linebacker.
 let dcTab = "overview";
-const dcTabs = [["overview", "Overview"], ["offense", "Offense"], ["defense", "Defense"], ["special", "Special Teams"], ["specialist", "Specialist"], ["madden", "Madden Depth Chart"]];
+const dcTabs = [["madden", "Madden Depth Chart"], ["overview", "Overview"], ["offense", "Offense"], ["defense", "Defense"], ["special", "Special Teams"], ["specialist", "Specialist"]];
 const isThreeFour = (scheme) => /3-4/.test(scheme || "");
 // [label, slot, card #, cards for this slot, column, row] on a 16-column grid (each card spans 2 columns), laid out
 // like Madden's Lineup screens. headers: [text, column, row, span] group titles (Specialist tab).
@@ -811,6 +811,35 @@ function renderDepthChart() {
     actions.prepend(doneBtn);
   }
   head.append(title, actions);
+  // Unsaved edits: Save & submit / Discard. Another team's draft (team switched) is undone first.
+  if (dcDraftBase && dcDraftBase.team !== activeTeamId) {
+    if (officeData.depthCharts) officeData.depthCharts[dcDraftBase.team] = JSON.parse(JSON.stringify(dcDraftBase.chart));
+    dcDraftBase = null;
+  }
+  const draftN = dcDraftChanges().length;
+  if (storageIsAvailable) {
+    const bar = document.createElement("div");
+    bar.className = `dc-submit-bar${draftN ? " has-changes" : ""}`;
+    const label = document.createElement("span");
+    label.className = "dc-submit-label";
+    label.textContent = draftN ? `${draftN} unsaved change${draftN === 1 ? "" : "s"}. Press Save & submit when your depth chart is ready.` : "Make your changes, then press Save & submit to send them to the commissioner.";
+    const submit = document.createElement("button");
+    submit.type = "button";
+    submit.className = "button button-lime";
+    submit.dataset.action = "dc-submit";
+    submit.textContent = "Save & submit depth chart";
+    submit.disabled = !draftN;
+    bar.append(label, submit);
+    if (draftN) {
+      const discard = document.createElement("button");
+      discard.type = "button";
+      discard.className = "workspace-button";
+      discard.dataset.action = "dc-discard";
+      discard.textContent = "Discard changes";
+      bar.append(discard);
+    }
+    title.append(bar);
+  }
   if (dcPendingMap.size) {
     const note = document.createElement("p");
     note.className = "dc-pending-note";
@@ -976,11 +1005,57 @@ function slotChanges(before, after) {
   }
   return changes;
 }
-function queueStream(changes) {
-  if (typeof recordStreamUpdate === "function") recordStreamUpdate(officeData, activeTeamId, changes);
+// ---- Save & submit: edits stay on this page until the member presses Save & submit. Then the whole difference from
+// the depth chart as it was (spots, auto subs, schemes) is saved and sent to the commissioner's stream updates at once.
+let dcDraftBase = null; // { team, chart } as last saved, taken before the first edit
+function dcDraftStart() {
+  if (!dcDraftBase || dcDraftBase.team !== activeTeamId) dcDraftBase = { team: activeTeamId, chart: JSON.parse(JSON.stringify(depthChartFor(activeTeamId))) };
 }
+function dcDraftChanges() {
+  if (!dcDraftBase || dcDraftBase.team !== activeTeamId) return [];
+  const before = dcDraftBase.chart, after = depthChartFor(activeTeamId);
+  const changes = slotChanges(before.slots || {}, after.slots || {});
+  const groups = new Set([...Object.keys(before.autoSubs || {}), ...Object.keys(after.autoSubs || {})]);
+  for (const group of groups) for (const dir of ["in", "out"]) {
+    const from = before.autoSubs?.[group]?.[dir], to = after.autoSubs?.[group]?.[dir];
+    if ((from ?? null) !== (to ?? null)) changes.push({ slot: `sub:${group}:${dir}`, index: -1, from: from == null ? "" : String(from), to: to == null ? "" : String(to) });
+  }
+  for (const key of new Set([...Object.keys(before.schemes || {}), ...Object.keys(after.schemes || {})])) {
+    const from = before.schemes?.[key] || "", to = after.schemes?.[key] || "";
+    if (from !== to) changes.push({ slot: `scheme:${key}`, index: -1, from, to });
+  }
+  return changes;
+}
+// An edit made on the page: kept here (not saved) until Save & submit.
+function dcHold(message) {
+  const n = dcDraftChanges().length;
+  workspaceStatus.textContent = `${String(message).replace(/ ?Sent to the commissioner's stream updates\./, "")}${n ? ` Not submitted yet: press Save & submit (${n} change${n === 1 ? "" : "s"}).` : ""}`;
+}
+function dcDraftSubmit() {
+  const changes = dcDraftChanges();
+  if (!changes.length) { dcDraftBase = null; workspaceStatus.textContent = "No depth chart changes to submit."; renderDepthChart(); return; }
+  if (typeof recordStreamUpdate === "function") recordStreamUpdate(officeData, activeTeamId, changes);
+  dcDraftBase = null;
+  saveOfficeData(`Depth chart saved and submitted: ${changes.length} change${changes.length === 1 ? "" : "s"} sent to the commissioner's stream updates.`);
+  renderDepthChart();
+}
+async function dcDraftDiscard() {
+  const n = dcDraftChanges().length;
+  if (n && !await confirmAction(`Undo your ${n} unsaved depth chart change${n === 1 ? "" : "s"}?`, { confirmLabel: "Discard changes", danger: true })) return;
+  if (dcDraftBase) officeData.depthCharts[dcDraftBase.team] = JSON.parse(JSON.stringify(dcDraftBase.chart));
+  dcDraftBase = null;
+  workspaceStatus.textContent = "Unsaved depth chart changes discarded.";
+  renderDepthChart();
+}
+window.addEventListener("beforeunload", (event) => {
+  if (!dcDraftChanges().length) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
+function queueStream() { /* sent at Save & submit (dcDraftSubmit) */ }
 
 depthPanel?.addEventListener("change", (event) => {
+  dcDraftStart();
   const chart = depthChartFor(activeTeamId);
   const select = event.target.closest("[data-slot]");
   if (select) {
@@ -1020,7 +1095,7 @@ depthPanel?.addEventListener("change", (event) => {
     }
     const player = picked ? (nameOf(picked) || select.selectedOptions[0].textContent.replace(/ · \d+$/, "")) : "empty";
     queueStream(slotChanges(before, chart.slots));
-    saveOfficeData(`${depthSlotLabel(slot)} ${index + 1}: ${player}.${swapped} Sent to the commissioner's stream updates.`);
+    dcHold(`${depthSlotLabel(slot)} ${index + 1}: ${player}.${swapped} Sent to the commissioner's stream updates.`);
     renderDepthChart();
     return;
   }
@@ -1033,7 +1108,7 @@ depthPanel?.addEventListener("change", (event) => {
     const previous = chart.autoSubs[group]?.[dir];
     let value = raw === "" ? null : Math.round(Number(raw));
     if (value !== null && (!Number.isFinite(value) || value < 0 || value > 100)) {
-      saveOfficeData("Auto sub values go from 0 to 100.");
+      dcHold("Auto sub values go from 0 to 100.");
       renderDepthChart();
       return;
     }
@@ -1041,7 +1116,7 @@ depthPanel?.addEventListener("change", (event) => {
     if (value === null) delete entry[dir]; else entry[dir] = value;
     if (Object.keys(entry).length) chart.autoSubs[group] = entry; else delete chart.autoSubs[group];
     if ((previous ?? null) !== value) queueStream([{ slot: `sub:${group}:${dir}`, index: -1, from: previous == null ? "" : String(previous), to: value === null ? "" : String(value) }]);
-    saveOfficeData(`${group} auto sub ${dir === "in" ? "In" : "Out"}: ${value === null ? `default (${autoSubDefaults[dir]})` : value}. Sent to the commissioner's stream updates.`);
+    dcHold(`${group} auto sub ${dir === "in" ? "In" : "Out"}: ${value === null ? `default (${autoSubDefaults[dir]})` : value}. Sent to the commissioner's stream updates.`);
     renderDepthChart();
     return;
   }
@@ -1052,7 +1127,7 @@ depthPanel?.addEventListener("change", (event) => {
     if (value) chart.schemes[input.dataset.scheme] = value; else delete chart.schemes[input.dataset.scheme];
     input.classList.toggle("is-empty", !value);
     if (previous !== value) queueStream([{ slot: `scheme:${input.dataset.scheme}`, index: -1, from: previous, to: value }]);
-    saveOfficeData("Team schemes saved. Sent to the commissioner's stream updates.");
+    dcHold("Team schemes saved. Sent to the commissioner's stream updates.");
     if (input.dataset.scheme === "defense") { if (value !== previous && dcTab !== "overview") dcTab = "defense"; renderDepthChart(); } // the front follows the scheme
   }
 });
@@ -1069,6 +1144,7 @@ depthPanel?.addEventListener("click", async (event) => {
   const dcmMoveBtn = event.target.closest("[data-dcm-move]");
   if (dcmMoveBtn) {
     if (!storageIsAvailable) return;
+    dcDraftStart();
     const chart = depthChartFor(activeTeamId);
     const slot = dcmSlot;
     const i = Number(dcmMoveBtn.dataset.dcmIndex);
@@ -1086,18 +1162,20 @@ depthPanel?.addEventListener("click", async (event) => {
       const pid = ids[k];
       if (!label || !pid) continue;
       const elsewhere = dcStartersById({ ...chart, slots: { ...chart.slots, [slot]: [] } }).get(pid);
-      if (elsewhere) { saveOfficeData(`${depthName(pid)} already starts at ${elsewhere}, so he can't also start at ${label}. Pick someone else there.`); renderDepthChart(); return; }
+      if (elsewhere) { dcHold(`${depthName(pid)} already starts at ${elsewhere}, so he can't also start at ${label}. Pick someone else there.`); renderDepthChart(); return; }
     }
     while (ids.length && !ids[ids.length - 1]) ids.pop();
     if (ids.length) chart.slots[slot] = ids; else delete chart.slots[slot];
     const moved = depthName(ids[j]) || "Empty spot";
     queueStream(slotChanges(before, chart.slots));
-    saveOfficeData(`${moved} moved to ${depthSlotLabel(slot)} ${j + 1}. Sent to the commissioner's stream updates.`);
+    dcHold(`${moved} moved to ${depthSlotLabel(slot)} ${j + 1}. Sent to the commissioner's stream updates.`);
     renderDepthChart();
     return;
   }
   const button = event.target.closest("[data-action]");
   if (!button || !storageIsAvailable) return;
+  if (button.dataset.action === "dc-submit") { dcDraftSubmit(); return; }
+  if (button.dataset.action === "dc-discard") { dcDraftDiscard(); return; }
   if (button.dataset.action === "stream-done") {
     if (!siteIsCommissioner()) return;
     const now = new Date().toISOString();
@@ -1107,13 +1185,14 @@ depthPanel?.addEventListener("click", async (event) => {
     renderDepthChart();
     return;
   }
+  dcDraftStart();
   const chart = depthChartFor(activeTeamId);
   if (button.dataset.action === "clear") {
     if (!await confirmAction("Clear every spot on this depth chart? Team schemes are kept.", { confirmLabel: "Clear depth chart", danger: true })) return;
     const before = copySlots(chart);
     chart.slots = {};
     queueStream(slotChanges(before, chart.slots));
-    saveOfficeData("Depth chart cleared.");
+    dcHold("Depth chart cleared.");
     renderDepthChart();
     return;
   }
@@ -1168,7 +1247,7 @@ depthPanel?.addEventListener("click", async (event) => {
     if (list.length) chart.slots[slot] = list; else delete chart.slots[slot];
   }
   queueStream(slotChanges(beforeFill, chart.slots));
-  saveOfficeData(best ? `Best lineup set: ${added} spots filled by league overall. Change any of them with the dropdowns.`
+  dcHold(best ? `Best lineup set: ${added} spots filled by league overall. Change any of them with the dropdowns.`
     : added ? `Filled ${added} empty ${added === 1 ? "spot" : "spots"} by position. Change any of them with the dropdowns.` : "No empty spots could be filled: no more players fit those positions.");
   renderDepthChart();
 });

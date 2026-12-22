@@ -5461,3 +5461,9 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .media-draft-meta { color: #9fb3cc; font-size: 13px; margin-right: auto; }
 .media-draft.is-open strong { color: #d7ff3c; }
 .media-draft-note { color: #9fb3cc; font-size: 13px; align-self: center; }
+
+/* Depth chart Save & submit bar (depth-chart.js) */
+.dc-submit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 0; padding: 8px 12px; border: 1px solid #31527a; border-radius: 4px; background: #0b2848; }
+.dc-submit-bar.has-changes { border-color: #d7ff3c; background: #1c2a10; }
+.dc-submit-label { color: #c9d6e6; font-size: 14px; margin-right: auto; }
+.dc-submit-bar.has-changes .dc-submit-label { color: #fff; font-weight: 700; }
