@@ -804,7 +804,7 @@ function discordAlerts(data) {
       if (!short.length) continue;
       toTeam(t.id, `team-roster-floor-${currentLeagueYear()}-${t.id}-${short.map((g) => `${g.label}${g.healthy}of${g.min}`).join("-")}`,
         "⚠ Not enough healthy players to field a team",
-        `${short.map((g) => `• ${rosterFloorText(g)}`).join("\n")}\n\nInjured players don't count, on IR or not. Make a roster move (sign, trade or elevate) to get back to the minimum.`,
+        `${short.map((g) => `• ${rosterFloorText(g)}`).join("\n")}\n\nInjured players don't count, on IR or not. Make a roster move (sign, trade or elevate) to get back to the minimum. **If you don't take action, Madden will auto-cut a player to fill the positional requirement.**`,
         `${base}team.html?team=${t.id}#roster-floor`, [], red);
     }
   }

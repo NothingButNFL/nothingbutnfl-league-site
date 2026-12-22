@@ -1237,7 +1237,7 @@ document.addEventListener("DOMContentLoaded", () => {
   box.className = "site-blocked-note move-approval-note roster-floor-nudge";
   box.setAttribute("role", "status");
   box.href = `team.html?team=${team}#roster-floor`;
-  box.textContent = `⚠ Your roster can't field a playable team: short at ${short.map((g) => `${g.label} (${g.healthy}/${g.min})`).join(", ")}. Make a roster move →`;
+  box.textContent = `⚠ Your roster can't field a playable team: short at ${short.map((g) => `${g.label} (${g.healthy}/${g.min})`).join(", ")}. Make a roster move, or Madden will auto-cut a player to fill it →`;
   const close = document.createElement("button");
   close.type = "button";
   close.className = "move-approval-close";
