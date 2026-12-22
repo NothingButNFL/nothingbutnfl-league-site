@@ -1125,6 +1125,7 @@ html[data-theme="light"] .record-num { color: #121213; }
 html[data-theme="light"] .record-empty { color: #6c6d6f; }
 html[data-theme="light"] .bx-edge { color: #1e7f3a; }
 html[data-theme="light"] main .bx-edit-team .bx-ts-label { color: #48494a; }
+html[data-theme="light"] main .rt-table thead th { box-shadow: rgba(18, 18, 19, 0.168) 0px 1px 0px; }
 html[data-theme="light"] main .rt-table :is(th, html[data-theme="light"] td) { border-top-color: rgba(18, 18, 19, 0.112); border-right-color: rgba(18, 18, 19, 0.112); border-bottom-color: rgba(18, 18, 19, 0.112); border-left-color: rgba(18, 18, 19, 0.112); }
 html[data-theme="light"] main .rt-table td.rt-cell.is-elected { color: #121213; }
 html[data-theme="light"] main .rt-table td.rt-cell.is-auto { color: #121213; }
