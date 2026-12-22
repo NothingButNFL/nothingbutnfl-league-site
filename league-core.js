@@ -2249,6 +2249,8 @@ function validFifthYearData(data) {
 function fifthYearDraftInfo(player, teamId) {
   const profile = player.profile || {};
   if (Number.isInteger(Number(profile.draftRound)) && profile.draftRound) return { year: Number(profile.draftYear) || null, round: Number(profile.draftRound), pick: profile.draftPick || null };
+  // Went undrafted in the league: a draft year with the round and pick left blank on purpose (not the NFL's draft).
+  if (profile.undrafted) return { year: Number(profile.draftYear) || null, round: null, pick: null, undrafted: true };
   try {
     const match = matchNflExperience(player.name, player.position || "", teamId);
     const r = match?.record;
@@ -2739,6 +2741,8 @@ function validGames(games) {
 }
 
 // ---- Player profiles ----
+// undrafted: true when the commissioner left the round and pick blank (went undrafted in the league), so the NFL
+// roster snapshot's draft round isn't used in their place.
 // player.profile = { positions, college, draftYear, draftRound, draftPick, height, weight, photoUrl, retired, retiredYear, notes, maddenId,
 //   careerFilled (his NFL career before the league was filled in from nfl-careers.js; nfl-career-fill.js) }
 // maddenId: the player's id on EA's Madden ratings site (filled in by Admin › Player Details › Madden ratings, or by hand).
@@ -2759,6 +2763,7 @@ function validPlayerProfile(profile) {
     if (value !== undefined && value !== null && !isIntegerInRange(value, min, max)) return false;
   }
   if (profile.careerFilled !== undefined && typeof profile.careerFilled !== "boolean") return false;
+  if (profile.undrafted !== undefined && typeof profile.undrafted !== "boolean") return false;
   return profile.retired === undefined || typeof profile.retired === "boolean";
 }
 

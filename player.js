@@ -155,6 +155,8 @@ function renderHero(entry) {
     team.textContent = `${player.year} draft prospect${player.rank ? ` · Ranked No. ${player.rank} in the Draft Pool` : ""}`;
   } else if (entry.source === "prospect") {
     team.append(` · Drafted ${entry.pick.year}, round ${entry.pick.round}, pick ${entry.pick.pick}${entry.pick.compensatory ? "*" : ""}`);
+  } else if (profile.draftYear && profile.undrafted) {
+    team.append(` · Undrafted (${profile.draftYear})`);
   } else if (profile.draftYear) {
     team.append(` · Drafted ${profile.draftYear}${profile.draftRound ? `, round ${profile.draftRound}` : ""}${profile.draftPick ? `, pick ${profile.draftPick}` : ""}`);
   } else if (profile.college || bits.length > 2) {
@@ -261,6 +263,7 @@ function renderBioCard(entry) {
   const age = birth ? ageFromBirthDate(birth) : playerAge(player);
   const fmtDate = (iso) => { const d = new Date(`${iso}T12:00:00`); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); };
   const draft = entry.source === "prospect" && entry.pick ? `${entry.pick.year} · Round ${entry.pick.round}, pick ${entry.pick.pick}`
+    : profile.draftYear && profile.undrafted ? `Undrafted (${profile.draftYear})`
     : profile.draftYear ? `${profile.draftYear}${profile.draftRound ? ` · Round ${profile.draftRound}` : ""}${profile.draftPick ? `, pick ${profile.draftPick}` : ""}` : "";
   const rows = [
     ["Position", profile.positions || currentPosition(entry) || ""],
@@ -358,6 +361,8 @@ bioForm.addEventListener("change", (event) => {
       const number = value === "" ? null : Number(value);
       if (number !== null && !isIntegerInRange(number, ...ranges[input.name])) return fail(`Enter a whole number from ${ranges[input.name][0]} to ${ranges[input.name][1]}, or leave it blank.`);
       profile[input.name] = number;
+      // A draft year with round and pick blank: went undrafted in the league (the NFL's draft round isn't used).
+      if (input.name.startsWith("draft")) profile.undrafted = Boolean(profile.draftYear && !profile.draftRound && !profile.draftPick);
       break;
     }
     case "height":

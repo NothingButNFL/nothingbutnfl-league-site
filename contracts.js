@@ -1150,9 +1150,10 @@ document.querySelector("#draft-dupes")?.addEventListener("click", (event) => {
   const v = (name) => { const x = row.querySelector(`[name="${name}"]`).value.trim(); return x === "" ? null : Number(x); };
   const draftYear = v("draftYear"), draftRound = v("draftRound"), draftPick = v("draftPick");
   if ([draftYear, draftRound, draftPick].some((x) => x !== null && !Number.isInteger(x))) { contractsStatus.textContent = "Year, round and pick must be whole numbers."; return; }
-  player.profile = { ...playerProfile(player), draftYear, draftRound, draftPick };
+  // Year with no round or pick: went undrafted in the league (keeps the NFL's own draft round from filling in).
+  player.profile = { ...playerProfile(player), draftYear, draftRound, draftPick, undrafted: Boolean(draftYear && !draftRound && !draftPick) };
   if (!validateOfficeData(officeData)) { officeData = readStoredOffice() || officeData; contractsStatus.textContent = "Those draft details aren't valid (year 1936–2100, round 1–20, pick 1–400)."; renderDraftDupes(); return; }
-  save(`${player.name}: drafted ${draftYear ?? "?"}, round ${draftRound ?? "?"}, pick ${draftPick ?? "?"}.`);
+  save(player.profile.undrafted ? `${player.name}: undrafted (${draftYear}).` : `${player.name}: drafted ${draftYear ?? "?"}, round ${draftRound ?? "?"}, pick ${draftPick ?? "?"}.`);
   renderDraftDupes();
 });
 renderDraftDupes();
