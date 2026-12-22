@@ -384,11 +384,10 @@ const teamActionItems = [
   { id: "expiring", label: "Expiring Contracts" },
   { id: "fifth-year", label: "5th-Year Options" },
   { id: "free-agents", label: "Free Agents" },
-  { id: "ratings", label: "Player Ratings" },
   { id: "franchise", label: "Franchise History" }
 ];
 // Team actions anyone can open (the rest need edit rights on this team).
-const teamViewActions = new Set(["ratings", "franchise"]);
+const teamViewActions = new Set(["franchise"]);
 const teamActionIds = teamActionItems.map((item) => item.id);
 const tabPanelFor = (id) => ({ "player-hub": "player-hub-panel", "depth-chart": "depth-chart-panel", "multi-year": "multi-year-panel", "free-agents": "team-fa-panel", restructure: "restructure-panel", extend: "extend-panel", expiring: "expiring-panel", "fifth-year": "fifth-year-panel", ratings: "ratings-panel", franchise: "franchise-panel", "trade-block": "team-block-panel", "draft-picks": "draft-picks-panel", trade: "trade-panel" })[id] || "salary-year-content";
 
@@ -422,7 +421,7 @@ function tradeBadge() {
 function openTeamTab(id) {
   if (!siteMayEditPage() && teamActionIds.includes(id) && !teamViewActions.has(id)) id = "salary";
   if (id === "depth-chart" && !siteMaySeeDepthChart(activeTeamId)) id = "salary";
-  activeTab = ["draft-picks", "player-hub", "depth-chart", "multi-year", ...teamActionIds].includes(id) ? id : "salary";
+  activeTab = ["draft-picks", "player-hub", "ratings", "depth-chart", "multi-year", ...teamActionIds].includes(id) ? id : "salary";
   if (activeTab === "salary" && id !== "salary") activeSeason = Number(id);
   renderFrontOffice();
 }
@@ -459,7 +458,7 @@ function renderSeasonTabs() {
   const tabItems = [{ id: "salary", label: "SALARIES" }, { id: "multi-year", label: "MULTI-YEAR" }, { id: "depth-chart", label: "DEPTH CHART" }, {
     id: "draft-picks",
     label: "DRAFT PICKS"
-  }, { id: "player-hub", label: "PLAYER HUB" }, { id: "actions", label: "TEAM ACTIONS" }].filter(({ id }) => id !== "depth-chart" || siteMaySeeDepthChart(activeTeamId));
+  }, { id: "player-hub", label: "PLAYER HUB" }, { id: "ratings", label: "PLAYER RATINGS" }, { id: "actions", label: "TEAM ACTIONS" }].filter(({ id }) => id !== "depth-chart" || siteMaySeeDepthChart(activeTeamId));
   const isActive = (id) => id === "actions" ? teamActionIds.includes(activeTab) : activeTab === id;
   for (const { id, label } of tabItems) {
     const tab = document.createElement("button");
