@@ -301,7 +301,7 @@ function syncPanels() {
   document.querySelector("#media-body-label").textContent = type === "rankings" || type === "mock" ? "Intro (optional)" : "Write-up";
   mediaForm.elements.body.placeholder = type === "rankings" ? "Set the scene for this edition: what changed, who's rising, who's falling."
     : type === "mock" ? "How you built it: the order you used, the needs you weighed, any trades you projected."
-    : "The story, the quotes, the takeaways… Blank lines start a new paragraph.";
+    : "The story, the quotes, the takeaways… Blank lines start a new paragraph. **bold**, *italic*.";
 }
 mediaForm.elements.type.addEventListener("change", syncPanels);
 
