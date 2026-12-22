@@ -29,6 +29,8 @@ if (!Array.isArray(officeData.media)) officeData.media = [];
 
 let pendingImage = "";
 let editingId = null;
+let draftId = null; // the draft open in the form (Save draft)
+let draftDirty = false;
 
 function save(message, status = mediaStatus) {
   try {
@@ -324,6 +326,9 @@ function resetForm() {
   document.querySelector("#media-submit").firstChild.textContent = "Publish post ";
   document.querySelector("#media-cancel").hidden = true;
   syncPanels();
+  draftId = null;
+  draftDirty = false;
+  renderDrafts();
 }
 
 function setImage(data) {
@@ -416,6 +421,7 @@ mediaForm.addEventListener("submit", (event) => {
     if (existing) { for (const key of Object.keys(existing)) delete existing[key]; Object.assign(existing, before); } else officeData.media.pop();
     return;
   }
+  if (draftId) { officeData.mediaDrafts = (officeData.mediaDrafts || []).filter((d) => d.id !== draftId); save(`“${post.title}” ${existing ? "updated" : "published"}. Its draft was removed.`); }
   resetForm();
   mediaCompose.open = false;
   renderFeed();
@@ -887,3 +893,130 @@ if (openPost) {
   const toEdit = canSave && mediaParams.get("edit") && officeData.media.find((p) => p.id === mediaParams.get("edit") && mayEditPost(p));
   if (toEdit) startEdit(toEdit);
 }
+
+
+// ---------- drafts (Save draft): a post you're still writing, kept with the league so you can finish it later on
+// any device. Only you see your drafts (the commissioner too, for drafts saved without a name). ----------
+function draftOwner() { return (myName() || (siteIsCommissioner() ? "Commissioner" : "")).slice(0, 60); }
+function myDrafts() {
+  return (officeData.mediaDrafts || []).filter((d) => mediaSameName(d.owner, draftOwner()))
+    .sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
+}
+function renderDrafts() {
+  const box = document.querySelector("#media-drafts");
+  if (!box) return;
+  let list = [];
+  try { list = canSave && draftOwner() ? myDrafts() : []; } catch { return; } // still loading
+  box.hidden = !list.length;
+  document.querySelector("#media-drafts-list").replaceChildren(...list.map((d) => {
+    const li = el("li", `media-draft${d.id === draftId ? " is-open" : ""}`);
+    li.dataset.draftId = d.id;
+    const when = new Date(d.savedAt);
+    li.append(el("strong", "", d.title || "Untitled draft"),
+      el("span", "media-draft-meta", `${mediaTypes[d.type] || "Post"}${d.editingId ? " · changes to a published post" : ""} · saved ${isNaN(when) ? "" : when.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`));
+    const open = el("button", "workspace-button", d.id === draftId ? "Open ✓" : "Open"); open.type = "button"; open.dataset.draftAction = "open";
+    const del = el("button", "workspace-button", "Delete"); del.type = "button"; del.dataset.draftAction = "delete";
+    li.append(open, del);
+    return li;
+  }));
+  const note = document.querySelector("#media-draft-note");
+  const cur = draftId && list.find((d) => d.id === draftId);
+  if (note) note.textContent = cur ? `Draft saved ${new Date(cur.savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${draftDirty ? " · unsaved changes" : ""}` : draftDirty ? "Unsaved changes" : "";
+  const btn = document.querySelector("#media-draft-save");
+  if (btn) btn.hidden = !canSave;
+}
+function saveDraft({ quiet = false } = {}) {
+  if (!canSave) return false;
+  const owner = draftOwner();
+  if (!owner) { mediaStatus.textContent = "Sign in to save drafts."; return false; }
+  const f = mediaForm.elements;
+  if (!Array.isArray(officeData.mediaDrafts)) officeData.mediaDrafts = [];
+  let d = draftId && officeData.mediaDrafts.find((x) => x.id === draftId);
+  if (!d) {
+    if (officeData.mediaDrafts.length >= 300) { mediaStatus.textContent = "There are too many saved drafts in the league (300). Delete some first."; return false; }
+    d = { id: newRecordId("draft"), owner };
+    officeData.mediaDrafts.push(d);
+    draftId = d.id;
+  }
+  const keep = JSON.parse(JSON.stringify(d));
+  for (const k of Object.keys(d)) if (!["id", "owner"].includes(k)) delete d[k];
+  d.savedAt = new Date().toISOString();
+  const put = (k, v) => { if (v !== undefined && v !== "" && !(Array.isArray(v) && !v.length)) d[k] = v; };
+  put("title", f.title.value.trim().slice(0, 200));
+  put("type", f.type.value);
+  put("date", f.date.value);
+  put("author", f.author.value.trim().slice(0, 60));
+  put("url", f.url.value.trim().slice(0, 500));
+  put("body", f.body.value.slice(0, 25000));
+  put("teams", [...mediaForm.querySelectorAll('input[name="teams"]:checked')].map((b) => b.value));
+  put("image", pendingImage || undefined);
+  if (f.type.value === "rankings") {
+    try { put("ballotOrder", formBallot.order()); const b = formBallot.blurbs(); if (Object.keys(b).length) d.blurbs = b; } catch { /* no ballot */ }
+  }
+  if (f.type.value === "mock") { try { put("picks", formPicks.picks()); } catch { /* no picks */ } }
+  if (collaborators.length) d.collaborators = collaborators.slice(0, 20);
+  if (editingId) d.editingId = editingId;
+  if (!save(quiet ? mediaStatus.textContent : `Draft saved${d.title ? `: “${d.title}”` : ""}. Finish it any time from Your drafts.`)) {
+    Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, keep);
+    return false;
+  }
+  draftDirty = false;
+  renderDrafts();
+  return true;
+}
+function openDraft(d) {
+  resetForm();
+  const f = mediaForm.elements;
+  const target = d.editingId && officeData.media.find(({ id }) => id === d.editingId);
+  if (target && mayEditPost(target)) startEdit(target); // brings in the post's ballots, picks, etc.
+  f.title.value = d.title || "";
+  if (d.type && mayPostType(d.type)) f.type.value = d.type;
+  f.date.value = d.date || localDateString();
+  f.author.value = d.author || f.author.value;
+  f.url.value = d.url || "";
+  f.body.value = d.body || "";
+  syncBodyCount();
+  for (const box of mediaForm.querySelectorAll('input[name="teams"]')) box.checked = (d.teams || []).includes(box.value);
+  setImage(d.image || "");
+  syncPanels();
+  if (f.type.value === "rankings" && d.ballotOrder?.length === nflTeams.length) formBallot = ballotEditor(document.querySelector("#media-ballot"), { order: d.ballotOrder, blurbs: d.blurbs || {} });
+  if (f.type.value === "mock" && d.picks) formPicks.set(d.picks);
+  collaborators = [...(d.collaborators || [])];
+  renderCollaborators();
+  window.syncMediaSelectAll?.();
+  draftId = d.id;
+  draftDirty = false;
+  mediaCompose.open = true;
+  renderDrafts();
+  mediaStatus.textContent = `Opened your draft${d.title ? ` “${d.title}”` : ""}.`;
+  f.body.focus({ preventScroll: true });
+}
+document.querySelector("#media-draft-save")?.addEventListener("click", () => saveDraft());
+document.querySelector("#media-drafts")?.addEventListener("click", async (event) => {
+  const btn = event.target.closest("[data-draft-action]");
+  const li = btn?.closest("[data-draft-id]");
+  const d = li && (officeData.mediaDrafts || []).find((x) => x.id === li.dataset.draftId);
+  if (!d) return;
+  if (btn.dataset.draftAction === "open") {
+    if (draftDirty && !await confirmAction("You have unsaved changes in the form. Open this draft anyway?", { confirmLabel: "Open draft" })) return;
+    openDraft(d);
+    return;
+  }
+  if (!await confirmAction(`Delete the draft “${d.title || "Untitled draft"}”? This can't be undone.`, { confirmLabel: "Delete draft", danger: true })) return;
+  const keep = officeData.mediaDrafts;
+  officeData.mediaDrafts = keep.filter((x) => x.id !== d.id);
+  if (!save("Draft deleted.")) { officeData.mediaDrafts = keep; return; }
+  if (draftId === d.id) draftId = null;
+  renderDrafts();
+});
+// Unsaved changes: noted beside the button, saved to the draft every 2 minutes once it's been saved once, and a
+// warning before leaving the page.
+mediaForm.addEventListener("input", () => { draftDirty = true; renderDrafts(); });
+mediaForm.addEventListener("change", () => { draftDirty = true; renderDrafts(); });
+setInterval(() => { if (draftDirty && draftId) saveDraft({ quiet: true }); }, 120000);
+window.addEventListener("beforeunload", (event) => {
+  if (!draftDirty || !(mediaForm.elements.title.value.trim() || mediaForm.elements.body.value.trim())) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
+renderDrafts();

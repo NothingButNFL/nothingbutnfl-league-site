@@ -833,3 +833,7 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .md
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .md-board-day { border-bottom-color: rgb(var(--tm-31527a)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .player-popup { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-0b1d36)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .player-popup-close { background-color: rgb(var(--tm-0b1d36) / 0.8); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .media-drafts { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-0b2848)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .media-drafts-title { color: rgb(var(--tm-b9c9de)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .media-draft-meta { color: rgb(var(--tm-9fb3cc)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .media-draft-note { color: rgb(var(--tm-9fb3cc)); }

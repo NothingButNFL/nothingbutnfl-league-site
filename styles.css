@@ -5451,3 +5451,13 @@ body.what-if .front-office-main, body.what-if #salary-year-content { outline: 3p
 .roster-floor-note { margin: 0 0 8px; color: #f0c9ca; font-size: 14px; }
 .roster-floor-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
 a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5383b; }
+
+/* News drafts (media.js Save draft) */
+.media-drafts { margin: 0 0 14px; padding: 10px 14px; border: 1px solid #31527a; border-radius: 4px; background: #0b2848; }
+.media-drafts-title { margin: 0 0 8px; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: #b9c9de; }
+.media-drafts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.media-draft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.media-draft strong { color: #fff; }
+.media-draft-meta { color: #9fb3cc; font-size: 13px; margin-right: auto; }
+.media-draft.is-open strong { color: #d7ff3c; }
+.media-draft-note { color: #9fb3cc; font-size: 13px; align-self: center; }
