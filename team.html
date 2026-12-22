@@ -42,10 +42,10 @@
     </script>
     <script src="teams.js?v=4543d97f" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=297a1986" defer></script>
+    <script src="league-core.js?v=a6a1bda5" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="front-office.js?v=2570ea61" defer></script>
+    <script src="front-office.js?v=d384540d" defer></script>
     <script src="specialist-config.js?v=4fbe3b60" defer></script>
     <script src="position-formulas.js?v=49effd89" defer></script>
     <script src="specialist-engine.js?v=90515833" defer></script>
@@ -64,7 +64,7 @@
     <script src="stat-totals.js?v=2ac76f90" defer></script>
     <script src="career-core.js?v=c46fd854" defer></script>
     <script src="player-hub.js?v=5074e3e3" defer></script>
-    <script src="team-approvals.js?v=865150a6" defer></script>
+    <script src="team-approvals.js?v=131255ed" defer></script>
     <script src="team-block.js?v=08016b4e" defer></script>
   </head>
   <body class="team-page">
@@ -226,6 +226,11 @@
             <span class="what-if-note" id="what-if-note">Try releases, trades and signings to see your cap in future years, without saving them.</span>
           </div>
           <!-- Roster moves by this team's GM or Coach waiting for the Owner / a commissioner (team-approvals.js). -->
+          <!-- Active roster size: over the limit (53 in season, 90 offseason) or under 53 in season (team-approvals.js). -->
+          <section class="roster-floor roster-over" id="roster-over" aria-labelledby="roster-over-title" hidden>
+            <h4 class="roster-floor-title" id="roster-over-title">⚠ Over the active roster limit</h4>
+            <p class="roster-floor-note" id="roster-over-text"></p>
+          </section>
           <!-- Position groups below the playable-roster minimums, injured players not counted (team-approvals.js). -->
           <section class="roster-floor" id="roster-floor" aria-labelledby="roster-floor-title" hidden>
             <h4 class="roster-floor-title" id="roster-floor-title">⚠ Not enough healthy players to field a team</h4>

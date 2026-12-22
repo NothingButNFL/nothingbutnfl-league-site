@@ -160,7 +160,8 @@ function renderSummary() {
     teamCell.append(link);
     const active = tr.insertCell();
     active.textContent = String(row.players);
-    if (row.players > activeRosterLimit) { active.className = "cs-over-limit"; active.title = `Over the ${activeRosterLimit}-man active roster limit`; }
+    const limit = activeRosterLimitFor(officeData, csSeason);
+    if (row.players > limit) { active.className = "cs-over-limit"; active.title = `Over the ${limit}-man active roster limit`; }
     const ps = tr.insertCell();
     ps.textContent = String(row.practiceSquad);
     if (row.practiceSquad > practiceSquadLimit + 1) { ps.className = "cs-over-limit"; ps.title = `Over the ${practiceSquadLimit}-player practice squad limit`; }

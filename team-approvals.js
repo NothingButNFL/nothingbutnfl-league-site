@@ -104,6 +104,16 @@
     let short = [];
     try { short = rosterFloorShortfalls(JSON.parse(localStorage.getItem(officeStorageKey) || "null"), team); } catch { short = []; }
     box.hidden = !short.length;
+    const overBox = document.querySelector("#roster-over");
+    if (overBox) {
+      let over = null;
+      try { over = rosterOverLimit(JSON.parse(localStorage.getItem(officeStorageKey) || "null"), team); } catch { over = null; }
+      overBox.hidden = !over;
+      if (over) {
+        document.querySelector("#roster-over-text").textContent = rosterOverText(over);
+        document.querySelector("#roster-over-title").textContent = over.under ? `⚠ Under the ${over.limit}-man roster (${over.count} players)` : `⚠ Over the ${over.limit}-man roster limit (${over.count} players)`;
+      }
+    }
     box.querySelector("#roster-floor-list").replaceChildren(...short.map((g) => {
       const li = document.createElement("li");
       const b = document.createElement("strong");
@@ -116,6 +126,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     render();
     if (location.hash === "#roster-floor" && !box.hidden) box.scrollIntoView({ block: "start" });
+    if (location.hash === "#roster-over" && !document.querySelector("#roster-over").hidden) document.querySelector("#roster-over").scrollIntoView({ block: "start" });
   });
   window.addEventListener("storage", (event) => { if (event.key === officeStorageKey) render(); });
   window.renderRosterFloor = render;

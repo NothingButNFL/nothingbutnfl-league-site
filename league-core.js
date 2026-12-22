@@ -519,6 +519,28 @@ const isContractSeason = (player, year) => isPlayerOnSeason(player, year) && !is
 // Practice squad cap hits still count against the cap (as in the NFL); they're kept apart from the 53-man roster
 // counts and off the depth chart unless elevated for game day (psElevated on that season).
 const activeRosterLimit = 53;
+const offseasonRosterLimit = 90;
+// The active roster limit for a league year: 53 during the regular season (and after), 90 in the offseason before
+// Week 1. Future league years are offseason; past ones were played at 53.
+function activeRosterLimitFor(data, year = currentLeagueYear()) {
+  const current = currentLeagueYear();
+  if (year > current) return offseasonRosterLimit;
+  if (year < current) return activeRosterLimit;
+  try { return inRegularSeasonOrLater(data) ? activeRosterLimit : offseasonRosterLimit; } catch { return activeRosterLimit; }
+}
+// { count, limit, under } when the team's active roster is the wrong size right now, else null: over the limit (53 in
+// season, 90 in the offseason), or under 53 during the season (teams must field a full 53-man roster).
+function rosterOverLimit(data, teamId, year = currentLeagueYear()) {
+  if (!data?.teams?.[teamId] || teamId === freeAgentTeamId) return null;
+  const limit = activeRosterLimitFor(data, year);
+  const count = rosterCounts(teamId, year, data).active;
+  if (count > limit) return { count, limit, under: false };
+  if (limit === activeRosterLimit && year === currentLeagueYear() && count < limit) return { count, limit, under: true };
+  return null;
+}
+const rosterOverText = (o) => o.under
+  ? `Your active roster has ${o.count} players, under the required ${o.limit}. Teams must field a full ${o.limit}-man roster during the season: sign, trade for or bring back players to get to ${o.limit} or action will be taken.`
+  : `Your active roster has ${o.count} players, over the ${o.limit}-man limit${o.limit === activeRosterLimit ? " during the season" : ""}. You must get back down to ${o.limit} (release, trade, or move players to the practice squad or IR) or action will be taken.`;
 const practiceSquadLimit = 16; // 17 with an International Player Pathway exemption
 const practiceSquadRosterType = "Practice Squad";
 const isPracticeSquad = (entry) => /practice|^\s*p[\s.-]*s(?:quad)?\b/i.test(entry?.rosterType || "");
@@ -1227,17 +1249,21 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!team || !siteCanManageTeam(team)) return;
   let data = null;
   try { data = JSON.parse(localStorage.getItem(officeStorageKey) || "null"); } catch { return; }
-  let short = [];
-  try { short = rosterFloorShortfalls(data, team); } catch { return; }
-  if (!short.length) return;
-  const key = short.map((g) => `${g.label}${g.healthy}`).join(",");
+  let short = [], over = null;
+  try { short = rosterFloorShortfalls(data, team); over = rosterOverLimit(data, team); } catch { return; }
+  if (!short.length && !over) return;
+  const key = short.map((g) => `${g.label}${g.healthy}`).join(",") + (over ? `|size${over.count}` : "");
   if (sessionStorage.getItem("nbnfl-floor-nudge") === key) return;
   try { sessionStorage.setItem("nbnfl-floor-nudge", key); } catch { /* fine */ }
   const box = document.createElement("a");
   box.className = "site-blocked-note move-approval-note roster-floor-nudge";
   box.setAttribute("role", "status");
   box.href = `team.html?team=${team}#roster-floor`;
-  box.textContent = `⚠ Your roster can't field a playable team: short at ${short.map((g) => `${g.label} (${g.healthy}/${g.min})`).join(", ")}. Make a roster move, or Madden will auto-cut a player to fill it →`;
+  box.textContent = [
+    over ? (over.under ? `⚠ Only ${over.count} players on your active roster: you must field a full ${over.limit} or action will be taken.`
+      : `⚠ ${over.count} players on your active roster, over the ${over.limit}-man limit: get back down to ${over.limit} or action will be taken.`) : "",
+    short.length ? `⚠ Your roster can't field a playable team: short at ${short.map((g) => `${g.label} (${g.healthy}/${g.min})`).join(", ")}. Make a roster move, or Madden will auto-cut a player to fill it.` : ""
+  ].filter(Boolean).join(" ") + " →";
   const close = document.createElement("button");
   close.type = "button";
   close.className = "move-approval-close";

@@ -1424,7 +1424,7 @@ function salarySectionRow(section, activeCount, psCount, celCount = 0, irCount =
     const wrap = document.createElement("div");
     wrap.className = "salary-section-counters";
     wrap.append(
-      counter("ACTIVE ROSTER", activeCount, activeRosterLimit, activeRosterLimit, `Active roster limit: ${activeRosterLimit} players. Practice squad, Commissioner's Exempt List and (during the season) Injured Reserve players aren't counted here.`),
+      ((limit) => counter("ACTIVE ROSTER", activeCount, limit, limit, `Active roster limit: ${limit} players (${activeRosterLimit} during the season, ${offseasonRosterLimit} in the offseason). Practice squad, Commissioner's Exempt List and (during the season) Injured Reserve players aren't counted here.`))(activeRosterLimitFor(officeData, activeSeason)),
       ...(psCount === null ? [] : [counter("PRACTICE SQUAD", psCount, practiceSquadLimit, practiceSquadLimit + 1, psTitle)]),
       counter("CEL", celCount, celLimit, celLimit, `Commissioner's Exempt List: up to ${celLimit} players with 0 years of experience. They keep their contracts but don't count toward the active roster, until the next league year.`));
     if (irCount !== null) {

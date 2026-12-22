@@ -850,6 +850,18 @@ function discordAlerts(data) {
   }
   for (const e of eligible) toTeam(e.teamId, `team-injury-eligible-${e.id}-${e.clockWeek || 0}-${e.weeks ?? "x"}`, `Eligible to return from IR: ${e.position ? `${e.position} ` : ""}${e.player}`,
     "He can come off Injured Reserve. To bring him back, open his ⚙ menu on your salary sheet and choose Designate To Return From IR; the commissioner approves it.", `${base}team.html?team=${e.teamId}`, [], green);
+  // Active roster size: over the limit (53 in season, 90 in the offseason) or under 53 in season. Once per team per new count.
+  if (typeof rosterOverLimit === "function") {
+    for (const t of nflTeams) {
+      let over = null;
+      try { over = rosterOverLimit(data, t.id); } catch { over = null; }
+      if (!over) continue;
+      toTeam(t.id, `team-roster-${over.under ? "under" : "over"}-${currentLeagueYear()}-${over.limit}-${t.id}-${over.count}`,
+        over.under ? `⚠ Under the ${over.limit}-man roster (${over.count} players)` : `⚠ Over the ${over.limit}-man roster limit (${over.count} players)`,
+        `${rosterOverText(over)}`.replace(/action will be taken\.$/, "**action will be taken.**"),
+        `${base}team.html?team=${t.id}#roster-over`, [], red);
+    }
+  }
   // Roster minimums (league-core.js rosterFloorShortfalls): once for each new set of short position groups, in season.
   if (typeof rosterFloorShortfalls === "function" && inRegularSeasonOrLater(data)) {
     for (const t of nflTeams) {
