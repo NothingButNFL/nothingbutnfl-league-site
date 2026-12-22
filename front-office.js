@@ -2507,6 +2507,8 @@ function openPlayerMenu(cog, player) {
   add("trade", "Trade Player", onCurrent ? "" : `Not on the ${year} sheet.`);
   // Injured Reserve: once he's eligible to come back, his team designates him to return; the commissioner approves.
   const injury = injuryForPlayer(officeData, player, activeTeamId);
+  // On the injury report but not on IR: the team can place him on Injured Reserve (off the 53 during the season).
+  if (injury && !injury.ir) add("ir-place", "Place On Injured Reserve", storageIsAvailable ? "" : "Saving is unavailable.");
   if (injury?.ir) {
     if (injury.returnRequest) add("ir-return-cancel", "Cancel Return Designation", storageIsAvailable ? "" : "Saving is unavailable.");
     else {
@@ -2628,7 +2630,23 @@ async function designateIrReturn(player, cancel = false) {
   saveOfficeData(`${player.name} is designated to return from IR. It's waiting for the commissioner's approval.`);
 }
 
+// The team places an injured player on Injured Reserve (the Injury Report's IR box, done from the salary sheet).
+async function placeOnInjuredReserve(player) {
+  const injury = injuryForPlayer(officeData, player, activeTeamId);
+  if (!injury) { workspaceStatus.textContent = `${player.name} isn't on the injury report, so he can't go on Injured Reserve.`; return; }
+  if (injury.ir) { workspaceStatus.textContent = `${player.name} is already on Injured Reserve.`; return; }
+  const out = (() => { try { const left = injuryWeeksLeft(officeData, injury); return Number.isInteger(left) ? ` (${left} ${left === 1 ? "week" : "weeks"} left)` : ""; } catch { return ""; } })();
+  if (!await confirmAction(`Place ${player.name} on Injured Reserve${out}? During the season he stops counting toward the ${activeRosterLimit}-man active roster. To bring him back once he's healthy, choose Designate To Return From IR; the commissioner approves it.`,
+    { confirmLabel: "Place on IR" })) return;
+  injury.ir = true;
+  injury.updatedAt = new Date().toISOString();
+  logInjury(officeData, "updated", injury, `Placed on Injured Reserve by the team${siteMe().name ? ` (${String(siteMe().name).slice(0, 60)})` : ""}`);
+  renderFrontOffice();
+  saveOfficeData(`${player.name} is on Injured Reserve.`);
+}
+
 function runPlayerMenuAction(action, player) {
+  if (action === "ir-place") { placeOnInjuredReserve(player); return; }
   if (action === "ir-return") { designateIrReturn(player); return; }
   if (action === "ir-return-cancel") { designateIrReturn(player, true); return; }
   if (action === "cel") { placePlayerOnCel(player); return; }
