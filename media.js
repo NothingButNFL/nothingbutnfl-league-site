@@ -508,7 +508,7 @@ function teaser(post) {
     return list;
   }
   if (!post.body) return null;
-  return el("p", "news-card-excerpt", post.body.replace(/\s+/g, " ").trim());
+  return el("p", "news-card-excerpt", stripFormatting(post.body).replace(/\s+/g, " ").trim());
 }
 function byline(post) {
   const team = [post.author, ...(post.collaborators || [])].filter(Boolean);
@@ -596,10 +596,25 @@ function renderFeed() {
 }
 
 // Paragraphs with player names linked to their profiles (teams: the post's teams, to tell apart players who share a name).
+// **bold** and *italic* (player names inside still link to their profiles).
+function formattedNodes(chunk, teams = []) {
+  const out = [];
+  let last = 0;
+  for (const m of chunk.matchAll(/\*\*(?=\S)([^*\n]*?\S)\*\*|\*(?=\S)([^*\n]*?\S)\*/g)) {
+    if (m.index > last) out.push(...playerLinkNodes(officeData, chunk.slice(last, m.index), teams));
+    const tag = document.createElement(m[1] !== undefined ? "strong" : "em");
+    tag.append(...playerLinkNodes(officeData, m[1] ?? m[2], teams));
+    out.push(tag);
+    last = m.index + m[0].length;
+  }
+  if (last < chunk.length) out.push(...playerLinkNodes(officeData, chunk.slice(last), teams));
+  return out;
+}
+const stripFormatting = (text) => String(text).replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, "$1").replace(/\*(?=\S)([^*\n]*?\S)\*/g, "$1");
 function paragraphs(text, teams = []) {
   return String(text).split(/\n\s*\n/).map((chunk) => chunk.trim()).filter(Boolean).map((chunk) => {
     const p = el("p", "");
-    p.append(...playerLinkNodes(officeData, chunk, teams));
+    p.append(...formattedNodes(chunk, teams));
     return p;
   });
 }

@@ -451,7 +451,7 @@ function renderRecentNews() {
     if (post.body) {
       const snippet = document.createElement("p");
       snippet.className = "news-snippet";
-      snippet.textContent = post.body.replace(/\s+/g, " ").trim();
+      snippet.textContent = post.body.replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, "$1").replace(/\*(?=\S)([^*\n]*?\S)\*/g, "$1").replace(/\s+/g, " ").trim(); // no **bold** markers
       body.append(snippet);
     }
     if (post.teams.length) {
