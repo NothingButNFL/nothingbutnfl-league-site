@@ -17,6 +17,7 @@
 //   tweets        NBNFL Twitter posts and replies (twitter.html)
 const discordKey = "nbnfl-discord-v1";
 // New injuries post to the injury report from this point on (older ones were never announced, so they stay unposted).
+const discordPsOffersSince = "2026-12-22T02:50:00.000Z"; // practice squad offer results from before this aren't posted
 const discordInjuryReportSince = "2026-12-16T02:30:00.000Z";
 // Franchise single-game records broken post from this point on (older ones stay unposted, so the channel isn't flooded).
 const discordFranchiseRecordsSince = "2026-12-18T05:20:00.000Z";
@@ -705,6 +706,22 @@ function discordAlerts(data) {
         if (trade.status === "declined" && !trade.acceptedBy.includes(id) && id !== trade.proposedBy) continue; // the team that declined knows
         toTeam(id, `trade-${trade.id}-${trade.status}-${id}`, `Trade ${word}`, tradeText(trade), `${base}team.html?team=${id}#trade`, others(id), trade.status === "approved" ? green : red);
       }
+    }
+  }
+  // Practice squad offers: the player's own team hears it right away (match or let him go); both teams hear how it ended.
+  for (const o of data.psOffers || []) {
+    const who = `${o.position ? `${o.position} ` : ""}${o.playerName}`;
+    const until = (() => { const d = new Date(o.expiresAt); return isNaN(d) ? "" : ` by ${d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET`; })();
+    if (o.status === "pending") toTeam(o.fromTeam, `ps-offer-${o.id}`, `Practice squad offer: the ${discordTeam(o.toTeam)} want ${who}`,
+      `The ${discordTeam(o.toTeam)} are trying to sign ${o.playerName} off your practice squad. Match it${until} to sign him to your active roster, or let him go. If you do nothing, he signs with them when the time runs out.`,
+      `${base}team.html?team=${o.fromTeam}`, [o.toTeam], amber);
+    else if (String(o.resolvedAt || "") >= discordPsOffersSince && (o.status === "matched" || o.status === "signed")) {
+      const matched = o.status === "matched";
+      for (const id of [o.fromTeam, o.toTeam]) toTeam(id, `ps-offer-${o.id}-${o.status}-${id}`,
+        matched ? `Practice squad offer matched: ${who}` : `Signed off the practice squad: ${who}`,
+        matched ? `The ${discordTeam(o.fromTeam)} matched the ${discordTeam(o.toTeam)}' offer and signed ${o.playerName} to their active roster.`
+          : `${o.playerName} left the ${discordTeam(o.fromTeam)} practice squad and signed with the ${discordTeam(o.toTeam)}. He has to stay on their active roster for 3 weeks.`,
+        `${base}team.html?team=${id}`, [id === o.fromTeam ? o.toTeam : o.fromTeam], matched === (id === o.fromTeam) ? green : red);
     }
   }
   // Free agent offers

@@ -169,7 +169,8 @@ function validateOfficeData(data) {
             (entry.psWeekly !== undefined && !isIntegerInRange(entry.psWeekly, 0, 9999999)) ||
             (entry.psWeeks !== undefined && !isIntegerInRange(entry.psWeeks, 0, regularSeasonWeeks)) ||
             (entry.psEarned !== undefined && !isIntegerInRange(entry.psEarned, 0, 99999999)) ||
-            (entry.joinedWeek !== undefined && !isIntegerInRange(entry.joinedWeek, 1, regularSeasonWeeks))) return false;
+            (entry.joinedWeek !== undefined && !isIntegerInRange(entry.joinedWeek, 1, regularSeasonWeeks)) ||
+            (entry.psProtectedUntil !== undefined && !isIntegerInRange(entry.psProtectedUntil, 1, 40))) return false;
       }
     }
   }
@@ -6309,6 +6310,16 @@ function signToPracticeSquad(data, teamId, existing, info, year) {
 // His team has 24 hours to match. If it doesn't, he joins the other team's active roster on a 1-year minimum
 // prorated to the regular-season weeks left. Matching signs him to his own team's active roster on the same terms.
 const psMatchHours = 24;
+// A player signed off another team's practice squad must stay on the active roster for this many weeks (entry.psProtectedUntil
+// = the first league week he can be released, waived, sent to a practice squad or put on the CEL).
+const psProtectionWeeks = 3;
+function psProtectionBlock(data, player, year) {
+  const until = seasonEntry(player, year)?.psProtectedUntil;
+  if (!until || year !== currentLeagueYear()) return "";
+  const week = leagueCurrentWeek(data).week;
+  if (week >= until) return "";
+  return `${player.name} was signed off another team's practice squad, so he has to stay on your active roster for 3 weeks. He can be moved starting Week ${until}.`;
+}
 const psOfferStatuses = ["pending", "matched", "signed", "withdrawn"];
 function validPsOffers(offers) {
   if (offers === undefined) return true;
@@ -6420,6 +6431,8 @@ function completePsOffer(data, offer) {
   if (player.birthDate) signed.birthDate = player.birthDate;
   const contract = psActiveContract(data, signed, entry, year, { includeEarned: false });
   applyActiveMinimum(signed, entry, year, contract, data);
+  // Signed off another team's practice squad: he stays on the new team's active roster for 3 weeks (this one counts).
+  if (inRegularSeasonOrLater(data)) signed.seasons[year].psProtectedUntil = leagueCurrentWeek(data).week + psProtectionWeeks;
   data.teams[offer.toTeam].roster.push(signed);
   offer.status = "signed";
   const pos = entry.position ? ` (${entry.position})` : "";

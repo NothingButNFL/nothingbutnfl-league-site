@@ -26,6 +26,8 @@ const playerCogSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none
 // multi-player release (Waive / Release Several) can run several moves under one confirm and one save.
 function rosterMovePlan(player, transaction) {
   const year = currentLeagueYear();
+  const locked = transaction === "release" ? psProtectionBlock(officeData, player, year) : "";
+  if (locked) return { error: locked };
   const penalties = calculatedPenaltiesFor(player, year);
   if (!penalties) return { error: `Could not calculate ${transaction} dead cap for ${player.name} in ${year}.` };
   const currentAmount = penalties[transaction === "trade" ? "tradePenalty" : "releasePenalty"];
@@ -1095,6 +1097,15 @@ function renderSalaryRows() {
     cog.title = `Actions for ${player.name}`;
     cog.innerHTML = playerCogSvg;
     nameCell.append(cog, playerPortrait(player), nameLink);
+    // Signed off another team's practice squad: locked on the active roster for 3 weeks.
+    const psLock = (() => { try { return psProtectionBlock(officeData, player, activeSeason); } catch { return ""; } })();
+    if (psLock) {
+      const lock = document.createElement("span");
+      lock.className = "vmb-mark ps-lock-mark";
+      lock.textContent = `Locked thru Wk ${entry.psProtectedUntil - 1}`;
+      lock.title = psLock;
+      nameCell.append(lock);
+    }
     if (isVmbSeason(entry)) {
       const vmb = document.createElement("button");
       vmb.type = "button";
@@ -2570,6 +2581,8 @@ async function promoteFromPracticeSquad(player) {
 
 async function placePlayerOnCel(player) {
   const year = activeSeason;
+  const locked = psProtectionBlock(officeData, player, year);
+  if (locked) { workspaceStatus.textContent = locked; return; }
   const ok = await confirmAction(`Place ${player.name} on the Commissioner's Exempt List for ${year}? He keeps his contract and cap hit but stops counting toward the ${activeRosterLimit}-man active roster. This can't be undone: he stays on the CEL until the next league year starts.`,
     { confirmLabel: "Place on CEL", danger: true });
   if (!ok) return;
