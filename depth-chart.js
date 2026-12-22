@@ -156,7 +156,7 @@ function dcOverall(id) {
 // A card per starter, placed in formation, with that spot's backups listed under it. A slot with several starters
 // (DT in a 4-3, MIKE in a 3-4, CB, WR) splits its depth: card 1 gets spots 1, k+1, 2k+1…, card 2 gets 2, k+2… (k = cards).
 // The defense's front follows the team's Defensive Scheme: 3-4 schemes show three DTs with the edges at linebacker.
-let dcTab = "overview";
+let dcTab = "madden"; // the first tab shown
 const dcTabs = [["madden", "Madden Depth Chart"], ["overview", "Overview"], ["offense", "Offense"], ["defense", "Defense"], ["special", "Special Teams"], ["specialist", "Specialist"]];
 const isThreeFour = (scheme) => /3-4/.test(scheme || "");
 // [label, slot, card #, cards for this slot, column, row] on a 16-column grid (each card spans 2 columns), laid out
@@ -1128,7 +1128,7 @@ depthPanel?.addEventListener("change", (event) => {
     input.classList.toggle("is-empty", !value);
     if (previous !== value) queueStream([{ slot: `scheme:${input.dataset.scheme}`, index: -1, from: previous, to: value }]);
     dcHold("Team schemes saved. Sent to the commissioner's stream updates.");
-    if (input.dataset.scheme === "defense") { if (value !== previous && dcTab !== "overview") dcTab = "defense"; renderDepthChart(); } // the front follows the scheme
+    if (input.dataset.scheme === "defense") { if (value !== previous && dcTab !== "overview" && dcTab !== "madden") dcTab = "defense"; renderDepthChart(); } // the front follows the scheme
   }
 });
 
