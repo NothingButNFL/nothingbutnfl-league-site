@@ -738,27 +738,13 @@ function renderScoresView() {
     if (!weeks.has(key)) weeks.set(key, []);
     weeks.get(key).push(game);
   }
-  // Fast lookup for "does this box score line reach a player profile?" (same rules as boxLinePlayer).
-  const linkIndex = (() => {
-    const ids = new Set((officeData.draftPool || []).map((p) => p.id)), byName = new Map();
-    const add = (player, teamId) => {
-      if (player?.id) ids.add(player.id);
-      const key = normalizePlayerName(player?.name);
-      if (!key) return;
-      if (!byName.has(key)) byName.set(key, []);
-      byName.get(key).push(teamId);
-    };
-    for (const { id } of nflTeams) for (const player of officeData.teams[id]?.roster || []) add(player, id);
-    for (const player of officeData.contractPlayers || []) add(player, player.team);
-    return { ids, byName };
-  })();
+  // Same matcher as the box score page (boxscore.js unlinkedPlayers), so the card and the page always agree.
   const unlinkedInGame = (game) => {
     const missing = new Set();
     for (const cat of boxScoreCategories) for (const line of game.players?.[cat] || []) {
-      if (line.playerId && linkIndex.ids.has(line.playerId)) continue;
-      const hits = linkIndex.byName.get(normalizePlayerName(line.player)) || [];
-      if (hits.length === 1 || hits.filter((t) => t === line.team).length === 1) continue;
-      missing.add(`${normalizePlayerName(line.player)}|${line.team}`);
+      let found = null;
+      try { found = boxLinePlayer(officeData, line, line.team); } catch { /* not linked */ }
+      if (!found) missing.add(`${normalizePlayerName(line.player)}|${line.team}`);
     }
     return missing.size;
   };
