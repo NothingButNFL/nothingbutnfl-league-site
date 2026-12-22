@@ -280,7 +280,7 @@ async function postNew(client, state) {
       if (!channel?.isTextBased()) { log(`Can't post ${label}: channel ${channelId} not found or the bot can't see it.`); continue; }
       // The site's discordMessages lays them out (a week's box scores in one card, the schedule as text) and puts in the logos.
       // The schedule tags each team's role (@Lions); the roles come from this channel's server.
-      const roles = type === "schedule" || type === "injuries" ? await teamRolesFor(channel) : {};
+      const roles = ["schedule", "injuries", "potw"].includes(type) ? await teamRolesFor(channel) : {};
       const messages = await page.evaluate(([t, items, icons]) => (typeof discordMessages === "function" ? discordMessages(t, items, icons)
         : items.map((i) => ({ embeds: [i.embed], keys: [i.key] }))), [type, list, { ...teamIcons, "@roles": roles }]);
       for (const message of messages) {
@@ -288,7 +288,7 @@ async function postNew(client, state) {
           const mediaLinks = await resolveMessageMedia(message);
           const content = [message.content || "", ...mediaLinks].filter(Boolean).join("\n");
           await channel.send({ content: content || undefined, embeds: message.embeds.map((e) => cleanEmbed(e, typeColors[type])),
-            allowedMentions: type === "schedule" || type === "injuries" ? { parse: [], roles: Object.values(roles) } : { parse: [] } });
+            allowedMentions: ["schedule", "injuries", "potw"].includes(type) ? { parse: [], roles: Object.values(roles) } : { parse: [] } });
           state.sent[type] = [...(state.sent[type] || []), ...message.keys];
           saveState(state);
           log(`Posted ${message.keys.length} ${label}`);

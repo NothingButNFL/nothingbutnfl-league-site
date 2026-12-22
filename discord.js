@@ -349,10 +349,15 @@ function discordItems(data, type) {
         embed: { title: `🏈 ${title}`, description: discordClip(lines.map((l) => l.replace(/^### /, "")).join("\n\n"), 4000), url: `${base}schedule.html` } }];
     }
     case "potw":
-      return discordPlayersOfWeek(data, season).map(({ week, picks }) => ({ key: `${season}-w${week}`, embed: {
-        title: `${season} Week ${week} Players of the Week`,
-        description: picks.map((p) => `**${p.label}:** ${p.player} (${p.team}) · ${p.line}`).join("\n"),
-        url: `${base}stats.html` } }));
+      // Each winner's team is tagged above the card ({{mention:XX}} becomes its Discord role, @Lions), with its logo in the card.
+      return discordPlayersOfWeek(data, season).map(({ week, picks }) => {
+        const embed = {
+          title: `${season} Week ${week} Players of the Week`,
+          description: picks.map((p) => `**${p.label}:** ${discordIcon(p.team)}${p.player} (${p.team}) · ${p.line}`).join("\n"),
+          url: `${base}stats.html` };
+        return { key: `${season}-w${week}`, embed, attach: [embed],
+          content: [`🏆 **${season} Week ${week} Players of the Week**`, ...picks.map((p) => `${p.label}: **${p.player}** {{mention:${p.team}}}`)].join("\n") };
+      });
     case "records":
       return discordRecordsBroken(data).map((r) => (r.franchise ? { key: r.key, embed: {
         ...discordTeamsHeader([r.franchise]),
