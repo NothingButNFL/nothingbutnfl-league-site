@@ -495,6 +495,41 @@ function discordUpgradeItems(data) {
   }).filter(Boolean);
 }
 
+// The injury report for the Discord bot, one message per team per week: a team's injuries and returns that week share
+// one message that tags the team once and grows (the bot edits it) as more come in, so a team isn't tagged over and
+// over. { key, teamId, week, entries: [log id], content: "{{mention:XX}}", embed } per team-week this season.
+function discordInjuryGroups(data) {
+  const season = currentLeagueYear();
+  const base = discordSiteBase();
+  const weeksText = (n) => `${n} ${n === 1 ? "week" : "weeks"}`;
+  const log = (data.injuryLog || []).filter((e) => e.season === season && e.teamId &&
+    (e.type === "healthy" || (e.type === "injured" && String(e.at || "") >= discordInjuryReportSince)));
+  const groups = new Map();
+  for (const e of log) {
+    const week = Number.isInteger(e.week) ? e.week : 0;
+    const key = `inj-${season}-w${week}-${e.teamId}`;
+    if (!groups.has(key)) groups.set(key, { key, teamId: e.teamId, week, list: [] });
+    groups.get(key).list.push(e);
+  }
+  return [...groups.values()].map((g) => {
+    g.list.sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
+    const lines = g.list.map((e) => {
+      const who = `**${e.position ? `${e.position} ` : ""}${e.player}**`;
+      if (e.type === "healthy") return `✅ ${who} is back${e.injury ? ` from his ${e.injury.toLowerCase()}` : ""} and cleared to play.`;
+      const out = Number.isInteger(e.weeks) ? ` ${Number.isInteger(e.weeksMax) && e.weeksMax > e.weeks ? injuryWeeksText(e.weeks, e.weeksMax) : weeksText(e.weeks)}` : "";
+      return `🚑 ${who} is out${out}${e.injury ? ` with ${/^[aeiou]/i.test(e.injury) ? "an" : "a"} ${e.injury.toLowerCase()}` : ""}${e.ir ? " (Injured Reserve)" : ""}.`;
+    });
+    const hurt = g.list.filter((e) => e.type !== "healthy").length, back = g.list.length - hurt;
+    const embed = {
+      ...discordTeamsHeader([g.teamId]),
+      title: discordClip(`${hurt ? "🚑" : "✅"} ${discordTeam(g.teamId)} injury report${g.week >= 1 && g.week <= regularSeasonWeeks ? ` · Week ${g.week}` : ""}`, 250),
+      description: discordClip(lines.join("\n"), 4000),
+      url: `${base}injuries.html`,
+      footer: { text: [hurt ? `${hurt} injur${hurt === 1 ? "y" : "ies"}` : "", back ? `${back} back` : ""].filter(Boolean).join(" · ") } };
+    return { key: g.key, teamId: g.teamId, week: g.week, entries: g.list.map((e) => e.id), content: `{{mention:${g.teamId}}}`, embed };
+  });
+}
+
 // A tweet's image/GIF for its Discord card (see tweetMedia in league-core.js).
 function discordTweetMedia(link) {
   if (!link) return {};

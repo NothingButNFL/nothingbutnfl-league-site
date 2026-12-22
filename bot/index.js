@@ -100,6 +100,7 @@ async function readItems() {
     for (const t of types) { try { out[t] = discordItems(data, t); } catch (e) { out[t] = []; } }
     try { out.alerts = typeof discordAlerts === "function" ? discordAlerts(data) : []; } catch (e) { out.alerts = []; }
     try { out.upgrades = typeof discordUpgradeItems === "function" ? discordUpgradeItems(data) : []; } catch (e) { out.upgrades = []; }
+    try { out.injuryGroups = typeof discordInjuryGroups === "function" ? discordInjuryGroups(data) : null; } catch (e) { out.injuryGroups = null; }
     try { out.boxLive = discordItems(data, "boxscores-live"); } catch (e) { out.boxLive = null; }
     // Each News post's type straight from the league data (an older discord.js on the site doesn't tag them).
     for (const item of out.news || []) if (!item.kind) item.kind = (data.media || []).find((m) => m.id === item.key)?.type || "";
@@ -238,6 +239,7 @@ async function postNew(client, state) {
   }
   await postStreamLive(client, state, items);
   await postUpgrades(client, state, items.upgrades);
+  if (items.injuryGroups) await postInjuryGroups(client, state, items.injuryGroups, items.injuries || []);
   if (items.boxLive) await postBoxScoresLive(client, state, items.boxLive);
   await postNewsLive(client, state, items.news);
   if (items.stream) {
@@ -259,6 +261,7 @@ async function postNew(client, state) {
   }
   for (const type of [...TYPES, "alerts"]) {
     if ((type === "boxscores" && items.boxLive) || type === "news") continue; // posted live, above
+    if (type === "injuries" && items.injuryGroups) continue; // one message per team per week, above
     const sent = new Set(state.sent[type] || []);
     const fresh = items[type].filter((i) => !sent.has(i.key));
     if (!fresh.length) continue;
@@ -297,6 +300,51 @@ async function postNew(client, state) {
           break;
         }
       }
+    }
+  }
+}
+
+// The injury report: one message per team per week in CHANNEL_INJURIES. The first injury tags the team's role; more
+// that week are added to the same message by editing it (an edit doesn't tag anyone again). Injuries posted one by one
+// by an older bot version (state.sent.injuries) aren't posted again.
+async function postInjuryGroups(client, state, groups, singles) {
+  const channelId = channelFor("injuries");
+  state.msgs ||= {};
+  state.sent.injuries ||= singles.map((i) => i.key); // first run: what's there now counts as posted
+  const already = new Set(state.sent.injuries);
+  if (!channelId) return;
+  let channel = null, roles = null;
+  for (const g of groups) {
+    const record = state.msgs[g.key];
+    if (!record && !g.entries.some((id) => !already.has(id))) continue; // all posted before this
+    // A message only lists its own entries: ones an older bot posted on their own stay out of it.
+    const skip = new Set(record?.skip || g.entries.filter((id) => already.has(id) && !record?.entries?.includes(id)));
+    const show = g.entries.filter((id) => !skip.has(id));
+    if (!show.length) continue;
+    if (!channel) channel = await client.channels.fetch(channelId).catch(() => null);
+    if (!channel?.isTextBased()) { log(`Can't post injuries: channel ${channelId} not found or the bot can't see it.`); return; }
+    if (!roles) roles = await teamRolesFor(channel);
+    const embed = await page.evaluate(([group, keep, icons]) => {
+      const lines = String(group.embed.description).split("\n");
+      const e = { ...group.embed, description: lines.filter((_, i) => keep.includes(group.entries[i])).join("\n") };
+      return discordFillIcons(e, icons);
+    }, [g, show, teamIcons]);
+    const content = await page.evaluate(([c, icons]) => discordFillIcons(c, icons), [g.content, { ...teamIcons, "@roles": roles }]);
+    const text = JSON.stringify(embed);
+    if (record && record.text === text) continue;
+    try {
+      const old = record?.id ? await channel.messages.fetch(record.id).catch(() => null) : null;
+      if (old) await old.edit({ content, embeds: [cleanEmbed(embed, 0x22c55e)], allowedMentions: { parse: [] } });
+      else {
+        const sent = await channel.send({ content, embeds: [cleanEmbed(embed, 0x22c55e)], allowedMentions: { parse: [], roles: Object.values(roles) } });
+        state.msgs[g.key] = { id: sent.id };
+      }
+      state.msgs[g.key] = { ...state.msgs[g.key], text, entries: show, skip: [...skip] };
+      state.sent.injuries = [...new Set([...state.sent.injuries, ...show])];
+      saveState(state);
+      log(`${old ? "Updated" : "Posted"} injuries ${g.key} (${show.length})`);
+    } catch (error) {
+      log(`Couldn't post injuries: ${error.message}`);
     }
   }
 }
