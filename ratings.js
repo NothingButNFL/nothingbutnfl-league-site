@@ -235,7 +235,9 @@ function rtRenderLock(season, latest) {
   rtLockWeek.replaceChildren(...weeks.map((w) => new Option(ratingWeekLabel(w), String(w))));
   if (!weeks.length) {
     rtLockBtn.disabled = true;
-    rtLockBtn.textContent = `${ratingWeekLabel(last)} is over: upgrades are closed until the next week's ratings`;
+    let now = null;
+    try { now = leagueCurrentWeek(officeData).week; } catch { now = null; }
+    rtLockBtn.textContent = Number.isInteger(now) && now > last ? `${ratingWeekLabel(last)} is over: upgrades are closed until the next week's ratings` : "No week is open for upgrades right now";
     return;
   }
   rtLockWeek.value = keep && weeks.includes(Number(keep)) ? keep : String(weeks[0]);

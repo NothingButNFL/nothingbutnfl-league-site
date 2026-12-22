@@ -4573,8 +4573,15 @@ const upgradeLockFor = (data, season, teamId, week) => (data.upgradeLocks || [])
 // A week's upgrades close for teams once the league has moved past that week (the current week is later); the
 // commissioner can still pick and lock earlier weeks.
 const ratingWeekClosed = (data, week) => { try { return week < leagueCurrentWeek(data).week; } catch { return false; } };
-const ratingMayEditWeek = (data, week) => !ratingWeekClosed(data, week) || (typeof siteIsCommissioner === "function" ? siteIsCommissioner() : true);
-const ratingWeekClosedText = (week) => `${ratingWeekLabel(week)} is over, so its upgrades are closed. Ask the commissioner if something needs changing.`;
+// A week the league hasn't reached yet (Madden can release ratings ahead of the league's schedule): not open to teams yet.
+const ratingWeekAhead = (data, week) => { try { const now = leagueCurrentWeek(data).week; return Number.isInteger(now) && week > now; } catch { return false; } };
+// Teams pick and lock in upgrades for the league's current week only; earlier weeks are over and later ones aren't open
+// yet. The commissioner can change any week.
+const ratingMayEditWeek = (data, week) => (!ratingWeekClosed(data, week) && !ratingWeekAhead(data, week)) ||
+  (typeof siteIsCommissioner === "function" ? siteIsCommissioner() : true);
+const ratingWeekClosedText = (week, data = typeof officeData !== "undefined" ? officeData : null) => data && ratingWeekAhead(data, week)
+  ? `${ratingWeekLabel(week)} upgrades open when the league reaches Week ${week}. Right now it's Week ${leagueCurrentWeek(data).week}.`
+  : `${ratingWeekLabel(week)} is over, so its upgrades are closed. Ask the commissioner if something needs changing.`;
 // ---- Automatic rating updates (a change of 3 or more, up or down) ----
 // They apply on their own (ratingTimeline), so they don't wait for a team to lock in: they're queued for the stream
 // (Admin › Player Upgrades) and posted to Discord as soon as the ratings are in. Weeks before autoUpgradeSince (when
@@ -4628,7 +4635,7 @@ function setAutoUpgradeDone(data, entry, done) {
 // Lock a team's picks for a week and queue them for the stream. Returns the entry, or { error }.
 function lockRatingUpgrades(data, season, teamId, week) {
   if (upgradeLockFor(data, season, teamId, week)) return { error: `${ratingWeekLabel(week)} is already locked in.` };
-  if (!ratingMayEditWeek(data, week)) return { error: ratingWeekClosedText(week) };
+  if (!ratingMayEditWeek(data, week)) return { error: ratingWeekClosedText(week, data) };
   const picks = ratingTeamPicks(data, season, teamId, week);
   const players = picks.map((id) => {
     const found = findPlayerById(data, id);
@@ -7878,6 +7885,7 @@ function ratingCurrentPickWeek(data, season, teamId) {
   const latest = ratingLatestWeek(data, season);
   for (let w = 1; w <= latest; w += 1) {
     if (ratingWeekClosed(data, w) || upgradeLockFor(data, season, teamId, w)) continue;
+    if (ratingWeekAhead(data, w)) break; // not open yet
     if (ratingTeamPicks(data, season, teamId, w).length || ratingWeekUpsAvailable(data, season, teamId, w) > 0) return w;
   }
   return latest;
@@ -7889,7 +7897,7 @@ function ratingPickWeek(data, season, teamId, playerId, week, current = ratingCu
 }
 function toggleRatingUpgrade(data, season, teamId, playerId, week) {
   week = ratingPickWeek(data, season, teamId, playerId, week);
-  if (typeof ratingMayEditWeek === "function" && !ratingMayEditWeek(data, week)) return ratingWeekClosedText(week);
+  if (typeof ratingMayEditWeek === "function" && !ratingMayEditWeek(data, week)) return ratingWeekClosedText(week, data);
   if (typeof upgradeLockFor === "function" && upgradeLockFor(data, season, teamId, week)) return `${ratingWeekLabel(week)} upgrades are locked in. Ask the commissioner to unlock them (Admin › Stream Updates › Player Upgrades).`;
   const picks = ratingTeamPicks(data, season, teamId, week);
   if (picks.includes(playerId)) {
