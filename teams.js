@@ -104,6 +104,31 @@ function siteLimitTeamSelect(select) {
   for (const option of [...select.options]) if (option.value && option.value !== mine) option.remove();
   if ([...select.options].some((o) => o.value === mine)) select.value = mine;
 }
+// A picture shown big in a popup (a jersey, …): click outside it, the × or press Esc to close.
+function siteImagePopup(src, caption = "") {
+  let dialog = document.querySelector("#site-image-popup");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "site-image-popup";
+    dialog.className = "site-image-popup";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "site-image-popup-close";
+    close.textContent = "×";
+    close.setAttribute("aria-label", "Close");
+    close.addEventListener("click", () => dialog.close());
+    const img = document.createElement("img");
+    const cap = document.createElement("p");
+    dialog.append(close, img, cap);
+    dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
+    document.body.append(dialog);
+  }
+  dialog.querySelector("img").src = src;
+  dialog.querySelector("img").alt = caption;
+  dialog.querySelector("p").textContent = caption;
+  dialog.querySelector("p").hidden = !caption;
+  if (!dialog.open) dialog.showModal();
+}
 // Picks the signed-in member's own team in a team dropdown, unless another team is already picked.
 function siteDefaultTeamSelect(select) {
   if (!select || select.value) return;

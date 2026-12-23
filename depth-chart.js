@@ -940,7 +940,18 @@ function jerseyPicker(chart) {
     const name = document.createElement("span");
     name.textContent = j.name;
     btn.append(img, name);
-    grid.append(btn);
+    // A bigger look at it, without picking it.
+    const zoom = document.createElement("button");
+    zoom.type = "button";
+    zoom.className = "depth-jersey-zoom";
+    zoom.dataset.jerseyZoom = j.id;
+    zoom.textContent = "⤢";
+    zoom.title = `See the ${j.name} jersey bigger`;
+    zoom.setAttribute("aria-label", zoom.title);
+    const item = document.createElement("div");
+    item.className = "depth-jersey-item";
+    item.append(btn, zoom);
+    grid.append(item);
   }
   box.append(grid);
   if (current && !current.endsWith(suffix)) note(`Last pick: ${current}. Choose one for this game.`);
@@ -1216,6 +1227,12 @@ depthPanel?.addEventListener("click", async (event) => {
     queueStream(slotChanges(before, chart.slots));
     dcHold(`${moved} moved to ${depthSlotLabel(slot)} ${j + 1}. Sent to the commissioner's stream updates.`);
     renderDepthChart();
+    return;
+  }
+  const zoom = event.target.closest("[data-jersey-zoom]");
+  if (zoom) {
+    const j = (officeData.teamJerseys?.[activeTeamId] || []).find((x) => x.id === zoom.dataset.jerseyZoom);
+    if (j && typeof siteImagePopup === "function") siteImagePopup(j.image, `${teamName(activeTeamId)} · ${j.name}`);
     return;
   }
   const jersey = event.target.closest("[data-jersey]");

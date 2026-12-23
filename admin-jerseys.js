@@ -1,6 +1,6 @@
 // Admin › Site Appearance › Team jerseys: screenshots of the jerseys each team can wear, tagged Home, Away or Either.
 // GMs pick one on their depth chart for their next unplayed game (only that game's side). data.teamJerseys
-// (validTeamJerseys in league-core.js); uploads are shrunk to 480 pixels so the league data stays small.
+// (validTeamJerseys in league-core.js); uploads are shrunk to 720 pixels so the league data stays small.
 (() => {
   const panel = document.querySelector("#admin-jersey-panel");
   if (!panel) return;
@@ -28,7 +28,9 @@
     grid.replaceChildren(...list.map((j) => {
       const card = document.createElement("div");
       card.className = "admin-jersey-card";
-      card.append(Object.assign(document.createElement("img"), { src: j.image, alt: `${j.name} jersey`, loading: "lazy" }));
+      const pic = Object.assign(document.createElement("img"), { src: j.image, alt: `${j.name} jersey`, loading: "lazy", title: "Click to see it bigger" });
+      pic.addEventListener("click", () => siteImagePopup(j.image, `${teamName(teamSelect.value)} · ${j.name}`));
+      card.append(pic);
       card.append(Object.assign(document.createElement("strong"), { textContent: j.name }));
       const side = document.createElement("select");
       side.setAttribute("aria-label", `${j.name}: side`);
@@ -73,7 +75,7 @@
         const img = new Image();
         img.onerror = () => reject(new Error("that isn't an image the browser can open"));
         img.onload = () => {
-          const scale = Math.min(1, 480 / img.width, 480 / img.height);
+          const scale = Math.min(1, 720 / img.width, 720 / img.height);
           const canvas = document.createElement("canvas");
           canvas.width = Math.max(1, Math.round(img.width * scale));
           canvas.height = Math.max(1, Math.round(img.height * scale));

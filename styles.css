@@ -5495,3 +5495,14 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .depth-jersey-card:hover:not(:disabled) { border-color: #6f9fd8; }
 .depth-jersey-card.is-picked { border-color: #f5c542; background: #10335c; }
 .depth-jersey-card:disabled { cursor: default; opacity: .7; }
+
+/* Big picture popup (siteImagePopup in teams.js) and the jersey zoom button */
+.site-image-popup { max-width: min(92vw, 760px); max-height: 92vh; padding: 16px; border: 1px solid #31527a; border-radius: 10px; background: #0a2647; color: #fff; overflow: auto; }
+.site-image-popup::backdrop { background: rgba(0, 0, 0, .75); }
+.site-image-popup img { display: block; height: min(calc(92vh - 90px), 760px); max-width: 100%; width: auto; margin: 0 auto; object-fit: contain; background: #fff; border-radius: 6px; }
+.site-image-popup p { margin: 10px 0 0; text-align: center; font: 700 14px var(--body); }
+.site-image-popup-close { position: sticky; top: 0; float: right; width: 34px; height: 34px; margin: -6px -6px 6px 6px; border: 1px solid #31527a; border-radius: 50%; background: #071a33; color: #fff; font: 700 20px/1 var(--body); cursor: pointer; }
+.depth-jersey-item { position: relative; display: grid; }
+.depth-jersey-zoom { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; padding: 0; border: 1px solid #31527a; border-radius: 50%; background: rgba(7, 26, 51, .85); color: #fff; font: 700 14px/1 var(--body); cursor: zoom-in; }
+.depth-jersey-zoom:hover { border-color: #6f9fd8; }
+.admin-jersey-card img { cursor: zoom-in; }
