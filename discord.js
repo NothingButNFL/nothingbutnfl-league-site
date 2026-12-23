@@ -802,7 +802,9 @@ function discordAlerts(data) {
     const auto = u.season === upSeasonNow ? autoAll.find((a) => a.teamId === u.teamId && a.week === u.week && !a.done) : null;
     const autos = (auto?.players || []).filter((p) => !picked.has(p.id));
     const lines = [...(u.players || []).map((p) => upLineAdmin(p, false)), ...autos.map((p) => upLineAdmin(p, true))];
-    add(`admin-upgrade-${u.id}`, "admin:upgrades", [u.teamId], `Player upgrades locked in: ${discordTeam(u.teamId)}`,
+    // The key names the automatic updates it carries: a lock-in alerted before its automatic updates were added (or
+    // before they came in) is sent once more with them.
+    add(`admin-upgrade-${u.id}${autos.length ? `-a${autos.map((p) => p.id.slice(0, 6)).join("")}`.slice(0, 80) : ""}`, "admin:upgrades", [u.teamId], `Player upgrades locked in: ${discordTeam(u.teamId)}`,
       `${upWeekLabel(u.week)}: ${(u.players || []).length} picked${autos.length ? ` + ${autos.length} automatic` : ""}.${lines.length ? `\n${lines.slice(0, 25).join("\n")}` : " No upgrades this week."}`,
       `${base}upgrade-updates.html`);
   }
