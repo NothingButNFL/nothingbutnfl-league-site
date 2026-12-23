@@ -213,6 +213,20 @@ function discordFitContent(lines) {
 
 // ---------- What there is to announce ----------
 // Each item: { key, embed }. Keys are unique within a type and never change, so nothing posts twice.
+// The posts that go to the tweets channel: the members' own, plus the made-up fans' reactions and the Stat Desk's
+// milestone watch (worked out from the box scores, fanTweets / statDeskTweets) posted after discordFanTweetsSince,
+// so the ones from before this was turned on don't all post at once. A liked one is saved under the same id: one copy.
+const discordFanTweetsSince = "2026-12-23T00:54:00.000Z";
+function discordTweetList(data) {
+  const saved = data.tweets || [];
+  const ids = new Set(saved.map((t) => t.id));
+  let made = [];
+  try { if (typeof fanTweets === "function") made.push(...fanTweets(data)); } catch { /* no fans */ }
+  try { if (typeof statDeskTweets === "function") made.push(...statDeskTweets(data)); } catch { /* no stat desk */ }
+  const since = Date.parse(discordFanTweetsSince);
+  const fresh = (t) => !t.fan || Date.parse(t.date) >= since;
+  return [...saved.filter(fresh), ...made.filter((t) => !ids.has(t.id) && fresh(t))];
+}
 function discordItems(data, type) {
   const base = discordSiteBase();
   const season = playoffSeason(data);
@@ -289,7 +303,7 @@ function discordItems(data, type) {
       });
     }
     case "tweets":
-      return (data.tweets || []).filter((t) => !t.fan).map((t) => { // made-up fans' reactions stay on the site
+      return discordTweetList(data).map((t) => {
         const parent = t.replyTo ? (data.tweets || []).find((x) => x.id === t.replyTo) : null;
         // A made-up account posts under its own @handle and picture (never who runs it).
         const acctOf = (x) => (x?.account ? (data.tweetAccounts || []).find((a) => a.id === x.account) : null);

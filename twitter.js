@@ -41,6 +41,7 @@ const twTweets = () => {
   if (!twFanCache || twFanCache.games !== twData.games) {
     let fans = [];
     try { fans = typeof fanTweets === "function" ? fanTweets(twData) : []; } catch { fans = []; }
+    try { if (typeof statDeskTweets === "function") fans = [...fans, ...statDeskTweets(twData)]; } catch { /* no stat desk */ }
     twFanCache = { games: twData.games, fans };
   }
   const ids = new Set(saved.map((t) => t.id));
@@ -212,7 +213,8 @@ function twCard(t, { reply = false } = {}) {
   if (t.teamId && !t.account) head.append(twEl("span", "tw-team", t.teamId));
   // Who runs a made-up account is for commissioners only.
   if (t.account && t.by && siteIsCommissioner()) { const run = twEl("span", "tw-runby", `run by ${t.by}`); run.title = "Only commissioners see who runs an account"; head.append(run); }
-  if (t.fan) { const badge = twEl("span", "tw-fan", "FAN"); badge.title = "A made-up fan reacting to the box score"; head.append(badge); }
+  if (t.reporter) { const badge = twEl("span", "tw-fan", "STATS"); badge.title = "The league's automated stats reporter"; head.append(badge); }
+  else if (t.fan) { const badge = twEl("span", "tw-fan", "FAN"); badge.title = "A made-up fan reacting to the box score"; head.append(badge); }
   const when = twEl("time", "tw-time", `· ${twAgo(t.date)}`);
   when.dateTime = t.date; when.title = new Date(t.date).toLocaleString();
   head.append(when);

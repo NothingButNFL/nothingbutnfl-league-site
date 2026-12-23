@@ -22,6 +22,7 @@
     const saved = data.tweets || [];
     let fans = [];
     try { fans = typeof fanTweets === "function" ? fanTweets(data) : []; } catch { fans = []; }
+    try { if (typeof statDeskTweets === "function") fans = [...fans, ...statDeskTweets(data)]; } catch { /* no stat desk */ }
     const ids = new Set(saved.map((t) => t.id));
     const all = [...saved, ...fans.filter((t) => !ids.has(t.id))];
     const top = all.filter((t) => !t.replyTo && t.date).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, show);
@@ -50,7 +51,7 @@
       const main = el("div", "home-tweet-main");
       const head = el("div", "tw-head");
       head.append(el("strong", "tw-name", t.author), el("span", "tw-handle", `@${handleOf(t)}`));
-      if (t.fan) head.append(el("span", "tw-fan", "FAN"));
+      if (t.fan) head.append(el("span", "tw-fan", t.reporter ? "STATS" : "FAN"));
       const when = el("time", "tw-time", `· ${ago(t.date)}`);
       when.dateTime = t.date;
       head.append(when);
