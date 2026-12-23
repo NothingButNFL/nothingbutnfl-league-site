@@ -4586,7 +4586,7 @@ const ratingWeekClosedText = (week, data = typeof officeData !== "undefined" ? o
 // They apply on their own (ratingTimeline), so they don't wait for a team to lock in: they're queued for the stream
 // (Admin › Player Upgrades) and posted to Discord as soon as the ratings are in. Weeks before autoUpgradeSince (when
 // this started) aren't queued. data.autoUpgradeDone = { [season]: { [week]: { [teamId]: doneAt } } }.
-const autoUpgradeSince = { 2026: 14 };
+const autoUpgradeSince = { 2026: 11 };
 function validAutoUpgradeDone(v) {
   if (v === undefined) return true;
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;

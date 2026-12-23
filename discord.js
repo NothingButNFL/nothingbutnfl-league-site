@@ -790,11 +790,31 @@ function discordAlerts(data) {
   }
   // Admin queues without a team decision
   for (const u of data.streamUpdates || []) if (u && !u.done) add(`admin-stream-${u.id}`, "admin:stream", [u.teamId], `Depth chart update: ${discordTeam(u.teamId)}`, `${(u.changes || []).length} change${(u.changes || []).length === 1 ? "" : "s"} to make before the stream.`, `${base}stream-updates.html`);
-  try {
-    for (const a of typeof autoUpgradeEntries === "function" ? autoUpgradeEntries(data) : []) if (!a.done) add(`admin-upgrade-${a.id}`, "admin:upgrades", [a.teamId], `Automatic rating updates: ${discordTeam(a.teamId)}`,
-      `${upWeekLabel(a.week)}: ${a.players.map((p) => `${p.name} ${p.change >= 0 ? "+" : ""}${p.change}`).join(", ")} (no lock-in needed).`, `${base}upgrade-updates.html`);
-  } catch { /* no ratings */ }
-  for (const u of data.upgradeLocks || []) if (u && !u.done) add(`admin-upgrade-${u.id}`, "admin:upgrades", [u.teamId], `Player upgrades locked in: ${discordTeam(u.teamId)}`, `Week ${u.week}: ${(u.players || []).length} player${(u.players || []).length === 1 ? "" : "s"}.`, `${base}upgrade-updates.html`);
+  // Player upgrades for the commissioner to apply in the game: one alert per team per week. A team's lock-in carries that
+  // week's automatic rating updates (changes of 3+) with it; a team that never locks in gets its automatic updates on
+  // their own once the week is over (so a lock-in later that week doesn't make a second alert).
+  let autoAll = [];
+  try { autoAll = typeof autoUpgradeEntries === "function" ? autoUpgradeEntries(data) : []; } catch { autoAll = []; }
+  const upLineAdmin = (p, auto) => `• ${p.position ? `${p.position} ` : ""}${p.name}: ${p.from ?? "—"} → ${p.to ?? "—"}${auto ? " (Auto)" : ""}`;
+  const upSeasonNow = (() => { try { return seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0]; } catch { return null; } })();
+  for (const u of data.upgradeLocks || []) if (u && !u.done) {
+    const picked = new Set((u.players || []).map((p) => p.id));
+    const auto = u.season === upSeasonNow ? autoAll.find((a) => a.teamId === u.teamId && a.week === u.week && !a.done) : null;
+    const autos = (auto?.players || []).filter((p) => !picked.has(p.id));
+    const lines = [...(u.players || []).map((p) => upLineAdmin(p, false)), ...autos.map((p) => upLineAdmin(p, true))];
+    add(`admin-upgrade-${u.id}`, "admin:upgrades", [u.teamId], `Player upgrades locked in: ${discordTeam(u.teamId)}`,
+      `${upWeekLabel(u.week)}: ${(u.players || []).length} picked${autos.length ? ` + ${autos.length} automatic` : ""}.${lines.length ? `\n${lines.slice(0, 25).join("\n")}` : " No upgrades this week."}`,
+      `${base}upgrade-updates.html`);
+  }
+  for (const a of autoAll) {
+    if (a.done || a.season !== upSeasonNow) continue;
+    if ((data.upgradeLocks || []).some((u) => u && u.season === a.season && u.week === a.week && u.teamId === a.teamId)) continue; // with the lock-in
+    let over = false;
+    try { over = ratingWeekClosed(data, a.week); } catch { over = false; }
+    if (!over) continue; // the team can still lock in this week
+    add(`admin-upgrade-${a.id}`, "admin:upgrades", [a.teamId], `Automatic rating updates: ${discordTeam(a.teamId)}`,
+      `${upWeekLabel(a.week)}: no lock-in, apply these in the game.\n${a.players.slice(0, 25).map((p) => upLineAdmin(p, true)).join("\n")}`, `${base}upgrade-updates.html`);
+  }
   // Done: the commissioner made the team's depth chart changes / player upgrades in the game. Goes to that team's channel.
   const doneSince = Date.parse(discordDoneNoticesSince);
   const doneAfter = (u) => Date.parse(u.doneAt || "") >= doneSince;
