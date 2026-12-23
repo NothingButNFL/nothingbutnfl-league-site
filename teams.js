@@ -97,10 +97,18 @@ function siteMayEditPage() {
 }
 // Members only get their own team in "which team" pickers (claims, signings, trade block posts).
 function siteLimitTeamSelect(select) {
-  if (!select || siteIsCommissioner()) return;
+  if (!select) return;
+  // Commissioners can pick any team, but start on the team they're listed under (when nothing else is picked).
+  if (siteIsCommissioner()) { siteDefaultTeamSelect(select); return; }
   const mine = String(siteMe().teamId || "").toUpperCase();
   for (const option of [...select.options]) if (option.value && option.value !== mine) option.remove();
   if ([...select.options].some((o) => o.value === mine)) select.value = mine;
+}
+// Picks the signed-in member's own team in a team dropdown, unless another team is already picked.
+function siteDefaultTeamSelect(select) {
+  if (!select || select.value) return;
+  const mine = String(siteMe().teamId || "").toUpperCase();
+  if (mine && [...select.options].some((o) => o.value === mine)) select.value = mine;
 }
 // A short note when a change couldn't be saved because this person can't edit here.
 let siteBlockedNoteTimer = null;

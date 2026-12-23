@@ -202,6 +202,7 @@ faRows.addEventListener("click", (event) => {
   const home = new URLSearchParams(location.search).get("team");
   if (nflTeams.some(({ id }) => id === home)) signForm.elements.team.value = home;
   if (!signForm.elements.team.value && signForm.elements.team.options.length === 2) signForm.elements.team.selectedIndex = 1;
+  siteDefaultTeamSelect(signForm.elements.team); // the team you're listed under, for commissioners who can sign for anyone
   updatePsQuote();
   if (player.restricted) faStatus.textContent = player.restricted.kind === "erfa"
     ? `${player.name} is an exclusive-rights free agent: only the ${teamName(player.restricted.teamId)} can make him an offer. If he doesn't sign one, he plays ${player.restricted.year} on his tender (${formatCurrency(player.restricted.amount)}).`
