@@ -180,10 +180,14 @@ const typeColors = { alerts: 0x64748b, schedule: 0x1d4ed8, news: 0xd7ff3f, insid
 let teamIcons = {};
 // Each team's role in a server, for tagging (@Lions): ROLE_DET=<role id> in .env, else a role named for the team —
 // "Lions", "Detroit Lions", "DET" or "Detroit" (any case). { DET: "role id", … }
+const roleWarned = new Set();
 async function teamRolesFor(channel) {
   const out = {};
   try {
     const roles = channel?.guild ? await channel.guild.roles.fetch() : null;
+    // A role tag only notifies its members if the role is mentionable or the bot may mention all roles.
+    const me = channel?.guild?.members?.me;
+    const canAll = me?.permissionsIn?.(channel)?.has?.("MentionEveryone");
     const byName = new Map();
     for (const r of roles?.values?.() || []) byName.set(r.name.trim().toLowerCase().replace(/^@/, ""), r.id);
     const teams = await page.evaluate(() => nflTeams.map((t) => ({ id: t.id, name: t.name })));
@@ -191,6 +195,11 @@ async function teamRolesFor(channel) {
       const nick = t.name.split(" ").pop(), city = t.name.split(" ").slice(0, -1).join(" ");
       const id = env(`ROLE_${t.id}`) || [nick, t.name, t.id, city].map((n) => byName.get(n.toLowerCase())).find(Boolean);
       if (id) out[t.id] = id;
+      const role = id && roles?.get?.(id);
+      if (role && !role.mentionable && !canAll && !roleWarned.has(id)) {
+        roleWarned.add(id);
+        log(`Tagging @${role.name} won't notify anyone: turn on "Allow anyone to @mention this role" for it, or give the bot's role the "Mention @everyone, @here, and All Roles" permission (in ${channel.name ? `#${channel.name}` : "this channel"}).`);
+      }
     }
   } catch (error) {
     log(`Couldn't read the server's roles for tagging teams: ${error.message}`);
@@ -283,15 +292,20 @@ async function postNew(client, state) {
       if (!channel?.isTextBased()) { log(`Can't post ${label}: channel ${channelId} not found or the bot can't see it.`); continue; }
       // The site's discordMessages lays them out (a week's box scores in one card, the schedule as text) and puts in the logos.
       // The schedule tags each team's role (@Lions); the roles come from this channel's server.
-      const roles = ["schedule", "injuries", "potw"].includes(type) ? await teamRolesFor(channel) : {};
+      // Front office alerts (trade offers, practice squad offers, roster warnings…) tag that team's role so its members
+      // get a mention notification, not just an unread channel.
+      const teamAlerts = type === "alerts" && list.every((i) => /^team:[A-Z]{2,3}$/.test(i.scope || ""));
+      const pings = ["schedule", "injuries", "potw"].includes(type) || teamAlerts;
+      const roles = pings ? await teamRolesFor(channel) : {};
+      const outgoing = teamAlerts ? list.map((i) => ({ ...i, content: `{{mention:${i.scope.slice(5)}}}`, attach: [i.embed] })) : list;
       const messages = await page.evaluate(([t, items, icons]) => (typeof discordMessages === "function" ? discordMessages(t, items, icons)
-        : items.map((i) => ({ embeds: [i.embed], keys: [i.key] }))), [type, list, { ...teamIcons, "@roles": roles }]);
+        : items.map((i) => ({ embeds: [i.embed], keys: [i.key] }))), [type, outgoing, { ...teamIcons, "@roles": roles }]);
       for (const message of messages) {
         try {
           const mediaLinks = await resolveMessageMedia(message);
           const content = [message.content || "", ...mediaLinks].filter(Boolean).join("\n");
           await channel.send({ content: content || undefined, embeds: message.embeds.map((e) => cleanEmbed(e, typeColors[type])),
-            allowedMentions: ["schedule", "injuries", "potw"].includes(type) ? { parse: [], roles: Object.values(roles) } : { parse: [] } });
+            allowedMentions: pings ? { parse: [], roles: Object.values(roles) } : { parse: [] } });
           state.sent[type] = [...(state.sent[type] || []), ...message.keys];
           saveState(state);
           log(`Posted ${message.keys.length} ${label}`);
