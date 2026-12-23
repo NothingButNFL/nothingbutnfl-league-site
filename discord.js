@@ -629,6 +629,24 @@ function discordRecordsBroken(data) {
   const best = {};
   const teamGames = {};
   const out = [];
+  // Franchise records start from the Record Book's franchise view: the imported NFL records (nfl-franchise-records.js,
+  // through the imported season) and the ones the commissioner typed in, so an NBNFL game only "breaks" a franchise
+  // record when it beats those too. The NFL file is big and loads on demand: until it's in, no franchise records post.
+  const fr = data.importedFranchiseRecords;
+  const nflFile = typeof nflFranchiseRecords !== "undefined" ? nflFranchiseRecords : null;
+  if (fr && !nflFile) discordLoadFranchiseFile();
+  const franchiseReady = !fr || nflFile;
+  const bookKey = { "passing.yds": "passYds", "passing.td": "passTd", "rushing.yds": "rushYds", "rushing.td": "rushTd", "receiving.yds": "recYds",
+    "receiving.td": "recTd", "receiving.rec": "rec", "defense.tackles": "tkl", "defense.sacks": "sacks", "defense.int": "int", "kicking.fgm": "fgm" };
+  for (const { id: team } of nflTeams) for (const [cat, field] of stats) {
+    const k = `${cat}.${field}`, sk = bookKey[k];
+    const entries = [
+      ...(fr && nflFile ? (nflFile.teams?.[team]?.game?.[sk] || []).filter((e) => e.y <= fr.through) : []),
+      ...(data.franchiseLeaders?.[team]?.game?.[sk] || [])
+    ].filter((e) => Number.isFinite(Number(e.v)));
+    const top = entries.sort((a, b) => Number(b.v) - Number(a.v))[0];
+    if (top) best[`${team}.${k}`] = { value: Number(top.v), player: top.n, team, when: `${top.y}${top.w ? ` Week ${top.w}` : ""}${fr && nflFile && !top.id ? ", NFL" : ""}` };
+  }
   games.forEach(({ g, s }, n) => {
     const when = `${s} ${typeof gameWeekLabel === "function" ? gameWeekLabel(g) : `Week ${g.week}`}`;
     for (const [cat, field, label] of stats) {
@@ -649,7 +667,7 @@ function discordRecordsBroken(data) {
         const v = Number(mine[field]);
         const fk = `${team}.${k}`;
         const fprev = best[fk];
-        if (fprev && v > fprev.value && (teamGames[team] || 0) >= 8 && String(g.addedAt || "") >= discordFranchiseRecordsSince &&
+        if (franchiseReady && fprev && v > fprev.value && (teamGames[team] || 0) >= 8 && String(g.addedAt || "") >= discordFranchiseRecordsSince &&
             !(leagueRecord && mine === top)) {
           out.push({ key: `${g.id}-${fk}`, franchise: team, label, player: mine.player, team: mine.team, value: v, when,
             prevValue: fprev.value, prevPlayer: fprev.player, prevTeam: fprev.team, prevWhen: fprev.when });
@@ -660,6 +678,17 @@ function discordRecordsBroken(data) {
     for (const t of new Set((g.teams || []).map((x) => x.team))) teamGames[t] = (teamGames[t] || 0) + 1;
   });
   return out;
+}
+
+// Loads nfl-franchise-records.js once (for the franchise records above), on the page the bot or the commissioner runs.
+let discordFranchiseFileLoading = false;
+function discordLoadFranchiseFile() {
+  if (discordFranchiseFileLoading || typeof document === "undefined") return;
+  discordFranchiseFileLoading = true;
+  const script = document.createElement("script");
+  script.src = "nfl-franchise-records.js?v=203cd724";
+  script.onerror = () => { discordFranchiseFileLoading = false; };
+  document.head.append(script);
 }
 
 // Items of a type not sent yet.
