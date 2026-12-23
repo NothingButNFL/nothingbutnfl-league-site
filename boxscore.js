@@ -85,7 +85,7 @@
       const box = el("a", `bx-strip-team${i ? " is-home" : ""}${t.score === top && away.score !== home.score ? " is-winner" : ""}`);
       box.href = `team.html?team=${encodeURIComponent(t.team)}`;
       const name = el("span", "bx-strip-name");
-      name.append(el("strong", "", teamName(t.team)), el("small", "", i ? "Home" : "Away"));
+      name.append(el("strong", "", teamName(t.team)), el("b", "bx-strip-abbr", t.team), el("small", "", i ? "Home" : "Away"));
       const pts = el("b", "bx-strip-score", String(t.score));
       if (i) box.append(pts, name, logo(t.team)); else box.append(logo(t.team), name, pts);
       return box;

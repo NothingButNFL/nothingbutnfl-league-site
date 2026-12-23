@@ -9,13 +9,14 @@ const crSpec = {
     { key: "gp", label: "GP", re: /^(GP|G|GAMES)$/ },
     { key: "cmp", label: "Cmp", re: /^(CMP|COMP|COMPLETIONS|PASSCMP)$/ },
     { key: "att", label: "Att", re: /^(ATT|ATTEMPTS|PASSATT)$/ },
-    { key: "pct", label: "Cmp%", calc: (t) => (t.att ? (t.cmp / t.att) * 100 : null), fmt: 1 },
+    // Cmp% and rating count only seasons with completions (the 1992-1998 NFL history has none): t.r holds those.
+    { key: "pct", label: "Cmp%", calc: (t) => { const r = t.r || t; return r.att && r.cmp !== undefined ? (r.cmp / r.att) * 100 : null; }, fmt: 1 },
     { key: "yds", label: "Yds", re: /^(PASS)?(YDS|YARDS)$/, lead: "Passing yards" },
     { key: "td", label: "TD", re: /^(PASS)?TDS?$/, lead: "Passing touchdowns" },
     { key: "int", label: "Int", re: /^(INT|INTS|INTERCEPTIONS)$/ },
     { key: "ypa", label: "Y/A", calc: (t) => (t.att ? t.yds / t.att : null), fmt: 1 },
     { key: "lng", label: "Lng", re: /^(LNG|LONG)$/, max: true },
-    { key: "rate", label: "Rate", calc: (t) => (t.att >= 1 && typeof passerRating === "function" ? passerRating(t.cmp, t.att, t.yds, t.td, t.int) : null), fmt: 1 },
+    { key: "rate", label: "Rate", calc: (t) => { const r = t.r || t; return r.att >= 1 && r.cmp !== undefined && typeof passerRating === "function" ? passerRating(r.cmp, r.att, r.yds || 0, r.td || 0, r.int || 0) : null; }, fmt: 1 },
   ],
   rushing: [
     { key: "gp", label: "GP", re: /^(GP|G|GAMES)$/ },
@@ -68,9 +69,48 @@ function crLiveTables(data) {
   return out;
 }
 // Every season's tables: the saved ones, with the season in progress taken live from Season Stats.
+// NFL history before the league (nfl-history.js, on the pages that load it): every NFL player's seasons as tables, in
+// the record book's shape. Built once per page.
+let crHistoryCache = null;
+function crHistory() {
+  if (typeof nflHistory === "undefined") return {};
+  if (crHistoryCache) return crHistoryCache;
+  crHistoryCache = {};
+  for (const [year, cats] of Object.entries(nflHistory.seasons || {})) {
+    const tables = {};
+    for (const [category, rows] of Object.entries(cats)) {
+      const spec = crSpec[category]?.filter((c) => c.re);
+      if (!spec) continue;
+      tables[category] = { headers: ["Player", "Team", ...spec.map((c) => c.label)],
+        rows: rows.map(([name, team, ...vals]) => [name, team, ...spec.map((c, i) => (vals[i] === null || vals[i] === undefined ? "" : String(vals[i])))]) };
+    }
+    crHistoryCache[year] = tables;
+  }
+  return crHistoryCache;
+}
+// History seasons with the saved ones laid over them: a player's saved row (filled in or typed on his profile)
+// replaces his NFL row for that season, and players only in the saved table are added.
+function crMergeHistory(history, saved) {
+  const out = { ...history };
+  for (const [category, table] of Object.entries(saved || {})) {
+    const base = history[category];
+    if (!base?.rows?.length || !table?.rows?.length) { if (table) out[category] = table; continue; }
+    const nameAt = statNameColumn(table);
+    const savedKeys = new Set(table.rows.map((r) => normalizePlayerName(String(r[nameAt] || ""))));
+    const spec = crSpec[category].filter((c) => c.re);
+    // The saved rows in the history table's columns, so one table holds both.
+    const cols = spec.map((c) => statColumn(table, c.re));
+    const teamAt = statTeamColumn(table);
+    const savedRows = table.rows.map((r) => [r[nameAt], teamAt !== -1 && teamAt !== nameAt ? r[teamAt] : "", ...cols.map((i) => (i === -1 ? "" : r[i]))]);
+    out[category] = { headers: base.headers, rows: [...base.rows.filter((r) => !savedKeys.has(normalizePlayerName(r[0]))), ...savedRows] };
+  }
+  return out;
+}
 function crSeasons(data) {
   const seasons = {};
-  for (const [year, entry] of Object.entries(data.careerSeasons || {})) seasons[year] = entry.tables || {};
+  const history = crHistory();
+  for (const [year, tables] of Object.entries(history)) seasons[year] = tables;
+  for (const [year, entry] of Object.entries(data.careerSeasons || {})) seasons[year] = history[year] ? crMergeHistory(history[year], entry.tables) : (entry.tables || {});
   const live = crLiveTables(data);
   if (Object.keys(live).length) seasons[crLiveSeason(data)] = { ...(seasons[crLiveSeason(data)] || {}), ...live };
   return seasons;
@@ -97,17 +137,28 @@ function crTotals(data, category) {
       p.seasons.add(year);
       const team = teamAt !== -1 && teamAt !== nameAt ? (lookupTeamId(row[teamAt]) || String(row[teamAt] || "").trim()) : "";
       if (team && p.teams[p.teams.length - 1] !== team) p.teams.push(team);
+      const vals = {};
       spec.forEach((c, i) => {
         if (cols[i] === -1) return;
         const v = statNumber(row[cols[i]]);
         if (v === null) return;
+        vals[c.key] = v;
         p.t[c.key] = c.max ? Math.max(p.t[c.key] ?? -Infinity, v) : (p.t[c.key] || 0) + v;
       });
+      // Passing seasons with completions, for Cmp% and rating (see crSpec).
+      if (category === "passing" && vals.cmp !== undefined && vals.att) {
+        p.r = p.r || { cmp: 0, att: 0, yds: 0, td: 0, int: 0 };
+        for (const k of ["cmp", "att", "yds", "td", "int"]) p.r[k] += vals[k] || 0;
+      } else if (category === "passing" && vals.att) p.partial = true;
       players.set(key, p);
     }
   }
   const list = [...players.values()];
-  for (const p of list) for (const c of spec) if (c.calc) p.t[c.key] = c.calc(p.t);
+  for (const p of list) {
+    if (p.partial) p.t.r = p.r || { att: 0 };
+    for (const c of spec) if (c.calc) p.t[c.key] = c.calc(p.t);
+    delete p.t.r;
+  }
   return list;
 }
 const crFormat = (c, v) => {

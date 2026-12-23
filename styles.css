@@ -3147,6 +3147,24 @@ main .leader-card h3 { font-size: 13px !important; } /* small caps label above e
 .bx-card-title { margin: 0 0 12px; color: #fff; font: 700 18px var(--display, var(--body)); }
 .bx-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding-bottom: 14px; }
 .bx-pair + .bx-pair { padding-top: 14px; border-top: 1px solid #1d3a5f; }
+.bx-strip-abbr { display: none; }
+/* Phones: each team as a column (logo, code, score) so nothing overlaps; stat tables scroll inside their block
+   instead of widening the page. */
+@media (max-width: 600px) {
+  .bx-strip { gap: 6px; padding: 12px 10px; }
+  .bx-strip-team, .bx-strip-team.is-home { flex-direction: column; justify-content: center; gap: 4px; text-align: center; }
+  .bx-strip-team.is-home { flex-direction: column-reverse; }
+  .bx-strip-name { justify-items: center; }
+  .bx-strip-name strong { display: none; }
+  .bx-strip-abbr { display: block; color: inherit; font: 700 14px var(--display, var(--body)); letter-spacing: .04em; }
+  .bx-strip-name small { font-size: 11px; }
+  .bx-strip-score { margin: 0; font-size: 30px; }
+  .bx-strip-mid { padding: 0 4px; text-align: center; }
+  .bx-strip-mid small { white-space: normal; }
+  .bx-title { font-size: 13px; }
+}
+.bx-pair { min-width: 0; }
+.bx-pair > .bx-block { min-width: 0; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 @media (max-width: 900px) { .bx-pair { grid-template-columns: 1fr; gap: 16px; } .bx-strip-score { font-size: 28px; } .bx-strip-name strong { font-size: 14px; } .bx-strip .bx-logo { width: 34px; height: 34px; } }
 .bx-block-head { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; color: #fff; font: 700 14px var(--body); }
 .bx-block-head .bx-logo, .bx-th-team .bx-logo { width: 20px; height: 20px; font-size: 9px; }
