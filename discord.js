@@ -19,6 +19,8 @@ const discordKey = "nbnfl-discord-v1";
 // New injuries post to the injury report from this point on (older ones were never announced, so they stay unposted).
 const discordPsOffersSince = "2026-12-22T02:50:00.000Z"; // practice squad offer results from before this aren't posted
 const discordInjuryReportSince = "2026-12-16T02:30:00.000Z";
+// Transactions that were posted folded behind another card with the same link (before discordUniqueUrls): sent again.
+const discordRepostTx = ["3f22d13a-eeea-48eb-bfd0-0b648a73f41e", "30b03538-bce6-4718-891d-ae14b92ce602", "59fad59b-b016-476f-b2a6-aa828626aafc", "20b424e0-b5f8-4aa2-bd6b-6bea4bbc2252"];
 // Franchise single-game records broken post from this point on (older ones stay unposted, so the channel isn't flooded).
 const discordFranchiseRecordsSince = "2026-12-18T05:20:00.000Z";
 // "Done" notices to a team (its upgrades or depth chart changes were made) start from this point on, so updates marked
@@ -244,7 +246,8 @@ function discordItems(data, type) {
       // Players cut from a practice squad aren't announced (the log says "Practice squad release, no waivers").
       // Moves made together (Waive / release several share a batch id) go out as one post.
       return discordBatched((data.transactions || []).filter((t) => t.type !== "trade" && t.type !== "waiver" &&
-        !(t.type === "release" && /practice squad release/i.test(String(t.details || "")))), (t) => t.batch, (t) => ({ key: t.id, kind: t.type || "other", embed: txEmbed(t) }),
+        !(t.type === "release" && /practice squad release/i.test(String(t.details || "")))), (t) => t.batch,
+        (t) => ({ key: discordRepostTx.includes(t.id) ? `${t.id}-repost` : t.id, kind: t.type || "other", embed: txEmbed(t) }),
         (list) => ({ key: `batch-${list[0].batch}`, kind: list[0].type || "other", embed: {
           ...discordTeamsHeader(list[0].teams),
           title: discordClip(`${list[0].type === "release" ? "Releases" : "Moves"}: ${list.length} players`, 250),
@@ -592,15 +595,26 @@ function discordMessages(type, items, icons = {}, color) {
         else chunks.push(line);
       }
       // Embeds that go with the text (e.g. a mock draft's pick pictures) ride on its last part.
-      const attach = (item.attach || []).map((e) => withColor(fill(e)));
+      const attach = discordUniqueUrls((item.attach || []).map((e) => withColor(fill(e))));
       chunks.forEach((c, i) => out.push({ content: c, embeds: i === chunks.length - 1 ? attach : [], keys: i === chunks.length - 1 ? [item.key] : [] }));
     } else plain.push(item);
   }
   for (let i = 0; i < plain.length; i += 10) {
     const batch = plain.slice(i, i + 10);
-    out.push({ embeds: batch.map((b) => withColor(fill(b.embed))), keys: batch.map((b) => b.key) });
+    out.push({ embeds: discordUniqueUrls(batch.map((b) => withColor(fill(b.embed)))), keys: batch.map((b) => b.key) });
   }
   return out;
+}
+// Discord folds cards in one message that link to the same address into one (showing only the first card's text),
+// so each card after the first with an address already used gets its own (#2, #3…, which opens the same page).
+function discordUniqueUrls(embeds) {
+  const seen = new Map();
+  return embeds.map((e) => {
+    if (!e?.url) return e;
+    const n = (seen.get(e.url) || 0) + 1;
+    seen.set(e.url, n);
+    return n === 1 ? e : { ...e, url: `${e.url}${e.url.includes("#") ? "-" : "#"}${n}` };
+  });
 }
 
 function discordPlayersOfWeek(data, season) {
