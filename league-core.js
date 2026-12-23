@@ -4502,7 +4502,7 @@ const depthSchemeFields = { offense: 60, defense: 60, offPlaybook: 60, defPlaybo
 // side: "home" | "away" | "either", image (a shrunk data:image/… or an https link) }] }. A GM picks one on the depth
 // chart for the team's next unplayed game, from the ones for that game's side; it goes in with the depth chart changes
 // as schemes.jersey = "<name> · Week N home|away".
-const teamJerseyLimits = { perTeam: 12, name: 40, image: 200000 };
+const teamJerseyLimits = { perTeam: 24, name: 40, image: 200000 };
 function validTeamJerseys(map) {
   if (map === undefined) return true;
   if (!map || typeof map !== "object" || Array.isArray(map)) return false;
