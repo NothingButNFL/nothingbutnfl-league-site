@@ -520,6 +520,7 @@ if (typeof specialistFormulaConfig !== "undefined") {
 const dcmAttrSets = {
   QB: ["THP", "SAC", "MAC", "DAC", "TUP", "TOR", "AWR"],
   RB: ["SPD", "ACC", "AGI", "CAR", "BCV", "BTK", "TRK", "JKM"],
+  RB3: ["SPD", "ACC", "AGI", "CTH", "CIT", "SRR", "MRR", "AWR"], // third-down back: hands and routes
   FB: ["RBK", "LBK", "IBL", "STR", "CAR", "TRK", "CTH"],
   WR: ["SPD", "CTH", "CIT", "SPC", "SRR", "MRR", "DRR", "REL"],
   TE: ["CTH", "CIT", "SRR", "MRR", "RBK", "PBK", "SPD", "STR"],
@@ -533,7 +534,7 @@ const dcmAttrSets = {
   LS: ["PBK", "RBK", "STR", "AWR"]
 };
 const dcmGroup = {
-  QB: "QB", HB: "RB", "3DRB": "RB", PWHB: "RB", GAD: "RB", FB: "FB", WR: "WR", SLWR: "WR", TE: "TE",
+  QB: "QB", HB: "RB", "3DRB": "RB3", PWHB: "RB", GAD: "RB", FB: "FB", WR: "WR", SLWR: "WR", TE: "TE",
   LT: "OL", LG: "OL", C: "OL", RG: "OL", RT: "OL", LS: "LS",
   LE: "DL", RE: "DL", DT: "DL", NT: "DL", RLE: "DL", RRE: "DL", RDT: "DL",
   SAM: "LB", MIKE: "LB", WILL: "LB", SUBLB: "LB", CB: "CB", SLCB: "CB", FS: "S", SS: "S",

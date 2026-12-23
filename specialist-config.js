@@ -185,20 +185,22 @@ const specialistFormulaConfig = {
     "3DRB": {
       "label": "Third-down back",
       "eligible_positions": ["RB", "HB", "FB"],
-      "desired_low": 55.8,
-      "desired_high": 80.8,
+      "_note": "Madden's receiving-back style rating (hands and routes count most), fitted to Madden's 3DRB overalls (MIA: Eli Heidenreich 65, Seth McGowan 63, Kyle Monangai 61). Refit with more teams' 3DRB screens.",
+      "desired_low": -15.58,
+      "desired_high": 122.23,
       "min_ovr_floor": 40,
       "max_ovr_cap": 99,
       "weights": {
         "CTH": 0.15,
-        "SRR": 0.1,
-        "PBK": 0.2,
-        "BCV": 0.1,
+        "SRR": 0.15,
+        "MRR": 0.1,
+        "CIT": 0.1,
+        "SPD": 0.1,
         "ACC": 0.1,
         "AGI": 0.1,
-        "SPD": 0.1,
-        "CAR": 0.1,
-        "AWR": 0.05
+        "AWR": 0.1,
+        "COD": 0.05,
+        "BCV": 0.05
       }
     },
     "PWHB": {
