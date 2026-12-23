@@ -830,6 +830,7 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ho
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .home-tweets-empty { color: rgb(var(--tm-a7bdd7)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .su-card.is-auto { border-left-color: rgb(var(--tm-4fb4ff)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .md-board-status { border-left-color: rgb(var(--tm-31527a)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .md-board-box { color: rgb(var(--tm-7fb4ff)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .md-board-day { border-bottom-color: rgb(var(--tm-31527a)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .player-popup { border-top-color: rgb(var(--tm-31527a)); border-right-color: rgb(var(--tm-31527a)); border-bottom-color: rgb(var(--tm-31527a)); border-left-color: rgb(var(--tm-31527a)); background-color: rgb(var(--tm-0b1d36)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .player-popup-close { background-color: rgb(var(--tm-0b1d36) / 0.8); }

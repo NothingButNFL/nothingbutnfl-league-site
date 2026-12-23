@@ -1418,6 +1418,7 @@ html[data-theme="espn"] .records-typed-remove { border-top-color: rgba(18, 18, 1
 html[data-theme="espn"] .md-board-team.is-winner .md-board-name { color: #121213; }
 html[data-theme="espn"] .md-board-arrow { color: #121213; }
 html[data-theme="espn"] .md-board-status { border-left-color: #dcdddf; }
+html[data-theme="espn"] .md-board-box:hover, html[data-theme="espn"] .md-board-box:focus-visible { color: #121213; }
 html[data-theme="espn"] .md-board-day { border-bottom-color: #dcdddf; }
 html[data-theme="espn"] .player-popup { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
 html[data-theme="espn"] .player-popup::backdrop { background-color: rgba(0, 0, 0, 0.150); }

@@ -474,6 +474,13 @@ function renderScoreboard(data, pick, games, records) {
     const status = mdEl("div", "md-board-status");
     if (g) {
       status.append(mdEl("strong", "md-board-final", "FINAL"));
+      // Logged with a box score (team or player stats): a link straight to it.
+      if (Object.keys(g.teamStats || {}).length || Object.keys(g.players || {}).length) {
+        const boxLink = mdEl("a", "md-board-box", "Box Score");
+        boxLink.href = `boxscore.html?id=${encodeURIComponent(g.id)}`;
+        boxLink.title = `${teamName(item.away)} at ${teamName(item.home)}: box score`;
+        status.append(boxLink);
+      }
     } else {
       status.append(mdEl("strong", "md-board-time", item.sched?.time || "TBD"), mdEl("span", "md-board-streamer", item.sched?.streamer ? `🎥 ${item.sched.streamer}` : "Streamer TBD"));
     }
