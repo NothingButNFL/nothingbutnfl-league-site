@@ -971,7 +971,7 @@ function autoSubsSection(chart) {
   h4.textContent = "Auto Subs";
   const note = document.createElement("p");
   note.className = "depth-subs-note";
-  note.textContent = `Drag a slider or type a number from 0 to 100. Not set uses the default: In ${autoSubDefaults.in}, Out ${autoSubDefaults.out} (clear the box to go back to it).`;
+  note.textContent = `Drag a slider or type a number from 0 to 100. Not set uses the default: In ${autoSubDefaults.in}, Out ${autoSubDefaults.out} (clear a box to put that one back, or use Reset to defaults for all of them). In can't be lower than Out.`;
   const tables = document.createElement("div");
   tables.className = "depth-subs-tables";
   for (const [side, groups] of autoSubGroups) {
@@ -993,6 +993,9 @@ function autoSubsSection(chart) {
       th.scope = "row";
       th.textContent = group;
       row.append(th);
+      // Saved before the In ≥ Out rule: flag it so it gets fixed.
+      const effIn = chart.autoSubs[group]?.in ?? autoSubDefaults.in, effOut = chart.autoSubs[group]?.out ?? autoSubDefaults.out;
+      if (effIn < effOut) { row.classList.add("is-invalid"); th.title = `In (${effIn}) is lower than Out (${effOut}). Raise In or lower Out.`; th.textContent = `${group} ⚠`; }
       for (const dir of ["in", "out"]) {
         const cell = row.insertCell();
         const value = chart.autoSubs[group]?.[dir];
@@ -1030,7 +1033,17 @@ function autoSubsSection(chart) {
     table.prepend(cap);
     tables.append(table);
   }
-  section.append(h4, note, tables);
+  const head = document.createElement("div");
+  head.className = "depth-subs-head";
+  const reset = document.createElement("button");
+  reset.type = "button";
+  reset.className = "workspace-button depth-subs-reset";
+  reset.dataset.action = "subs-reset";
+  reset.textContent = "Reset to defaults";
+  reset.title = `Set every position back to the default: In ${autoSubDefaults.in}, Out ${autoSubDefaults.out}`;
+  reset.disabled = !storageIsAvailable || !Object.keys(chart.autoSubs).length;
+  head.append(h4, reset);
+  section.append(head, note, tables);
   return section;
 }
 
@@ -1039,6 +1052,12 @@ depthPanel?.addEventListener("input", (event) => {
   const range = event.target.closest('input[type="range"][data-sub]');
   if (!range) return;
   const wrap = range.parentElement;
+  // Keep In ≥ Out while dragging: stop at the other side's value.
+  const chart = depthChartFor(activeTeamId);
+  const other = range.dataset.dir === "in" ? "out" : "in";
+  const otherValue = chart.autoSubs?.[range.dataset.sub]?.[other] ?? autoSubDefaults[other];
+  if (range.dataset.dir === "in" && Number(range.value) < otherValue) range.value = String(otherValue);
+  if (range.dataset.dir === "out" && Number(range.value) > otherValue) range.value = String(otherValue);
   wrap.classList.remove("is-unset");
   wrap.querySelector('input[type="number"]').value = range.value;
 });
@@ -1170,11 +1189,22 @@ depthPanel?.addEventListener("change", (event) => {
       renderDepthChart();
       return;
     }
+    // In can't be lower than Out (an unset side counts as its default).
+    const other = dir === "in" ? "out" : "in";
+    const otherValue = chart.autoSubs[group]?.[other] ?? autoSubDefaults[other];
+    let clamped = "";
+    if (value !== null && dir === "in" && value < otherValue) { value = otherValue; clamped = ` In can't be lower than Out (${otherValue}), so it's ${otherValue}.`; }
+    if (value !== null && dir === "out" && value > otherValue) { value = otherValue; clamped = ` Out can't be higher than In (${otherValue}), so it's ${otherValue}.`; }
+    if (value === null && autoSubDefaults[dir] !== undefined && (dir === "in" ? autoSubDefaults.in < otherValue : autoSubDefaults.out > otherValue)) {
+      dcHold(`${group}: the default ${dir === "in" ? "In" : "Out"} (${autoSubDefaults[dir]}) would be ${dir === "in" ? "lower than Out" : "higher than In"} (${otherValue}). Change the ${other === "in" ? "In" : "Out"} first, or use Reset to defaults.`);
+      renderDepthChart();
+      return;
+    }
     const entry = { ...(chart.autoSubs[group] || {}) };
     if (value === null) delete entry[dir]; else entry[dir] = value;
     if (Object.keys(entry).length) chart.autoSubs[group] = entry; else delete chart.autoSubs[group];
     if ((previous ?? null) !== value) queueStream([{ slot: `sub:${group}:${dir}`, index: -1, from: previous == null ? "" : String(previous), to: value === null ? "" : String(value) }]);
-    dcHold(`${group} auto sub ${dir === "in" ? "In" : "Out"}: ${value === null ? `default (${autoSubDefaults[dir]})` : value}. Sent to the commissioner's stream updates.`);
+    dcHold(`${group} auto sub ${dir === "in" ? "In" : "Out"}: ${value === null ? `default (${autoSubDefaults[dir]})` : value}.${clamped}`);
     renderDepthChart();
     return;
   }
@@ -1262,6 +1292,13 @@ depthPanel?.addEventListener("click", async (event) => {
   }
   dcDraftStart();
   const chart = depthChartFor(activeTeamId);
+  if (button.dataset.action === "subs-reset") {
+    if (!await confirmAction(`Set every auto sub back to the default (In ${autoSubDefaults.in}, Out ${autoSubDefaults.out})?`, { confirmLabel: "Reset auto subs" })) return;
+    chart.autoSubs = {};
+    dcHold("Auto subs reset to the defaults.");
+    renderDepthChart();
+    return;
+  }
   if (button.dataset.action === "clear") {
     if (!await confirmAction("Clear every spot on this depth chart? Team schemes are kept.", { confirmLabel: "Clear depth chart", danger: true })) return;
     const before = copySlots(chart);

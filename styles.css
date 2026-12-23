@@ -5506,3 +5506,8 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .depth-jersey-zoom { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; padding: 0; border: 1px solid #31527a; border-radius: 50%; background: rgba(7, 26, 51, .85); color: #fff; font: 700 14px/1 var(--body); cursor: zoom-in; }
 .depth-jersey-zoom:hover { border-color: #6f9fd8; }
 .admin-jersey-card img { cursor: zoom-in; }
+
+.depth-subs-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.depth-subs-reset { min-height: 30px; padding: 4px 12px; font-size: 12px; }
+.depth-subs-table tr.is-invalid th { color: #ff8a80; }
+.depth-subs-table tr.is-invalid .depth-sub { outline: 1px solid #ff8a80; }
