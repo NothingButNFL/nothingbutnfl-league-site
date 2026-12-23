@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=b52081f9">
-    <link rel="stylesheet" href="theme-light.css?v=e72fef62">
-    <link rel="stylesheet" href="theme-gray.css?v=fa323f09">
-    <link rel="stylesheet" href="theme-espn.css?v=37bf7ee6">
-    <link rel="stylesheet" href="theme-team.css?v=900081b6">
+    <link rel="stylesheet" href="styles.css?v=b6984a3d">
+    <link rel="stylesheet" href="theme-light.css?v=f3a4566e">
+    <link rel="stylesheet" href="theme-gray.css?v=c4463a6b">
+    <link rel="stylesheet" href="theme-espn.css?v=a679b654">
+    <link rel="stylesheet" href="theme-team.css?v=c2a84709">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -48,6 +48,7 @@
     <script src="contract-editor.js?v=c3454436" defer></script>
     <script src="free-agency.js?v=bdac3473" defer></script>
     <script src="free-agency-ps.js?v=683c962c" defer></script>
+    <script src="free-agency-upcoming.js?v=b77c123a" defer></script>
   </head>
   <body class="admin-page free-agency-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -167,6 +168,34 @@
 
       <section class="front-office-section admin-section">
         <div class="section-wrap">
+          <div class="tab-list fa-view-tabs" role="tablist" aria-label="Free agency views">
+            <button class="tab-button is-active" type="button" role="tab" data-fa-view="market" aria-selected="true">Free agents</button>
+            <button class="tab-button" type="button" role="tab" data-fa-view="upcoming" aria-selected="false">Upcoming free agents</button>
+          </div>
+          <div class="fa-view" id="fa-view-upcoming" hidden>
+            <div class="section-heading-row front-office-heading">
+              <div>
+                <div class="section-kicker"><span>02</span> NEXT YEAR</div>
+                <h2>Upcoming <span>free agents.</span></h2>
+                <p class="section-subtitle" id="fau-intro">Players whose contracts end after this season.</p>
+              </div>
+            </div>
+            <div class="contracts-toolbar">
+              <label>Search<input id="fau-search" type="search" placeholder="Player name" maxlength="60"></label>
+              <label>Team<select id="fau-team"></select></label>
+              <label>Position<select id="fau-pos"></select></label>
+              <label>Type<select id="fau-type"><option value="">All types</option><option value="ufa">Unrestricted (UFA)</option><option value="rfa">Restricted (RFA)</option><option value="erfa">Exclusive rights (ERFA)</option></select></label>
+              <div class="contracts-total"><span>PLAYERS</span><strong id="fau-count">0</strong></div>
+            </div>
+            <div class="management-table-wrap">
+              <table class="management-table fau-table">
+                <thead><tr><th scope="col" data-sort="name">PLAYER</th><th scope="col" data-sort="team">TEAM</th><th scope="col" data-sort="pos">POS</th><th scope="col" title="League overall" data-sort="ovr" data-sort-default="desc">OVR</th><th scope="col" data-sort="age">AGE</th><th scope="col" title="Accrued seasons when his contract ends" data-sort="accrued" data-sort-default="desc">ACCRUED</th><th scope="col" data-sort="type">TYPE</th><th scope="col" title="This season's cap hit" data-sort="cap" data-sort-default="desc">CAP HIT</th><th scope="col" data-sort="status">STATUS</th></tr></thead>
+                <tbody id="fau-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty-state" id="fau-empty" hidden></p>
+          </div>
+          <div class="fa-view" id="fa-view-market">
           <div class="section-heading-row front-office-heading">
             <div>
               <div class="section-kicker"><span>01</span> THE MARKET</div>
@@ -243,6 +272,7 @@
               <p>Free agent signings from the Transaction Log, newest first.</p>
             </div>
             <ol class="recent-list" id="fa-signings"></ol>
+          </div>
           </div>
         </div>
       </section>

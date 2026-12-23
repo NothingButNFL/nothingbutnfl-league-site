@@ -5532,3 +5532,10 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .depth-subs-reset { min-height: 30px; padding: 4px 12px; font-size: 12px; }
 .depth-subs-table tr.is-invalid th { color: #ff8a80; }
 .depth-subs-table tr.is-invalid .depth-sub { outline: 1px solid #ff8a80; }
+/* Free Agency › Upcoming free agents */
+.fa-view-tabs { margin-bottom: 26px; border-bottom: 1px solid #1d3a5f; }
+.fau-team-link { color: inherit; font-weight: 700; text-decoration: none; }
+.fau-team-link:hover { text-decoration: underline; }
+.fau-status { color: #9fb4cf; font-size: 12px; white-space: nowrap; }
+.fau-status.is-tendered { color: #7ee08a; font-weight: 700; }
+.fau-status.is-extension { color: #ffb84d; font-weight: 700; }
