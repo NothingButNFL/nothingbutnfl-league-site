@@ -887,6 +887,7 @@ function renderDepthChart() {
     row.append(span, input);
     schemes.append(row);
   }
+  schemes.append(jerseyPicker(chart));
   const counts = document.createElement("p");
   counts.className = "depth-count";
   const filled = Object.values(chart.slots).reduce((t, ids) => t + ids.filter(Boolean).length, 0);
@@ -901,6 +902,51 @@ function renderDepthChart() {
   depthPanel.replaceChildren(head, layout);
 }
 globalThis.renderDepthChart = renderDepthChart;
+
+// ---- Jersey for the next game: the team's jerseys for that game's side (home or away, plus any marked "either"),
+// uploaded by the commissioner in Site Appearance. The pick is saved as schemes.jersey and goes in with Save & submit.
+function jerseyPicker(chart) {
+  const box = document.createElement("div");
+  box.className = "depth-jersey";
+  const h = document.createElement("h5");
+  h.textContent = "Jersey for next game:";
+  box.append(h);
+  const game = typeof teamNextUnplayedGame === "function" ? teamNextUnplayedGame(officeData, activeTeamId) : null;
+  const note = (text) => { const p = document.createElement("p"); p.className = "depth-jersey-note"; p.textContent = text; box.append(p); };
+  if (!game) { note("No unplayed game on the schedule."); return box; }
+  const where = document.createElement("p");
+  where.className = "depth-jersey-game";
+  where.textContent = `Week ${game.week} ${game.home ? "vs" : "@"} ${teamName(game.opponent)} · ${game.home ? "Home" : "Away"}`;
+  box.append(where);
+  const current = chart.schemes.jersey || "";
+  const suffix = ` · Week ${game.week} ${game.home ? "home" : "away"}`;
+  const list = teamJerseysFor(officeData, activeTeamId, game.home);
+  if (!list.length) { note(`No ${game.home ? "home" : "away"} jerseys uploaded for this team yet. The commissioner adds them in Site Appearance › Team jerseys.`); return box; }
+  const pending = dcPendingMap.get("scheme:jersey");
+  if (pending) { box.classList.add("is-changed"); box.title = dcChangedTitle(pending); }
+  const grid = document.createElement("div");
+  grid.className = "depth-jersey-grid";
+  for (const j of list) {
+    const value = jerseyChoiceText(j, game);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `depth-jersey-card${current === value ? " is-picked" : ""}`;
+    btn.dataset.jersey = value;
+    btn.disabled = !storageIsAvailable;
+    btn.setAttribute("aria-pressed", String(current === value));
+    btn.title = current === value ? `${j.name} (picked; click again to clear)` : `Wear the ${j.name} jersey`;
+    const img = document.createElement("img");
+    img.src = j.image; img.alt = ""; img.loading = "lazy";
+    const name = document.createElement("span");
+    name.textContent = j.name;
+    btn.append(img, name);
+    grid.append(btn);
+  }
+  box.append(grid);
+  if (current && !current.endsWith(suffix)) note(`Last pick: ${current}. Choose one for this game.`);
+  else if (!current) note("Nothing picked: the game uses its default.");
+  return box;
+}
 
 // ---- Auto subs: In / Out thresholds (0–100) per position group, like Madden's auto-sub sliders. ----
 // Not set = the league default (In 80, Out 60), shown on the slider and in the box (dimmed) without being saved.
@@ -1169,6 +1215,17 @@ depthPanel?.addEventListener("click", async (event) => {
     const moved = depthName(ids[j]) || "Empty spot";
     queueStream(slotChanges(before, chart.slots));
     dcHold(`${moved} moved to ${depthSlotLabel(slot)} ${j + 1}. Sent to the commissioner's stream updates.`);
+    renderDepthChart();
+    return;
+  }
+  const jersey = event.target.closest("[data-jersey]");
+  if (jersey && storageIsAvailable) {
+    dcDraftStart();
+    const chart = depthChartFor(activeTeamId);
+    chart.schemes = chart.schemes || {};
+    const value = jersey.dataset.jersey.slice(0, depthSchemeFields.jersey);
+    if (chart.schemes.jersey === value) delete chart.schemes.jersey; else chart.schemes.jersey = value;
+    dcHold(chart.schemes.jersey ? `Jersey: ${value}.` : "Jersey pick cleared.");
     renderDepthChart();
     return;
   }

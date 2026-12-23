@@ -549,3 +549,9 @@ html[data-theme="gray"] .md-board-day { border-bottom-color: #47494f; }
 html[data-theme="gray"] .player-popup { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
 html[data-theme="gray"] .media-drafts { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
 html[data-theme="gray"] .dc-submit-bar { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
+html[data-theme="gray"] .admin-jersey-form input, html[data-theme="gray"] .admin-jersey-form select { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; color-scheme: dark; }
+html[data-theme="gray"] .admin-jersey-card { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; }
+html[data-theme="gray"] .admin-jersey-card img { background-color: #18191b; }
+html[data-theme="gray"] .admin-jersey-actions select { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; color-scheme: dark; }
+html[data-theme="gray"] .depth-jersey { border-top-color: #47494f; }
+html[data-theme="gray"] .depth-jersey-card { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; }

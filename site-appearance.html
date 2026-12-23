@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=0c4602e0">
-    <link rel="stylesheet" href="theme-light.css?v=8aabe188">
-    <link rel="stylesheet" href="theme-gray.css?v=8fdf0797">
-    <link rel="stylesheet" href="theme-espn.css?v=792a07f8">
-    <link rel="stylesheet" href="theme-team.css?v=ab9bcfac">
+    <link rel="stylesheet" href="styles.css?v=cc9dd6b2">
+    <link rel="stylesheet" href="theme-light.css?v=968caf6f">
+    <link rel="stylesheet" href="theme-gray.css?v=a8829d22">
+    <link rel="stylesheet" href="theme-espn.css?v=77734b46">
+    <link rel="stylesheet" href="theme-team.css?v=f1d1e261">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,15 +40,16 @@
         });
       })();
     </script>
-    <script src="teams.js?v=4543d97f" defer></script>
+    <script src="teams.js?v=a6ac79ec" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=da2e1c7d" defer></script>
+    <script src="league-core.js?v=3e94976e" defer></script>
     <script src="admin-banners.js?v=dd39a4e5" defer></script>
+    <script src="admin-jerseys.js?v=d7741ac5" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
     <script src="stat-totals.js?v=2ac76f90" defer></script>
     <script src="insider.js?v=b59400ad" defer></script>
-    <script src="discord.js?v=09cd6a59" defer></script>
+    <script src="discord.js?v=f6e8c0ac" defer></script>
   </head>
   <body class="admin-page appearance-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -181,6 +182,23 @@
             <div class="admin-banner-grid" id="admin-banner-grid"></div>
             <input type="file" id="admin-banner-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>
             <p class="workspace-status" id="admin-banner-status" role="status" aria-live="polite"></p>
+          </div>
+
+          <div class="management-panel admin-jersey-panel" id="admin-jersey-panel" data-collapsible="admin-jerseys">
+            <div class="panel-heading">
+              <div><span class="panel-index">DEPTH CHARTS</span><h3>Team jerseys</h3></div>
+              <p>Screenshots of the jerseys each team can wear. Tag each one Home, Away or Home or away: on the depth chart, a GM picks from the ones for their next unplayed game's side, and the pick goes in with their depth chart changes. Uploads are shrunk to 480 pixels and saved with the league, so crop to the jersey.</p>
+            </div>
+            <div class="admin-jersey-form">
+              <label>Team <select id="admin-jersey-team"></select></label>
+              <label>Name <input id="admin-jersey-name" maxlength="40" placeholder="e.g. Home Purple"></label>
+              <label>Side <select id="admin-jersey-side"><option value="home">Home</option><option value="away">Away</option><option value="either">Home or away</option></select></label>
+              <label>Screenshot <input type="file" id="admin-jersey-file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+              <label>or link <input id="admin-jersey-link" type="url" placeholder="https://…"></label>
+              <button type="button" class="workspace-button" id="admin-jersey-add">Add jersey</button>
+            </div>
+            <div class="admin-jersey-grid" id="admin-jersey-grid"></div>
+            <p class="workspace-status" id="admin-jersey-status" role="status" aria-live="polite"></p>
           </div>
 
         </div>

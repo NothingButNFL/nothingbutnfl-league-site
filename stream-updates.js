@@ -18,7 +18,7 @@ try {
 }
 if (!Array.isArray(officeData.streamUpdates)) officeData.streamUpdates = [];
 
-const schemeLabels = { offense: "Offensive Scheme", defense: "Defensive Scheme", offPlaybook: "Offensive Playbook", defPlaybook: "Defensive Playbook" };
+const schemeLabels = { offense: "Offensive Scheme", defense: "Defensive Scheme", offPlaybook: "Offensive Playbook", defPlaybook: "Defensive Playbook", jersey: "Jersey" };
 const sectionOf = Object.fromEntries(depthChartSections.flatMap(([section, rows]) => rows.map(([slot]) => [slot, section])));
 const slotOrder = depthChartSections.flatMap(([, rows]) => rows.map(([slot]) => slot));
 

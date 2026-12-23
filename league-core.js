@@ -188,7 +188,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -4497,7 +4497,42 @@ const depthChartSections = [
   ["Specialists", [["3DRB", 3], ["GAD", 3], ["PWHB", 3], ["SLWR", 3], ["RLE", 3], ["RRE", 3], ["RDT", 3], ["NT", 3], ["SUBLB", 3], ["SLCB", 3]]]
 ];
 const depthSlotSizes = Object.fromEntries(depthChartSections.flatMap(([, rows]) => rows));
-const depthSchemeFields = { offense: 60, defense: 60, offPlaybook: 60, defPlaybook: 60 };
+const depthSchemeFields = { offense: 60, defense: 60, offPlaybook: 60, defPlaybook: 60, jersey: 120 };
+// Jerseys a team can wear (Admin › Site Appearance › Team jerseys): data.teamJerseys = { [teamId]: [{ id, name,
+// side: "home" | "away" | "either", image (a shrunk data:image/… or an https link) }] }. A GM picks one on the depth
+// chart for the team's next unplayed game, from the ones for that game's side; it goes in with the depth chart changes
+// as schemes.jersey = "<name> · Week N home|away".
+const teamJerseyLimits = { perTeam: 12, name: 40, image: 200000 };
+function validTeamJerseys(map) {
+  if (map === undefined) return true;
+  if (!map || typeof map !== "object" || Array.isArray(map)) return false;
+  for (const [teamId, list] of Object.entries(map)) {
+    if (!nflTeams.some(({ id }) => id === teamId) || !Array.isArray(list) || list.length > teamJerseyLimits.perTeam) return false;
+    const ids = new Set();
+    for (const j of list) {
+      if (!j || typeof j.id !== "string" || !j.id || j.id.length > 80 || ids.has(j.id) ||
+          typeof j.name !== "string" || !j.name.trim() || j.name.length > teamJerseyLimits.name ||
+          !["home", "away", "either"].includes(j.side) ||
+          typeof j.image !== "string" || j.image.length > teamJerseyLimits.image || !/^(data:image\/(png|jpeg|webp|gif);base64,|https:\/\/)/i.test(j.image)) return false;
+      ids.add(j.id);
+    }
+  }
+  return true;
+}
+// A team's next game on the schedule that hasn't been played (no box score for that week and matchup):
+// { week, season, home (bool), opponent } or null.
+function teamNextUnplayedGame(data, teamId) {
+  const season = seasonInPlay(data);
+  const logged = new Set(countedGames(data).map((g) => `${g.week}|${(g.teams || []).map((t) => t.team).sort().join("|")}`));
+  const next = (data.schedule || [])
+    .filter((g) => (g.away === teamId || g.home === teamId) && !isPreseasonScheduled(g) && Number.isInteger(g.week) && (season === null || g.season === season))
+    .filter((g) => !logged.has(`${g.week}|${[g.away, g.home].sort().join("|")}`))
+    .sort((a, b) => a.week - b.week)[0];
+  return next ? { week: next.week, season: next.season, home: next.home === teamId, opponent: next.home === teamId ? next.away : next.home } : null;
+}
+// Jerseys a team may pick for that game: its side's plus the ones marked "either".
+const teamJerseysFor = (data, teamId, home) => (data.teamJerseys?.[teamId] || []).filter((j) => j.side === "either" || j.side === (home ? "home" : "away"));
+const jerseyChoiceText = (jersey, game) => `${jersey.name} · Week ${game.week} ${game.home ? "home" : "away"}`;
 const autoSubGroups = [["Offense", ["QB", "HB", "WR", "TE/FB", "OL"]], ["Defense", ["DE", "DT", "LB", "CB", "S"]]];
 const autoSubKeys = autoSubGroups.flatMap(([, groups]) => groups);
 
