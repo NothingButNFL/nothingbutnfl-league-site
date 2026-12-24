@@ -321,18 +321,21 @@ const fanOf = (teamId) => fanCast[teamId] || { ...fanFallback, name: `${teamName
 // League lore from #league-talk: running bits about the owners, worked into their team's fan account now and then
 // (about one game in four; fanTweets). Keep them affectionate: they're about friends in the league.
 //  WAS (AK): "How's the weather?" as all-purpose small talk. HOU (Woods): Woods is short ("short kings rise up").
-//  DET (Rodney, commissioner): beers, streaming the games. SEA (Kamal): everyone v Seattle; the agents are against us.
+//  DET (Rodney, commissioner): Beers v Rodney. SEA (Kamal): everyone v Seattle; the agents are against us.
 //  ATL (Nelson, Dangle): Dangle was supposed to do the extensions; the alt-account saga; Detective Dangle.
 //  BUF (Dorago): delivers the agents' news and takes the heat. LAR (Nepeta): abbreviates everything.
 //  GB: trading away future picks. NYJ: v financial accountability. KC (Nate): the kickers. CAR: a long line of GMs.
 //  DAL (Don): changes his mind more than the weather in Florida. MIA (jd, Sam): threatening to bring back Drew.
+//  JAX: "the child" (the youngest owner). DET: Beers v Rodney, a running tally (Beers score when Rodney makes no sense).
 const fanLore = {
   WAS: (c) => c.won ? [`${c.sc}. Somebody ask AK how the weather is. I bet it's beautiful`, `Won ${c.sc}. Called AK to celebrate. First thing he said: "How's the weather?" Perfect, AK. It's perfect`]
     : [`Lost ${c.sc}. Texted AK about it. He asked how the weather was. Classic AK`, `${c.sc}. Not talking about the game. How's the weather?`],
   HOU: (c) => c.won ? [`${c.sc}. Short kings rise up. This one's for Woods`, `Won ${c.sc}. Even Woods could see over the crowd for this one`]
     : [`Lost ${c.sc}. Came up ${-c.m} short. Woods is used to it`, `${c.sc}. Short week, short drives, short on points. Woods says no comment`],
-  DET: (c) => c.won ? [`${c.sc}. Rodney's cracking a beer. Rodney was already cracking a beer. Rodney's cracking another beer`, `Won ${c.sc}. Commissioner's stream celebration beer count: unavailable at this time`]
-    : [`Lost ${c.sc}. Rodney's on beer three. The stream will be fine. Probably`, `${c.sc}. Somebody check on Rodney. And restock his fridge`],
+  // Beers v Rodney: a running tally; Beers get a point whenever Rodney does something that doesn't make sense.
+  DET: (c) => c.won ? [`${c.sc}. Beers v Rodney update: Rodney takes one. Don't get used to it`, `Won ${c.sc}. No points for the Beers today. Rodney made sense for once`]
+    : [c.to >= 2 && `${fanS(c.to, "turnover")}. Beers v Rodney: point, Beers`, `Lost ${c.sc}. Adding one to the Beers side of the tally. They're running away with it`,
+      c.qb?.int && `${c.qb.full}, ${fanS(c.qb.int, "pick")}. Somebody update the Beers v Rodney tally. Beers +1`],
   SEA: (c) => c.won ? [`Won ${c.sc}. The whole league, the player agents and the draft gods against us, and we still won`, `${c.sc}. Everyone v Seattle and Seattle still won. Write that down`]
     : [`${c.sc}. Everyone v Seattle. Again. The refs, the agents, the schedule makers. All of them`, `Lost ${c.sc}. I'd blame the player agents but I've been told I can't do that anymore`],
   ATL: (c) => c.won ? [`${c.sc}. Somebody tell Dangle. He's been "busy" since we asked him to do the extensions`, `Won ${c.sc}. Detective Dangle has closed the case. Nobody was an alt this time`]
@@ -350,7 +353,10 @@ const fanLore = {
   CAR: (c) => [c.won ? `Panthers win ${c.sc}. Praying our GM sticks around another season. Long line of them, Lord` : `${c.sc}. Lighting a candle for every GM who's left the Panthers. Running out of candles`],
   DAL: (c) => [`Group chat after ${c.sc}: Don has changed his mind about the QB four times since kickoff. To know him is to love him`,
     c.won ? `${c.sc}. Don says he always believed. Don said the opposite at halftime` : `Lost ${c.sc}. Don wants to blow it up. Ask again in ten minutes`],
-  MIA: (c) => [c.won ? `${c.sc}. The Canadian GM is learning American football faster than the Americans. Concerning` : `Lost ${c.sc}. jd is threatening to bring back Drew as GM again`]
+  MIA: (c) => [c.won ? `${c.sc}. Nobody's bringing back Drew today` : `Lost ${c.sc}. jd is threatening to bring back Drew as GM again`],
+  // "The child": the Jaguars' owner is a lot younger than the rest of the league.
+  JAX: (c) => c.won ? [`${c.sc}. The child is up way past his bedtime celebrating. Let him have this one`, `Won ${c.sc}. The youngest owner in the league just beat a grown-up. DUUUVAL`]
+    : [`Lost ${c.sc}. Somebody tell the child it's okay to cry. He's allowed, he's the youngest one here`, `${c.sc}. The child is grounded until next week`]
 };
 
 // ---- Facts from one game for one team ----
@@ -574,7 +580,7 @@ function fanCastTweets(data, { nameOf, games }) {
         const lines = b.good ? [`Walt finally said something nice about us. Screenshotting this. Framing it`, `Print the column anyway Walt. We need to know what you really think`] :
           [`Walt it's worse than that. ${b.c.os ? `${b.c.os.full} had ${b.c.os.line} against us.` : `We lost ${b.c.sc}.`}`, `We know, Walt. We KNOW.`,
             `Walt I was there. It was worse in person`, `please delete this walt`];
-        const own = { WAS: "Walt. How's the weather?", SEA: "Everyone v Seattle, Walt included", HOU: "Walt, we came up short. Woods would know", DET: "Walt let Rodney finish his beer first",
+        const own = { WAS: "Walt. How's the weather?", SEA: "Everyone v Seattle, Walt included", HOU: "Walt, we came up short. Woods would know", DET: "Beers v Rodney, Walt. Put this one on the Beers side",
           ATL: "Detective Dangle is looking into this, Walt" }[b.c.team];
         post({ id: `${id}-f`.slice(0, 80), author: fan.name, handle: fan.handle, teamId: b.c.team, replyTo: id,
           text: own && (b.seed >> 6) % 2 ? own : lines[(b.seed >> 4) % lines.length], date: new Date(at + 20 * 60000).toISOString(), gameId: b.g.id });
