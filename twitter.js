@@ -216,7 +216,7 @@ function twCard(t, { reply = false } = {}) {
   if (t.reporter) { const badge = twEl("span", "tw-fan", "STATS"); badge.title = "The league's automated stats reporter"; head.append(badge); }
   else if (t.fan) {
     const badge = twEl("span", "tw-fan", t.badge || "FAN");
-    badge.title = { MEDIA: "A made-up media account reacting to the box scores", PLAYER: "A made-up post in this player's voice" }[t.badge] || "A made-up fan reacting to the box score";
+    badge.title = { MEDIA: "A made-up media account reacting to the box scores", PLAYER: "A made-up post in this player's voice", SCORE: "League lore: the running Beers v Rodney score" }[t.badge] || "A made-up fan reacting to the box score";
     head.append(badge);
   }
   const when = twEl("time", "tw-time", `· ${twAgo(t.date)}`);

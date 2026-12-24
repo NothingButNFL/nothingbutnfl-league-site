@@ -326,16 +326,17 @@ const fanOf = (teamId) => fanCast[teamId] || { ...fanFallback, name: `${teamName
 //  BUF (Dorago): delivers the agents' news and takes the heat. LAR (Nepeta): abbreviates everything.
 //  GB: trading away future picks. NYJ: v financial accountability. KC (Nate): the kickers. CAR: a long line of GMs.
 //  DAL (Don): changes his mind more than the weather in Florida. MIA (jd, Sam): threatening to bring back Drew.
-//  JAX: "the child" (the youngest owner). DET: Beers v Rodney, a running tally (Beers score when Rodney makes no sense).
+//  JAX: "the child" (the youngest owner). DET: Beers v Rodney, a running tally (Beers score when Rodney makes no sense):
+//  @BeersVRodney posts the score after every Detroit game (fanBeersTally).
 const fanLore = {
   WAS: (c) => c.won ? [`${c.sc}. Somebody ask AK how the weather is. I bet it's beautiful`, `Won ${c.sc}. Called AK to celebrate. First thing he said: "How's the weather?" Perfect, AK. It's perfect`]
     : [`Lost ${c.sc}. Texted AK about it. He asked how the weather was. Classic AK`, `${c.sc}. Not talking about the game. How's the weather?`],
   HOU: (c) => c.won ? [`${c.sc}. Short kings rise up. This one's for Woods`, `Won ${c.sc}. Even Woods could see over the crowd for this one`]
     : [`Lost ${c.sc}. Came up ${-c.m} short. Woods is used to it`, `${c.sc}. Short week, short drives, short on points. Woods says no comment`],
   // Beers v Rodney: a running tally; Beers get a point whenever Rodney does something that doesn't make sense.
-  DET: (c) => c.won ? [`${c.sc}. Beers v Rodney update: Rodney takes one. Don't get used to it`, `Won ${c.sc}. No points for the Beers today. Rodney made sense for once`]
-    : [c.to >= 2 && `${fanS(c.to, "turnover")}. Beers v Rodney: point, Beers`, `Lost ${c.sc}. Adding one to the Beers side of the tally. They're running away with it`,
-      c.qb?.int && `${c.qb.full}, ${fanS(c.qb.int, "pick")}. Somebody update the Beers v Rodney tally. Beers +1`],
+  DET: (c) => !c.bvr ? [] : c.bvr.to === "rodney" ? [`${c.sc}. Rodney takes one. ${fanTallyText(c.bvr)}. Don't get used to it`, `Won ${c.sc}. Rodney made sense for once. Beers v Rodney: ${c.bvr.beers}-${c.bvr.rodney}`]
+    : [c.to >= 2 && `${fanS(c.to, "turnover")}. Point, Beers. ${fanTallyText(c.bvr)}`, `${c.won ? "Won" : c.tie ? "Tied" : "Lost"} ${c.sc}. Adding one to the Beers side. ${fanTallyText(c.bvr)}`,
+      c.qb?.int && `${c.qb.full}, ${fanS(c.qb.int, "pick")}. Beers +1. It's ${c.bvr.beers}-${c.bvr.rodney} now`],
   SEA: (c) => c.won ? [`Won ${c.sc}. The whole league, the player agents and the draft gods against us, and we still won`, `${c.sc}. Everyone v Seattle and Seattle still won. Write that down`]
     : [`${c.sc}. Everyone v Seattle. Again. The refs, the agents, the schedule makers. All of them`, `Lost ${c.sc}. I'd blame the player agents but I've been told I can't do that anymore`],
   ATL: (c) => c.won ? [`${c.sc}. Somebody tell Dangle. He's been "busy" since we asked him to do the extensions`, `Won ${c.sc}. Detective Dangle has closed the case. Nobody was an alt this time`]
@@ -359,6 +360,36 @@ const fanLore = {
     : [`Lost ${c.sc}. Somebody tell the child it's okay to cry. He's allowed, he's the youngest one here`, `${c.sc}. The child is grounded until next week`]
 };
 
+// Beers v Rodney: the running score. Each Detroit game is one point: the Beers take it when Detroit loses, or wins
+// in a way that makes no sense (2+ turnovers or 2+ picks); a clean win is Rodney's. Starts from the score the
+// commissioner typed in (data.beersVsRodney, Admin › Site Appearance), counting only Detroit games added after that;
+// without one it counts this season from 0-0. Returns Map gameId → { beers, rodney, to: "beers" | "rodney", why }.
+function fanBeersTally(data, games) {
+  const base = data.beersVsRodney;
+  const from = base ? Date.parse(base.from) : -Infinity;
+  let beers = base?.beers || 0, rodney = base?.rodney || 0;
+  const out = new Map();
+  for (const g of games) {
+    const side = g.teams.findIndex((t) => t.team === "DET");
+    if (side === -1 || !(fanPosted(g) > from)) continue;
+    const mine = g.teams[side], other = g.teams[1 - side];
+    const m = (Number(mine.score) || 0) - (Number(other.score) || 0);
+    const to = Number(g.teamStats?.DET?.turnovers) || 0;
+    const ints = (g.players?.passing || []).filter((l) => l.team === "DET").reduce((n, l) => n + (Number(l.int) || 0), 0);
+    const opp = teamName(other.team).split(" ").pop();
+    const sc = m >= 0 ? `${mine.score}-${other.score}` : `${other.score}-${mine.score}`;
+    let point, why;
+    if (m < 0) { point = "beers"; why = `Detroit lost ${sc} to the ${opp}.`; }
+    else if (m === 0) { point = "beers"; why = `Detroit tied the ${opp} ${sc}. Nobody can explain a tie.`; }
+    else if (to >= 2 || ints >= 2) { point = "beers"; why = `Detroit beat the ${opp} ${sc} with ${fanS(Math.max(to, ints), ints > to ? "interception" : "turnover")}. Doesn't make sense. Beers get it.`; }
+    else { point = "rodney"; why = `Detroit beat the ${opp} ${sc}, clean. Rodney made sense.`; }
+    if (point === "beers") beers++; else rodney++;
+    out.set(g.id, { beers, rodney, to: point, why });
+  }
+  return out;
+}
+const fanTallyText = (t) => `Beers ${t.beers}, Rodney ${t.rodney}`;
+
 // ---- Facts from one game for one team ----
 const fanHash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const fanClean = (t) => String(t).replace(/\s+/g, " ").replace(/\s+([.,!?])/g, "$1").replace(/\(\s*\)/g, "").trim().slice(0, tweetLimits.text);
@@ -378,7 +409,7 @@ function fanLine(v) {
     .map(([k, label, td]) => ({ y: n(v[k]), label, td: n(v[td]) })).sort((a, b) => b.y - a.y)[0];
   return `${best.y} ${best.label}${best.td ? `, ${best.td} TD` : ""}`;
 }
-function fanFacts(data, g, side, nameOf) {
+function fanFacts(data, g, side, nameOf, tally) {
   const mine = g.teams[side], other = g.teams[1 - side];
   const us = Number(mine.score) || 0, them = Number(other.score) || 0, m = us - them;
   const lines = (cat, team) => (g.players?.[cat] || []).filter((l) => l?.player && l.team === team);
@@ -419,6 +450,7 @@ function fanFacts(data, g, side, nameOf) {
     k: k ? { ...who(k), fgm: num(k.fgm), fga: num(k.fga), xpm: num(k.xpm), xpa: num(k.xpa), miss: Math.max(0, num(k.fga) - num(k.fgm)) + Math.max(0, num(k.xpa) - num(k.xpm)) } : null,
     oqb: oq ? who(oq) : null,
     qw: p && num(p.att) >= 10 && ((num(p.yds) >= 230 && num(p.cmp) / num(p.att) >= 0.6) || num(p.td) >= 2) ? { ...who(p), cmp: num(p.cmp), att: num(p.att), yds: num(p.yds), td: num(p.td), int: num(p.int), sk: num(p.sacks) } : null,
+    bvr: mine.team === "DET" ? tally?.get(g.id) || null : null,
     to: num(ts.turnovers), oto: num(ots.turnovers), pen: num(ts.penaltyYds), rush: num(ts.rushYds), orush: num(ots.rushYds), otot: num(ots.totalOffense)
   };
 }
@@ -432,12 +464,13 @@ function fanTweets(data) {
   const season = playoffSeason(data);
   const nameOf = fanNameBook(data);
   const games = fanGames(data, season);
+  const tally = fanBeersTally(data, games);
   const out = [];
   const post = (t) => out.push({ likes: [], fan: true, ...t, text: fanClean(t.text) });
   for (const g of games) {
     const posted = fanPosted(g);
     g.teams.forEach((mine, side) => {
-      const c = fanFacts(data, g, side, nameOf);
+      const c = fanFacts(data, g, side, nameOf, tally);
       const seed = fanHash(`${g.id}|${mine.team}`);
       const fan = fanOf(mine.team);
       const lorePool = !c.tie && fanLore[mine.team] && (seed >> 7) % 4 === 0 ? fanLore[mine.team](c).filter(Boolean) : [];
@@ -453,8 +486,19 @@ function fanTweets(data) {
         date: new Date(posted + (side + 1) * 90000).toISOString(), gameId: g.id });
     });
   }
+  // The Beers v Rodney scoreboard: the new score after every Detroit game.
+  for (const g of games) {
+    const t = tally.get(g.id);
+    if (!t) continue;
+    const seed = fanHash(`bvr|${g.id}`);
+    const lead = t.beers === t.rodney ? "All square." : t.beers > t.rodney ? `Beers lead by ${t.beers - t.rodney}.` : `Rodney leads by ${t.rodney - t.beers}. Enjoy it while it lasts.`;
+    const head = t.to === "beers" ? ["Point, Beers.", "Beers score again.", "Another one for the Beers."] : ["Point, Rodney.", "Rodney gets one.", "Rodney on the board."];
+    out.push({ id: `fan-bvr-${g.id}`.slice(0, 80), author: "Beers v Rodney", handle: "BeersVRodney", badge: "SCORE", teamId: "DET",
+      text: fanClean(`${head[seed % head.length]} ${t.why} BEERS ${t.beers}, RODNEY ${t.rodney}. ${lead}`), date: new Date(fanPosted(g) + 15 * 60000).toISOString(),
+      likes: [], fan: true, cast: true, gameId: g.id });
+  }
   try { out.push(...fanPlayerTweets(data, season, { nameOf, games })); } catch { /* fan posts about players are extras */ }
-  try { out.push(...fanCastTweets(data, { nameOf, games })); } catch { /* the rest of the cast is extra */ }
+  try { out.push(...fanCastTweets(data, { nameOf, games, tally })); } catch { /* the rest of the cast is extra */ }
   return out;
 }
 
@@ -511,14 +555,14 @@ function fanPlayerTweets(data, season, { nameOf, games }) {
 }
 
 // ---- The rest of the cast: the beat writer (+ replies), the hot-take guy (+ readers' context), the players ----
-function fanCastTweets(data, { nameOf, games }) {
+function fanCastTweets(data, { nameOf, games, tally }) {
   const out = [];
   const post = (t) => out.push({ likes: [], fan: true, cast: true, ...t, text: fanClean(t.text), ...(t.note ? { note: fanClean(t.note) } : {}) });
   const weeks = new Map();
   const beatTurn = {}; // the beat writer goes through his lines for each kind of bad day in turn, all season
   for (const g of games) { const w = Number(g.week) || 0; if (!weeks.has(w)) weeks.set(w, []); weeks.get(w).push(g); }
   for (const [week, list] of weeks) {
-    const facts = list.flatMap((g) => g.teams.map((_, side) => ({ g, c: fanFacts(data, g, side, nameOf) })));
+    const facts = list.flatMap((g) => g.teams.map((_, side) => ({ g, c: fanFacts(data, g, side, nameOf, tally) })));
     const last = Math.max(...list.map(fanPosted));
 
     // Walt Kessler: the week's 3 worst numbers, one per game.
@@ -580,7 +624,7 @@ function fanCastTweets(data, { nameOf, games }) {
         const lines = b.good ? [`Walt finally said something nice about us. Screenshotting this. Framing it`, `Print the column anyway Walt. We need to know what you really think`] :
           [`Walt it's worse than that. ${b.c.os ? `${b.c.os.full} had ${b.c.os.line} against us.` : `We lost ${b.c.sc}.`}`, `We know, Walt. We KNOW.`,
             `Walt I was there. It was worse in person`, `please delete this walt`];
-        const own = { WAS: "Walt. How's the weather?", SEA: "Everyone v Seattle, Walt included", HOU: "Walt, we came up short. Woods would know", DET: "Beers v Rodney, Walt. Put this one on the Beers side",
+        const own = { WAS: "Walt. How's the weather?", SEA: "Everyone v Seattle, Walt included", HOU: "Walt, we came up short. Woods would know", DET: b.c.bvr ? `Beers v Rodney, Walt. It's ${b.c.bvr.beers}-${b.c.bvr.rodney}. Put this one on the Beers side` : "Beers v Rodney, Walt. Put this one on the Beers side",
           ATL: "Detective Dangle is looking into this, Walt" }[b.c.team];
         post({ id: `${id}-f`.slice(0, 80), author: fan.name, handle: fan.handle, teamId: b.c.team, replyTo: id,
           text: own && (b.seed >> 6) % 2 ? own : lines[(b.seed >> 4) % lines.length], date: new Date(at + 20 * 60000).toISOString(), gameId: b.g.id });

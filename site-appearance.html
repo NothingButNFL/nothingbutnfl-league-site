@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=ecb10695">
+    <link rel="stylesheet" href="styles.css?v=d02a6f2e">
     <link rel="stylesheet" href="theme-light.css?v=7ffb0b0a">
     <link rel="stylesheet" href="theme-gray.css?v=c4463a6b">
     <link rel="stylesheet" href="theme-espn.css?v=3914652e">
@@ -42,8 +42,10 @@
     </script>
     <script src="teams.js?v=7f031c21" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=4c615c38" defer></script>
+    <script src="league-core.js?v=20268a46" defer></script>
     <script src="admin-banners.js?v=dd39a4e5" defer></script>
+    <script src="fan-voices.js?v=959f3558" defer></script>
+    <script src="admin-bvr.js?v=4fe76567" defer></script>
     <script src="admin-jerseys.js?v=efd781eb" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
@@ -199,6 +201,20 @@
             </div>
             <div class="admin-jersey-grid" id="admin-jersey-grid"></div>
             <p class="workspace-status" id="admin-jersey-status" role="status" aria-live="polite"></p>
+          </div>
+
+          <div class="management-panel admin-bvr-panel" id="admin-bvr-panel" data-collapsible="admin-bvr">
+            <div class="panel-heading">
+              <div><span class="panel-index">NBNFL TWITTER</span><h3>Beers v Rodney</h3></div>
+              <p>The running score @BeersVRodney posts after every Detroit game: the Beers take a point when Detroit loses (or wins in a way that makes no sense, with 2+ turnovers or picks), Rodney when Detroit wins clean. Set it to the real score from Discord; Detroit games added after you save count on top of it.</p>
+            </div>
+            <div class="admin-bvr-form">
+              <p class="admin-bvr-now" id="admin-bvr-now"></p>
+              <label>Beers <input id="admin-bvr-beers" type="number" min="0" max="9999" step="1" inputmode="numeric"></label>
+              <label>Rodney <input id="admin-bvr-rodney" type="number" min="0" max="9999" step="1" inputmode="numeric"></label>
+              <button type="button" class="workspace-button" id="admin-bvr-save">Set the score</button>
+            </div>
+            <p class="workspace-status" id="admin-bvr-status" role="status" aria-live="polite"></p>
           </div>
 
         </div>
