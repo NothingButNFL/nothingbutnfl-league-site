@@ -19,6 +19,26 @@ const statDeskStats = [
   ["defense", "int", "interceptions", [5, 8, 10], [10, 20, 30, 40, 50], 1],
   ["defense", "tkl", "tackles", [100, 150], [250, 500, 750, 1000, 1250, 1500], 12]
 ];
+// Career totals the way Career Stats adds them up: a player's NFL career before the league (nfl-history-leaders.js,
+// the all-time leaders through its last season) plus his league seasons after it; everyone else, the league's own
+// total. Retired leaders the league doesn't have are added too.
+function statDeskCareers(data, cat, key, career) {
+  const book = typeof nflHistoryLeaders !== "undefined" ? nflHistoryLeaders : null;
+  const list = book?.leaders?.[cat]?.[key];
+  if (!list) return career;
+  const recentSeasons = Object.fromEntries(Object.entries(data.careerSeasons || {}).filter(([y]) => Number(y) > book.through));
+  let recent = [];
+  try { recent = crTotals({ ...data, careerSeasons: recentSeasons }, cat); } catch { recent = []; }
+  const after = new Map(recent.map((p) => [p.key, p.t[key] || 0]));
+  const out = new Map(career.map((p) => [p.key, p]));
+  for (const [name, total] of list) {
+    const k = normalizePlayerName(name);
+    const sum = total + (after.get(k) || 0);
+    const p = out.get(k);
+    out.set(k, p ? { ...p, t: { ...p.t, [key]: Math.max(sum, p.t[key] || 0) } } : { key: k, name, t: { [key]: sum } });
+  }
+  return [...out.values()];
+}
 function statDeskTweets(data) {
   if (typeof crTotals !== "function" || typeof crLiveTables !== "function") return [];
   const games = (typeof allCountedGames === "function" ? allCountedGames(data) : data.games || [])
@@ -49,6 +69,7 @@ function statDeskTweets(data) {
   for (const [cat, key, label, seasonMarks, careerMarks, close] of statDeskStats) {
     let career = [], now = [];
     try { career = crTotals(data, cat); now = crTotals(seasonOnly, cat); } catch { continue; }
+    career = statDeskCareers(data, cat, key, career);
     // Season milestones (only while there are games left).
     if (left > 0) for (const p of now) {
       const team = active.get(p.key);
@@ -82,15 +103,9 @@ function statDeskTweets(data) {
       ][v];
       items.push({ id, kind: id.split("-")[3], who: `${p.key}|${cat}|${key}`, team, text, score: 1.2 - gap / close + Math.min(0.5, mark / careerMarks[careerMarks.length - 1]) });
     }
-    // Passing someone on the all-time list (top 50): the player right ahead, within a game's worth.
-    // Ranked against the whole NFL, as on Career Stats: the retired leaders (nfl-history-leaders.js) join the league's
-    // own careers; a player the league has keeps the league's total.
+    // Passing someone on the all-time list (top 50): the player right ahead, within a game's worth. The whole NFL, as
+    // on Career Stats (statDeskCareers).
     const pool = career.filter((p) => (p.t[key] || 0) > 0);
-    const have = new Set(pool.map((p) => p.key));
-    for (const [name, total] of (typeof nflHistoryLeaders !== "undefined" && nflHistoryLeaders.leaders?.[cat]?.[key]) || []) {
-      const k = normalizePlayerName(name);
-      if (!have.has(k)) { have.add(k); pool.push({ key: k, name, t: { [key]: total } }); }
-    }
     const ranked = pool.sort((a, b) => b.t[key] - a.t[key]).slice(0, 50);
     // Among active players: the same list, active players only.
     const activeRanked = pool.filter((p) => active.has(p.key)).sort((a, b) => b.t[key] - a.t[key]);
