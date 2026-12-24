@@ -1447,3 +1447,4 @@ html[data-theme="light"] .site-image-popup-close { border-top-color: #dcdddf; bo
 html[data-theme="light"] .depth-jersey-zoom { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: rgba(255, 255, 255, 0.850); color: #121213; }
 html[data-theme="light"] .fa-view-tabs { border-bottom-color: #eceef0; }
 html[data-theme="light"] .fau-status { color: #6c6d6f; }
+html[data-theme="light"] .tw-note { background-color: rgba(18, 18, 19, 0.042); }

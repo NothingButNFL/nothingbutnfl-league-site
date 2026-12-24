@@ -5539,3 +5539,7 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .fau-status { color: #9fb4cf; font-size: 12px; white-space: nowrap; }
 .fau-status.is-tendered { color: #7ee08a; font-weight: 700; }
 .fau-status.is-extension { color: #ffb84d; font-weight: 700; }
+/* NBNFL Twitter: readers added context (cast posts) */
+.tw-note { margin-top: 10px; padding: 10px 12px; border: 1px solid #3a4f6b; border-radius: 10px; background: rgba(255, 255, 255, .03); }
+.tw-note strong { display: block; margin-bottom: 4px; font-size: 12px; letter-spacing: .02em; }
+.tw-note p { margin: 0; color: #b8c7da; font-size: 13px; line-height: 1.4; }

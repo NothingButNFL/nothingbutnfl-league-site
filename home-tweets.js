@@ -36,7 +36,7 @@
       return;
     }
     const accounts = data.tweetAccounts || [];
-    const handleOf = (t) => (t.account && accounts.find((a) => a.id === t.account)?.handle) || tweetHandle(t.author);
+    const handleOf = (t) => (t.account && accounts.find((a) => a.id === t.account)?.handle) || t.handle || tweetHandle(t.author);
     list.replaceChildren(...top.map((t) => {
       const acct = t.account ? accounts.find((a) => a.id === t.account) : null;
       const card = el("article", "home-tweet");
@@ -51,7 +51,7 @@
       const main = el("div", "home-tweet-main");
       const head = el("div", "tw-head");
       head.append(el("strong", "tw-name", t.author), el("span", "tw-handle", `@${handleOf(t)}`));
-      if (t.fan) head.append(el("span", "tw-fan", t.reporter ? "STATS" : "FAN"));
+      if (t.fan) head.append(el("span", "tw-fan", t.reporter ? "STATS" : t.badge || "FAN"));
       const when = el("time", "tw-time", `· ${ago(t.date)}`);
       when.dateTime = t.date;
       head.append(when);

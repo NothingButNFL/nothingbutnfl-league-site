@@ -1449,3 +1449,4 @@ html[data-theme="espn"] .site-image-popup-close { border-top-color: #dcdddf; bor
 html[data-theme="espn"] .depth-jersey-zoom { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: rgba(255, 255, 255, 0.850); color: #121213; }
 html[data-theme="espn"] .fa-view-tabs { border-bottom-color: #eceef0; }
 html[data-theme="espn"] .fau-status { color: #6c6d6f; }
+html[data-theme="espn"] .tw-note { background-color: rgba(18, 18, 19, 0.042); }

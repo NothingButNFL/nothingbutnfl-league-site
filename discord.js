@@ -216,7 +216,7 @@ function discordFitContent(lines) {
 // ---------- What there is to announce ----------
 // Each item: { key, embed }. Keys are unique within a type and never change, so nothing posts twice.
 // The posts that go to the tweets channel: the members' own, plus the made-up fans' reactions and the Stat Desk's
-// milestone watch (worked out from the box scores, fanTweets / statDeskTweets) posted after discordFanTweetsSince,
+// milestone watch (worked out from the box scores, fanTweets in fan-voices.js / statDeskTweets) posted after discordFanTweetsSince,
 // so the ones from before this was turned on don't all post at once. A liked one is saved under the same id: one copy.
 const discordFanTweetsSince = "2026-12-23T00:54:00.000Z";
 function discordTweetList(data) {
@@ -226,7 +226,9 @@ function discordTweetList(data) {
   try { if (typeof fanTweets === "function") made.push(...fanTweets(data)); } catch { /* no fans */ }
   try { if (typeof statDeskTweets === "function") made.push(...statDeskTweets(data)); } catch { /* no stat desk */ }
   const since = Date.parse(discordFanTweetsSince);
-  const fresh = (t) => !t.fan || Date.parse(t.date) >= since;
+  // The beat writer, hot takes and player accounts (cast) only from when they were added (fan-voices.js fanCastSince).
+  const castSince = Date.parse(typeof fanCastSince === "string" ? fanCastSince : discordFanTweetsSince);
+  const fresh = (t) => !t.fan || Date.parse(t.date) >= (t.cast ? Math.max(since, castSince) : since);
   return [...saved.filter(fresh), ...made.filter((t) => !ids.has(t.id) && fresh(t))];
 }
 function discordItems(data, type) {
@@ -306,11 +308,11 @@ function discordItems(data, type) {
       });
     }
     case "tweets":
-      return discordTweetList(data).map((t) => {
-        const parent = t.replyTo ? (data.tweets || []).find((x) => x.id === t.replyTo) : null;
+      return discordTweetList(data).map((t, i, all) => {
+        const parent = t.replyTo ? ((data.tweets || []).find((x) => x.id === t.replyTo) || all.find((x) => x.id === t.replyTo)) : null;
         // A made-up account posts under its own @handle and picture (never who runs it).
         const acctOf = (x) => (x?.account ? (data.tweetAccounts || []).find((a) => a.id === x.account) : null);
-        const handleOf = (x) => acctOf(x)?.handle || (typeof tweetHandle === "function" ? tweetHandle(x.author) : String(x.author).replace(/\W/g, ""));
+        const handleOf = (x) => acctOf(x)?.handle || x.handle || (typeof tweetHandle === "function" ? tweetHandle(x.author) : String(x.author).replace(/\W/g, ""));
         const acct = acctOf(t);
         const handle = handleOf(t);
         return { key: t.id, embed: {
@@ -318,7 +320,7 @@ function discordItems(data, type) {
             // The account's own profile picture first (as on the site), else the team's logo.
             ...(acct?.avatar ? { icon_url: acct.avatar }
               : t.teamId ? { icon_url: `https://a.espncdn.com/i/teamlogos/nfl/500/${nflTeams.find((x) => x.id === t.teamId)?.logo || t.teamId.toLowerCase()}.png` } : {}) },
-          description: discordClip(`${parent ? `↪ Replying to @${handleOf(parent)}\n` : ""}${t.text || ""}`, 1800),
+          description: discordClip(`${parent ? `↪ Replying to @${handleOf(parent)}\n` : ""}${t.text || ""}${t.note ? `\n\n📝 **Readers added context:** ${t.note}` : ""}`, 1800),
           // A picture link goes in as the card's image. A GIF site's page (Klipy, Tenor) or a clip isn't a picture Discord
           // can show in a card: nbnflMedia asks the bot to look up the page's GIF (webhooks post the link for Discord to preview).
           ...discordTweetMedia(t.image),

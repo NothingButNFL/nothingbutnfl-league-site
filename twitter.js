@@ -54,7 +54,7 @@ const twAccounts = () => twData.tweetAccounts || [];
 const twAccount = (id) => twAccounts().find((a) => a.id === id) || null;
 const twMyAccounts = () => twAccounts().filter((a) => a.owner === twMe().name);
 // A post's @handle: its account's own handle, else made from the author's name.
-const twHandleOf = (t) => (t.account && twAccount(t.account)?.handle) || tweetHandle(t.author);
+const twHandleOf = (t) => (t.account && twAccount(t.account)?.handle) || t.handle || tweetHandle(t.author);
 // Who wrote a post, for "My posts" and delete rights: the member who runs the account, else the author.
 const twWriter = (t) => t.by || t.author;
 
@@ -214,7 +214,11 @@ function twCard(t, { reply = false } = {}) {
   // Who runs a made-up account is for commissioners only.
   if (t.account && t.by && siteIsCommissioner()) { const run = twEl("span", "tw-runby", `run by ${t.by}`); run.title = "Only commissioners see who runs an account"; head.append(run); }
   if (t.reporter) { const badge = twEl("span", "tw-fan", "STATS"); badge.title = "The league's automated stats reporter"; head.append(badge); }
-  else if (t.fan) { const badge = twEl("span", "tw-fan", "FAN"); badge.title = "A made-up fan reacting to the box score"; head.append(badge); }
+  else if (t.fan) {
+    const badge = twEl("span", "tw-fan", t.badge || "FAN");
+    badge.title = { MEDIA: "A made-up media account reacting to the box scores", PLAYER: "A made-up post in this player's voice" }[t.badge] || "A made-up fan reacting to the box score";
+    head.append(badge);
+  }
   const when = twEl("time", "tw-time", `· ${twAgo(t.date)}`);
   when.dateTime = t.date; when.title = new Date(t.date).toLocaleString();
   head.append(when);
@@ -225,6 +229,8 @@ function twCard(t, { reply = false } = {}) {
   }
   if (t.text) main.append(twBody(t.text));
   if (t.image) main.append(twMediaBlock(t.image));
+  // Readers added context (a cast post that gets something wrong on purpose).
+  if (t.note) { const note = twEl("div", "tw-note"); note.append(twEl("strong", "", "Readers added context"), twEl("p", "", t.note)); main.append(note); }
   const replies = twTweets().filter((x) => x.replyTo === t.id).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
   const actions = twEl("div", "tw-actions");
   const canAct = siteMayEditPage();
