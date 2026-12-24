@@ -163,3 +163,24 @@ with open("nfl-history.js", "w", encoding="utf-8") as f:
     f.write("// tables), trailing ones left out when not in the data. Same-name players: older ones carry their first season.\n")
     f.write("const nflHistory = " + json.dumps(out, separators=(",", ":"), ensure_ascii=False) + ";\n")
 print(f"{len(lines)} lines, {len({id(p) for p in people.values()})} players", file=sys.stderr)
+
+# ---------- nfl-history-leaders.js: the all-time top 150 in each stat the Stat Desk follows ----------
+# (stat-desk.js ranks league players against these, so "5th all-time" means the same as on Career Stats.)
+# Index into the values after [player, team]: the columns above.
+LEADER_STATS = {"passing": {"yds": 3, "td": 4}, "rushing": {"yds": 2, "td": 3}, "receiving": {"rec": 1, "yds": 2, "td": 3},
+                "defense": {"sacks": 3, "int": 4, "tkl": 1}}
+leaders = {}
+for cat, keys in LEADER_STATS.items():
+    for key, i in keys.items():
+        tot = defaultdict(float)
+        for s in seasons.values():
+            for r in s.get(cat, []):
+                v = r[2:]
+                if len(v) > i and isinstance(v[i], (int, float)):
+                    tot[r[0]] += v[i]
+        top = sorted(((n, round(t, 1) if key == "sacks" else int(t)) for n, t in tot.items() if t > 0), key=lambda x: -x[1])[:150]
+        leaders.setdefault(cat, {})[key] = [[n, t] for n, t in top]
+with open("nfl-history-leaders.js", "w", encoding="utf-8") as f:
+    f.write(f"// The all-time NFL career leaders through {LAST} (from nfl-history.js; built by tools/build_nfl_history.py), top 150\n")
+    f.write("// per stat: { category: { key: [[player, total]] } }. stat-desk.js ranks league players against these.\n")
+    f.write("const nflHistoryLeaders = " + json.dumps({"through": LAST, "leaders": leaders}, separators=(",", ":"), ensure_ascii=False) + ";\n")

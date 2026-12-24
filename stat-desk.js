@@ -2,7 +2,8 @@
 // which active players are close to a season or career milestone, or about to pass someone on the all-time list.
 // Worked out from the stats each time (not saved), like the fans' reactions (fanTweets); a liked one is saved into
 // data.tweets under the same id. Each: { id, author, text, date, likes: [], fan: true, reporter: true }.
-// Uses league-core.js, stat-totals.js and career-core.js (crTotals, crLiveTables).
+// Uses league-core.js, stat-totals.js and career-core.js (crTotals, crLiveTables), and nfl-history-leaders.js for the
+// all-time lists (without it, they rank league players only).
 const statDeskAccount = { name: "NBNFL Stat Desk", handle: "NBNFLStatDesk" };
 const statDeskMaxPerWeek = 8;
 // [category, key, label, season marks, career marks, "close" = within this much (one good game)]
@@ -82,7 +83,15 @@ function statDeskTweets(data) {
       items.push({ id, kind: id.split("-")[3], who: `${p.key}|${cat}|${key}`, team, text, score: 1.2 - gap / close + Math.min(0.5, mark / careerMarks[careerMarks.length - 1]) });
     }
     // Passing someone on the all-time list (top 50): the player right ahead, within a game's worth.
-    const ranked = career.filter((p) => (p.t[key] || 0) > 0).sort((a, b) => b.t[key] - a.t[key]).slice(0, 50);
+    // Ranked against the whole NFL, as on Career Stats: the retired leaders (nfl-history-leaders.js) join the league's
+    // own careers; a player the league has keeps the league's total.
+    const pool = career.filter((p) => (p.t[key] || 0) > 0);
+    const have = new Set(pool.map((p) => p.key));
+    for (const [name, total] of (typeof nflHistoryLeaders !== "undefined" && nflHistoryLeaders.leaders?.[cat]?.[key]) || []) {
+      const k = normalizePlayerName(name);
+      if (!have.has(k)) { have.add(k); pool.push({ key: k, name, t: { [key]: total } }); }
+    }
+    const ranked = pool.sort((a, b) => b.t[key] - a.t[key]).slice(0, 50);
     for (let i = 1; i < ranked.length; i += 1) {
       const p = ranked[i], ahead = ranked[i - 1];
       const team = active.get(p.key);
