@@ -745,7 +745,7 @@ function discordStreamItems(data) {
 // fa, extensions, restructures, stream, upgrades, injuries) to that admin page's channel. A key includes the state it
 // describes, so the same trade posts again when it moves on (offer received → accepted by everyone → approved).
 const discordAlertScopes = [["admin:trades", "Trade approvals"], ["admin:fa", "Free agent offers"], ["admin:extensions", "Extensions"],
-  ["admin:restructures", "Restructures"], ["admin:stream", "Stream updates (depth charts)"], ["admin:upgrades", "Player upgrade lock-ins"], ["admin:injuries", "Injury returns"]];
+  ["admin:restructures", "Restructures"], ["admin:stream", "Stream updates (depth charts)"], ["admin:positions", "Position change requests"], ["admin:upgrades", "Player upgrade lock-ins"], ["admin:injuries", "Injury returns"]];
 function discordAlerts(data) {
   const base = discordSiteBase();
   const out = [];
@@ -840,6 +840,12 @@ function discordAlerts(data) {
   for (const r of data.restructureRequests || []) {
     if (r.status === "pending") add(`admin-rs-${r.id}`, "admin:restructures", [r.teamId], `Restructure waiting: ${r.playerName} (${discordTeam(r.teamId)})`, r.amount ? `${formatCurrency(r.amount)} converted, ${r.year}` : "", `${base}admin-restructures.html`, amber);
     else if (r.status === "approved" || r.status === "declined") toTeam(r.teamId, `rs-${r.id}-${r.status}`, `Restructure ${r.status}: ${r.playerName}`, r.decisionNote || (r.amount ? `${formatCurrency(r.amount)} converted, ${r.year}` : ""), `${base}team.html?team=${r.teamId}#restructure`, [], r.status === "approved" ? green : red);
+  }
+  // Position change requests (Depth Chart tab): waiting ones go to the commissioner; the team hears the decision.
+  for (const r of data.positionRequests || []) {
+    const move = `${r.playerName}: ${r.from || "—"} → ${r.to}`;
+    if (r.status === "pending") add(`admin-pos-${r.id}`, "admin:positions", [r.teamId], `Position change request: ${r.playerName} (${discordTeam(r.teamId)})`, `${move}${r.note ? `\n${r.note}` : ""}`, `${base}stream-updates.html`, amber);
+    else if (r.status === "approved" || r.status === "declined") toTeam(r.teamId, `pos-${r.id}-${r.status}`, `Position change ${r.status}: ${r.playerName}`, `${move}${r.decisionNote ? `\n${r.decisionNote}` : ""}`, `${base}team.html?team=${r.teamId}#depth-chart`, [], r.status === "approved" ? green : red);
   }
   // Waivers: a claim won, and a player you waived who was claimed
   for (const w of data.waivers || []) {

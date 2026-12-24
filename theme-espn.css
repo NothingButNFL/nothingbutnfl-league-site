@@ -1442,6 +1442,12 @@ html[data-theme="espn"] .depth-jersey { border-top-color: #dcdddf; }
 html[data-theme="espn"] .depth-jersey h5 { color: #121213; }
 html[data-theme="espn"] .depth-jersey-game { color: #121213; }
 html[data-theme="espn"] .depth-jersey-card { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #edeef0; color: #121213; }
+html[data-theme="espn"] .depth-pcr { border-top-color: #dcdddf; }
+html[data-theme="espn"] .depth-pcr h5 { color: #121213; }
+html[data-theme="espn"] .depth-pcr-form select, html[data-theme="espn"] .depth-pcr-form input { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #edeef0; color: #121213; }
+html[data-theme="espn"] .depth-pcr-item { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #d6981f; background-color: #edeef0; color: #121213; }
+html[data-theme="espn"] .depth-pcr-item.is-approved { border-left-color: #2f9e52; }
+html[data-theme="espn"] .su-pcr h3 { color: #121213; }
 html[data-theme="espn"] .site-image-popup { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #ffffff; color: #121213; }
 html[data-theme="espn"] .site-image-popup::backdrop { background-color: rgba(0, 0, 0, 0.188); }
 html[data-theme="espn"] .site-image-popup img { background-color: #121213; }

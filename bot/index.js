@@ -34,7 +34,10 @@ const newsChannelFor = (kind) => {
 // Alerts: "team:KC" → CHANNEL_TEAM_KC (that front office's private channel); "admin:trades" → CHANNEL_ADMIN_TRADES, else CHANNEL_ADMIN.
 const alertChannelFor = (scope) => {
   const [kind, which] = scope.split(":");
-  return kind === "team" ? env(`CHANNEL_TEAM_${which}`) : env(`CHANNEL_ADMIN_${which.toUpperCase()}`) || env("CHANNEL_ADMIN");
+  if (kind === "team") return env(`CHANNEL_TEAM_${which}`);
+  // Position change requests go to the stream channel unless they have their own.
+  if (which === "positions") return env("CHANNEL_ADMIN_POSITIONS") || env("CHANNEL_ADMIN_STREAM") || env("CHANNEL_ADMIN");
+  return env(`CHANNEL_ADMIN_${which.toUpperCase()}`) || env("CHANNEL_ADMIN");
 };
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 

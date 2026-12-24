@@ -1440,6 +1440,12 @@ html[data-theme="light"] .depth-jersey { border-top-color: #dcdddf; }
 html[data-theme="light"] .depth-jersey h5 { color: #121213; }
 html[data-theme="light"] .depth-jersey-game { color: #121213; }
 html[data-theme="light"] .depth-jersey-card { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #f1f2f4; color: #121213; }
+html[data-theme="light"] .depth-pcr { border-top-color: #dcdddf; }
+html[data-theme="light"] .depth-pcr h5 { color: #121213; }
+html[data-theme="light"] .depth-pcr-form select, html[data-theme="light"] .depth-pcr-form input { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #f1f2f4; color: #121213; }
+html[data-theme="light"] .depth-pcr-item { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #d6981f; background-color: #f1f2f4; color: #121213; }
+html[data-theme="light"] .depth-pcr-item.is-approved { border-left-color: #2f9e52; }
+html[data-theme="light"] .su-pcr h3 { color: #121213; }
 html[data-theme="light"] .site-image-popup { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; background-color: #ffffff; color: #121213; }
 html[data-theme="light"] .site-image-popup::backdrop { background-color: rgba(0, 0, 0, 0.188); }
 html[data-theme="light"] .site-image-popup img { background-color: #121213; }

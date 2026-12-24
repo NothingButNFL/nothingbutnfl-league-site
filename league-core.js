@@ -188,7 +188,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -5811,6 +5811,71 @@ function validRestructureRequests(list) {
     ids.add(r.id);
   }
   return true;
+}
+// ---- Position change requests (team sheet › Depth Chart) ----
+// data.positionRequests = [{ id, teamId, playerId, playerName, from, to, note?, status, createdAt, decidedAt?, decisionNote? }]
+// A team asks to move a player to another position; the commissioner approves it (his position changes on the site from
+// this season on, and gets made in the game) or declines it.
+const positionRequestStatuses = ["pending", "approved", "declined", "withdrawn"];
+const positionRequestOrder = ["QB", "HB", "RB", "FB", "WR", "TE", "LT", "RT", "T", "OT", "LG", "RG", "G", "OG", "C", "OL", "LEDG", "REDG", "LE", "RE", "DE", "EDGE",
+  "DT", "NT", "DL", "SAM", "WILL", "OLB", "MIKE", "MLB", "ILB", "LB", "CB", "NB", "FS", "SS", "S", "DB", "K", "P", "LS"];
+function validPositionRequests(list) {
+  if (list === undefined) return true;
+  if (!Array.isArray(list) || list.length > 3000) return false;
+  const ids = new Set();
+  for (const r of list) {
+    if (!r || typeof r.id !== "string" || !r.id || ids.has(r.id) || !nflTeams.some(({ id }) => id === r.teamId) ||
+        typeof r.playerId !== "string" || typeof r.playerName !== "string" || !r.playerName || r.playerName.length > 70 ||
+        typeof r.from !== "string" || r.from.length > 12 || typeof r.to !== "string" || !r.to || r.to.length > 12 ||
+        !positionRequestStatuses.includes(r.status) || typeof r.createdAt !== "string" || (r.decidedAt !== undefined && typeof r.decidedAt !== "string") ||
+        ["note", "decisionNote"].some((k) => r[k] !== undefined && (typeof r[k] !== "string" || r[k].length > 300))) return false;
+    ids.add(r.id);
+  }
+  return true;
+}
+const pendingPositionRequests = (data) => (data.positionRequests || []).filter((r) => r.status === "pending");
+// The positions a request can ask for: the ones on the league's rosters, in depth-chart order.
+function positionRequestChoices(data) {
+  const used = new Set();
+  for (const { id } of nflTeams) for (const p of data.teams?.[id]?.roster || []) for (const e of Object.values(p.seasons || {})) if (e?.position) used.add(String(e.position).toUpperCase());
+  const list = positionRequestOrder.filter((p) => used.has(p));
+  const rest = [...used].filter((p) => !positionRequestOrder.includes(p) && /^[A-Z0-9]{1,6}$/.test(p)).sort();
+  return list.length ? [...list, ...rest] : ["QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "LEDG", "REDG", "DT", "SAM", "MIKE", "WILL", "CB", "FS", "SS", "K", "P", "LS"];
+}
+// A team's request; a newer one for the same player replaces his open one. Returns the request.
+function submitPositionRequest(data, teamId, player, to, note = "") {
+  if (!Array.isArray(data.positionRequests)) data.positionRequests = [];
+  const now = new Date().toISOString();
+  for (const r of pendingPositionRequests(data)) if (r.teamId === teamId && r.playerId === player.id) Object.assign(r, { status: "withdrawn", decidedAt: now, decisionNote: "Replaced by a newer request" });
+  if (data.positionRequests.length >= 3000) data.positionRequests = data.positionRequests.filter((r) => r.status === "pending").concat(data.positionRequests.filter((r) => r.status !== "pending").slice(-2000));
+  const request = { id: newRecordId("pos"), teamId, playerId: player.id, playerName: String(player.name).slice(0, 70),
+    from: String(playerDisplayPosition(player) || "").toUpperCase().slice(0, 12), to: String(to).toUpperCase().slice(0, 12), status: "pending", createdAt: now };
+  const text = String(note || "").trim().slice(0, 300);
+  if (text) request.note = text;
+  data.positionRequests.push(request);
+  return request;
+}
+// His position from this season on (every season sheet he has from now, or his latest one).
+function applyPositionChange(data, request) {
+  const found = findPlayerById(data, request.playerId, { waivers: false });
+  if (!found?.player?.seasons) return false;
+  const year = currentLeagueYear();
+  const years = Object.keys(found.player.seasons).map(Number).filter((y) => y >= year);
+  const latest = Math.max(...Object.keys(found.player.seasons).map(Number));
+  const targets = years.length ? years : Number.isFinite(latest) ? [latest] : [];
+  for (const y of targets) if (found.player.seasons[y]) found.player.seasons[y].position = request.to;
+  return targets.length > 0;
+}
+// Approve (changes his position) or decline a waiting request. Returns the request, or null.
+function decidePositionRequest(data, id, approve, note = "") {
+  const request = (data.positionRequests || []).find((r) => r.id === id && r.status === "pending");
+  if (!request) return null;
+  if (approve && !applyPositionChange(data, request)) return null;
+  request.status = approve ? "approved" : "declined";
+  request.decidedAt = new Date().toISOString();
+  const text = String(note || "").trim().slice(0, 300);
+  if (text) request.decisionNote = text; else delete request.decisionNote;
+  return request;
 }
 const pendingRestructures = (data) => (data.restructureRequests || []).filter((r) => r.status === "pending");
 

@@ -555,6 +555,9 @@ html[data-theme="gray"] .admin-jersey-card img { background-color: #18191b; }
 html[data-theme="gray"] .admin-jersey-actions select { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; color-scheme: dark; }
 html[data-theme="gray"] .depth-jersey { border-top-color: #47494f; }
 html[data-theme="gray"] .depth-jersey-card { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; }
+html[data-theme="gray"] .depth-pcr { border-top-color: #47494f; }
+html[data-theme="gray"] .depth-pcr-form select, html[data-theme="gray"] .depth-pcr-form input { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; }
+html[data-theme="gray"] .depth-pcr-item { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; background-color: #18191b; }
 html[data-theme="gray"] .site-image-popup { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #1e1f22; }
 html[data-theme="gray"] .site-image-popup-close { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: #18191b; }
 html[data-theme="gray"] .depth-jersey-zoom { border-top-color: #47494f; border-right-color: #47494f; border-bottom-color: #47494f; border-left-color: #47494f; background-color: rgba(24, 25, 27, 0.850); }

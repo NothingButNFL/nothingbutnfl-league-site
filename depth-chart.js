@@ -888,7 +888,7 @@ function renderDepthChart() {
     row.append(span, input);
     schemes.append(row);
   }
-  schemes.append(jerseyPicker(chart));
+  schemes.append(jerseyPicker(chart), positionRequestBox());
   const counts = document.createElement("p");
   counts.className = "depth-count";
   const filled = Object.values(chart.slots).reduce((t, ids) => t + ids.filter(Boolean).length, 0);
@@ -958,6 +958,123 @@ function jerseyPicker(chart) {
   if (current && !current.endsWith(suffix)) note(`Last pick: ${current}. Choose one for this game.`);
   else if (!current) note("Nothing picked: the game uses its default.");
   return box;
+}
+
+// ---- Position change requests: ask the commissioner to move a player to another position. Saved right away (on their
+// own, not with the depth chart's Save & submit); the commissioner approves or declines them here or on Stream Updates.
+const dcPcr = { player: "", to: "", note: "" };
+const pcrStatusText = { pending: "Waiting for the commissioner", approved: "Approved", declined: "Declined", withdrawn: "Withdrawn" };
+function positionRequestBox() {
+  const box = document.createElement("div");
+  box.className = "depth-pcr";
+  const h = document.createElement("h5");
+  h.textContent = "Position change request:";
+  box.append(h);
+  const year = currentLeagueYear();
+  const roster = selectedTeamData().roster
+    .filter((p) => !p.activeSeasons.length || p.activeSeasons.includes(year))
+    .map((p) => ({ id: p.id, name: p.name, pos: String(playerDisplayPosition(p, year) || "").toUpperCase() }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const canSubmit = storageIsAvailable && (typeof siteMayEditPage !== "function" || siteMayEditPage());
+  if (canSubmit && roster.length) {
+    const form = document.createElement("div");
+    form.className = "depth-pcr-form";
+    const field = (label, control) => { const l = document.createElement("label"); const span = document.createElement("span"); span.textContent = label; l.append(span, control); return l; };
+    const player = document.createElement("select");
+    player.dataset.pcrField = "player";
+    player.append(new Option("Choose a player", ""), ...roster.map((p) => new Option(`${p.name}${p.pos ? ` (${p.pos})` : ""}`, p.id)));
+    if (!roster.some((p) => p.id === dcPcr.player)) dcPcr.player = "";
+    player.value = dcPcr.player;
+    const current = roster.find((p) => p.id === dcPcr.player)?.pos || "";
+    const to = document.createElement("select");
+    to.dataset.pcrField = "to";
+    to.append(new Option("New position", ""), ...positionRequestChoices(officeData).filter((p) => p !== current).map((p) => new Option(p, p)));
+    if (dcPcr.to === current) dcPcr.to = "";
+    to.value = dcPcr.to;
+    const note = document.createElement("input");
+    note.type = "text";
+    note.maxLength = 300;
+    note.placeholder = "Why? (optional)";
+    note.dataset.pcrField = "note";
+    note.value = dcPcr.note;
+    const send = document.createElement("button");
+    send.type = "button";
+    send.className = "button button-lime";
+    send.dataset.pcr = "submit";
+    send.textContent = "Submit request";
+    send.disabled = !dcPcr.player || !dcPcr.to;
+    form.append(field("Player", player), field("Move to", to), field("Note", note), send);
+    box.append(form);
+  } else if (!roster.length) {
+    const p = document.createElement("p"); p.className = "depth-jersey-note"; p.textContent = `No players on the ${year} roster yet.`; box.append(p);
+  }
+  // This team's requests: waiting ones first, then the latest decisions.
+  const mine = (officeData.positionRequests || []).filter((r) => r.teamId === activeTeamId && r.status !== "withdrawn")
+    .sort((a, b) => (a.status === "pending") - (b.status === "pending") || String(a.decidedAt || a.createdAt).localeCompare(String(b.decidedAt || b.createdAt))).reverse().slice(0, 8);
+  if (mine.length) {
+    const list = document.createElement("ul");
+    list.className = "depth-pcr-list";
+    for (const r of mine) {
+      const li = document.createElement("li");
+      li.className = `depth-pcr-item is-${r.status}`;
+      const what = document.createElement("strong");
+      what.textContent = `${r.playerName}: ${r.from || "—"} → ${r.to}`;
+      const status = document.createElement("span");
+      status.className = "depth-pcr-status";
+      const day = new Date(r.decidedAt || r.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      status.textContent = `${pcrStatusText[r.status]} · ${day}`;
+      li.append(what, status);
+      for (const [label, text] of [["Note", r.note], ["Commissioner", r.decisionNote]]) if (text) {
+        const n = document.createElement("span"); n.className = "depth-pcr-note"; n.textContent = `${label}: ${text}`; li.append(n);
+      }
+      if (r.status === "pending" && storageIsAvailable) {
+        const actions = document.createElement("div");
+        actions.className = "depth-pcr-actions";
+        const btn = (action, label, cls) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.dataset.pcr = action; b.dataset.pcrId = r.id; b.textContent = label; return b; };
+        if (siteIsCommissioner()) actions.append(btn("approve", "Approve ✓", "button button-lime"), btn("decline", "Decline", "workspace-button"));
+        if (canSubmit) actions.append(btn("withdraw", "Withdraw", "workspace-button"));
+        li.append(actions);
+      }
+      list.append(li);
+    }
+    box.append(list);
+  }
+  return box;
+}
+// Saved on its own: the change goes into the league as saved (not this page's unsaved depth chart edits), then into the page.
+function pcrSave(change, message) {
+  if (typeof whatIfActive !== "undefined" && whatIfActive) { workspaceStatus.textContent = "Position change requests can't be sent in What If mode."; return false; }
+  let stored = null;
+  try { stored = readStoredOffice(); } catch { stored = null; }
+  if (!stored) { if (!change(officeData)) return false; saveOfficeData(message); return true; }
+  const result = change(stored);
+  if (!result) { workspaceStatus.textContent = "That request is no longer waiting. Reload the page to see the latest."; return false; }
+  if (writeStoredOffice(stored) === false) { workspaceStatus.textContent = "You can only make changes on your own team's page. Nothing was saved."; return false; }
+  officeData.positionRequests = JSON.parse(JSON.stringify(stored.positionRequests || []));
+  if (result.status === "approved") applyPositionChange(officeData, result);
+  workspaceStatus.textContent = message;
+  return true;
+}
+async function pcrAction(button) {
+  const action = button.dataset.pcr, id = button.dataset.pcrId;
+  if (action === "submit") {
+    const p = selectedTeamData().roster.find((x) => x.id === dcPcr.player);
+    if (!p || !dcPcr.to) return;
+    const from = String(playerDisplayPosition(p) || "").toUpperCase();
+    if (pcrSave((d) => { const found = findPlayerById(d, p.id, { waivers: false }); return found && submitPositionRequest(d, activeTeamId, found.player, dcPcr.to, dcPcr.note); },
+      `Position change request sent: ${p.name}, ${from || "—"} → ${dcPcr.to}. The commissioner will approve or decline it.`)) Object.assign(dcPcr, { player: "", to: "", note: "" });
+  } else if (action === "withdraw") {
+    if (!await confirmAction("Withdraw this position change request?", { confirmLabel: "Withdraw" })) return;
+    pcrSave((d) => { const r = pendingPositionRequests(d).find((x) => x.id === id); if (!r) return null; Object.assign(r, { status: "withdrawn", decidedAt: new Date().toISOString() }); return r; }, "Position change request withdrawn.");
+  } else if ((action === "approve" || action === "decline") && siteIsCommissioner()) {
+    const r = pendingPositionRequests(officeData).find((x) => x.id === id);
+    if (!r) return;
+    if (!await confirmAction(action === "approve" ? `Move ${r.playerName} from ${r.from || "—"} to ${r.to}? His position changes on the site from this season on.` : `Decline moving ${r.playerName} to ${r.to}?`,
+      { confirmLabel: action === "approve" ? "Approve" : "Decline", danger: action === "decline" })) return;
+    pcrSave((d) => decidePositionRequest(d, id, action === "approve"),
+      action === "approve" ? `${r.playerName} is now listed at ${r.to}. Make the change in the game too.` : `${r.playerName}'s position change declined.`);
+  }
+  renderDepthChart();
 }
 
 // ---- Auto subs: In / Out thresholds (0–100) per position group, like Madden's auto-sub sliders. ----
@@ -1049,6 +1166,7 @@ function autoSubsSection(chart) {
 
 // Live readout while dragging; saved on release (the change event).
 depthPanel?.addEventListener("input", (event) => {
+  if (event.target.dataset?.pcrField === "note") { dcPcr.note = event.target.value; return; }
   const range = event.target.closest('input[type="range"][data-sub]');
   if (!range) return;
   const wrap = range.parentElement;
@@ -1132,6 +1250,8 @@ window.addEventListener("beforeunload", (event) => {
 function queueStream() { /* sent at Save & submit (dcDraftSubmit) */ }
 
 depthPanel?.addEventListener("change", (event) => {
+  const pcrField = event.target.closest("[data-pcr-field]");
+  if (pcrField) { dcPcr[pcrField.dataset.pcrField] = pcrField.value; if (pcrField.dataset.pcrField !== "note") renderDepthChart(); return; }
   dcDraftStart();
   const chart = depthChartFor(activeTeamId);
   const select = event.target.closest("[data-slot]");
@@ -1221,6 +1341,8 @@ depthPanel?.addEventListener("change", (event) => {
 });
 
 depthPanel?.addEventListener("click", async (event) => {
+  const pcrBtn = event.target.closest("[data-pcr]");
+  if (pcrBtn) { await pcrAction(pcrBtn); return; }
   const specBtn = event.target.closest("[data-spec-slot]");
   if (specBtn) { dcSpecSlot = specBtn.dataset.specSlot; renderDepthChart(); return; }
   const tab = event.target.closest("[data-dc-tab]");

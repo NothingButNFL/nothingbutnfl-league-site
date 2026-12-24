@@ -158,6 +158,53 @@ async function copyText(text, done) {
   }
 }
 
+
+// ---- Position change requests waiting for the commissioner (sent from a team's Depth Chart tab) ----
+const suPcr = document.querySelector("#su-pcr");
+function renderPositionRequests() {
+  if (!suPcr) return;
+  const waiting = pendingPositionRequests(officeData).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  suPcr.hidden = !waiting.length;
+  if (!waiting.length) { suPcr.replaceChildren(); return; }
+  const h = document.createElement("h3");
+  h.textContent = `Position change requests (${waiting.length})`;
+  const list = document.createElement("ul");
+  list.className = "depth-pcr-list";
+  for (const r of waiting) {
+    const li = document.createElement("li");
+    li.className = "depth-pcr-item is-pending";
+    const what = document.createElement("strong");
+    what.textContent = `${r.teamId} · ${r.playerName}: ${r.from || "—"} → ${r.to}`;
+    const meta = document.createElement("span");
+    meta.className = "depth-pcr-status";
+    meta.textContent = `${teamName(r.teamId)} · ${when(r.createdAt)}`;
+    li.append(what, meta);
+    if (r.note) { const n = document.createElement("span"); n.className = "depth-pcr-note"; n.textContent = `Note: ${r.note}`; li.append(n); }
+    const actions = document.createElement("div");
+    actions.className = "depth-pcr-actions";
+    for (const [action, label, cls] of [["approve", "Approve ✓", "button button-lime"], ["decline", "Decline", "workspace-button"]]) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = cls; b.dataset.pcr = action; b.dataset.pcrId = r.id; b.textContent = label; b.disabled = !canSave;
+      actions.append(b);
+    }
+    li.append(actions);
+    list.append(li);
+  }
+  suPcr.replaceChildren(h, list);
+}
+suPcr?.addEventListener("click", async (event) => {
+  const b = event.target.closest("[data-pcr]");
+  if (!b || !canSave) return;
+  const r = pendingPositionRequests(officeData).find((x) => x.id === b.dataset.pcrId);
+  if (!r) return;
+  const approve = b.dataset.pcr === "approve";
+  if (!await confirmAction(approve ? `Move ${r.playerName} from ${r.from || "—"} to ${r.to}? His position changes on the site from this season on.` : `Decline moving ${r.playerName} to ${r.to}?`,
+    { confirmLabel: approve ? "Approve" : "Decline", danger: !approve })) return;
+  if (!decidePositionRequest(officeData, r.id, approve)) { suStatus.textContent = `Couldn't find ${r.playerName} on a roster. Nothing was changed.`; return; }
+  save(approve ? `${r.playerName} is now listed at ${r.to}. Make the change in the game too.` : `${r.playerName}'s position change declined.`);
+  renderPositionRequests();
+});
+
 suState.addEventListener("change", renderUpdates);
 suTeam.addEventListener("change", renderUpdates);
 
@@ -195,9 +242,11 @@ window.addEventListener("storage", (event) => {
     officeData = event.newValue ? loadStoredOfficeData(JSON.parse(event.newValue)) : emptyOfficeData();
     if (!Array.isArray(officeData.streamUpdates)) officeData.streamUpdates = [];
     renderUpdates();
+    renderPositionRequests();
   } catch {
     suStatus.textContent = "An update from another tab could not be read.";
   }
 });
 
 renderUpdates();
+renderPositionRequests();

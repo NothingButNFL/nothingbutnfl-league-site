@@ -5517,6 +5517,28 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .depth-jersey-card.is-picked { border-color: #f5c542; background: #10335c; }
 .depth-jersey-card:disabled { cursor: default; opacity: .7; }
 
+/* Position change requests (depth-chart.js positionRequestBox; Stream Updates) */
+.depth-pcr { grid-column: 1 / -1; display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid #31527a; }
+.depth-pcr h5 { margin: 0; color: #fff; font: 800 14px var(--display); }
+.depth-pcr-form { display: grid; gap: 8px; }
+.depth-pcr-form label { display: grid; gap: 3px; color: #c9d6e8; font: 700 11px var(--body); text-transform: uppercase; letter-spacing: .04em; }
+.depth-pcr-form select, .depth-pcr-form input { min-height: 34px; padding: 4px 8px; border: 1px solid #31527a; border-radius: 4px; background: #071a33; color: #fff; font: 600 13px var(--body); text-transform: none; letter-spacing: 0; }
+.depth-pcr-form button { justify-self: start; }
+.depth-pcr-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.depth-pcr-item { display: grid; gap: 3px; padding: 8px 10px; border: 1px solid #31527a; border-left: 3px solid #f2b950; border-radius: 4px; background: #071a33; color: #fff; font-size: 12px; }
+.depth-pcr-item.is-approved { border-left-color: #75e28b; }
+.depth-pcr-item.is-declined { border-left-color: #ef6b6b; }
+.depth-pcr-item strong { font: 800 13px var(--body); }
+.depth-pcr-status { color: #c9d6e8; }
+.depth-pcr-note { color: #c9d6e8; font-style: italic; overflow-wrap: anywhere; }
+.depth-pcr-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.depth-pcr-actions button { min-height: 30px; padding: 4px 10px; font-size: 12px; }
+.su-pcr { display: grid; gap: 10px; margin-bottom: 18px; }
+.su-pcr h3 { margin: 0; color: #fff; font: 800 18px var(--display); }
+.su-pcr .depth-pcr-item { grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; }
+.su-pcr .depth-pcr-item > :not(.depth-pcr-actions) { grid-column: 1; }
+.su-pcr .depth-pcr-actions { grid-column: 2; grid-row: 1 / span 4; margin: 0; }
+
 /* Big picture popup (siteImagePopup in teams.js) and the jersey zoom button */
 .site-image-popup { max-width: min(92vw, 760px); max-height: 92vh; padding: 16px; border: 1px solid #31527a; border-radius: 10px; background: #0a2647; color: #fff; overflow: auto; }
 .site-image-popup::backdrop { background: rgba(0, 0, 0, .75); }

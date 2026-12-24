@@ -710,6 +710,8 @@ function refreshNavNotifications() {
     const data = siteStoredOfficeRaw();
     if (Array.isArray(data?.pendingTrades)) trades = data.pendingTrades.filter((trade) => trade?.status === "awaiting-admin").length;
     if (Array.isArray(data?.streamUpdates)) stream = data.streamUpdates.filter((update) => update && !update.done).length;
+    // Position change requests (Depth Chart tab) wait on the same page.
+    if (Array.isArray(data?.positionRequests)) stream += data.positionRequests.filter((r) => r?.status === "pending").length;
     if (Array.isArray(data?.faOffers)) fa = data.faOffers.filter((offer) => offer?.status === "pending").length;
     if (Array.isArray(data?.restructureRequests)) restructures = data.restructureRequests.filter((r) => r?.status === "pending").length;
     if (Array.isArray(data?.injuries)) {
@@ -739,7 +741,7 @@ function refreshNavNotifications() {
     badge.title = label;
   });
   show("admin-trades", trades, `${trades} ${trades === 1 ? "trade" : "trades"} awaiting admin approval`);
-  show("admin-stream", stream, `${stream} depth chart ${stream === 1 ? "update" : "updates"} for the stream`);
+  show("admin-stream", stream, `${stream} depth chart ${stream === 1 ? "update or position request" : "updates and position requests"} for the stream`);
   show("admin-fa", fa, `${fa} free agent ${fa === 1 ? "offer" : "offers"} waiting`);
   show("admin-restructure", restructures, `${restructures} ${restructures === 1 ? "restructure" : "restructures"} waiting`);
   show("admin-extension", extensions, `${extensions} ${extensions === 1 ? "extension" : "extensions"} waiting`);
