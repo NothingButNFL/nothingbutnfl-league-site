@@ -92,6 +92,10 @@ function statDeskTweets(data) {
       if (!have.has(k)) { have.add(k); pool.push({ key: k, name, t: { [key]: total } }); }
     }
     const ranked = pool.sort((a, b) => b.t[key] - a.t[key]).slice(0, 50);
+    // Among active players: the same list, active players only.
+    const activeRanked = pool.filter((p) => active.has(p.key)).sort((a, b) => b.t[key] - a.t[key]);
+    const activeRank = new Map(activeRanked.map((p, i) => [p.key, i + 1]));
+    const amongActive = (p) => { const r = activeRank.get(p.key); return r ? ` He's ${ordinal(r)} among active players.` : ""; };
     for (let i = 1; i < ranked.length; i += 1) {
       const p = ranked[i], ahead = ranked[i - 1];
       const team = active.get(p.key);
@@ -102,14 +106,28 @@ function statDeskTweets(data) {
       const aheadTeam = active.get(ahead.key);
       const v = hash(id) % 2;
       const text = [
-        `📊 All-time chase: ${pretty(p.name)} (${fmt(p.t[key], key)}) is ${fmt(gap, key)} ${unit(label, gap)} behind ${pretty(ahead.name)} (${fmt(ahead.t[key], key)}) for ${ordinal(i)} on the career list. #${team}${aheadTeam && aheadTeam !== team ? ` #${aheadTeam}` : ""}`,
-        `${pretty(p.name)} is ${fmt(gap, key)} ${unit(label, gap)} from passing ${pretty(ahead.name)} for ${ordinal(i)} all-time (${fmt(p.t[key], key)} to ${fmt(ahead.t[key], key)}). #${team}`
+        `📊 All-time chase: ${pretty(p.name)} (${fmt(p.t[key], key)}) is ${fmt(gap, key)} ${unit(label, gap)} behind ${pretty(ahead.name)} (${fmt(ahead.t[key], key)}) for ${ordinal(i)} on the career list.${amongActive(p)} #${team}${aheadTeam && aheadTeam !== team ? ` #${aheadTeam}` : ""}`,
+        `${pretty(p.name)} is ${fmt(gap, key)} ${unit(label, gap)} from passing ${pretty(ahead.name)} for ${ordinal(i)} all-time (${fmt(p.t[key], key)} to ${fmt(ahead.t[key], key)}).${amongActive(p)} #${team}`
       ][v];
       items.push({ id, kind: id.split("-")[3], who: `${p.key}|${cat}|${key}`, team, text, score: 1.1 - gap / close + (50 - i) / 50 });
     }
+    // Passing someone among active players (top 25): the active player right ahead, within a game's worth.
+    for (let i = 1; i < Math.min(activeRanked.length, 25); i += 1) {
+      const p = activeRanked[i], ahead = activeRanked[i - 1];
+      const team = active.get(p.key), aheadTeam = active.get(ahead.key);
+      const gap = ahead.t[key] - p.t[key];
+      if (gap <= 0 || gap > close) continue;
+      const id = `sd-${season}-w${week}-a-${cat}-${key}-${p.key}`;
+      const v = hash(id) % 2;
+      const text = [
+        `🏃 Active leaders: ${pretty(p.name)} (${fmt(p.t[key], key)}) is ${fmt(gap, key)} ${unit(label, gap)} behind ${pretty(ahead.name)} (${fmt(ahead.t[key], key)}) for ${ordinal(i)} among active players in career ${label}. #${team}${aheadTeam && aheadTeam !== team ? ` #${aheadTeam}` : ""}`,
+        `${pretty(p.name)} can pass ${pretty(ahead.name)} for ${ordinal(i)} in career ${label} among active players with ${fmt(gap, key)} more (${fmt(p.t[key], key)} to ${fmt(ahead.t[key], key)}). #${team}`
+      ][v];
+      items.push({ id, kind: "a", who: `${p.key}|${cat}|${key}`, team, text, score: 1.05 - gap / close + (25 - i) / 25 });
+    }
   }
   // The best few each week, one per player and stat.
-  // A mix: at most 3 of each kind (season mark, career mark, all-time chase).
+  // A mix: at most 3 of each kind (season mark, career mark, all-time chase, active-players chase).
   const seen = new Set(), kinds = {};
   return items.sort((a, b) => b.score - a.score).filter((it) => {
     if (seen.has(it.who) || (kinds[it.kind] || 0) >= 3) return false;
