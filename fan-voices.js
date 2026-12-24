@@ -9,6 +9,7 @@
 //  • Players: the week's biggest games (and worst QB day) from the players' own accounts, lowercase.
 // Each post: { id, author, handle, teamId?, text, date, likes: [], fan: true, gameId?, replyTo?, note?, badge?, cast? }.
 // cast: true marks the posts added with this cast (Discord posts those only from fanCastSince on).
+// fanLore: running jokes from the league's Discord, worked into each team's fan account now and then.
 // Uses league-core.js (allCountedGames, boxSeason, potw*, nflTeams, teamName, normalizePlayerName, tweetLimits…).
 
 const fanCastSince = "2026-12-24T03:30:00.000Z";
@@ -317,6 +318,41 @@ const fanFallback = { game: (c) => [`${c.sc}. ${c.won ? "Good win." : c.tie ? "A
   perf: (c) => `${c.n}: ${c.what}`, ms: (c) => `${c.n} hits ${c.ms}`, hurt: (c) => `${c.n} out (${c.inj})`, back: (c) => `${c.n} is back` } };
 const fanOf = (teamId) => fanCast[teamId] || { ...fanFallback, name: `${teamName(teamId)} Fan`, handle: `${teamId}Fan` };
 
+// League lore from #league-talk: running bits about the owners, worked into their team's fan account now and then
+// (about one game in four; fanTweets). Keep them affectionate: they're about friends in the league.
+//  WAS (AK): "How's the weather?" as all-purpose small talk. HOU (Woods): Woods is short ("short kings rise up").
+//  DET (Rodney, commissioner): beers, streaming the games. SEA (Kamal): everyone v Seattle; the agents are against us.
+//  ATL (Nelson, Dangle): Dangle was supposed to do the extensions; the alt-account saga; Detective Dangle.
+//  BUF (Dorago): delivers the agents' news and takes the heat. LAR (Nepeta): abbreviates everything.
+//  GB: trading away future picks. NYJ: v financial accountability. KC (Nate): the kickers. CAR: a long line of GMs.
+//  DAL (Don): changes his mind more than the weather in Florida. MIA (jd, Sam): threatening to bring back Drew.
+const fanLore = {
+  WAS: (c) => c.won ? [`${c.sc}. Somebody ask AK how the weather is. I bet it's beautiful`, `Won ${c.sc}. Called AK to celebrate. First thing he said: "How's the weather?" Perfect, AK. It's perfect`]
+    : [`Lost ${c.sc}. Texted AK about it. He asked how the weather was. Classic AK`, `${c.sc}. Not talking about the game. How's the weather?`],
+  HOU: (c) => c.won ? [`${c.sc}. Short kings rise up. This one's for Woods`, `Won ${c.sc}. Even Woods could see over the crowd for this one`]
+    : [`Lost ${c.sc}. Came up ${-c.m} short. Woods is used to it`, `${c.sc}. Short week, short drives, short on points. Woods says no comment`],
+  DET: (c) => c.won ? [`${c.sc}. Rodney's cracking a beer. Rodney was already cracking a beer. Rodney's cracking another beer`, `Won ${c.sc}. Commissioner's stream celebration beer count: unavailable at this time`]
+    : [`Lost ${c.sc}. Rodney's on beer three. The stream will be fine. Probably`, `${c.sc}. Somebody check on Rodney. And restock his fridge`],
+  SEA: (c) => c.won ? [`Won ${c.sc}. The whole league, the player agents and the draft gods against us, and we still won`, `${c.sc}. Everyone v Seattle and Seattle still won. Write that down`]
+    : [`${c.sc}. Everyone v Seattle. Again. The refs, the agents, the schedule makers. All of them`, `Lost ${c.sc}. I'd blame the player agents but I've been told I can't do that anymore`],
+  ATL: (c) => c.won ? [`${c.sc}. Somebody tell Dangle. He's been "busy" since we asked him to do the extensions`, `Won ${c.sc}. Detective Dangle has closed the case. Nobody was an alt this time`]
+    : [`Lost ${c.sc}. Detective Dangle is on the case. Prime suspect: somebody's alt account`, `${c.sc}. Dangle was supposed to fix this. Dangle got "busy"`],
+  BUF: (c) => c.won ? [`${c.sc}. Dorago's been taking heat for the agents all season. He can take this W too`]
+    : [`Lost ${c.sc}. Dorago's going to have to deliver this news himself. That man takes the heat`],
+  LAR: (c) => c.won ? [`${c.sc}. ngl ts was peak. no cap. ★★★★★ (review translated from Nepeta)`, `Won ${c.sc}. Nepeta's review in full: "w"`]
+    : [`${c.sc}. Nepeta's review just says "L". Two letters would have been too many`, `Lost ${c.sc}. Nepeta says it was "mid". Generous`],
+  GB: (c) => [c.won ? `${c.sc}. Future draft picks remain our highest-risk asset class. We'll trade them anyway. Good win though`
+    : `Lost ${c.sc}. Can't even trade away the pain. Already traded the picks`],
+  NYJ: (c) => [c.won ? `Day ${c.days.toLocaleString("en-US")}: won ${c.sc}. The Jets vs financial accountability is still ongoing. Accountability is losing`
+    : `Day ${c.days.toLocaleString("en-US")}: ${c.sc}. Also day ${c.days.toLocaleString("en-US")} of the Jets vs financial accountability. We're 0-for-everything`],
+  KC: (c) => [c.k?.miss && `${c.k.full} missed ${fanS(c.k.miss, "kick")}. Taking the kicker off the smoker. He's done. He's been done`,
+    c.won ? `${c.sc}. Nobody had to rely on the kicker. That's how you know it was a good day` : `Lost ${c.sc}. I'm not saying it was the kicker. I'm saying I checked on the kicker first`],
+  CAR: (c) => [c.won ? `Panthers win ${c.sc}. Praying our GM sticks around another season. Long line of them, Lord` : `${c.sc}. Lighting a candle for every GM who's left the Panthers. Running out of candles`],
+  DAL: (c) => [`Group chat after ${c.sc}: Don has changed his mind about the QB four times since kickoff. To know him is to love him`,
+    c.won ? `${c.sc}. Don says he always believed. Don said the opposite at halftime` : `Lost ${c.sc}. Don wants to blow it up. Ask again in ten minutes`],
+  MIA: (c) => [c.won ? `${c.sc}. The Canadian GM is learning American football faster than the Americans. Concerning` : `Lost ${c.sc}. jd is threatening to bring back Drew as GM again`]
+};
+
 // ---- Facts from one game for one team ----
 const fanHash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const fanClean = (t) => String(t).replace(/\s+/g, " ").replace(/\s+([.,!?])/g, "$1").replace(/\(\s*\)/g, "").trim().slice(0, tweetLimits.text);
@@ -398,7 +434,8 @@ function fanTweets(data) {
       const c = fanFacts(data, g, side, nameOf);
       const seed = fanHash(`${g.id}|${mine.team}`);
       const fan = fanOf(mine.team);
-      const pool = c.tie ? [`A ${c.sc} tie with the ${c.opp}. Nobody won. Everybody lost. Football`] : fan.game(c).filter(Boolean);
+      const lorePool = !c.tie && fanLore[mine.team] && (seed >> 7) % 4 === 0 ? fanLore[mine.team](c).filter(Boolean) : [];
+      const pool = c.tie ? [`A ${c.sc} tie with the ${c.opp}. Nobody won. Everybody lost. Football`] : lorePool.length ? lorePool : fan.game(c).filter(Boolean);
       let text = pool[seed % pool.length];
       // Now and then: the playoffs, a streak, a division win.
       const streakN = Number(String(c.streak).slice(1)) || 0;
@@ -537,8 +574,10 @@ function fanCastTweets(data, { nameOf, games }) {
         const lines = b.good ? [`Walt finally said something nice about us. Screenshotting this. Framing it`, `Print the column anyway Walt. We need to know what you really think`] :
           [`Walt it's worse than that. ${b.c.os ? `${b.c.os.full} had ${b.c.os.line} against us.` : `We lost ${b.c.sc}.`}`, `We know, Walt. We KNOW.`,
             `Walt I was there. It was worse in person`, `please delete this walt`];
+        const own = { WAS: "Walt. How's the weather?", SEA: "Everyone v Seattle, Walt included", HOU: "Walt, we came up short. Woods would know", DET: "Walt let Rodney finish his beer first",
+          ATL: "Detective Dangle is looking into this, Walt" }[b.c.team];
         post({ id: `${id}-f`.slice(0, 80), author: fan.name, handle: fan.handle, teamId: b.c.team, replyTo: id,
-          text: lines[(b.seed >> 4) % lines.length], date: new Date(at + 20 * 60000).toISOString(), gameId: b.g.id });
+          text: own && (b.seed >> 6) % 2 ? own : lines[(b.seed >> 4) % lines.length], date: new Date(at + 20 * 60000).toISOString(), gameId: b.g.id });
       }
     }
 
