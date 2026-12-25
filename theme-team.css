@@ -864,3 +864,5 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .fa
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .fau-status { color: rgb(var(--tm-9fb4cf)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-note { border-top-color: rgb(var(--tm-3a4f6b)); border-right-color: rgb(var(--tm-3a4f6b)); border-bottom-color: rgb(var(--tm-3a4f6b)); border-left-color: rgb(var(--tm-3a4f6b)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .tw-note p { color: rgb(var(--tm-b8c7da)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mdp-story p { color: rgb(var(--tm-dbe6f5)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .mdp-story .mdp-story-note { color: rgb(var(--tm-8fa6c4)); }

@@ -872,6 +872,155 @@ function mdHeadToHead(away, home, beforeWeek) {
   return box;
 }
 
+// ---------- Matchup breakdown: a short write-up built from this season's numbers ----------
+// Records and streaks, the division/conference angle, where each offense meets the other defense (ranks from
+// mdTeamProfiles), each team's season star, the head-to-head, and a projected score (each side's points scored and the
+// other's points allowed, averaged, plus 1.5 for home field). Same game, same numbers → same words.
+function mdMatchupStory(away, home, records, beforeWeek, final) {
+  const prof = mdTeamProfiles(beforeWeek);
+  const A = prof.avg[away], H = prof.avg[home];
+  const seed = [...`${away}${home}${beforeWeek}`].reduce((h, c) => (Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0), 2166136261);
+  const pick = (list, salt = 0) => list[(seed + salt * 7919) % list.length];
+  const nick = (id) => mdNickname(id);
+  const poss = (id) => { const t = nick(id); return /s$/i.test(t) ? `${t}'` : `${t}'s`; };
+  const rk = (key, id) => prof.ranks[key]?.ranks?.[id];
+  const val = (key, id) => prof.avg[id]?.[key];
+  const one = (v) => Number.isFinite(v) ? v.toFixed(1) : "—";
+  const paras = [];
+
+  // 1. The setup: records, streaks, division angle.
+  const streak = (id) => {
+    const rows = mdRecentGames(id, beforeWeek, 20);
+    if (!rows.length) return null;
+    const res = (r) => (r.me.score > r.them.score ? "W" : r.me.score < r.them.score ? "L" : "T");
+    const first = res(rows[0]);
+    let n = 0;
+    while (n < rows.length && res(rows[n]) === first) n += 1;
+    return { kind: first, n };
+  };
+  const divOf = (id) => nflDivisions.find((d) => d.teams.includes(id));
+  const da = divOf(away), dh = divOf(home);
+  const divRank = (id) => {
+    const d = divOf(id);
+    if (!d) return 0;
+    return 1 + d.teams.filter((t) => t !== id && mdPct(records[t] || { w: 0, l: 0, t: 0 }) > mdPct(records[id] || { w: 0, l: 0, t: 0 })).length;
+  };
+  const played = (id) => { const r = records[id]; return r ? r.w + r.l + r.t : 0; };
+  const label = (id) => {
+    const rec = mdRecordText(records[id]);
+    if (played(id) >= 3 && divRank(id) === 1 && divOf(id)) return `the ${rec} ${divOf(id).name}-leading ${nick(id)}`;
+    return `the ${rec} ${nick(id)}`;
+  };
+  let open = final
+    ? `${pick(["Coming in", "Before kickoff", "Going in"])}, ${label(away)} ${pick(["were set to visit", "were headed to"], 1)} ${label(home)}.`
+    : `${label(away).replace(/^the/, "The")} ${pick(["head to", "visit", "travel to"], 1)} ${label(home)} in ${week2(beforeWeek)}.`;
+  if (da && dh && da === dh) open += ` It's an ${da.name} game, so there's more than one win on the line.`;
+  else if (da && dh && da.conference === dh.conference) open += ` It's a conference game with tiebreakers on the line.`;
+  const sa = streak(away), sh = streak(home);
+  const streakText = (id, s) => s && s.n >= 2 && s.kind !== "T" ? `${nick(id)} ${s.kind === "W" ? `have won ${s.n} straight` : `have lost ${s.n} in a row`}` : "";
+  const streaks = [streakText(away, sa), streakText(home, sh)].filter(Boolean);
+  if (streaks.length === 2) open += ` The ${streaks[0]}, and the ${streaks[1]}.`;
+  else if (streaks.length === 1) open += ` The ${streaks[0]}.`;
+  paras.push(open);
+  if (!A || !H) { paras.push("There aren't enough box scores yet this season to break down how these two match up."); return paras; }
+
+  // 2. Where each offense meets the other defense.
+  const units = [
+    { off: "pass", def: "passA", offName: "passing game", defName: "pass defense", offVal: (v) => `${one(v)} passing yards a game`, defVal: (v) => `${one(v)} allowed` },
+    { off: "rush", def: "rushA", offName: "ground game", defName: "run defense", offVal: (v) => `${one(v)} rushing yards a game`, defVal: (v) => `${one(v)} allowed` },
+    { off: "pts", def: "ptsA", offName: "scoring offense", defName: "scoring defense", offVal: (v) => `${one(v)} points a game`, defVal: (v) => `${one(v)} allowed` },
+    { off: "sacked", def: "sacks", offName: "pass protection", defName: "pass rush", offVal: (v) => `${one(v)} sacks allowed a game`, defVal: (v) => `${one(v)} sacks a game` }
+  ];
+  const n = Object.keys(prof.avg).length || 32;
+  const bad = Math.max(17, Math.ceil(n * 0.55)), good = Math.min(10, Math.floor(n * 0.33));
+  const matchup = (o, d) => {
+    const options = units.map((u) => ({ u, ro: rk(u.off, o), rd: rk(u.def, d) })).filter((x) => x.ro && x.rd);
+    const strong = options.filter((x) => x.ro <= 8 && x.rd <= 8).sort((a, b) => (a.ro + a.rd) - (b.ro + b.rd))[0];
+    const edge = options.sort((a, b) => Math.abs(b.rd - b.ro) - Math.abs(a.rd - a.ro))[0];
+    const x = strong && (!edge || Math.abs(edge.rd - edge.ro) < 14) ? strong : edge;
+    if (!x) return "";
+    const ov = `${x.u.offVal(val(x.u.off, o))}, ${mdOrdinal(x.ro)}`, dv = `${x.u.defVal(val(x.u.def, d))}, ${mdOrdinal(x.rd)}`;
+    if (x.ro <= 8 && x.rd <= 8) return pick([
+      `Strength meets strength when the ${poss(o)} ${x.u.offName} (${ov}) runs into the ${poss(d)} ${x.u.defName} (${dv}).`,
+      `The ${poss(o)} ${x.u.offName} (${ov}) gets its toughest kind of test from the ${poss(d)} ${x.u.defName} (${dv}).`], x.ro);
+    if (x.ro <= good && x.rd >= bad) return pick([
+      `This is where the ${nick(o)} should do damage: their ${x.u.offName} (${ov}) faces the ${poss(d)} ${x.u.defName}, which ranks ${mdOrdinal(x.rd)} (${x.u.defVal(val(x.u.def, d))}).`,
+      `Look for the ${nick(o)} to lean on their ${x.u.offName} (${ov}). The ${poss(d)} ${x.u.defName} has struggled, ranking ${mdOrdinal(x.rd)} (${x.u.defVal(val(x.u.def, d))}).`], x.rd);
+    if (x.rd <= good && x.ro >= bad) return pick([
+      `The ${poss(d)} ${x.u.defName} (${dv}) is a bad draw for the ${poss(o)} ${x.u.offName}, which ranks ${mdOrdinal(x.ro)} (${x.u.offVal(val(x.u.off, o))}).`,
+      `Trouble spot for the ${nick(o)}: their ${x.u.offName} ranks ${mdOrdinal(x.ro)} (${x.u.offVal(val(x.u.off, o))}), and the ${poss(d)} ${x.u.defName} ranks ${mdOrdinal(x.rd)} (${x.u.defVal(val(x.u.def, d))}).`], x.ro);
+    return x.ro < x.rd
+      ? `The ${poss(o)} ${x.u.offName} (${ov}) has the edge over the ${poss(d)} ${x.u.defName} (${dv}).`
+      : `The ${poss(d)} ${x.u.defName} (${dv}) has the edge over the ${poss(o)} ${x.u.offName} (${ov}).`;
+  };
+  const m = [matchup(away, home), matchup(home, away)].filter(Boolean);
+  // Turnovers: a clear gap in giveaways/takeaways.
+  const margin = (id) => (val("take", id) ?? 0) - (val("give", id) ?? 0);
+  const ma = margin(away), mh = margin(home);
+  if (Math.abs(ma - mh) >= 0.8) {
+    const [better, worse] = ma > mh ? [away, home] : [home, away];
+    m.push(`Watch the turnover battle: the ${nick(better)} are ${margin(better) >= 0 ? "+" : ""}${margin(better).toFixed(1)} a game in takeaways minus giveaways, and the ${nick(worse)} are ${margin(worse) >= 0 ? "+" : ""}${margin(worse).toFixed(1)}.`);
+  }
+  if (m.length) paras.push(m.join(" "));
+
+  // 3. Players to watch: each team's season star.
+  const star = (id) => {
+    const s = mdTeamStar(mdData, id);
+    if (!s) return null;
+    const side = mdOffImpact(s.values) >= mdDefImpact(s.values) ? "offense" : "defense";
+    const pos = mdPosition(s.name, id, s.values, side);
+    const line = (mdLines(s.values, s.games || 0)[0] || "").replace(/ · /g, ", ").replace(/\/G\b/g, " a game")
+      .replace(/PASS YDS/g, "passing yards").replace(/RUSH YDS/g, "rushing yards").replace(/REC YDS/g, "receiving yards")
+      .replace(/\bREC\b/g, "catches").replace(/\bTKL\b/g, "tackles").replace(/\bSACK\b/g, "sacks").replace(/\bFF\b/g, "forced fumbles");
+    return { name: s.name, pos, line };
+  };
+  const pa = star(away), ph = star(home);
+  if (pa && ph) {
+    const lead = pa.pos === "QB" && ph.pos === "QB" ? pick(["It's also a quarterback duel", "The quarterbacks will decide plenty"], 2)
+      : pick(["Players to watch", "The names to know"], 2);
+    paras.push(`${lead}: ${pa.name} (${pa.pos}${pa.line ? `, ${pa.line}` : ""}) for the ${nick(away)}, and ${ph.name} (${ph.pos}${ph.line ? `, ${ph.line}` : ""}) for the ${nick(home)}.`);
+  }
+
+  // 4. History and the projection.
+  const tail = [];
+  const season = mdSeason(mdData);
+  const meetings = (typeof archivedGames === "function" ? archivedGames(mdData) : [])
+    .filter((g) => [g.away, g.home].includes(away) && [g.away, g.home].includes(home) && Number.isFinite(g.awayScore) && Number.isFinite(g.homeScore))
+    .filter((g) => !(g.season === season && beforeWeek != null && (g.week ?? 0) >= beforeWeek))
+    .sort((a, b) => (b.season - a.season) || ((b.week ?? 0) - (a.week ?? 0)));
+  const last = meetings[0];
+  if (last) {
+    const w = last.awayScore > last.homeScore ? last.away : last.home;
+    const hi = Math.max(last.awayScore, last.homeScore), lo = Math.min(last.awayScore, last.homeScore);
+    const when = last.season === season ? `earlier this season${last.week ? ` (Week ${last.week})` : ""}` : `in ${last.season}${last.week ? ` Week ${last.week}` : ""}`;
+    tail.push(last.awayScore === last.homeScore ? `Their last meeting, ${when}, ended in a ${hi}–${lo} tie.` : `When they last met ${when}, the ${nick(w)} won ${hi}–${lo}.`);
+  } else tail.push("These two haven't met yet in league play.");
+  let pa2 = ((A.pts ?? 0) + (H.ptsA ?? 0)) / 2 - 0.75, ph2 = ((H.pts ?? 0) + (A.ptsA ?? 0)) / 2 + 0.75;
+  let ra = Math.round(pa2), rh = Math.round(ph2);
+  if (ra === rh) { if (ph2 >= pa2) rh += 1; else ra += 1; }
+  const [wId, wPts, lId, lPts] = rh > ra ? [home, rh, away, ra] : [away, ra, home, rh];
+  tail.push(`${pick(["By the numbers", "On paper", "The projection"], 3)}: ${nick(wId)} ${wPts}, ${nick(lId)} ${lPts}${wPts - lPts <= 3 ? `, ${pick(["close enough to come down to one drive", "basically a coin flip", "a one-score game"], 4)}` : wPts - lPts >= 10 ? `, ${pick(["a comfortable edge", "and it isn't especially close"], 4)}` : ""}.`);
+  if (final) {
+    const side = (id) => final.teams.find((t) => t.team === id)?.score ?? 0;
+    const fa = side(away), fh = side(home);
+    const fw = fa === fh ? null : fa > fh ? away : home;
+    tail.push(fw ? `Final: ${nick(fw)} ${Math.max(fa, fh)}, ${nick(fw === away ? home : away)} ${Math.min(fa, fh)}${fw === wId ? ", as the numbers expected." : ", an upset by the numbers."}` : `Final: a ${fa}–${fh} tie.`);
+  }
+  paras.push(tail.join(" "));
+  return paras;
+}
+const week2 = (w) => (w > 18 ? mdWeekName(w).toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : `Week ${w}`);
+function mdMatchupCard(away, home, records, beforeWeek, final) {
+  const box = mdEl("section", "mdp-card mdp-story");
+  box.append(mdEl("h3", "", "MATCHUP BREAKDOWN"));
+  let paras = [];
+  try { paras = mdMatchupStory(away, home, records, beforeWeek, final); } catch { paras = []; }
+  if (!paras.length) { box.append(mdEl("p", "mdp-muted", "No breakdown yet.")); return box; }
+  for (const t of paras) box.append(mdEl("p", "", t));
+  box.append(mdEl("p", "mdp-story-note", "Written automatically from this season's box scores."));
+  return box;
+}
+
 function mdStarterColumn(teamId, side) {
   const col = mdEl("section", "mdp-card mdp-starters");
   const [base] = teamThemePalettes[teamId] || ["#0c2b50"];
@@ -1058,7 +1207,7 @@ function openGamePreview(item, week) {
   input.addEventListener("change", drawStarters);
   drawStarters();
   const body = mdEl("div", "mdp-body");
-  body.append(title, teams, mdTeamStatsCard(away, home, g ? g.week : week), mdHeadToHead(away, home, g ? g.week : week), startersHead, starters);
+  body.append(title, teams, mdMatchupCard(away, home, records, g ? g.week : week, g || null), mdTeamStatsCard(away, home, g ? g.week : week), mdHeadToHead(away, home, g ? g.week : week), startersHead, starters);
   dialog.append(close, body);
   dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
   dialog.addEventListener("close", () => dialog.remove());

@@ -5604,3 +5604,7 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .media-tip-amt { color: #f2b950; font-weight: 800; }
 .media-tip-time { margin-left: auto; opacity: .6; font-size: 12px; }
 .media-tip-msg { margin: 4px 0 0; font-size: 13px; }
+
+/* Game preview: matchup breakdown */
+.mdp-story p { margin: 0 0 10px; color: #dbe6f5; font-size: 15px; line-height: 1.55; }
+.mdp-story .mdp-story-note { margin: 4px 0 0; color: #8fa6c4; font-size: 12px; }

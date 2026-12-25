@@ -1463,3 +1463,4 @@ html[data-theme="light"] .media-tip-form { border-top-color: rgba(18, 18, 19, 0.
 html[data-theme="light"] .media-tip-message { border-top-color: rgba(18, 18, 19, 0.350); border-right-color: rgba(18, 18, 19, 0.350); border-bottom-color: rgba(18, 18, 19, 0.350); border-left-color: rgba(18, 18, 19, 0.350); }
 html[data-theme="light"] .media-tip-item { border-left-color: #d6981f; background-color: rgba(18, 18, 19, 0.042); }
 html[data-theme="light"] .media-tip-amt { color: #9a6600; }
+html[data-theme="light"] .mdp-story .mdp-story-note { color: #6c6d6f; }
