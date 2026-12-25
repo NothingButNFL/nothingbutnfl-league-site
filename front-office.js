@@ -2377,6 +2377,10 @@ salaryRows.addEventListener("change", (event) => {
       return;
     }
     const wasPs = isPracticeSquad(seasonEntry(player, activeSeason));
+    if (field === "rosterType" && !wasPs && isPracticeSquad({ rosterType: value })) {
+      const locked = psProtectionBlock(officeData, player, activeSeason);
+      if (locked) { workspaceStatus.textContent = locked; renderSalaryRows(); return; }
+    }
     if (field === "name") player.name = value;
     else seasonEntry(player, activeSeason)[field] = field === "position" ? value.toUpperCase() : value;
     // Typing "Practice Squad" (or "Active") in Roster Type moves him between the two sections.

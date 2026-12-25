@@ -729,7 +729,7 @@ function tradeAssetLabel(data, assetKey, teamId, year) {
     const player = data.teams[teamId].roster.find((item) => item.id === id);
     if (!player || !isPlayerOnSeason(player, year)) return null;
     const entry = seasonEntry(player, year);
-    return `Player · ${player.name} (${entry.position || "—"}) · ${formatCurrency(capHitFor(entry))}`;
+    return `Player · ${player.name} (${entry.position || "—"}) · ${formatCurrency(capHitFor(entry))}${psProtectionBlock(data, player, year) ? " · locked (signed off a practice squad)" : ""}`;
   }
   if (kind === "pick") {
     const pick = data.picks.find((item) => item.id === id);
@@ -794,6 +794,9 @@ function validateTradeAssets(data, lines, participants, year = currentLeagueYear
       const player = data.teams[line.fromTeamId].roster.find((item) => item.id === id);
       if (!player || !isPlayerOnSeason(player, year)) {
         return { error: `A player sent by ${teamName(line.fromTeamId)} is no longer on its ${year} salary sheet.` };
+      }
+      if (psProtectionBlock(data, player, year)) {
+        return { error: `${player.name} was signed off another team's practice squad, so he has to stay on the ${teamName(line.fromTeamId)} roster for 3 weeks. He can be traded starting Week ${seasonEntry(player, year).psProtectedUntil}.` };
       }
       const penalties = calculatedPenaltiesFor(player, year, new Date(), data);
       if (!penalties) return { error: `Could not calculate trade dead cap for ${player.name}.` };
@@ -6494,7 +6497,7 @@ function signToPracticeSquad(data, teamId, existing, info, year) {
 // prorated to the regular-season weeks left. Matching signs him to his own team's active roster on the same terms.
 const psMatchHours = 24;
 // A player signed off another team's practice squad must stay on the active roster for this many weeks (entry.psProtectedUntil
-// = the first league week he can be released, waived, sent to a practice squad or put on the CEL).
+// = the first league week he can be released, waived, traded, sent to a practice squad or put on the CEL).
 const psProtectionWeeks = 3;
 function psProtectionBlock(data, player, year) {
   const until = seasonEntry(player, year)?.psProtectedUntil;
