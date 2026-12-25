@@ -558,8 +558,10 @@ function renderPickem() {
     : betMembers().length ? "Choose who you are at the top to set your lineup." : "Add people on the Members page first; they set the lineups.")); return; }
   const lineup = pickemLineup(me, week);
   const scored = pickemLineupPoints(officeData, lineup || { season, week, slots: {} });
-  const pool = pickemPool(week);
-  const avgs = pickemAverages(pool);
+  const avgs = pickemAverages(pickemPool(week));
+  // Pick lists run from the highest season average down; players with no games yet go last (by cap hit).
+  const avgOf = (key) => avgs.get(key)?.avg ?? -Infinity;
+  const pool = pickemPool(week).sort((a, b) => avgOf(`${normalizePlayerName(b.name)}|${b.team}`) - avgOf(`${normalizePlayerName(a.name)}|${a.team}`) || b.cap - a.cap);
   const used = new Set(Object.entries(lineup?.slots || {}).filter(([k]) => k !== "DST").map(([, v]) => `${normalizePlayerName(v.name)}|${v.team}`));
   const card = betEl("div", "management-panel pk-card");
   const head = betEl("div", "pk-head");
@@ -619,7 +621,8 @@ function renderPickem() {
       playedOpts.className = "pk-played";
       if (slot === "DST") {
         // Teams whose game is already final stay in the list, grayed out, so it's clear why they can't be picked.
-        for (const g of betGames(week)) for (const [t, o] of [[g.away, g.home], [g.home, g.away]]) {
+        const dst = betGames(week).flatMap((g) => [[g.away, g.home], [g.home, g.away]]).sort((a, b) => avgOf(`DST|${b[0]}`) - avgOf(`DST|${a[0]}`));
+        for (const [t, o] of dst) {
           const done = pickemFinal(week, t);
           const opt = new Option(`${teamName(t)} D/ST (vs ${o})${pickemAvgText(avgs.get(`DST|${t}`))}${done ? " · played" : ""}`, `DST|${t}`);
           opt.disabled = done;
