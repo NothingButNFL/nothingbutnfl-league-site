@@ -8,6 +8,7 @@ const statsEmpty = document.querySelector("#stats-empty");
 const statsCount = document.querySelector("#stats-count");
 const statsSearch = document.querySelector("#stats-search");
 const statsTeamFilter = document.querySelector("#stats-team");
+let statsWantedTeam = "";
 const statsEditor = document.querySelector("#stats-editor");
 const statsEditToggle = document.querySelector("#stats-edit");
 const statsSeasonInput = document.querySelector("#stats-season-input");
@@ -286,7 +287,8 @@ function renderStats() {
   const table = currentTable();
 
   // Team filter from the teams that appear in this table.
-  const keepTeam = statsTeamFilter.value;
+  // The team picked stays picked across categories (statsWantedTeam), even through a table without that team.
+  const keepTeam = statsWantedTeam;
   const teamIndex = table ? teamColumn(table) : -1;
   const teams = teamIndex === -1 ? [] : [...new Set(table.rows.map((row) => teamIdForCell(row[teamIndex] || "")).filter(Boolean))]
     .sort((a, b) => teamName(a).localeCompare(teamName(b)));
@@ -399,7 +401,6 @@ statsTabs.addEventListener("click", (event) => {
   category = tab.dataset.category;
   sortState = null;
   statsSearch.value = "";
-  statsTeamFilter.value = "";
   renderStats();
 });
 statsTabs.addEventListener("keydown", (event) => {
@@ -424,7 +425,7 @@ statsTable.addEventListener("click", (event) => {
 });
 
 statsSearch.addEventListener("input", renderStats);
-statsTeamFilter.addEventListener("change", renderStats);
+statsTeamFilter.addEventListener("change", () => { statsWantedTeam = statsTeamFilter.value; renderStats(); });
 
 statsEditToggle.addEventListener("click", () => {
   editingStats = !editingStats;
