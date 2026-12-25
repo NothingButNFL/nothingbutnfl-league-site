@@ -328,7 +328,10 @@ function discordItems(data, type) {
           footer: { text: "NBNFL Twitter" }, timestamp: t.date } };
       });
     case "insider": {
-      const posts = typeof insiderPosts === "function" ? insiderPosts(data, 200)
+      // Automatic reports of Transaction Log moves stay on the site's Insider Wire but aren't sent to Discord for now
+      // (each move already posts in the transactions channels); set to true to send them again.
+      const discordAutoInsider = false;
+      const posts = typeof insiderPosts === "function" ? insiderPosts(data, 200).filter((p) => discordAutoInsider || p.custom)
         : (data.insiderPosts || []).map((p) => ({ id: p.id, text: p.text, date: p.date, reporter: (data.insiderReporters || []).find((r) => r.id === p.reporterId) || { name: "League reporter", handle: "@NBNFL" } }));
       return posts.map((p) => ({ key: p.id, embed: {
         author: { name: discordClip(`${p.reporter?.name || "Insider"} ${p.reporter?.handle || ""}`.trim(), 250), icon_url: discordReporterImage(p.reporter, base) },
