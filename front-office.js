@@ -2520,7 +2520,9 @@ function openPlayerMenu(cog, player) {
   const noSave = storageIsAvailable ? "" : "Saving is unavailable.";
   if (entry && isPracticeSquad(entry)) {
     add("ps-promote", "Sign To Active Roster", noSave);
-    add("ps-elevate", isPsElevated(entry) ? "Remove Game-Day Elevation" : "Elevate For Game Day", noSave);
+    // No game-day elevations: Madden can't elevate a practice squad player without cutting someone, so a player only
+    // comes up by being signed to the active roster. One elevated before this rule can still be sent back.
+    if (isPsElevated(entry)) add("ps-elevate", "Remove Game-Day Elevation", noSave);
   } else if (entry) {
     const { practiceSquad } = rosterCounts(activeTeamId, activeSeason);
     add("ps-move", `${releaseVerb(player)} To Practice Squad`, noSave || notCurrent || (practiceSquad >= practiceSquadLimit + 1 ? `The practice squad is full (${practiceSquad}).` : ""));
@@ -2660,8 +2662,8 @@ function runPlayerMenuAction(action, player) {
       delete entry.psElevated;
       message = `${player.name} is back on the practice squad (no longer elevated for game day).`;
     } else {
-      entry.psElevated = true;
-      message = `${player.name} is elevated from the practice squad for game day and can now be placed on the depth chart.`;
+      workspaceStatus.textContent = `Practice squad players can't be elevated for game day (Madden doesn't allow it without cutting a player). Sign ${player.name} to the active roster instead.`;
+      return;
     }
     renderSalaryRows();
     updateCapOverview();

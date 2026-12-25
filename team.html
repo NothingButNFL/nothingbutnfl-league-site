@@ -45,7 +45,7 @@
     <script src="league-core.js?v=e3db3e93" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="front-office.js?v=c5c33e80" defer></script>
+    <script src="front-office.js?v=3bedcb2f" defer></script>
     <script src="specialist-config.js?v=23e67de5" defer></script>
     <script src="position-formulas.js?v=49effd89" defer></script>
     <script src="specialist-engine.js?v=90515833" defer></script>
@@ -235,7 +235,7 @@
           <!-- Position groups below the playable-roster minimums, injured players not counted (team-approvals.js). -->
           <section class="roster-floor" id="roster-floor" aria-labelledby="roster-floor-title" hidden>
             <h4 class="roster-floor-title" id="roster-floor-title">⚠ Not enough healthy players to field a team</h4>
-            <p class="roster-floor-note">Injured players don't count, on IR or not. Sign, trade for or elevate players to get back above these minimums. <strong>If you don't take action, Madden will auto-cut a player to fill the positional requirement.</strong></p>
+            <p class="roster-floor-note">Injured players don't count, on IR or not. Sign, trade for or promote practice squad players to get back above these minimums. <strong>If you don't take action, Madden will auto-cut a player to fill the positional requirement.</strong></p>
             <ul class="roster-floor-list" id="roster-floor-list"></ul>
           </section>
           <section class="team-fa-pending move-approvals" id="move-approvals" aria-labelledby="move-approvals-title" hidden>
@@ -321,7 +321,7 @@
           <div class="management-panel picks-panel ps-panel" id="ps-panel">
             <div class="panel-heading">
               <div><span class="panel-index">02 / PRACTICE SQUAD</span><h3><span id="ps-ledger-year">2026</span> Practice Squad <span class="salary-section-count" id="ps-ledger-count">0 / 16</span></h3></div>
-              <p>Players on the practice squad for the selected salary year. Pay is the practice squad weekly salary × the regular-season weeks left when he joined; it counts against the cap. Use the ⚙ menu to sign a player to the active roster, elevate him for game day, or move him.</p>
+              <p>Players on the practice squad for the selected salary year. Pay is the practice squad weekly salary × the regular-season weeks left when he joined; it counts against the cap. Use the ⚙ menu to sign a player to the active roster or move him. Game-day elevations aren't allowed (Madden can't elevate without cutting a player).</p>
             </div>
             <div class="management-table-wrap">
               <table class="management-table ps-table">
