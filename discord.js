@@ -841,6 +841,20 @@ function discordAlerts(data) {
     if (r.status === "pending") add(`admin-rs-${r.id}`, "admin:restructures", [r.teamId], `Restructure waiting: ${r.playerName} (${discordTeam(r.teamId)})`, r.amount ? `${formatCurrency(r.amount)} converted, ${r.year}` : "", `${base}admin-restructures.html`, amber);
     else if (r.status === "approved" || r.status === "declined") toTeam(r.teamId, `rs-${r.id}-${r.status}`, `Restructure ${r.status}: ${r.playerName}`, r.decisionNote || (r.amount ? `${formatCurrency(r.amount)} converted, ${r.year}` : ""), `${base}team.html?team=${r.teamId}#restructure`, [], r.status === "approved" ? green : red);
   }
+  // Over the cap: a team whose cap room for the current cap year is below zero hears about it, and again after each new
+  // move of theirs that leaves them still over (the key carries their latest transaction).
+  try {
+    const capYear = faSigningYear(data);
+    for (const { id } of nflTeams) {
+      if (!data.teams?.[id]) continue;
+      const f = seasonCapFigures(id, capYear, data);
+      if (f.remaining === null || f.remaining >= 0) continue;
+      const last = (data.transactions || []).filter((t) => t.teams?.includes(id)).at(-1);
+      toTeam(id, `cap-over-${id}-${capYear}-${last?.id || "start"}`, `Over the ${capYear} salary cap by ${formatCurrency(-f.remaining)}`,
+        `The ${discordTeam(id)} are ${formatCurrency(-f.remaining)} over the cap (${formatCurrency(f.payroll + f.deadCap)} committed against a ${formatCurrency(f.totalCap)} cap).\nRelease, trade or restructure to get back under.`,
+        `${base}team.html?team=${id}`, [], red);
+    }
+  } catch { /* cap not set up yet */ }
   // Position change requests (Depth Chart tab): waiting ones go to the commissioner; the team hears the decision.
   for (const r of data.positionRequests || []) {
     const move = `${r.playerName}: ${r.from || "—"} → ${r.to}`;
