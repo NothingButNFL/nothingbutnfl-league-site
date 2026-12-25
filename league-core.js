@@ -1130,15 +1130,26 @@ function holdRosterMoves(data) {
   for (const op of ops) if (!isRosterMoveOp(op)) officePathSet(saved, op.path, op.after);
   const me = siteMe();
   const teamId = String(me.teamId || "").toUpperCase() || null;
-  let request = requests.find((r) => r.id === moveRequestPageId && r.status === "pending");
+  const summary = moveRequestSummary(moves, saved);
+  const same = JSON.stringify(summary);
+  // The same moves already waiting for this team (e.g. saved again from another page) update that request instead of
+  // adding another copy.
+  let request = requests.find((r) => r.id === moveRequestPageId && r.status === "pending") ||
+    requests.find((r) => r.status === "pending" && r.teamId === teamId && JSON.stringify(r.summary || []) === same);
   if (!request) {
     request = { id: moveRequestPageId, teamId, status: "pending", requestedBy: me.name || "A team member", role: me.role || "",
       createdAt: new Date().toISOString(), page: sitePage };
     requests.push(request);
   }
   request.ops = moves;
-  request.summary = moveRequestSummary(moves, saved);
+  request.summary = summary;
   request.updatedAt = new Date().toISOString();
+  // Decided requests are dropped from the league data after 30 days.
+  const monthAgo = Date.now() - 30 * 864e5;
+  for (let i = requests.length - 1; i >= 0; i -= 1) {
+    const r = requests[i];
+    if (r.status !== "pending" && Date.parse(r.decidedAt || r.updatedAt || 0) < monthAgo) requests.splice(i, 1);
+  }
   if (requests.length > 500) requests.splice(0, requests.length - 500);
   saved.teamMoveRequests = requests;
   localStorage.setItem(officeStorageKey, JSON.stringify(saved));
@@ -8328,6 +8339,9 @@ function waiverAutoProcess(onDone) {
       if (me.canEdit === false || !(me.isCommissioner || me.access === "member")) return false;
     }
     if (typeof siteMayEditPage === "function" && !siteMayEditPage()) return false;
+    // A GM or Coach whose moves need approval doesn't run it: their save would be held as a request and reload the
+    // page, which would run it again (one request per reload). The Owner or a commissioner processes them instead.
+    if (typeof siteNeedsMoveApproval === "function" && siteNeedsMoveApproval()) return false;
     const data = readStoredOffice();
     if (!data || !Array.isArray(data.waivers)) return false;
     const expired = openWaivers(data).filter((w) => waiverExpired(w));

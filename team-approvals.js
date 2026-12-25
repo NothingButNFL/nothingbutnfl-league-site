@@ -8,7 +8,8 @@
   const teamId = () => (typeof activeTeamId !== "undefined" && activeTeamId) || new URLSearchParams(location.search).get("team")?.toUpperCase();
   const savedLeague = () => { try { return JSON.parse(localStorage.getItem(officeStorageKey) || "null"); } catch { return null; } };
   const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
-  const weekAgo = Date.now() - 7 * 864e5;
+  // Approved, declined and cancelled requests stay on the team page for a day after they're decided; pending ones stay until decided.
+  const shownFor = 24 * 36e5;
 
   function render() {
     const team = teamId();
@@ -16,7 +17,7 @@
     const all = (Array.isArray(data?.teamMoveRequests) ? data.teamMoveRequests : []).filter((r) => r?.teamId === team);
     const approver = siteMayApproveMoves(team);
     const member = siteCanManageTeam(team);
-    const shown = all.filter((r) => r.status === "pending" || (member && Date.parse(r.decidedAt || r.updatedAt || 0) > weekAgo)).reverse();
+    const shown = all.filter((r) => r.status === "pending" || (member && Date.parse(r.decidedAt || r.updatedAt || 0) > Date.now() - shownFor)).reverse();
     box.hidden = !(approver || member) || !shown.length;
     if (box.hidden) return;
     const pending = shown.filter((r) => r.status === "pending").length;
