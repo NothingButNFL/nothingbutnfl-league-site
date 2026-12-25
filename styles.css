@@ -3269,6 +3269,12 @@ main .msf-table input.msf-input::placeholder { color: #6d8197; }
 .bet-balance { display: grid; justify-items: end; }
 .bet-balance strong { color: #75e28b; font: 800 24px var(--display); }
 .bet-balance small { font-size: 12px; opacity: .75; }
+.bet-week-nets { display: flex; gap: 8px; margin-top: 6px; }
+.bet-week-net { display: grid; justify-items: end; min-width: 104px; padding: 6px 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 6px; background: rgba(255,255,255,.04); }
+.bet-week-net span { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+.bet-week-net b { font: 800 16px var(--display); }
+.bet-week-net.is-up b { color: #75e28b; }
+.bet-week-net.is-down b { color: #ef6b6b; }
 .bet-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 6px 0 16px; }
 .bet-week-label { display: grid; gap: 4px; font: 700 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .bet-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }

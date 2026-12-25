@@ -666,6 +666,60 @@ function renderPickem() {
   grid.replaceChildren(card, side);
 }
 
+// ---------- Weekly net: how a bettor did last week and is doing this week ----------
+// Game bets and parlays carry their week; futures are season-long and aren't counted. Weeks are the league's (the
+// current week, and the one before it).
+function betWeekPair() {
+  const cur = leagueCurrentWeek(officeData).week;
+  return { cur, prev: cur > 1 ? cur - 1 : null };
+}
+// A bettor's game bets and parlays this season: [{ week, s, stake }]. key: the member id (play money) or NB¥ name.
+function betWeekRows(key) {
+  const season = betSeason();
+  if (betNbyApi) return (betNby?.bets || []).filter((b) => b.member === key && b.season === season && b.type !== "future" && b.status !== "cancel")
+    .map((b) => ({ week: b.week, s: betNbyResult(b), stake: b.stake }));
+  return [...(officeData.bets || []).filter((b) => b.member === key && b.season === season).map((b) => ({ week: b.week, s: bettingSettle(officeData, b), stake: b.stake })),
+    ...(officeData.parlays || []).filter((p) => p.member === key && p.season === season).map((p) => ({ week: p.week, s: parlaySettle(officeData, p), stake: p.stake }))];
+}
+// { net, won, lost, pushes, open, bets } for one week.
+function betWeekNet(rows, week) {
+  const r = { net: 0, won: 0, lost: 0, pushes: 0, open: 0, bets: 0 };
+  for (const x of rows) {
+    if (x.week !== week || x.s.refunded) continue;
+    r.bets += 1;
+    if (x.s.status === "open") { r.open += x.stake; continue; }
+    r.net += x.s.profit;
+    r[x.s.status === "won" ? "won" : x.s.status === "lost" ? "lost" : "pushes"] += 1;
+  }
+  return r;
+}
+const betSigned = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${betMoney(Math.abs(n))}`;
+const betNetCell = (tr, r) => {
+  const td = tr.insertCell();
+  if (!r.bets) { td.textContent = "—"; return; }
+  td.textContent = r.won + r.lost + r.pushes ? betSigned(r.net) : "Open";
+  td.className = r.won + r.lost + r.pushes ? (r.net > 0 ? "bet-up" : r.net < 0 ? "bet-down" : "") : "";
+  td.title = `${r.won}-${r.lost}-${r.pushes}${r.open ? ` · ${betMoney(r.open)} riding` : ""}`;
+};
+// Two small cards under the balance: last week and this week.
+function betWeekCards(key) {
+  if (!key) return [];
+  const rows = betWeekRows(key);
+  const { cur, prev } = betWeekPair();
+  const card = (label, week) => {
+    const r = betWeekNet(rows, week);
+    const el = betEl("div", `bet-week-net${r.won + r.lost + r.pushes ? (r.net > 0 ? " is-up" : r.net < 0 ? " is-down" : "") : ""}`);
+    el.append(betEl("span", "", `${label} · Wk ${week}`),
+      betEl("b", "", r.bets ? (r.won + r.lost + r.pushes ? betSigned(r.net) : "$0") : "No bets"),
+      betEl("small", "", r.bets ? `${r.won}-${r.lost}-${r.pushes}${r.open ? ` · ${betMoney(r.open)} riding` : ""}` : ""));
+    return el;
+  };
+  const wrap = betEl("div", "bet-week-nets");
+  if (prev) wrap.append(card("Last week", prev));
+  wrap.append(card("This week", cur));
+  return [wrap];
+}
+
 // ---------- Leaderboards ----------
 // NB¥ mode's bankroll board: everyone who bet NB¥ this season, by what they've won or lost.
 function renderNbyLeaders() {
@@ -681,10 +735,14 @@ function renderNbyLeaders() {
   document.querySelector("#bet-lb-money").replaceChildren(...(sorted.length ? sorted.map((r, i) => {
     const tr = document.createElement("tr");
     if (r.name === betNby.name) tr.className = "is-me";
-    for (const v of [String(i + 1), r.name, `${r.net > 0 ? "+" : ""}${betMoney(r.net)}`, `${r.won}-${r.lost}-${r.pushes}`, r.open ? betMoney(r.open) : "—"]) tr.insertCell().textContent = v;
+    for (const v of [String(i + 1), r.name, `${r.net > 0 ? "+" : ""}${betMoney(r.net)}`, `${r.won}-${r.lost}-${r.pushes}`]) tr.insertCell().textContent = v;
     tr.cells[2].className = r.net >= 0 ? "bet-up" : "bet-down";
+    const wk = betWeekRows(r.name), { cur, prev } = betWeekPair();
+    betNetCell(tr, prev ? betWeekNet(wk, prev) : { bets: 0 });
+    betNetCell(tr, betWeekNet(wk, cur));
+    tr.insertCell().textContent = r.open ? betMoney(r.open) : "—";
     return tr;
-  }) : [Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="5" class="empty-state">No NB¥ bets this season yet.</td>' })]));
+  }) : [Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="7" class="empty-state">No NB¥ bets this season yet.</td>' })]));
 }
 function renderLeaders() {
   const season = betSeason();
@@ -695,10 +753,15 @@ function renderLeaders() {
     const money = members.map((m) => ({ m, ...bettingBalance(officeData, m.id, season) })).sort((a, b) => b.balance + b.open - (a.balance + a.open));
     document.querySelector("#bet-lb-money").replaceChildren(...(money.length ? money.map((r, i) => {
       const tr = document.createElement("tr");
-      for (const v of [String(i + 1), r.m.name, betMoney(r.settled), `${r.won}-${r.lost}-${r.pushes}`, r.open ? betMoney(r.open) : "—"]) tr.insertCell().textContent = v;
+      for (const v of [String(i + 1), r.m.name, betMoney(r.settled), `${r.won}-${r.lost}-${r.pushes}`]) tr.insertCell().textContent = v;
       tr.cells[2].className = r.settled >= r.start ? "bet-up" : "bet-down";
+      const wk = betWeekRows(r.m.id), { cur, prev } = betWeekPair();
+      betNetCell(tr, prev ? betWeekNet(wk, prev) : { bets: 0 });
+      betNetCell(tr, betWeekNet(wk, cur));
+      tr.insertCell().textContent = r.open ? betMoney(r.open) : "—";
+      if (r.m.id === me) tr.className = "is-me";
       return tr;
-    }) : [Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="5" class="empty-state">No members yet.</td>' })]));
+    }) : [Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="7" class="empty-state">No members yet.</td>' })]));
   }
   const picks = members.map((m) => {
     let total = 0, weeks = 0, week = 0;
@@ -995,10 +1058,10 @@ function renderAll() {
   if (betNbyApi) {
     const riding = betNbyMine().filter((b) => b.status === "open").reduce((t, b) => t + b.stake, 0);
     balance.replaceChildren(...(betNby?.name ? [betEl("strong", "", betMoney(betNby.balance)),
-      betEl("small", "", `${betNby.name}'s NB¥${riding ? ` · ${betMoney(riding)} riding` : ""}`)] : []));
+      betEl("small", "", `${betNby.name}'s NB¥${riding ? ` · ${betMoney(riding)} riding` : ""}`), ...betWeekCards(betNby.name)] : []));
   } else if (me) {
     const b = bettingBalance(officeData, me, betSeason());
-    balance.replaceChildren(betEl("strong", "", betMoney(b.balance)), betEl("small", "", `available${b.open ? ` · ${betMoney(b.open)} riding` : ""}`));
+    balance.replaceChildren(betEl("strong", "", betMoney(b.balance)), betEl("small", "", `available${b.open ? ` · ${betMoney(b.open)} riding` : ""}`), ...betWeekCards(me));
   } else balance.replaceChildren();
   const weeks = betWeeks();
   const current = leagueCurrentWeek(officeData).week;
