@@ -510,6 +510,22 @@ function renderScoreboard(data, pick, games, records) {
     parts.push(bye);
   }
   box.replaceChildren(...parts);
+  mdBoardFit(list);
+}
+// The scoreboard shows 5 games (plus any date headings between them); the rest scroll.
+const mdBoardShown = 5;
+function mdBoardFit(list) {
+  const fit = () => {
+    if (!list.isConnected) return;
+    const games = list.querySelectorAll(".md-board-game");
+    list.style.removeProperty("--md-board-max");
+    if (games.length <= mdBoardShown) return;
+    const last = games[mdBoardShown - 1];
+    const h = last.getBoundingClientRect().bottom - list.getBoundingClientRect().top;
+    if (h > 0) list.style.setProperty("--md-board-max", `${Math.ceil(h)}px`);
+  };
+  requestAnimationFrame(fit);
+  if (!mdBoardFit.watching) { mdBoardFit.watching = true; window.addEventListener("resize", () => { const l = document.querySelector(".md-board-list"); if (l) mdBoardFit(l); }); }
 }
 
 // ---------- Top Players: one tab per week; AFC / NFC offense and defense player of the week ----------
