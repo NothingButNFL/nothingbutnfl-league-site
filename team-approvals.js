@@ -17,7 +17,7 @@
     const all = (Array.isArray(data?.teamMoveRequests) ? data.teamMoveRequests : []).filter((r) => r?.teamId === team);
     const approver = siteMayApproveMoves(team);
     const member = siteCanManageTeam(team);
-    const shown = all.filter((r) => r.status === "pending" || (member && Date.parse(r.decidedAt || r.updatedAt || 0) > Date.now() - shownFor)).reverse();
+    const shown = all.filter((r) => !r.cleared && (r.status === "pending" || (member && Date.parse(r.decidedAt || r.updatedAt || 0) > Date.now() - shownFor))).reverse();
     box.hidden = !(approver || member) || !shown.length;
     if (box.hidden) return;
     const pending = shown.filter((r) => r.status === "pending").length;
@@ -26,6 +26,17 @@
     box.querySelector("#move-approvals-note").textContent = approver
       ? "Your General Manager or Coach asked for these moves. Nothing happens until you approve."
       : "These moves happen once your Owner or a commissioner approves them.";
+    // Approvers: clear the decided requests and extra copies of the same pending moves (the newest copy stays).
+    const extra = shown.filter((r) => r.status !== "pending").length + shown.filter((r) => r.status === "pending").length - new Set(shown.filter((r) => r.status === "pending").map((r) => JSON.stringify(r.summary || []))).size;
+    let clear = box.querySelector("#move-approvals-clear");
+    if (!clear) {
+      clear = document.createElement("button");
+      clear.type = "button"; clear.id = "move-approvals-clear"; clear.className = "workspace-button move-approvals-clear";
+      clear.addEventListener("click", clearDone);
+      box.querySelector("#move-approvals-note").after(clear);
+    }
+    clear.hidden = !approver || !extra;
+    clear.textContent = `Clear decided and duplicate requests (${extra})`;
     list.replaceChildren(...shown.map((r) => {
       const card = document.createElement("article");
       card.className = `move-request is-${r.status}`;
@@ -63,6 +74,31 @@
       }
       return card;
     }));
+  }
+
+  // Marks them cleared (not deleted) so another browser's copy of the league can't bring them back when it saves.
+  function clearDone() {
+    const team = teamId();
+    if (!siteMayApproveMoves(team)) return;
+    const data = savedLeague();
+    if (!data || !Array.isArray(data.teamMoveRequests)) return;
+    const now = new Date().toISOString();
+    const keep = new Set();
+    let n = 0;
+    for (const r of data.teamMoveRequests.slice().reverse()) {
+      if (r?.teamId !== team || r.cleared) continue;
+      if (r.status === "pending") {
+        const key = JSON.stringify(r.summary || []);
+        if (!keep.has(key)) { keep.add(key); continue; }
+        r.status = "cancelled"; r.decidedBy = "Duplicate (cleared)"; r.decidedAt = now; delete r.ops;
+      }
+      r.cleared = true; r.updatedAt = now; n += 1;
+    }
+    if (!n) { render(); return; }
+    localStorage.setItem(officeStorageKey, JSON.stringify(data));
+    globalThis.refreshNavNotifications?.();
+    status.textContent = `Cleared ${n} request${n === 1 ? "" : "s"}.`;
+    render();
   }
 
   list.addEventListener("click", (event) => {

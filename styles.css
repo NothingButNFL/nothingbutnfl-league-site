@@ -4477,6 +4477,7 @@ html.nav-collapsed .sidebar-login .nav-label { display: none; }
 /* Roster moves waiting for an Owner / commissioner (team-approvals.js) */
 .move-approvals.has-pending { border-left-color: #ffd37a; }
 .move-approvals-note { margin: -4px 0 12px; color: #b9c9de; font-size: 14px; }
+.move-approvals-clear { margin: -4px 0 12px; }
 .move-approvals-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
 .move-request { padding: 12px 14px; border: 1px solid #31527a; background: #0d2d52; border-radius: 4px; }
 .move-request-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
