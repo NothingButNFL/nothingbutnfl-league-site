@@ -793,61 +793,95 @@ function mockBlock(post) {
   return list;
 }
 
-// ---- Tips: a member sends the author NB¥ for a post (nfl.nbn.today only; the nbn.today server moves the NB¥) ----
-const mediaNby = (n) => `NB¥ ${Number(n).toLocaleString("en-US")}`;
-const mediaTipApi = () => (typeof window.nbnfl?.nby?.tip === "function" ? window.nbnfl.nby.tip : null);
+// ---- Tips: NBN's own tip system (nbn.today /api/tips), the same one its News articles use ----
+// On nfl.nbn.today the host passes it through as window.nbnfl.nby.tip (POST /api/tips) and window.nbnfl.nby.tips
+// (GET /api/tips/context/<key>). Tips on a post use the context "nbnfl:<post id>" and go to the author's nbn.today
+// account (matched by name to the Members list). Each tip the server accepts is also noted in data.mediaTips so the
+// News cards can show a total without asking the server for every post.
+const mediaNby = (n) => `NB¥${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const mediaTipFns = () => ({ send: typeof window.nbnfl?.nby?.tip === "function" ? window.nbnfl.nby.tip : null,
+  list: typeof window.nbnfl?.nby?.tips === "function" ? window.nbnfl.nby.tips : null });
+const mediaTipContext = (post) => `nbnfl:${post.id}`;
+let mediaNbnNames = null; // lowercased → nbn.today account name
+async function mediaTipAccount(name) {
+  if (!mediaNbnNames && typeof window.nbnfl?.nbnMembers === "function") {
+    try { mediaNbnNames = new Map((await window.nbnfl.nbnMembers()).map((n) => [String(n).toLowerCase(), n])); } catch { mediaNbnNames = new Map(); }
+  }
+  return mediaNbnNames?.get(String(name || "").trim().toLowerCase()) || name;
+}
 function tipPanel(post) {
   const box = el("section", "media-tips");
-  box.append(el("h3", "media-tips-title", "Tip the author"));
-  const totals = mediaTipTotals(officeData, post.id);
-  const summary = el("p", "media-tips-total", totals.count
-    ? `${mediaNby(totals.total)} in tips from ${totals.tippers.length} member${totals.tippers.length === 1 ? "" : "s"}: ${totals.tippers.slice(0, 8).join(", ")}${totals.tippers.length > 8 ? "…" : ""}`
-    : "No tips yet.");
-  box.append(summary);
-  const to = mediaTipRecipient(officeData, post);
+  box.append(el("h3", "media-tips-title", "Tips"));
+  const member = mediaTipRecipient(officeData, post);
   const me = siteHosted() ? window.nbnfl?.name : null;
-  const api = mediaTipApi();
-  const note = (text) => { box.append(el("p", "media-tips-note", text)); return box; };
-  if (!to) return note(post.author ? `${post.author} isn't on the league's Members list, so this post can't be tipped.` : "This post has no author to tip.");
-  if (!siteHosted()) return note(`Tips are sent in NB¥ on nfl.nbn.today, and go to ${to.name}.`);
-  if (!me) return note("Sign in on nbn.today to tip.");
-  if (mediaSameName(me, to.name)) return note("This is your post: tips from other members show up here.");
-  if (!api) return note(`NB¥ tips are coming soon: the nbn.today server doesn't send NB¥ between members yet. Tips will go to ${to.name}.`);
-  const row = el("div", "media-tips-row");
+  const { send, list } = mediaTipFns();
+  const summary = el("p", "media-tips-total");
+  const tipsList = el("div", "media-tips-list");
+  const local = mediaTipTotals(officeData, post.id);
+  summary.textContent = local.total ? `${mediaNby(local.total)} tipped to ${post.author} for this piece · ${local.count} tip${local.count === 1 ? "" : "s"}` : "";
+  box.append(summary);
+  // The server's list, when the host passes it through.
+  if (list) list(mediaTipContext(post)).then((data) => {
+    const tips = data?.tips || [];
+    summary.textContent = data?.total > 0 ? `${mediaNby(data.total)} tipped to ${post.author} for this piece · ${tips.length} tip${tips.length === 1 ? "" : "s"}` : "";
+    tipsList.replaceChildren(...tips.map((t) => {
+      const item = el("div", "media-tip-item");
+      const head = el("div", "media-tip-head");
+      head.append(el("strong", "", t.from || "Someone"), el("span", "media-tip-amt", mediaNby(t.amount)), el("span", "media-tip-time", t.ts ? new Date(t.ts).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""));
+      item.append(head);
+      if (t.message) item.append(el("p", "media-tip-msg", t.message));
+      return item;
+    }));
+  }).catch(() => {});
+  const note = (text) => { box.append(el("p", "media-tips-note", text), tipsList); return box; };
+  if (!member) return note(post.author ? `${post.author} isn't on the league's Members list, so this piece can't be tipped.` : "This piece has no author to tip.");
+  if (!siteHosted()) return note(`Tips are sent in NB¥ on nfl.nbn.today, through NBN's tips, and go to ${member.name}.`);
+  if (!me) return note(`Sign in on nbn.today to tip ${member.name}.`);
+  if (mediaSameName(me, member.name)) return note("This is your piece: tips from other members show up here.");
+  if (!send) return note(`Tipping here is coming soon: nfl.nbn.today needs to pass NBN's tips through. You can tip ${member.name} on nbn.today in the meantime.`);
+  const form = el("div", "media-tip-form");
+  form.append(el("p", "media-tip-form-title", `Tip ${member.name}`));
+  const presets = el("div", "media-tips-row");
+  const amount = el("input", "media-tip-custom");
+  amount.type = "number"; amount.min = "1"; amount.step = "1"; amount.placeholder = "Custom";
+  amount.setAttribute("aria-label", "Tip amount in NB¥");
+  const msgWrap = el("div", "media-tip-msg-wrap");
+  const msg = el("textarea", "media-tip-message");
+  msg.maxLength = 280; msg.placeholder = "Add a message…";
+  msgWrap.append(msg, el("p", "media-tips-note", "Publicly visible on this piece."));
+  msgWrap.hidden = true;
+  const sync = () => { msgWrap.hidden = !(Number(amount.value) >= 25); presets.querySelectorAll(".media-tip-amount").forEach((b) => b.classList.toggle("is-selected", b.dataset.amt === amount.value)); };
+  for (const amt of [100, 500, 1000]) {
+    const b = el("button", "workspace-button media-tip-amount", mediaNby(amt));
+    b.type = "button"; b.dataset.amt = String(amt);
+    b.addEventListener("click", () => { amount.value = String(amt); sync(); });
+    presets.append(b);
+  }
+  amount.addEventListener("input", sync);
+  const go = el("button", "button button-lime", "Send Tip");
+  go.type = "button";
   const status = el("p", "media-tips-status");
   status.setAttribute("role", "status");
-  const send = async (amount) => {
-    if (!(Number.isInteger(amount) && amount > 0)) { status.textContent = "Enter a whole number of NB¥."; return; }
-    if (!(await confirmAction(`Send ${to.name} ${mediaNby(amount)} for “${post.title}”? It comes out of your NB¥ balance.`, { confirmLabel: `Tip ${mediaNby(amount)}` }))) return;
-    row.querySelectorAll("button, input").forEach((x) => { x.disabled = true; });
-    status.textContent = "Sending…";
+  go.addEventListener("click", async () => {
+    const amt = Number(amount.value);
+    if (!(amt > 0)) { status.textContent = "Enter a valid amount."; return; }
+    go.disabled = true; go.textContent = "Sending…"; status.textContent = "";
     try {
-      const res = await api({ to: to.name, amount, mediaId: post.id, title: post.title });
+      const to = await mediaTipAccount(member.name);
+      const res = await send({ to, amount: amt, message: msg.value.trim(), context: mediaTipContext(post) });
       try { officeData = readStoredOffice() || officeData; } catch { /* keep */ }
-      officeData.mediaTips = [...(officeData.mediaTips || []), { id: newRecordId("tip"), mediaId: post.id, from: me, to: to.name, amount, at: new Date().toISOString(), ...(res?.id ? { ref: String(res.id).slice(0, 80) } : {}) }];
-      writeStoredOffice(officeData);
-      renderArticle(post);
-      document.querySelector(".media-tips-status")?.replaceChildren(`Sent ${to.name} ${mediaNby(amount)}. Thanks for supporting the writers!${Number.isFinite(res?.balance) ? ` Your balance: ${mediaNby(res.balance)}.` : ""}`);
+      officeData.mediaTips = [...(officeData.mediaTips || []), { id: newRecordId("tip"), mediaId: post.id, from: me, to: member.name, amount: Math.round(amt),
+        at: new Date().toISOString(), ...(res?.id ? { ref: String(res.id).slice(0, 80) } : {}) }];
+      try { writeStoredOffice(officeData); } catch { /* the tip went through; the card total just won't show it */ }
+      status.textContent = `Sent ${mediaNby(amt)} to ${member.name}!`;
+      setTimeout(() => renderArticle(post), 1200);
     } catch (error) {
-      status.textContent = `Not sent: ${error?.message || "the server refused it"}.`;
-      row.querySelectorAll("button, input").forEach((x) => { x.disabled = false; });
-    }
-  };
-  for (const amount of [10, 25, 50, 100]) {
-    const b = el("button", "workspace-button media-tip-amount", mediaNby(amount));
-    b.type = "button";
-    b.addEventListener("click", () => send(amount));
-    row.append(b);
-  }
-  const custom = el("input", "media-tip-custom");
-  custom.inputMode = "numeric";
-  custom.placeholder = "Other";
-  custom.setAttribute("aria-label", "Tip amount in NB¥");
-  const go = el("button", "button button-lime", "Tip");
-  go.type = "button";
-  go.addEventListener("click", () => send(Math.floor(Number(custom.value.replace(/[^\d]/g, "")))));
-  row.append(custom, go);
-  box.append(el("p", "media-tips-note", `Goes to ${to.name}.`), row, status);
+      status.textContent = error?.message || "The tip didn't go through.";
+    } finally { go.disabled = false; go.textContent = "Send Tip"; }
+  });
+  presets.append(amount, go);
+  form.append(presets, msgWrap, status);
+  box.append(form, tipsList);
   return box;
 }
 

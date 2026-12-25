@@ -5590,6 +5590,16 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .media-tips-total { margin: 0; font-weight: 700; }
 .media-tips-note { margin: 0; font-size: 13px; opacity: .8; }
 .media-tips-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.media-tip-custom { width: 90px; min-height: 36px; padding: 4px 10px; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+.media-tip-custom { width: 110px; min-height: 36px; padding: 4px 10px; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
 .media-tips-status { margin: 0; font-size: 13px; min-height: 1em; }
 .media-card-tips { font-weight: 700; color: #f2b950; }
+.media-tip-form { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid rgba(255,255,255,.12); border-radius: 6px; }
+.media-tip-form-title { margin: 0; font-weight: 700; font-size: 14px; }
+.media-tip-amount.is-selected { border-color: #c8f04a; }
+.media-tip-message { width: 100%; box-sizing: border-box; min-height: 64px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; background: transparent; color: inherit; font: inherit; resize: vertical; }
+.media-tips-list { display: grid; gap: 6px; }
+.media-tip-item { padding: 8px 10px; border-left: 3px solid #f2b950; background: rgba(255,255,255,.03); border-radius: 4px; }
+.media-tip-head { display: flex; gap: 10px; align-items: baseline; font-size: 13px; }
+.media-tip-amt { color: #f2b950; font-weight: 800; }
+.media-tip-time { margin-left: auto; opacity: .6; font-size: 12px; }
+.media-tip-msg { margin: 4px 0 0; font-size: 13px; }
