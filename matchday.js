@@ -465,7 +465,10 @@ function renderScoreboard(data, pick, games, records) {
       const a = mdEl("a", `md-board-team${winner === id ? " is-winner" : ""}${winner && winner !== id ? " is-loser" : ""}`);
       a.href = `team.html?team=${encodeURIComponent(id)}`;
       a.title = `${teamName(id)} (${mdRecordText(records[id])})`;
-      a.append(overviewLogo(id), mdEl("b", "md-board-name", mdNick(id)), mdEl("span", "md-board-num", g ? String(scoreOf(id)) : mdRecordText(records[id])));
+      // The team's record next to its name; the score on the right once it's final.
+      const who = mdEl("span", "md-board-who");
+      who.append(mdEl("b", "md-board-name", mdNick(id)), mdEl("small", "md-board-rec", mdRecordText(records[id])));
+      a.append(overviewLogo(id), who, mdEl("span", "md-board-num", g ? String(scoreOf(id)) : ""));
       const arrow = mdEl("span", "md-board-arrow", winner === id ? "◀" : "");
       arrow.setAttribute("aria-hidden", "true");
       a.append(arrow);
