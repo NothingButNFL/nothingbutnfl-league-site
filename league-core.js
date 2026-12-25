@@ -7723,7 +7723,7 @@ function undoSpendingPenalty(data, teamId, windowStart) {
 
 // ---- Salary Cap Compliance (Article 9) ----
 // A team over its cap for a league year (at the end of the league year, or past the 48-hour compliance window) forfeits
-// a pick in the next draft, by how far over it is as a share of the salary cap (Section 2). Two years in a row over moves
+// a pick in the next draft, by how far over it is as a share of its total salary cap after rollover (Section 2). Two years in a row over moves
 // it up a round; three in a row costs the next two first-rounders (Section 3). Without the pick, lesser picks of the
 // same value go (Section 4a); without enough, the league takes what's needed by points (Appendix A) and the rest carries
 // to the next draft as a Pick Value Obligation (4c, 5). While a team is over (or its penalty hasn't been applied), the
@@ -7751,7 +7751,7 @@ function capStanding(data, teamId, year) {
   if (!seasons.includes(year) || !data.teams?.[teamId]) return null;
   const f = seasonCapFigures(teamId, year, data);
   if (f.remaining === null) return null;
-  const cap = f.baseCap || f.totalCap;
+  const cap = f.totalCap; // the team's total cap: base + rollover + adjustments
   const overspend = Math.max(0, -f.remaining);
   return { over: overspend > 0, overspend, cap, pct: cap > 0 ? Math.round(overspend / cap * 1000) / 10 : 0, figures: f };
 }
