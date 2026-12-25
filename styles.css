@@ -5583,3 +5583,13 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 /* Salary Cap Compliance (cap-compliance.html): the teams table full width, the tiers under it */
 .cc-stack { display: grid; gap: 18px; }
 .cc-stack .msf-tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+
+/* Tips on League News posts (media.js tipPanel) */
+.media-tips { display: grid; gap: 8px; margin-top: 24px; padding: 16px 18px; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; background: rgba(255,255,255,.04); }
+.media-tips-title { margin: 0; font: 800 18px var(--display); }
+.media-tips-total { margin: 0; font-weight: 700; }
+.media-tips-note { margin: 0; font-size: 13px; opacity: .8; }
+.media-tips-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.media-tip-custom { width: 90px; min-height: 36px; padding: 4px 10px; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+.media-tips-status { margin: 0; font-size: 13px; min-height: 1em; }
+.media-card-tips { font-weight: 700; color: #f2b950; }

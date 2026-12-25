@@ -1458,3 +1458,6 @@ html[data-theme="espn"] .depth-jersey-zoom { border-top-color: #dcdddf; border-r
 html[data-theme="espn"] .fa-view-tabs { border-bottom-color: #eceef0; }
 html[data-theme="espn"] .fau-status { color: #6c6d6f; }
 html[data-theme="espn"] .tw-note { background-color: rgba(18, 18, 19, 0.042); }
+html[data-theme="espn"] .media-tips { border-top-color: rgba(18, 18, 19, 0.196); border-right-color: rgba(18, 18, 19, 0.196); border-bottom-color: rgba(18, 18, 19, 0.196); border-left-color: rgba(18, 18, 19, 0.196); background-color: rgba(18, 18, 19, 0.056); }
+html[data-theme="espn"] .media-tip-custom { border-top-color: rgba(18, 18, 19, 0.350); border-right-color: rgba(18, 18, 19, 0.350); border-bottom-color: rgba(18, 18, 19, 0.350); border-left-color: rgba(18, 18, 19, 0.350); }
+html[data-theme="espn"] .media-card-tips { color: #9a6600; }

@@ -1456,3 +1456,6 @@ html[data-theme="light"] .depth-jersey-zoom { border-top-color: #dcdddf; border-
 html[data-theme="light"] .fa-view-tabs { border-bottom-color: #eceef0; }
 html[data-theme="light"] .fau-status { color: #6c6d6f; }
 html[data-theme="light"] .tw-note { background-color: rgba(18, 18, 19, 0.042); }
+html[data-theme="light"] .media-tips { border-top-color: rgba(18, 18, 19, 0.196); border-right-color: rgba(18, 18, 19, 0.196); border-bottom-color: rgba(18, 18, 19, 0.196); border-left-color: rgba(18, 18, 19, 0.196); background-color: rgba(18, 18, 19, 0.056); }
+html[data-theme="light"] .media-tip-custom { border-top-color: rgba(18, 18, 19, 0.350); border-right-color: rgba(18, 18, 19, 0.350); border-bottom-color: rgba(18, 18, 19, 0.350); border-left-color: rgba(18, 18, 19, 0.350); }
+html[data-theme="light"] .media-card-tips { color: #9a6600; }

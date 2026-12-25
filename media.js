@@ -566,6 +566,8 @@ function renderFeed() {
     const name = byline(post);
     if (name) who.append(el("strong", "", name), " · ");
     who.append(formatDate(post.date));
+    const tips = mediaTipTotals(officeData, post.id);
+    if (tips.total) who.append(" · ", Object.assign(el("span", "media-card-tips", `💰 ${mediaNby(tips.total)}`), { title: `${tips.count} tip${tips.count === 1 ? "" : "s"} for the author` }));
     foot.append(who);
     const actions = el("div", "media-card-actions");
     if (post.url) {
@@ -791,6 +793,64 @@ function mockBlock(post) {
   return list;
 }
 
+// ---- Tips: a member sends the author NB¥ for a post (nfl.nbn.today only; the nbn.today server moves the NB¥) ----
+const mediaNby = (n) => `NB¥ ${Number(n).toLocaleString("en-US")}`;
+const mediaTipApi = () => (typeof window.nbnfl?.nby?.tip === "function" ? window.nbnfl.nby.tip : null);
+function tipPanel(post) {
+  const box = el("section", "media-tips");
+  box.append(el("h3", "media-tips-title", "Tip the author"));
+  const totals = mediaTipTotals(officeData, post.id);
+  const summary = el("p", "media-tips-total", totals.count
+    ? `${mediaNby(totals.total)} in tips from ${totals.tippers.length} member${totals.tippers.length === 1 ? "" : "s"}: ${totals.tippers.slice(0, 8).join(", ")}${totals.tippers.length > 8 ? "…" : ""}`
+    : "No tips yet.");
+  box.append(summary);
+  const to = mediaTipRecipient(officeData, post);
+  const me = siteHosted() ? window.nbnfl?.name : null;
+  const api = mediaTipApi();
+  const note = (text) => { box.append(el("p", "media-tips-note", text)); return box; };
+  if (!to) return note(post.author ? `${post.author} isn't on the league's Members list, so this post can't be tipped.` : "This post has no author to tip.");
+  if (!siteHosted()) return note(`Tips are sent in NB¥ on nfl.nbn.today, and go to ${to.name}.`);
+  if (!me) return note("Sign in on nbn.today to tip.");
+  if (mediaSameName(me, to.name)) return note("This is your post: tips from other members show up here.");
+  if (!api) return note(`NB¥ tips are coming soon: the nbn.today server doesn't send NB¥ between members yet. Tips will go to ${to.name}.`);
+  const row = el("div", "media-tips-row");
+  const status = el("p", "media-tips-status");
+  status.setAttribute("role", "status");
+  const send = async (amount) => {
+    if (!(Number.isInteger(amount) && amount > 0)) { status.textContent = "Enter a whole number of NB¥."; return; }
+    if (!(await confirmAction(`Send ${to.name} ${mediaNby(amount)} for “${post.title}”? It comes out of your NB¥ balance.`, { confirmLabel: `Tip ${mediaNby(amount)}` }))) return;
+    row.querySelectorAll("button, input").forEach((x) => { x.disabled = true; });
+    status.textContent = "Sending…";
+    try {
+      const res = await api({ to: to.name, amount, mediaId: post.id, title: post.title });
+      try { officeData = readStoredOffice() || officeData; } catch { /* keep */ }
+      officeData.mediaTips = [...(officeData.mediaTips || []), { id: newRecordId("tip"), mediaId: post.id, from: me, to: to.name, amount, at: new Date().toISOString(), ...(res?.id ? { ref: String(res.id).slice(0, 80) } : {}) }];
+      writeStoredOffice(officeData);
+      renderArticle(post);
+      document.querySelector(".media-tips-status")?.replaceChildren(`Sent ${to.name} ${mediaNby(amount)}. Thanks for supporting the writers!${Number.isFinite(res?.balance) ? ` Your balance: ${mediaNby(res.balance)}.` : ""}`);
+    } catch (error) {
+      status.textContent = `Not sent: ${error?.message || "the server refused it"}.`;
+      row.querySelectorAll("button, input").forEach((x) => { x.disabled = false; });
+    }
+  };
+  for (const amount of [10, 25, 50, 100]) {
+    const b = el("button", "workspace-button media-tip-amount", mediaNby(amount));
+    b.type = "button";
+    b.addEventListener("click", () => send(amount));
+    row.append(b);
+  }
+  const custom = el("input", "media-tip-custom");
+  custom.inputMode = "numeric";
+  custom.placeholder = "Other";
+  custom.setAttribute("aria-label", "Tip amount in NB¥");
+  const go = el("button", "button button-lime", "Tip");
+  go.type = "button";
+  go.addEventListener("click", () => send(Math.floor(Number(custom.value.replace(/[^\d]/g, "")))));
+  row.append(custom, go);
+  box.append(el("p", "media-tips-note", `Goes to ${to.name}.`), row, status);
+  return box;
+}
+
 function renderArticle(post) {
   document.title = `${post.title} | Nothing But NFL`;
   const back = el("a", "team-back-link", "");
@@ -856,6 +916,7 @@ function renderArticle(post) {
     else if (canSave) parts.push(el("p", "pr-note", `This is an invite-only panel: ${[post.author, ...post.collaborators].filter(Boolean).join(", ")}.`));
   }
   if (post.type === "mock" && post.picks?.length) parts.push(mockBlock(post));
+  parts.push(tipPanel(post));
   articleBox.replaceChildren(...parts);
 }
 
