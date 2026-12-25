@@ -2555,6 +2555,14 @@ function openPlayerMenu(cog, player) {
 async function promoteFromPracticeSquad(player) {
   const year = activeSeason;
   const entry = seasonEntry(player, year);
+  // There has to be room on the active roster first: with it full, the team releases or waives someone, then signs him.
+  const limit = activeRosterLimitFor(officeData, year);
+  const before = rosterCounts(activeTeamId, year).active;
+  if (before >= limit) {
+    workspaceStatus.textContent = `The active roster is full (${before} / ${limit}). Release or waive a player first to make room, then sign ${player.name} from the practice squad.`;
+    await confirmAction(`The ${year} active roster is full (${before} / ${limit}). To sign ${player.name} from the practice squad, release or waive a player first to make room.`, { confirmLabel: "OK", cancelLabel: "Close" });
+    return;
+  }
   const contract = psActiveContract(officeData, player, entry, year);
   if (contract.amount === null) {
     // The minimum isn't set: say so in a dialog (the status line is easy to miss) and offer to sign at $0.
@@ -2579,7 +2587,7 @@ async function promoteFromPracticeSquad(player) {
   renderSalaryRows();
   updateCapOverview();
   if (typeof renderDepthChart === "function") renderDepthChart();
-  saveOfficeData(`${player.name} signed to the ${year} active roster on a 1-year minimum: ${formatCurrency(contract.prorated + earned)} cap hit (${active} / ${activeRosterLimit})${active > activeRosterLimit ? `. That's over the ${activeRosterLimit}-man limit` : ""}.`);
+  saveOfficeData(`${player.name} signed to the ${year} active roster on a 1-year minimum: ${formatCurrency(contract.prorated + earned)} cap hit (${active} / ${limit}).`);
 }
 
 async function placePlayerOnCel(player) {
