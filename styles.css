@@ -5570,3 +5570,7 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .admin-bvr-form label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; }
 .admin-bvr-form input { width: 110px; min-height: 38px; padding: 6px 10px; box-sizing: border-box; }
 .admin-bvr-now { flex-basis: 100%; margin: 0; }
+
+/* Salary Cap Compliance (cap-compliance.html): the teams table full width, the tiers under it */
+.cc-stack { display: grid; gap: 18px; }
+.cc-stack .msf-tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }

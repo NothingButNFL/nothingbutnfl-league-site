@@ -735,7 +735,7 @@ function tradeAssetLabel(data, assetKey, teamId, year) {
     const pick = data.picks.find((item) => item.id === id);
     if (!pick || pick.currentOwner !== teamId || pickUsedInDraft(data, pick)) return null;
     const slot = draftSlotForPick(data, pick);
-    return `Pick · ${pick.year} Round ${pickRoundLabel(pick)}${slot ? ` (No. ${slot.pick})` : ""} · ${pick.originalTeam}${pick.condition?.status === "pending" ? " · conditional" : ""}${pick.note ? ` (${pick.note})` : ""}${spendingLockedPicks(data).has(pick.id) ? " · locked (spending floor)" : ""}`;
+    return `Pick · ${pick.year} Round ${pickRoundLabel(pick)}${slot ? ` (No. ${slot.pick})` : ""} · ${pick.originalTeam}${pick.condition?.status === "pending" ? " · conditional" : ""}${pick.note ? ` (${pick.note})` : ""}${spendingLockedPicks(data).has(pick.id) ? " · locked (spending floor)" : capLockedPicks(data).has(pick.id) ? " · locked (salary cap)" : ""}`;
   }
   return null;
 }
@@ -805,7 +805,7 @@ function validateTradeAssets(data, lines, participants, year = currentLeagueYear
       const pick = data.picks.find((item) => item.id === id && item.currentOwner === line.fromTeamId);
       if (!pick) return { error: `A draft pick sent by ${teamName(line.fromTeamId)} is no longer owned by that team.` };
       if (pickUsedInDraft(data, pick)) return { error: `${teamName(line.fromTeamId)} already used that ${pick.year} pick in the draft.` };
-      const spendingLock = spendingLockedPicks(data).get(pick.id);
+      const spendingLock = spendingLockedPicks(data).get(pick.id) || capLockedPicks(data).get(pick.id);
       if (spendingLock) return { error: `${teamName(line.fromTeamId)}'s ${pick.year} ${ordinalRound(pick.round)}-round pick can't be traded right now. ${spendingLock}` };
       if (line.condition !== undefined && !validPickCondition(line.condition)) return { error: `The condition on ${teamName(line.fromTeamId)}'s ${pick.year} pick is incomplete.` };
       if (line.condition && pick.condition?.status === "pending") return { error: `${teamName(line.fromTeamId)}'s ${pick.year} pick already has a condition that hasn't been decided, so it can't get another one.` };
@@ -7718,6 +7718,203 @@ function undoSpendingPenalty(data, teamId, windowStart) {
   if (!Object.keys(data.spendingPenalties[windowStart]).length) delete data.spendingPenalties[windowStart];
   logTransaction(data, { type: "other", teams: [teamId], player: "Minimum spending floor",
     details: `Article 8 penalty reversed by the commissioner: ${(saved.forfeited || []).length} pick${(saved.forfeited || []).length === 1 ? "" : "s"} returned.` });
+  return { ok: true, count: (saved.forfeited || []).length };
+}
+
+// ---- Salary Cap Compliance (Article 9) ----
+// A team over its cap for a league year (at the end of the league year, or past the 48-hour compliance window) forfeits
+// a pick in the next draft, by how far over it is as a share of the salary cap (Section 2). Two years in a row over moves
+// it up a round; three in a row costs the next two first-rounders (Section 3). Without the pick, lesser picks of the
+// same value go (Section 4a); without enough, the league takes what's needed by points (Appendix A) and the rest carries
+// to the next draft as a Pick Value Obligation (4c, 5). While a team is over (or its penalty hasn't been applied), the
+// picks it could lose can't be traded, nor any of its picks in a draft with an unpaid obligation (4c).
+// data.capPenalties = { [year]: { [teamId]: { status: "planned", pickIds } | { status: "applied", forfeited: [...], owedPoints,
+//   carryPoints, carryYear, notes, pct, tier, round, consecutive, appliedAt, by } } }
+const capPenaltyTiers = [
+  { max: 1, tier: 1, name: "Minimal", round: 7 }, { max: 2, tier: 2, name: "Minor", round: 6 },
+  { max: 3.5, tier: 3, name: "Noticeable", round: 5 }, { max: 5, tier: 4, name: "Moderate", round: 4 },
+  { max: 7, tier: 5, name: "Significant", round: 3 }, { max: 10, tier: 6, name: "Major", round: 2 },
+  { max: Infinity, tier: 7, name: "Severe", round: 1 }];
+const capPickValue = { 1: 128, 2: 64, 3: 32, 4: 16, 5: 8, 6: 4, 7: 2 };
+const capEquivalents = { 1: [[2, 2], [2, 3, 3]], 2: [[3, 3], [3, 4, 4]], 3: [[4, 4], [4, 5, 5]], 4: [[5, 5], [5, 6, 6]], 5: [[6, 6], [6, 7, 7]], 6: [[7, 7]], 7: [] };
+const capDraftYear = (year) => year + 1;
+// The league years that can still be under review: the current one(s) and the one before.
+function capReviewYears(data) {
+  const now = currentLeagueYear();
+  let fa = now;
+  try { fa = faSigningYear(data); } catch { /* keep now */ }
+  return [...new Set([fa, now, now - 1])].filter((y) => seasons.includes(y)).sort((a, b) => a - b);
+}
+const capYearDone = (year) => year < currentLeagueYear();
+// { over, overspend, cap, pct } for a team's league year, from the salary sheets.
+function capStanding(data, teamId, year) {
+  if (!seasons.includes(year) || !data.teams?.[teamId]) return null;
+  const f = seasonCapFigures(teamId, year, data);
+  if (f.remaining === null) return null;
+  const cap = f.baseCap || f.totalCap;
+  const overspend = Math.max(0, -f.remaining);
+  return { over: overspend > 0, overspend, cap, pct: cap > 0 ? Math.round(overspend / cap * 1000) / 10 : 0, figures: f };
+}
+// Years in a row over the cap, ending with this one (an applied penalty counts as a year over).
+function capConsecutive(data, teamId, year) {
+  let n = 0;
+  for (let y = year; y >= firstSeason; y -= 1) {
+    const applied = data.capPenalties?.[y]?.[teamId]?.status === "applied";
+    if (applied || capStanding(data, teamId, y)?.over) n += 1; else break;
+  }
+  return n;
+}
+// The penalty for an overspend: { tier, name, pct, round, owed: [{ round, year }], note }.
+function capPenaltyFor(overspend, cap, consecutive = 1, year = null) {
+  if (!(overspend > 0) || !(cap > 0)) return null;
+  const pct = Math.round(overspend / cap * 1000) / 10;
+  const t = capPenaltyTiers.find((x) => pct <= x.max);
+  const draft = year === null ? null : capDraftYear(year);
+  if (consecutive >= 3) return { ...t, pct, round: 1, owed: [{ round: 1, year: draft }, { round: 1, year: draft === null ? null : draft + 1 }], note: "Three straight years over the cap: the next two first-round picks (Section 3b)." };
+  const round = consecutive === 2 ? Math.max(1, t.round - 1) : t.round;
+  return { ...t, pct, round, owed: [{ round, year: draft }], note: consecutive === 2 && t.round > 1 ? `Two straight years over: up one round from the ${ordinalRound(t.round)} (Section 3a).` : "" };
+}
+// Picks a team forfeits for what it owes (Section 4, Appendix A). Returns { pickIds, notes, carryPoints, carryYear }.
+function capForfeitPlan(data, teamId, owed, extraPoints = 0, extraYear = null) {
+  const order = spendingPickOrder(data);
+  const taken = new Set();
+  const pickIds = [], notes = [];
+  const owned = (year) => (data.picks || []).filter((p) => p.currentOwner === teamId && p.year === year && !taken.has(p.id) && spendingPickFree(data, p)).sort(order);
+  const take = (list) => { for (const p of list) { taken.add(p.id); pickIds.push(p.id); } };
+  // Points owed in a draft: picks worth no more than what's left, the most valuable first (4c: no more than needed).
+  // What they can't cover waits for the next draft; the commissioner can add a bigger pick by hand.
+  const byPoints = (year, points) => {
+    let left = points;
+    while (left > 0) {
+      const pick = owned(year).filter((p) => capPickValue[p.round] <= left).sort((a, b) => a.round - b.round || order(a, b))[0];
+      if (!pick) break;
+      take([pick]);
+      left -= capPickValue[pick.round];
+    }
+    return left;
+  };
+  let carry = 0, carryYear = null;
+  const settle = (year, points, label) => {
+    for (let y = year; y <= year + 3; y += 1) {
+      const left = byPoints(y, points);
+      if (left < points) notes.push(`${label}: ${points - left} of ${points} points taken from the ${y} Draft.`);
+      points = left;
+      if (!points) return;
+    }
+    carry += points; carryYear = year + 4;
+    notes.push(`${label}: ${points} points still owed after the ${year + 3} Draft (Pick Value Obligation).`);
+  };
+  if (extraPoints > 0 && extraYear) settle(extraYear, extraPoints, "Earlier obligation (paid first, 4c)");
+  for (const item of owed) {
+    const own = owned(item.year);
+    const label = `${ordinalRound(item.round)}-round pick`;
+    const exact = own.find((p) => p.round === item.round);
+    if (exact) { take([exact]); continue; }
+    let done = false;
+    for (const combo of capEquivalents[item.round] || []) {
+      const left = [...own], picked = [];
+      if (combo.every((r) => { const at = left.findIndex((p) => p.round === r); if (at < 0) return false; picked.push(left.splice(at, 1)[0]); return true; })) {
+        take(picked);
+        notes.push(`No ${item.year} ${label}: ${combo.map((r) => ordinalRound(r)).join(" + ")} instead (Section 4a).`);
+        done = true;
+        break;
+      }
+    }
+    if (done) continue;
+    if (item.round === 7) {
+      const next = owned(item.year + 1).find((p) => p.round === 7);
+      if (next) { take([next]); notes.push(`No ${item.year} 7th-round pick: rolled forward to the ${item.year + 1} 7th (Section 4a).`); }
+      else { carry += 2; carryYear = item.year + 2; notes.push(`No 7th-round pick in ${item.year} or ${item.year + 1}: 2 points carried forward.`); }
+      continue;
+    }
+    // Lesser picks by value, the rest carried forward (4c, 5).
+    const value = capPickValue[item.round];
+    const left = byPoints(item.year, value);
+    if (left < value) notes.push(`No ${item.year} ${label}: ${value - left} of ${value} points in lesser picks (Section 4c).`);
+    if (left > 0) settle(item.year + 1, left, `Rest of the ${label}`);
+  }
+  return { pickIds, notes, carryPoints: carry, carryYear };
+}
+// An earlier year's unpaid obligation for a team (paid first in the next penalty).
+function capOutstanding(data, teamId, beforeYear) {
+  let points = 0, year = null;
+  for (const [y, row] of Object.entries(data.capPenalties || {})) {
+    const r = row?.[teamId];
+    if (Number(y) < beforeYear && r?.status === "applied" && r.carryPoints > 0 && !r.carryPaid) { points += r.carryPoints; year = Math.max(year || 0, r.carryYear); }
+  }
+  return { points, year };
+}
+// The plan the site uses for a team and league year (the commissioner's own pick choice when he made one).
+function capTeamPlan(data, teamId, year) {
+  const saved = data.capPenalties?.[year]?.[teamId];
+  const standing = capStanding(data, teamId, year);
+  if (saved?.status === "applied") return { standing, applied: saved, penalty: saved, pickIds: [], notes: saved.notes || [] };
+  if (!standing?.over) return { standing, penalty: null, pickIds: [], notes: [] };
+  const consecutive = capConsecutive(data, teamId, year);
+  const penalty = capPenaltyFor(standing.overspend, standing.cap, consecutive, year);
+  const debt = capOutstanding(data, teamId, year);
+  const auto = capForfeitPlan(data, teamId, penalty.owed, debt.points, debt.year);
+  if (saved?.status === "planned" && Array.isArray(saved.pickIds)) {
+    const ids = saved.pickIds.filter((id) => (data.picks || []).some((p) => p.id === id && p.currentOwner === teamId && spendingPickFree(data, p)));
+    return { standing, penalty, consecutive, debt, pickIds: ids, notes: ["Picks chosen by the commissioner."], carryPoints: 0, manual: true };
+  }
+  return { standing, penalty, consecutive, debt, ...auto };
+}
+// Picks that can't be traded: ones a team over the cap could lose, its next first-rounder after a Tier 7 overspend, and
+// every pick in a draft where it still owes points.
+const capLockCache = new WeakMap();
+function capLockedPicks(data) {
+  const hit = capLockCache.get(data);
+  if (hit && Date.now() - hit.at < 1000) return hit.locked;
+  const locked = new Map();
+  capLockCache.set(data, { at: Date.now(), locked });
+  for (const year of capReviewYears(data)) {
+    for (const { id } of nflTeams) {
+      const plan = capTeamPlan(data, id, year);
+      if (plan.applied || !plan.penalty) continue;
+      const why = `The ${teamName(id)} are over the ${year} salary cap (Article 9): this pick could be forfeited.`;
+      for (const pickId of plan.pickIds) locked.set(pickId, why);
+      if (plan.penalty.tier === 7) for (const p of (data.picks || []).filter((x) => x.currentOwner === id && x.round === 1 && x.year === capDraftYear(year))) locked.set(p.id, `The ${teamName(id)} can't trade their next first-round pick until their Tier 7 cap penalty is paid (Article 9).`);
+    }
+  }
+  for (const [y, row] of Object.entries(data.capPenalties || {})) for (const [id, r] of Object.entries(row || {})) {
+    if (r?.status !== "applied" || !(r.carryPoints > 0) || r.carryPaid) continue;
+    for (const p of (data.picks || []).filter((x) => x.currentOwner === id && x.year >= r.carryYear - 4 && x.year <= r.carryYear))
+      locked.set(p.id, `The ${teamName(id)} still owe ${r.carryPoints} points of draft value for their ${y} cap penalty: no pick trades in that draft without league approval (Article 9, 4c).`);
+  }
+  return locked;
+}
+function applyCapPenalty(data, teamId, year, by = "Commissioner") {
+  const plan = capTeamPlan(data, teamId, year);
+  if (plan.applied) return { error: `The ${teamName(teamId)} ${year} cap penalty is already applied.` };
+  if (!plan.penalty) return { error: `The ${teamName(teamId)} aren't over the ${year} cap.` };
+  const picks = plan.pickIds.map((id) => data.picks.find((p) => p.id === id)).filter(Boolean);
+  for (const pick of picks) {
+    data.picks = data.picks.filter((p) => p.id !== pick.id);
+    const made = new Set((data.draftHistory || []).filter((d) => d.year === pick.year).map((d) => d.pick));
+    data.draftOrder = (data.draftOrder || []).filter((slot) => !(slot.pickId === pick.id && !made.has(slot.pick)));
+  }
+  // An earlier year's obligation this paid off.
+  if (plan.debt?.points > 0) for (const row of Object.values(data.capPenalties || {})) { const r = row?.[teamId]; if (r?.status === "applied" && r.carryPoints > 0) r.carryPaid = true; }
+  const what = picks.length ? picks.map((p) => `${p.year} ${ordinalRound(p.round)}-round pick${p.originalTeam !== teamId ? ` (from ${p.originalTeam})` : ""}`).join(", ") : "no picks";
+  const pen = plan.penalty;
+  logTransaction(data, { type: "other", teams: [teamId], player: "Salary cap penalty",
+    details: `Article 9 penalty for being over the ${year} cap by ${formatCurrency(plan.standing.overspend)} (${pen.pct}%, Tier ${pen.tier} ${pen.name}${plan.consecutive > 1 ? `, ${plan.consecutive} years in a row` : ""}): forfeits ${what}.${plan.carryPoints ? ` Still owed: ${plan.carryPoints} points (Pick Value Obligation).` : ""}` });
+  data.capPenalties = data.capPenalties || {};
+  data.capPenalties[year] = data.capPenalties[year] || {};
+  data.capPenalties[year][teamId] = { status: "applied", forfeited: JSON.parse(JSON.stringify(picks)), overspend: plan.standing.overspend, pct: pen.pct, tier: pen.tier,
+    name: pen.name, round: pen.round, consecutive: plan.consecutive, owed: pen.owed, carryPoints: plan.carryPoints || 0, carryYear: plan.carryYear || null,
+    notes: plan.notes, appliedAt: new Date().toISOString(), by };
+  return { ok: true, picks };
+}
+function undoCapPenalty(data, teamId, year) {
+  const saved = data.capPenalties?.[year]?.[teamId];
+  if (saved?.status !== "applied") return { error: "There's nothing applied to undo." };
+  for (const pick of saved.forfeited || []) if (!data.picks.some((p) => p.id === pick.id)) data.picks.push(pick);
+  delete data.capPenalties[year][teamId];
+  if (!Object.keys(data.capPenalties[year]).length) delete data.capPenalties[year];
+  logTransaction(data, { type: "other", teams: [teamId], player: "Salary cap penalty",
+    details: `Article 9 penalty for ${year} reversed by the commissioner: ${(saved.forfeited || []).length} pick${(saved.forfeited || []).length === 1 ? "" : "s"} returned.` });
   return { ok: true, count: (saved.forfeited || []).length };
 }
 

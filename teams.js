@@ -79,7 +79,7 @@ const siteAdminPages = new Set(["admin.html", "admin-trades.html", "admin-fa-off
   "admin-schedule.html", "notifications.html", "site-appearance.html", "admin-headshots.html", "injury-reviews.html", "draft-picks.html", "stream-updates.html", "upgrade-updates.html", "members.html", "admin-top-players.html", "admin-ppe.html"]);
 const siteCommissionerPages = new Set([...siteAdminPages, "stats.html", "standings.html", "schedule.html", "awards.html", "record-book.html",
   "game-log.html", "boxscore.html", "transactions.html", "injuries.html", "contracts.html", "career-stats.html", "drafts.html", "retired.html",
-  "super-bowls.html", "minimum-spending.html", "player.html", "cap-summary.html", "roster-breakdown.html", "draft.html", "comp-picks.html"]);
+  "super-bowls.html", "minimum-spending.html", "cap-compliance.html", "player.html", "cap-summary.html", "roster-breakdown.html", "draft.html", "comp-picks.html"]);
 const siteTeamOnPage = () => {
   try { if (typeof activeTeamId !== "undefined" && activeTeamId) return activeTeamId; } catch { /* not the team page */ }
   return new URLSearchParams(location.search).get("team")?.toUpperCase() || null;

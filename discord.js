@@ -850,8 +850,11 @@ function discordAlerts(data) {
       const f = seasonCapFigures(id, capYear, data);
       if (f.remaining === null || f.remaining >= 0) continue;
       const last = (data.transactions || []).filter((t) => t.teams?.includes(id)).at(-1);
+      // The penalty it would cost (Article 9), with years in a row over.
+      const pen = typeof capTeamPlan === "function" ? capTeamPlan(data, id, capYear).penalty : null;
+      const penText = pen ? `\n\n**If not fixed:** ${pen.pct}% over = Tier ${pen.tier} (${pen.name}): forfeit ${pen.owed.map((o) => `a ${o.year} ${ordinalRound(o.round)}-round pick`).join(" and ")}.${pen.note ? ` ${pen.note}` : ""} The picks you could lose can't be traded while you're over.` : "";
       toTeam(id, `cap-over-${id}-${capYear}-${last?.id || "start"}`, `Over the ${capYear} salary cap by ${formatCurrency(-f.remaining)}`,
-        `The ${discordTeam(id)} are ${formatCurrency(-f.remaining)} over the cap (${formatCurrency(f.payroll + f.deadCap)} committed against a ${formatCurrency(f.totalCap)} cap).\nRelease, trade or restructure to get back under.`,
+        `The ${discordTeam(id)} are ${formatCurrency(-f.remaining)} over the cap (${formatCurrency(f.payroll + f.deadCap)} committed against a ${formatCurrency(f.totalCap)} cap).\nYou have **48 hours** to get compliant: release, trade or restructure. Being over at the end of the league year also counts.${penText}`,
         `${base}team.html?team=${id}`, [], red);
     }
   } catch { /* cap not set up yet */ }
