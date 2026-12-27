@@ -108,7 +108,7 @@ def free_agents(download, edition, log=print, delay=0.6):
     listing = parse_list(page)
     if not listing:
         title = re.search(r'<title>([^<]*)</title>', page or '', re.I)
-        log(f'maddenratings.com: no free agents found on the list page ({len(page or "")} bytes, title: {title.group(1).strip() if title else "none"!r}); nothing changed')
+        log(f'maddenratings.com: no free agents found on the list page ({len(page or "")} bytes, title: {title.group(1).strip() if title else "none"!r}): {(page or "")[:200]!r}; nothing changed')
         return [{**p, 'slug': s} for s, p in players.items() if not p.get('skip')]
     out, fetched = [], 0
     for slug, pid, ovr, total in listing:
