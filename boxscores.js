@@ -634,6 +634,8 @@ function armThenRun(button, run) {
 
 // ---------- Game Scores tab ----------
 let scoresTeamFilter = "";
+let scoresWeekFilter = ""; // "" = all weeks, else the week key ("12", "pre-2", "none")
+let scoresOldestFirst = false;
 
 function teamLogo(teamId) {
   const wrap = document.createElement("span");
@@ -719,10 +721,33 @@ function renderScoresView() {
     select.value = scoresTeamFilter;
     label.append(select);
     filterBar.append(label);
+    // Week filter and order.
+    const keyOf = (g) => (isPreseasonGame(g) ? `pre-${g.week ?? ""}` : String(g.week ?? "none"));
+    const weekRank = (k) => (k === "none" ? -100 : k.startsWith("pre-") ? -10 + (Number(k.slice(4)) || 0) / 10 : Number(k));
+    const keys = [...new Set(games.map(keyOf))].sort((x, y) => weekRank(x) - weekRank(y));
+    if (!keys.includes(scoresWeekFilter)) scoresWeekFilter = "";
+    const weekLabel = document.createElement("label");
+    weekLabel.textContent = "Week";
+    const weekSelect = document.createElement("select");
+    weekSelect.id = "scores-week";
+    weekSelect.add(new Option("All weeks", ""));
+    for (const k of keys) weekSelect.add(new Option(scoresWeekName(k), k));
+    weekSelect.value = scoresWeekFilter;
+    weekLabel.append(weekSelect);
+    const orderLabel = document.createElement("label");
+    orderLabel.textContent = "Order";
+    const order = document.createElement("select");
+    order.id = "scores-order";
+    order.add(new Option("Newest week first", "new"));
+    order.add(new Option("Oldest week first", "old"));
+    order.value = scoresOldestFirst ? "old" : "new";
+    orderLabel.append(order);
+    filterBar.append(weekLabel, orderLabel);
     view.append(filterBar);
   }
 
-  const shown = games.filter((game) => !scoresTeamFilter || game.teams.some(({ team }) => team === scoresTeamFilter));
+  const shown = games.filter((game) => (!scoresTeamFilter || game.teams.some(({ team }) => team === scoresTeamFilter)) &&
+    (!scoresWeekFilter || (isPreseasonGame(game) ? `pre-${game.week ?? ""}` : String(game.week ?? "none")) === scoresWeekFilter));
   if (!shown.length) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
@@ -733,7 +758,8 @@ function renderScoresView() {
   // Group by week, newest first.
   const weeks = new Map();
   const rank = (g) => (isPreseasonGame(g) ? -10 + (g.week ?? 0) / 10 : (g.week ?? -1));
-  for (const game of [...shown].sort((x, y) => rank(y) - rank(x) || y.date.localeCompare(x.date) || String(y.addedAt).localeCompare(String(x.addedAt)))) {
+  const dir = scoresOldestFirst ? -1 : 1;
+  for (const game of [...shown].sort((x, y) => dir * (rank(y) - rank(x) || y.date.localeCompare(x.date) || String(y.addedAt).localeCompare(String(x.addedAt))))) {
     const key = isPreseasonGame(game) ? `pre-${game.week ?? ""}` : (game.week ?? "none");
     if (!weeks.has(key)) weeks.set(key, []);
     weeks.get(key).push(game);
@@ -751,7 +777,7 @@ function renderScoresView() {
   for (const [week, list] of weeks) {
     const heading = document.createElement("h3");
     heading.className = "scores-week";
-    heading.textContent = week === "none" ? "No week set" : String(week).startsWith("pre-") ? (week === "pre-" ? "Preseason" : `Preseason Week ${week.slice(4)}`) : `Week ${week}`;
+    heading.textContent = scoresWeekName(String(week));
     const grid = document.createElement("div");
     grid.className = "scores-grid";
     for (const game of list) {
@@ -804,9 +830,19 @@ function renderScoresView() {
   }
 }
 
+function scoresWeekName(k) {
+  if (k === "none") return "No week set";
+  if (k.startsWith("pre-")) return k === "pre-" ? "Preseason" : `Preseason Week ${k.slice(4)}`;
+  const w = Number(k);
+  return ({ 19: "Wild Card", 20: "Divisional", 21: "Conference Championship", 22: "Super Bowl" })[w] ? `Week ${w} · ${({ 19: "Wild Card", 20: "Divisional", 21: "Conference Championship", 22: "Super Bowl" })[w]}` : `Week ${w}`;
+}
+
 document.querySelector("#scores-view").addEventListener("change", (event) => {
-  if (event.target.id !== "scores-team") return;
-  scoresTeamFilter = event.target.value;
+  const id = event.target.id;
+  if (id === "scores-team") scoresTeamFilter = event.target.value;
+  else if (id === "scores-week") scoresWeekFilter = event.target.value;
+  else if (id === "scores-order") scoresOldestFirst = event.target.value === "old";
+  else return;
   renderScoresView();
 });
 
