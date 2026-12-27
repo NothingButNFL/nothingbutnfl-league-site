@@ -67,6 +67,13 @@ const ef = (() => {
     // 11 exactly: drop extra backs or add a slot if short.
     while (off.length > 11) off.splice(off.findIndex((p) => p.back && p.role !== "QB"), 1);
     while (off.length < 11) off.push(mk("O", "SL", x0 - R - 1.5, mid - 12 + off.length, 0, { eligible: true }));
+    // Line up the way the last play was set (spots relative to the line of scrimmage, and set directions), unless the
+    // formation was changed.
+    const saved = g.layout && g.layout.formation === ui.formation.value ? g.layout.players : null;
+    if (saved) for (const p of off) {
+      const s = saved.find((q) => q.role === p.role);
+      if (s) { p.x = x0 + s.dx; p.y = s.y; p.set = p.heading = s.set; }
+    }
     clampToField(off);
     g.players = [...off, ...cpuDefense(off)];
     g.ball = null; g.carrier = null; g.flight = null; g.aim = null; g.selected = null; g.call = null;
@@ -180,6 +187,8 @@ const ef = (() => {
   function snap(call) {
     if (g.over || g.phase !== "setup") return;
     g.call = call;
+    // Remember how the offense was set for the next play.
+    g.layout = { formation: ui.formation.value, players: g.players.filter((p) => p.side === "O").map((p) => ({ role: p.role, dx: p.x - g.los, y: p.y, set: p.set })) };
     g.phase = "live";
     g.t = 0;
     const qb = g.players.find((p) => p.role === "QB");
