@@ -147,7 +147,10 @@
       try { over = rosterOverLimit(JSON.parse(localStorage.getItem(officeStorageKey) || "null"), team); } catch { over = null; }
       overBox.hidden = !over;
       if (over) {
-        document.querySelector("#roster-over-text").textContent = rosterOverText(over);
+        let fix = null;
+        try { fix = rosterFixDeadline(JSON.parse(localStorage.getItem(officeStorageKey) || "null"), team); } catch { fix = null; }
+        document.querySelector("#roster-over-text").textContent = rosterOverText(over) +
+          (fix ? (fix.overdue ? ` The 48-hour deadline passed ${rosterDeadlineText(fix.deadline)}; the commissioner has been told.` : ` Deadline: ${rosterDeadlineText(fix.deadline)} (48 hours from when it happened).`) : "");
         document.querySelector("#roster-over-title").textContent = over.under ? `⚠ Under the ${over.limit}-man roster (${over.count} players)` : `⚠ Over the ${over.limit}-man roster limit (${over.count} players)`;
       }
     }

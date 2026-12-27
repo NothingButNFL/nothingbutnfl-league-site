@@ -748,7 +748,7 @@ function discordStreamItems(data) {
 // fa, extensions, restructures, stream, upgrades, injuries) to that admin page's channel. A key includes the state it
 // describes, so the same trade posts again when it moves on (offer received → accepted by everyone → approved).
 const discordAlertScopes = [["admin:trades", "Trade approvals"], ["admin:fa", "Free agent offers"], ["admin:extensions", "Extensions"],
-  ["admin:restructures", "Restructures"], ["admin:stream", "Stream updates (depth charts)"], ["admin:positions", "Position change requests"], ["admin:upgrades", "Player upgrade lock-ins"], ["admin:injuries", "Injury returns and IR placements"], ["admin:activity", "Activity check results"]];
+  ["admin:restructures", "Restructures"], ["admin:stream", "Stream updates (depth charts)"], ["admin:positions", "Position change requests"], ["admin:upgrades", "Player upgrade lock-ins"], ["admin:injuries", "Injury returns and IR placements"], ["admin:activity", "Activity check results"], ["admin:roster", "Rosters still over/under 53 after 48 hours"]];
 function discordAlerts(data) {
   const base = discordSiteBase();
   const out = [];
@@ -996,10 +996,17 @@ function discordAlerts(data) {
       let over = null;
       try { over = rosterOverLimit(data, t.id); } catch { over = null; }
       if (!over) continue;
+      const fix = typeof rosterFixDeadline === "function" ? rosterFixDeadline(data, t.id) : null;
       toTeam(t.id, `team-roster-${over.under ? "under" : "over"}-${currentLeagueYear()}-${over.limit}-${t.id}-${over.count}`,
         over.under ? `⚠ Under the ${over.limit}-man roster (${over.count} players)` : `⚠ Over the ${over.limit}-man roster limit (${over.count} players)`,
-        `${rosterOverText(over)}`.replace(/action will be taken\.$/, "**action will be taken.**"),
+        `${rosterOverText(over)}`.replace(/action will be taken\.$/, "**action will be taken.**") +
+          (fix ? `\n\n**48-hour notice:** you have until **${rosterDeadlineText(fix.deadline)}** to get to ${over.limit}.` : ""),
         `${base}team.html?team=${t.id}#roster-over`, [], red);
+      // Not fixed within 48 hours: the commissioner hears about it (once per time it went wrong).
+      if (fix?.overdue) add(`admin-roster-${t.id}-${fix.since}`, "admin:roster", [t.id],
+        `${discordTeam(t.id)} still ${over.under ? "under" : "over"} the ${over.limit}-man roster after 48 hours (${over.count} players)`,
+        `The ${discordTeam(t.id)} have had ${over.count} active players since ${rosterDeadlineText(fix.since)} and didn't get to ${over.limit} by the deadline (${rosterDeadlineText(fix.deadline)}).`,
+        `${base}team.html?team=${t.id}#roster-over`, red);
     }
   }
   // Roster minimums (league-core.js rosterFloorShortfalls): once for each new set of short position groups, in season.

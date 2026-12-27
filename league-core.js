@@ -188,7 +188,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validActivityChecks(data.activityChecks) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validActivityChecks(data.activityChecks) && validRosterSizeIssues(data.rosterSizeIssues) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -538,6 +538,37 @@ function rosterOverLimit(data, teamId, year = currentLeagueYear()) {
   if (limit === activeRosterLimit && year === currentLeagueYear() && count < limit) return { count, limit, under: true };
   return null;
 }
+// When each team's active roster went off the required size: data.rosterSizeIssues = { [teamId]: { since, under, count } }.
+// Updated on every save (writeStoredOffice): a team that goes over or under gets the time it happened; a team that's
+// back to the right size is removed. Teams get 48 hours to fix it (rosterFixHours); after that the commissioner's
+// Discord channel hears about it.
+const rosterFixHours = 48;
+function validRosterSizeIssues(v) {
+  if (v === undefined) return true;
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  return Object.entries(v).every(([id, r]) => nflTeams.some((t) => t.id === id) && r && typeof r.since === "string" && r.since.length <= 40 &&
+    typeof r.under === "boolean" && isIntegerInRange(r.count, 0, 300));
+}
+function syncRosterSizeIssues(data) {
+  const issues = data.rosterSizeIssues && typeof data.rosterSizeIssues === "object" ? data.rosterSizeIssues : {};
+  const now = new Date().toISOString();
+  for (const { id } of nflTeams) {
+    if (id === freeAgentTeamId || !data.teams?.[id]) continue;
+    const o = rosterOverLimit(data, id);
+    if (!o) { delete issues[id]; continue; }
+    if (!issues[id] || issues[id].under !== o.under) issues[id] = { since: now, under: o.under, count: o.count };
+    else issues[id].count = o.count;
+  }
+  data.rosterSizeIssues = issues;
+}
+// { since, deadline, overdue } for a team that's off the required roster size, else null.
+function rosterFixDeadline(data, teamId) {
+  const r = data?.rosterSizeIssues?.[teamId];
+  if (!r || !rosterOverLimit(data, teamId)) return null;
+  const deadline = new Date(Date.parse(r.since) + rosterFixHours * 36e5);
+  return { since: r.since, deadline: deadline.toISOString(), overdue: deadline.getTime() < Date.now() };
+}
+const rosterDeadlineText = (iso) => new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const rosterOverText = (o) => o.under
   ? `Your active roster has ${o.count} players, under the required ${o.limit}. Teams must field a full ${o.limit}-man roster during the season: sign, trade for or bring back players to get to ${o.limit} or action will be taken.`
   : `Your active roster has ${o.count} players, over the ${o.limit}-man limit${o.limit === activeRosterLimit ? " during the season" : ""}. You must get back down to ${o.limit} (release, trade, or move players to the practice squad or IR) or action will be taken.`;
@@ -917,6 +948,7 @@ function writeStoredOffice(data) {
   if (typeof siteMayEditPage === "function" && !siteMayEditPage()) { globalThis.siteNoteBlocked?.(); return false; }
   try { syncGameArchive(data); } catch { /* the archive copy is a convenience; never block a save */ }
   try { syncAllVoidCapHits(data); } catch { /* never block a save */ }
+  try { syncRosterSizeIssues(data); } catch { /* the 48-hour clock is a convenience; never block a save */ }
   mergeMoveRequests(data);
   mergeTransactionUndo(data);
   if (typeof siteNeedsMoveApproval === "function" && siteNeedsMoveApproval()) {
