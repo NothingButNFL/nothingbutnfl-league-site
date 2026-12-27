@@ -155,6 +155,10 @@ function dkPickFromQueue(auto) {
   return true;
 }
 
+// Once the regular season begins, this league year's draft is history (League History › Previous Drafts): the draft
+// room can't undo or clear its picks any more. Fixes go through Previous Drafts, which edits one pick at a time.
+const dkDraftFinal = () => inRegularSeasonOrLater(dkData) && dkYear === currentLeagueYear() && dkPicks().length > 0;
+const dkFinalNote = () => `The ${dkYear} draft is saved to League History › Previous Drafts now that the regular season has begun, so its picks can't be undone or cleared here. Edit a pick on the Previous Drafts page instead.`;
 function dkSave(change, message) {
   if (!dkCanSave) { dkStatus.textContent = "Saved league data couldn't be read, so nothing can be saved here."; return false; }
   const before = JSON.stringify(dkData);
@@ -237,6 +241,7 @@ document.querySelector("#dk-own").addEventListener("submit", async (event) => {
 
 document.querySelector("#dk-undo").addEventListener("click", async () => {
   if (!dkRunner) return;
+  if (dkDraftFinal()) { dkStatus.textContent = dkFinalNote(); return; }
   const made = dkPicks().sort((a, b) => String(b.madeAt || "").localeCompare(String(a.madeAt || "")) || b.pick - a.pick)[0];
   if (!made) { dkStatus.textContent = "No picks to undo."; return; }
   if (!(await confirmAction(`Undo pick ${made.pick}, ${made.player} to the ${teamName(made.teamId)}? He goes back into the pool.`, { confirmLabel: "Undo pick", danger: true }))) return;
@@ -898,6 +903,10 @@ function dkRenderLive() {
 }
 
 function dkRender() {
+  for (const id of ["#dk-undo", "#dk-reset"]) {
+    const b = document.querySelector(id);
+    if (b) { b.disabled = dkDraftFinal(); b.title = b.disabled ? dkFinalNote() : ""; }
+  }
   if (typeof dkFillTradeForm === "function" && document.querySelector("#dk-trade-to")) dkFillTradeForm();
   dkRenderLive();
   dkRenderLast();
@@ -1271,6 +1280,7 @@ document.querySelector("#dk-pool-clear").addEventListener("click", async () => {
 });
 document.querySelector("#dk-reset").addEventListener("click", async () => {
   if (!dkPicks().length) { dkStatus.textContent = "No picks have been made."; return; }
+  if (dkDraftFinal()) { dkStatus.textContent = dkFinalNote(); return; }
   if (!(await confirmAction(`Clear all ${dkPicks().length} picks from the ${dkYear} draft? The order and the pool stay.`, { confirmLabel: "Clear picks", danger: true }))) return;
   dkSave((data) => { data.draftHistory = (data.draftHistory || []).filter((d) => d.year !== dkYear); }, "All picks cleared. The first pick is on the clock.");
 });
