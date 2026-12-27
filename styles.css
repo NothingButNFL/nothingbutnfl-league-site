@@ -5686,3 +5686,4 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .ef-log li { margin-bottom: 6px; }
 .ef-log b { margin-left: 6px; color: #facc15; }
 .ef-rules ul { margin: 0 0 10px; padding-left: 18px; font-size: 13px; line-height: 1.45; opacity: .9; }
+.ef-action[hidden] { display: none !important; }

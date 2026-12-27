@@ -393,18 +393,23 @@ const ef = (() => {
     const data = readStoredOffice();
     const hosted = typeof siteHosted === "function" && siteHosted();
     const me = hosted ? siteMe() : {};
-    if (hosted && (me.access !== "member" || !siteMayEditPage())) { ui.saveNote.textContent = "Sign in as a league member to put your scores on the leaderboard."; renderBoardList(); return; }
+    // Members and commissioners who can save go on the board; visitors (not signed in) can play but aren't ranked.
+    if (hosted && (!["member", "commissioner"].includes(me.access) || !siteMayEditPage())) { ui.saveNote.textContent = "Sign in to the league site to put your scores on the leaderboard."; renderBoardList(); return; }
     let name = me.name || "";
     if (!name) name = (localStorage.getItem("nbnfl-arcade-name") || "").trim();
     if (!name) { name = (prompt("Name for the leaderboard:") || "").trim().slice(0, 40); if (name) localStorage.setItem("nbnfl-arcade-name", name); }
-    if (!name || !data) { renderBoardList(); return; }
+    if (!name || !data) { ui.saveNote.textContent = "Score not saved: no name for the leaderboard."; renderBoardList(); return; }
     const entry = { id: newRecordId("ef"), name: name.slice(0, 70), score: g.score, yards: g.yards, firstDowns: g.firstDowns, plays: g.plays,
       result: g.result, at: new Date().toISOString(), ...(me.teamId ? { teamId: String(me.teamId).toUpperCase() } : {}) };
     const list = [...(data.arcadeScores || []), entry].sort((a, b) => b.score - a.score || a.at.localeCompare(b.at)).slice(0, 10);
     const made = list.some((e) => e.id === entry.id);
     if (!made) { ui.saveNote.textContent = `${g.score} points didn't make the top 10.`; renderBoardList(); return; }
     data.arcadeScores = list;
-    writeStoredOffice(data);
+    if (writeStoredOffice(data) === false || !(readStoredOffice()?.arcadeScores || []).some((e) => e.id === entry.id)) {
+      ui.saveNote.textContent = "Your score couldn't be saved. Try again, and tell the commissioner if it keeps happening.";
+      renderBoardList();
+      return;
+    }
     ui.saveNote.textContent = `You made the leaderboard: #${list.findIndex((e) => e.id === entry.id) + 1}!`;
     renderBoardList(entry.id);
   }
@@ -427,7 +432,7 @@ const ef = (() => {
   // ---------- drawing ----------
   function resize() {
     const w = canvas.parentElement.clientWidth - 2;
-    const px = Math.max(2.5, Math.min(11, Math.floor((w / W) * 100) / 100));
+    const px = Math.max(2.5, Math.min(18, Math.floor((w / W) * 100) / 100));
     S.pxPerYard = px;
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(W * px * dpr); canvas.height = Math.round(H * px * dpr);
