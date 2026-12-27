@@ -1466,3 +1466,5 @@ html[data-theme="espn"] .media-tip-message { border-top-color: rgba(18, 18, 19, 
 html[data-theme="espn"] .media-tip-item { border-left-color: #d6981f; background-color: rgba(18, 18, 19, 0.042); }
 html[data-theme="espn"] .media-tip-amt { color: #9a6600; }
 html[data-theme="espn"] .mdp-story .mdp-story-note { color: #6c6d6f; }
+html[data-theme="espn"] .do-round { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
+html[data-theme="espn"] .do-round.is-active { background-color: #121213; color: #ffffff; border-top-color: #121213; border-right-color: #121213; border-bottom-color: #121213; border-left-color: #121213; }

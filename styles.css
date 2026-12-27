@@ -5608,3 +5608,26 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 /* Game preview: matchup breakdown */
 .mdp-story p { margin: 0 0 10px; color: #dbe6f5; font-size: 15px; line-height: 1.55; }
 .mdp-story .mdp-story-note { margin: 4px 0 0; color: #8fa6c4; font-size: 12px; }
+
+/* Draft page: Draft Order */
+.do-section { padding-bottom: 0; }
+.do-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 12px; }
+.do-header h2 { margin: 0 0 4px; font: 800 26px var(--display); letter-spacing: .02em; text-transform: uppercase; }
+.do-note-text { margin: 0; max-width: 760px; opacity: .8; font-size: 14px; line-height: 1.45; }
+.do-rounds { display: flex; flex-wrap: wrap; gap: 6px; }
+.do-round { border: 1px solid #31527a; background: transparent; color: inherit; border-radius: 6px; padding: 6px 10px; font: 700 12px var(--body); cursor: pointer; }
+.do-round.is-active { background: #fff; color: #0b1f3a; border-color: #fff; }
+.do-table-wrap { max-height: 620px; overflow-y: auto; border: 1px solid #23406a; border-radius: 10px; }
+.do-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.do-table th { position: sticky; top: 0; z-index: 1; background: #0e2548; text-align: left; padding: 9px 12px; font: 700 11px var(--body); letter-spacing: .06em; text-transform: uppercase; opacity: .9; }
+.do-table th, .do-table td { text-align: left !important; }
+.do-table td { padding: 7px 12px; border-top: 1px solid #1c3558; vertical-align: middle; }
+.do-table .do-pick { width: 56px; font: 800 16px var(--display); }
+.do-team { display: flex; justify-content: flex-start; width: max-content; align-items: center; gap: 8px; flex-wrap: wrap; }
+.do-team .dr-team { font-weight: 700; }
+.do-team-name { opacity: .85; }
+.do-via { padding: 1px 6px; border-radius: 4px; background: #23406a; font-size: 11px; font-weight: 700; }
+.do-sos { opacity: .75; font-variant-numeric: tabular-nums; }
+.do-note { opacity: .75; font-size: 12px; }
+.do-sel { opacity: .9; }
+.do-split td { border-top: 2px solid #5b8bd0; }

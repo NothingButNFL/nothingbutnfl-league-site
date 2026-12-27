@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=532528cd">
-    <link rel="stylesheet" href="theme-light.css?v=9c24c875">
-    <link rel="stylesheet" href="theme-gray.css?v=b039284b">
-    <link rel="stylesheet" href="theme-espn.css?v=ec1f3d1a">
-    <link rel="stylesheet" href="theme-team.css?v=0e8f28a3">
+    <link rel="stylesheet" href="styles.css?v=98e68e66">
+    <link rel="stylesheet" href="theme-light.css?v=cd3dc45d">
+    <link rel="stylesheet" href="theme-gray.css?v=9721cba4">
+    <link rel="stylesheet" href="theme-espn.css?v=83eae1b6">
+    <link rel="stylesheet" href="theme-team.css?v=dac310a9">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,7 +40,7 @@
         });
       })();
     </script>
-    <script src="teams.js?v=515713b1" defer></script>
+    <script src="teams.js?v=c1c8fab6" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
     <script src="league-core.js?v=7a82d9de" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
@@ -48,6 +48,7 @@
     <script src="draft-core.js?v=fe85255e" defer></script>
     <script src="combine-data.js?v=a605b3cf" defer></script>
     <script src="prospect-headshots.js?v=c95f64ea" defer></script>
+    <script src="draft-order.js?v=59fa9644" defer></script>
     <script src="draft-room.js?v=6c46171b" defer></script>
   </head>
   <body class="admin-page awards-page">
@@ -160,6 +161,24 @@
               <h1 id="dk-title">2026 Draft</h1>
               <p class="team-page-subtitle">The live draft room. The commissioner enters each team's pick as it's made, from the Draft Pool or by typing the player in.</p>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="front-office-section admin-section do-section" id="do-section" aria-labelledby="do-title">
+        <div class="section-wrap">
+          <div class="do-header">
+            <div>
+              <h2 id="do-title">Draft Order</h2>
+              <p class="do-note-text" id="do-note"></p>
+            </div>
+            <div class="do-rounds" id="do-rounds" role="group" aria-label="Round"></div>
+          </div>
+          <div class="table-wrap do-table-wrap">
+            <table class="do-table">
+              <thead><tr id="do-head"></tr></thead>
+              <tbody id="do-body"></tbody>
+            </table>
           </div>
         </div>
       </section>
