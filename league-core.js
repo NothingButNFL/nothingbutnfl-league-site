@@ -345,7 +345,8 @@ function seasonEntry(player, year) {
 }
 
 function isPlayerOnSeason(player, year) {
-  return player.activeSeasons.includes(year);
+  // Waiver-wire and free-agent entries carry no seasons: they aren't on anyone's roster.
+  return Array.isArray(player?.activeSeasons) && player.activeSeasons.includes(year);
 }
 
 function currentLeagueYear(date = new Date()) {
@@ -1597,12 +1598,12 @@ function contractAav(contract) {
 // Position shown for a player: the current league year's entry, else the latest season they are on.
 function playerDisplayPosition(player, year = currentLeagueYear()) {
   const order = isPlayerOnSeason(player, year) ? [year] : [];
-  order.push(...[...player.activeSeasons].sort((a, b) => b - a));
+  order.push(...[...(player?.activeSeasons || [])].sort((a, b) => b - a));
   for (const season of order) {
-    const position = player.seasons[season]?.position;
+    const position = player.seasons?.[season]?.position;
     if (position) return position;
   }
-  return "";
+  return player?.position || "";
 }
 
 // Free agents live outside the 32 team rosters, so they have no salary seasons.
