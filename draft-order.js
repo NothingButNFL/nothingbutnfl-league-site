@@ -13,66 +13,6 @@
 const doRoundsShown = 7;
 let doRound = 1;
 
-function doTargetYear(data) {
-  return inRegularSeasonOrLater(data) ? currentLeagueYear() + 1 : currentLeagueYear();
-}
-
-// [{ team, rec, sos, stage, note }] in draft order, worked out from the standings.
-function doProjectedOrder(data) {
-  const season = playoffSeason(data);
-  const playoffGames = playoffGamesFor(data, season);
-  const rec = Object.fromEntries(nflTeams.map(({ id }) => [id, regularSeasonRecord(data, id, playoffGames)]));
-  const played = (id) => rec[id].w + rec[id].l + rec[id].t;
-  const pct = (id) => (played(id) ? (rec[id].w + rec[id].t / 2) / played(id) : 0.5);
-
-  // Strength of schedule: the season's full schedule when it's there, else the games played.
-  const opps = Object.fromEntries(nflTeams.map(({ id }) => [id, []]));
-  const sched = regularSchedule(data).filter((s) => (s.season == null || s.season === season) && Number.isInteger(s.week) && s.week >= 1 && s.week <= 18);
-  if (sched.length >= 100) for (const s of sched) { if (opps[s.away] && opps[s.home]) { opps[s.away].push(s.home); opps[s.home].push(s.away); } }
-  else for (const g of countedGames(data)) {
-    if (g.teams?.length !== 2 || !Number.isInteger(g.week) || g.week > 18 || isPreseasonGame(g)) continue;
-    const [a, b] = g.teams.map((t) => t.team);
-    if (opps[a] && opps[b]) { opps[a].push(b); opps[b].push(a); }
-  }
-  const sos = (id) => {
-    let w = 0, n = 0;
-    for (const o of opps[id]) { const r = rec[o]; w += r.w + r.t / 2; n += r.w + r.l + r.t; }
-    return n ? w / n : 0.5;
-  };
-
-  // Playoff teams and how far they got.
-  const anyPlayed = nflTeams.some(({ id }) => played(id) > 0);
-  const seeds = anyPlayed ? playoffSeeds(data) : { AFC: [], NFC: [] };
-  const inPlayoffs = new Set([...(seeds.AFC || []), ...(seeds.NFC || [])]);
-  const out = {}; // team → week it was knocked out (23 = won the Super Bowl)
-  for (const g of playoffGames) {
-    const [a, b] = g.teams;
-    if (a.score === b.score) continue;
-    const loser = a.score > b.score ? b.team : a.team;
-    out[loser] = Math.min(out[loser] ?? 99, g.week);
-    inPlayoffs.add(a.team); inPlayoffs.add(b.team);
-    if (g.week === 22) out[a.score > b.score ? a.team : b.team] = 23;
-  }
-  const started = playoffGames.length > 0;
-  const stageNames = { 19: "Lost in the Wild Card round", 20: "Lost in the Divisional round", 21: "Lost in the Conference Championship", 22: "Lost the Super Bowl", 23: "Won the Super Bowl" };
-  const rows = nflTeams.map(({ id }) => {
-    let stage = 0, note = "";
-    if (inPlayoffs.has(id)) {
-      if (out[id]) { stage = out[id]; note = stageNames[out[id]]; }
-      else if (started) { stage = 24; note = "Still in the playoffs"; }
-      else { stage = 18.5; note = "Playoff team"; }
-    }
-    return { team: id, rec: rec[id], pct: pct(id), sos: sos(id), stage, note };
-  });
-  // Teams still alive go after everyone knocked out; between them, the team that's gone furthest picks later.
-  return rows.sort((a, b) => a.stage - b.stage || a.pct - b.pct || a.sos - b.sos || teamName(a.team).localeCompare(teamName(b.team)));
-}
-
-function doOwner(data, year, round, original) {
-  const p = (data.picks || []).find((x) => x.year === year && x.round === round && x.originalTeam === original && !x.compensatory);
-  return p ? p.currentOwner : original;
-}
-
 function doTeamCell(owner, original) {
   const td = document.createElement("td");
   const cell = document.createElement("div");
@@ -97,7 +37,7 @@ function renderDraftOrder() {
   if (!box) return;
   const data = readStoredOffice() || officeData;
   if (!data) return;
-  const year = doTargetYear(data);
+  const year = draftOrderYear(data);
   const title = box.querySelector("#do-title");
   const note = box.querySelector("#do-note");
   const tabs = box.querySelector("#do-rounds");
@@ -132,7 +72,7 @@ function renderDraftOrder() {
         ? `The ${year} draft, as it went. The next draft's order shows here once the regular season begins.`
         : "The draft order set in the draft room. Picks fill in as they're made.";
   } else {
-    const order = doProjectedOrder(data);
+    const order = draftProjectedOrder(data);
     const anyPlayed = order.some((r) => r.rec.w + r.rec.l + r.rec.t > 0);
     rounds = Array.from({ length: doRoundsShown }, (_, i) => i + 1);
     columns = ["Pick", "Team", "Record", "SOS", ""];
@@ -150,7 +90,7 @@ function renderDraftOrder() {
       const tag = document.createElement("td");
       tag.className = "do-note";
       tag.textContent = round === 1 ? r.note : "";
-      tr.append(pick, doTeamCell(doOwner(data, year, round, r.team), r.team), record, sos, tag);
+      tr.append(pick, doTeamCell(draftPickOwner(data, year, round, r.team), r.team), record, sos, tag);
       return tr;
     });
     note.textContent = !anyPlayed

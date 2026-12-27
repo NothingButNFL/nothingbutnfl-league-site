@@ -5924,6 +5924,83 @@ function validPositionRequests(list) {
   }
   return true;
 }
+// ---- Draft order (Draft page, Mock Draft builder) ----
+// Which draft: until the regular season begins it's this league year's draft; once it begins, the next one.
+function draftOrderYear(data) {
+  return inRegularSeasonOrLater(data) ? currentLeagueYear() + 1 : currentLeagueYear();
+}
+
+// [{ team, rec, sos, stage, note }] in draft order, worked out from the standings (NFL rules; see draft-order.js).
+function draftProjectedOrder(data) {
+  const season = playoffSeason(data);
+  const playoffGames = playoffGamesFor(data, season);
+  const rec = Object.fromEntries(nflTeams.map(({ id }) => [id, regularSeasonRecord(data, id, playoffGames)]));
+  const played = (id) => rec[id].w + rec[id].l + rec[id].t;
+  const pct = (id) => (played(id) ? (rec[id].w + rec[id].t / 2) / played(id) : 0.5);
+
+  // Strength of schedule: the season's full schedule when it's there, else the games played.
+  const opps = Object.fromEntries(nflTeams.map(({ id }) => [id, []]));
+  const sched = regularSchedule(data).filter((s) => (s.season == null || s.season === season) && Number.isInteger(s.week) && s.week >= 1 && s.week <= 18);
+  if (sched.length >= 100) for (const s of sched) { if (opps[s.away] && opps[s.home]) { opps[s.away].push(s.home); opps[s.home].push(s.away); } }
+  else for (const g of countedGames(data)) {
+    if (g.teams?.length !== 2 || !Number.isInteger(g.week) || g.week > 18 || isPreseasonGame(g)) continue;
+    const [a, b] = g.teams.map((t) => t.team);
+    if (opps[a] && opps[b]) { opps[a].push(b); opps[b].push(a); }
+  }
+  const sos = (id) => {
+    let w = 0, n = 0;
+    for (const o of opps[id]) { const r = rec[o]; w += r.w + r.t / 2; n += r.w + r.l + r.t; }
+    return n ? w / n : 0.5;
+  };
+
+  // Playoff teams and how far they got.
+  const anyPlayed = nflTeams.some(({ id }) => played(id) > 0);
+  const seeds = anyPlayed ? playoffSeeds(data) : { AFC: [], NFC: [] };
+  const inPlayoffs = new Set([...(seeds.AFC || []), ...(seeds.NFC || [])]);
+  const out = {}; // team → week it was knocked out (23 = won the Super Bowl)
+  for (const g of playoffGames) {
+    const [a, b] = g.teams;
+    if (a.score === b.score) continue;
+    const loser = a.score > b.score ? b.team : a.team;
+    out[loser] = Math.min(out[loser] ?? 99, g.week);
+    inPlayoffs.add(a.team); inPlayoffs.add(b.team);
+    if (g.week === 22) out[a.score > b.score ? a.team : b.team] = 23;
+  }
+  const started = playoffGames.length > 0;
+  const stageNames = { 19: "Lost in the Wild Card round", 20: "Lost in the Divisional round", 21: "Lost in the Conference Championship", 22: "Lost the Super Bowl", 23: "Won the Super Bowl" };
+  const rows = nflTeams.map(({ id }) => {
+    let stage = 0, note = "";
+    if (inPlayoffs.has(id)) {
+      if (out[id]) { stage = out[id]; note = stageNames[out[id]]; }
+      else if (started) { stage = 24; note = "Still in the playoffs"; }
+      else { stage = 18.5; note = "Playoff team"; }
+    }
+    return { team: id, rec: rec[id], pct: pct(id), sos: sos(id), stage, note };
+  });
+  // Teams still alive go after everyone knocked out; between them, the team that's gone furthest picks later.
+  return rows.sort((a, b) => a.stage - b.stage || a.pct - b.pct || a.sos - b.sos || teamName(a.team).localeCompare(teamName(b.team)));
+}
+
+function draftPickOwner(data, year, round, original) {
+  const p = (data.picks || []).find((x) => x.year === year && x.round === round && x.originalTeam === original && !x.compensatory);
+  return p ? p.currentOwner : original;
+}
+
+// The current order for a draft, every round: [{ round, pick, teamId (who holds it now), fromTeam? }]. The order set in
+// the draft room when there is one, else the standings order (draftProjectedOrder) with each pick's current owner.
+// Used by the Draft page and the Mock Draft builder (media.js).
+function currentDraftSlots(data, year = draftOrderYear(data), rounds = 7) {
+  const set = draftOrderFor(data, year).filter((d) => !d.round || d.round <= rounds);
+  if (set.length) return set.map((d) => ({ round: d.round, pick: d.pick, teamId: d.teamId, ...(d.fromTeam ? { fromTeam: d.fromTeam } : {}) }));
+  const order = draftProjectedOrder(data);
+  const out = [];
+  for (let r = 1; r <= rounds; r += 1) order.forEach((row, i) => {
+    const owner = draftPickOwner(data, year, r, row.team);
+    out.push({ round: r, pick: (r - 1) * order.length + i + 1, teamId: owner, ...(owner !== row.team ? { fromTeam: row.team } : {}) });
+  });
+  return out;
+}
+
 // ---- Activity checks ----
 // The commissioner starts one on the Admin page; every team's Owner confirms they're active before the deadline (a
 // banner on every page, plus a Discord alert in the team's channel). data.activityChecks = [{ id, startedAt, startedBy?,

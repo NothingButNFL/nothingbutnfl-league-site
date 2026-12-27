@@ -125,24 +125,27 @@ function ballotEditor(list, { order, blurbs = {}, withBlurbs = true }) {
 }
 
 // ---------- Picks editor (Mock Drafts) ----------
-const draftYears = () => {
-  const years = [...new Set([...(officeData.draftOrder || []).map((d) => d.year), ...(officeData.draftPool || []).map((p) => p.year)])].sort((a, b) => a - b);
-  return years.length ? years : [currentLeagueYear() + 1];
-};
-// The draft to mock: the first one that isn't finished.
+const draftYears = () => [...new Set([draftOrderYear(officeData), ...(officeData.draftOrder || []).map((d) => d.year), ...(officeData.draftPool || []).map((p) => p.year)])]
+  .filter((y) => y >= currentLeagueYear()).sort((a, b) => a - b);
+// The draft to mock: the one the Draft page shows (this year's until the regular season, then the next), unless it's
+// already finished, then the first one that isn't.
 function upcomingDraftYear() {
   const years = draftYears();
+  const done = (y) => {
+    const slots = (officeData.draftOrder || []).filter((d) => d.year === y).length;
+    return slots > 0 && (officeData.draftHistory || []).filter((d) => d.year === y).length >= slots;
+  };
+  if (!done(draftOrderYear(officeData))) return draftOrderYear(officeData);
   return years.find((y) => {
     const slots = (officeData.draftOrder || []).filter((d) => d.year === y).length;
     const made = (officeData.draftHistory || []).filter((d) => d.year === y).length;
     return !slots || made < slots;
   }) || years[years.length - 1];
 }
+// The teams in pick order for the mock: the current draft order (Draft page): the order set in the draft room, else the
+// standings order with traded picks going to the team that holds them now.
 function draftTeams(year, rounds) {
-  const order = draftOrderFor(officeData, year).filter((d) => !d.round || d.round <= rounds);
-  if (order.length) return order.map((d) => d.teamId);
-  const reverse = byRecord().reverse();
-  return Array.from({ length: rounds }, () => reverse).flat();
+  return currentDraftSlots(officeData, year, rounds).map((d) => d.teamId);
 }
 function picksEditor(list) {
   let state = [];
