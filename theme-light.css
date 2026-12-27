@@ -1466,3 +1466,6 @@ html[data-theme="light"] .media-tip-amt { color: #9a6600; }
 html[data-theme="light"] .mdp-story .mdp-story-note { color: #6c6d6f; }
 html[data-theme="light"] .do-round { border-top-color: #dcdddf; border-right-color: #dcdddf; border-bottom-color: #dcdddf; border-left-color: #dcdddf; }
 html[data-theme="light"] .do-round.is-active { background-color: #121213; color: #ffffff; border-top-color: #121213; border-right-color: #121213; border-bottom-color: #121213; border-left-color: #121213; }
+html[data-theme="light"] .activity-banner { color: #121213; box-shadow: rgba(0, 0, 0, 0.063) 0px 6px 20px; }
+html[data-theme="light"] .activity-banner-button { background-color: #121213; color: #ffffff; }
+html[data-theme="light"] .activity-table th, html[data-theme="light"] .activity-table td { border-top-color: rgba(18, 18, 19, 0.112); }

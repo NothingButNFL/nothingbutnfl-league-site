@@ -748,7 +748,7 @@ function discordStreamItems(data) {
 // fa, extensions, restructures, stream, upgrades, injuries) to that admin page's channel. A key includes the state it
 // describes, so the same trade posts again when it moves on (offer received → accepted by everyone → approved).
 const discordAlertScopes = [["admin:trades", "Trade approvals"], ["admin:fa", "Free agent offers"], ["admin:extensions", "Extensions"],
-  ["admin:restructures", "Restructures"], ["admin:stream", "Stream updates (depth charts)"], ["admin:positions", "Position change requests"], ["admin:upgrades", "Player upgrade lock-ins"], ["admin:injuries", "Injury returns and IR placements"]];
+  ["admin:restructures", "Restructures"], ["admin:stream", "Stream updates (depth charts)"], ["admin:positions", "Position change requests"], ["admin:upgrades", "Player upgrade lock-ins"], ["admin:injuries", "Injury returns and IR placements"], ["admin:activity", "Activity check results"]];
 function discordAlerts(data) {
   const base = discordSiteBase();
   const out = [];
@@ -861,6 +861,29 @@ function discordAlerts(data) {
         `${base}team.html?team=${id}`, [], red);
     }
   } catch { /* cap not set up yet */ }
+  // Activity checks: each team that hasn't confirmed gets the notice in its channel, and a reminder in the last 24 hours;
+  // when the check is closed (or its deadline passes) the commissioner gets who did and didn't confirm.
+  for (const c of data.activityChecks || []) {
+    const deadline = Date.parse(c.deadline);
+    const ended = Boolean(c.closedAt) || deadline < Date.now();
+    const when = (() => { try { return activityDeadlineText(c.deadline); } catch { return c.deadline; } })();
+    if (!c.closedAt) for (const { id } of nflTeams) {
+      if (c.responses?.[id] || !data.teams?.[id]) continue;
+      const owners = typeof teamOwners === "function" ? teamOwners(data, id) : [];
+      const who = owners.length ? `${owners.join(" / ")}: ` : "Owner: ";
+      if (deadline >= Date.now()) toTeam(id, `activity-${c.id}`, "Activity check: confirm you're active",
+        `${who}confirm the ${discordTeam(id)} are still active by **${when}**. Open the site and click **I'm active** on the banner at the top.${c.message ? `\n\n${c.message}` : ""}`,
+        `${base}index.html#activity`, [], amber);
+      if (deadline - Date.now() <= 24 * 36e5) toTeam(id, `activity-${c.id}-reminder`, deadline < Date.now() ? "Activity check overdue" : "Reminder: activity check due soon",
+        `${who}the ${discordTeam(id)} still haven't confirmed. ${deadline < Date.now() ? `The deadline was **${when}**.` : `Due **${when}**.`} Click **I'm active** on the site's banner.`,
+        `${base}index.html#activity`, [], red);
+    }
+    if (ended) {
+      const missing = nflTeams.filter(({ id }) => !c.responses?.[id]).map(({ id }) => id);
+      add(`admin-activity-${c.id}-${c.closedAt ? "closed" : "deadline"}`, "admin:activity", [], `Activity check ${c.closedAt ? "closed" : "deadline passed"}: ${32 - missing.length} of 32 confirmed`,
+        missing.length ? `Didn't confirm: ${missing.map((id) => discordTeam(id)).join(", ")}` : "Every team confirmed.", `${base}admin.html#activity-panel`, missing.length ? red : green);
+    }
+  }
   // Position change requests (Depth Chart tab): waiting ones go to the commissioner; the team hears the decision.
   for (const r of data.positionRequests || []) {
     const move = `${r.playerName}: ${r.from || "—"} → ${r.to}`;

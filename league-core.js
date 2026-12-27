@@ -188,7 +188,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validActivityChecks(data.activityChecks) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -5869,6 +5869,98 @@ function validPositionRequests(list) {
   }
   return true;
 }
+// ---- Activity checks ----
+// The commissioner starts one on the Admin page; every team's Owner confirms they're active before the deadline (a
+// banner on every page, plus a Discord alert in the team's channel). data.activityChecks = [{ id, startedAt, startedBy?,
+// deadline, message?, closedAt?, responses: { [teamId]: { name, at, byAdmin? } } }], newest last.
+function validActivityChecks(list) {
+  if (list === undefined) return true;
+  if (!Array.isArray(list) || list.length > 100) return false;
+  const ids = new Set();
+  const str = (v, n) => typeof v === "string" && v.length <= n;
+  for (const c of list) {
+    if (!c || !str(c.id, 60) || !c.id || ids.has(c.id) || !str(c.startedAt, 40) || !str(c.deadline, 40) ||
+        (c.startedBy !== undefined && !str(c.startedBy, 70)) || (c.message !== undefined && !str(c.message, 300)) ||
+        (c.closedAt !== undefined && !str(c.closedAt, 40)) || !c.responses || typeof c.responses !== "object" || Array.isArray(c.responses)) return false;
+    for (const [team, r] of Object.entries(c.responses)) {
+      if (!nflTeams.some(({ id }) => id === team) || !r || !str(r.name, 70) || !str(r.at, 40) || (r.byAdmin !== undefined && typeof r.byAdmin !== "boolean")) return false;
+    }
+    ids.add(c.id);
+  }
+  return true;
+}
+// The check that's running (not closed; past its deadline it still shows as overdue until the commissioner closes it).
+const openActivityCheck = (data) => (data?.activityChecks || []).filter((c) => !c.closedAt).at(-1) || null;
+const activityCheckOverdue = (check, now = Date.now()) => Boolean(check && !check.closedAt && Date.parse(check.deadline) < now);
+// Each team's Owners from the Members list (role or extra roles "Owner").
+function teamOwners(data, teamId) {
+  return (data?.members || []).filter((m) => m.teamId === teamId &&
+    [m.role, ...(Array.isArray(m.roles) ? m.roles : [])].some((r) => /^owner$/i.test(String(r || "").trim()))).map((m) => m.name);
+}
+function startActivityCheck(data, { hours, message, by }) {
+  data.activityChecks = (data.activityChecks || []).map((c) => (c.closedAt ? c : { ...c, closedAt: new Date().toISOString() }));
+  const now = Date.now();
+  const check = { id: newRecordId("act"), startedAt: new Date(now).toISOString(), deadline: new Date(now + hours * 36e5).toISOString(), responses: {} };
+  const text = String(message || "").trim().slice(0, 300);
+  if (text) check.message = text;
+  if (by) check.startedBy = String(by).slice(0, 70);
+  data.activityChecks.push(check);
+  if (data.activityChecks.length > 100) data.activityChecks = data.activityChecks.slice(-100);
+  return check;
+}
+function respondActivityCheck(data, checkId, teamId, name, byAdmin = false) {
+  const check = (data.activityChecks || []).find((c) => c.id === checkId);
+  if (!check || check.closedAt || !nflTeams.some(({ id }) => id === teamId)) return false;
+  check.responses[teamId] = { name: String(name || "Owner").slice(0, 70), at: new Date().toISOString(), ...(byAdmin ? { byAdmin: true } : {}) };
+  return true;
+}
+const activityDeadlineText = (iso) => new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+// The banner on every page for an Owner whose team hasn't confirmed yet.
+function renderActivityBanner() {
+  document.querySelector("#activity-banner")?.remove();
+  if (typeof siteMe !== "function" || !siteHosted()) return;
+  const me = siteMe();
+  const team = String(me.teamId || "").toUpperCase();
+  if (!team || me.access !== "member" || !siteRoleIs(/^owner$/i)) return;
+  let data;
+  try { data = readStoredOffice(); } catch { return; }
+  const check = openActivityCheck(data);
+  if (!check || check.responses[team]) return;
+  const bar = document.createElement("div");
+  bar.id = "activity-banner";
+  bar.className = `activity-banner${activityCheckOverdue(check) ? " is-overdue" : ""}`;
+  bar.setAttribute("role", "alert");
+  const text = document.createElement("div");
+  const title = document.createElement("strong");
+  title.textContent = activityCheckOverdue(check) ? "Activity check overdue" : "Activity check";
+  const body = document.createElement("span");
+  body.textContent = `Confirm the ${teamName(team)} are still active by ${activityDeadlineText(check.deadline)}.${check.message ? ` ${check.message}` : ""}`;
+  text.append(title, body);
+  const button = document.createElement(siteMayEditPage() ? "button" : "a");
+  button.className = "activity-banner-button";
+  if (button.tagName === "A") { button.href = "index.html#activity"; button.textContent = "Confirm on the home page →"; }
+  else {
+    button.type = "button";
+    button.textContent = "I'm active ✓";
+    button.addEventListener("click", () => {
+      const fresh = readStoredOffice();
+      if (!fresh || !respondActivityCheck(fresh, check.id, team, me.name || "Owner")) return;
+      writeStoredOffice(fresh);
+      bar.classList.add("is-done");
+      bar.replaceChildren(Object.assign(document.createElement("strong"), { textContent: `Thanks, ${me.name || "Owner"}. The ${teamName(team)} are confirmed active.` }));
+      setTimeout(() => bar.remove(), 4000);
+    });
+  }
+  bar.append(text, button);
+  (document.querySelector("main") || document.body).prepend(bar);
+}
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", renderActivityBanner);
+  else setTimeout(renderActivityBanner, 0);
+  window.addEventListener("storage", (event) => { if (event.key === officeStorageKey) renderActivityBanner(); });
+}
+
 const pendingPositionRequests = (data) => (data.positionRequests || []).filter((r) => r.status === "pending");
 // The positions a request can ask for: the ones on the league's rosters, in depth-chart order.
 function positionRequestChoices(data) {

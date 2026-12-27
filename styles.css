@@ -5631,3 +5631,31 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .do-note { opacity: .75; font-size: 12px; }
 .do-sel { opacity: .9; }
 .do-split td { border-top: 2px solid #5b8bd0; }
+
+/* Activity check: owners' banner and the Admin panel */
+.activity-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin: 12px auto; max-width: 1400px; padding: 14px 18px; border-radius: 10px; border: 1px solid #f59e0b; background: linear-gradient(90deg, rgba(245,158,11,.22), rgba(245,158,11,.08)); color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.activity-banner.is-overdue { border-color: #ef4444; background: linear-gradient(90deg, rgba(239,68,68,.25), rgba(239,68,68,.08)); }
+.activity-banner.is-done { border-color: #22c55e; background: rgba(34,197,94,.18); }
+.activity-banner > div { display: flex; flex-direction: column; gap: 2px; }
+.activity-banner strong { font: 800 15px var(--display); letter-spacing: .04em; text-transform: uppercase; }
+.activity-banner span { font-size: 14px; opacity: .92; }
+.activity-banner-button { border: 0; border-radius: 8px; padding: 10px 16px; background: #fff; color: #0b1f3a; font: 800 14px var(--body); cursor: pointer; text-decoration: none; white-space: nowrap; }
+.activity-start { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.activity-start label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; }
+.activity-start .activity-msg { flex: 1 1 320px; }
+.activity-start input, .activity-start select { min-height: 38px; }
+.activity-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 10px; }
+.activity-head strong { font: 800 18px var(--display); }
+.activity-head .workspace-button { margin-left: auto; }
+.activity-head p { flex-basis: 100%; margin: 0; }
+.activity-muted { opacity: .65; }
+.activity-overdue { color: #f87171; font-weight: 700; }
+.activity-yes { color: #4ade80; }
+.activity-table-wrap { max-height: 460px; overflow-y: auto; }
+.activity-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.activity-table th, .activity-table td { text-align: left !important; padding: 6px 10px; border-top: 1px solid rgba(255,255,255,.08); }
+.activity-table tr.is-done td:first-child { opacity: .8; }
+.activity-mark { padding: 4px 10px; font-size: 12px; }
+.activity-past { margin-top: 12px; }
+.activity-past summary { cursor: pointer; font-weight: 700; }
+.activity-past ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; opacity: .85; }
