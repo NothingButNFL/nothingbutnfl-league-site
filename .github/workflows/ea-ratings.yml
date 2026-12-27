@@ -1,5 +1,5 @@
-# Pulls Madden ratings from EA's ratings website into ea-ratings.json (tools/ea_ratings.py) and commits it when
-# EA has published something new.
+# Pulls Madden ratings from EA's ratings website into ea-ratings.json (tools/ea_ratings.py), plus free agents EA leaves
+# out from maddenratings.com (tools/maddenratings.py), and commits it when something new has been published.
 # Runs every hour, every day, and whenever you press "Run workflow" on the Actions tab. The site applies new
 # ratings to the league on its own (league-core.js eaAutoApply) the next time a member opens the home or team page.
 name: EA Madden ratings
@@ -29,7 +29,7 @@ jobs:
         run: python tools/ea_ratings.py
       - name: Commit if changed
         run: |
-          git add ea-ratings.json ea-attributes
+          git add ea-ratings.json ea-attributes tools/maddenratings-cache.json
           if git diff --cached --quiet; then
             echo "No new ratings."
             exit 0

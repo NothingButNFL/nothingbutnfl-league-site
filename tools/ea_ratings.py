@@ -120,6 +120,35 @@ def compact(snapshot):
     return ratings, people
 
 
+def add_free_agents(edition, releases, people, attr_keys, attrs):
+    """Free agents EA's newest release leaves out (players who've been cut drop off EA's site), from maddenratings.com
+    (tools/maddenratings.py): their overall and attributes go into the newest release, so the site applies them like
+    any other EA rating. A player EA does list this week is left alone."""
+    from maddenratings import free_agents, ea_key
+    latest = max(releases, key=lambda r: r['week'])
+    norm = lambda n: re.sub(r'[^a-z]', '', re.sub(r'\s+(jr|sr|ii|iii|iv|v)\.?$', '', str(n).lower()))
+    listed = {(norm(people.get(pid, [''])[0]), (people.get(pid) or ['', '', '', '', ''])[4]) for pid in latest['ratings']}
+    week = str(latest['week'])
+    added = 0
+    for fa in free_agents(download, edition, log=lambda m: print(m, file=sys.stderr)):
+        pid = str(fa['id'])
+        if pid in latest['ratings'] or (norm(fa['name']), fa['birth']) in listed:
+            continue
+        latest['ratings'][pid] = [fa['overall'], '']
+        old = people.get(pid) or []
+        people[pid] = [fa['name'], fa['position'] or (old[1] if len(old) > 1 else ''), fa['team'],
+                       fa['college'] or (old[3] if len(old) > 3 else ''), fa['birth'] or (old[4] if len(old) > 4 else '')]
+        values = {'overall': fa['overall']}
+        for label, value in fa['attributes'].items():
+            key = ea_key(label, attr_keys)
+            if key:
+                values[key] = value
+        attrs.setdefault(pid, {})[week] = [values.get(k) for k in attr_keys]
+        added += 1
+    latest['maddenratings'] = added  # how many came from maddenratings.com, for reference
+    print(f'maddenratings.com: added {added} free agent(s) to {latest["label"]}', file=sys.stderr)
+
+
 def detect_edition():
     html = download(RATINGS_URL)
     match = re.search(r'"slug"\s*:\s*"madden-nfl-(\d+)"', html)
@@ -166,6 +195,11 @@ def run(args):
                          'total': snap['totalItems'], 'ratings': ratings})
     if not any(r['week'] == 0 for r in releases):
         raise RatingsError('No Launch Ratings release; nothing to compare the weeks against')
+    if not args.no_maddenratings:
+        try:
+            add_free_agents(edition, releases, people, attr_keys, attrs)
+        except Exception as error:  # maddenratings.com being down must never stop the EA update
+            print(f'maddenratings.com: skipped this run ({error})', file=sys.stderr)
     data = {'schema': 'nbf-ea-ratings', 'version': 1, 'edition': str(edition), 'gameSlug': meta['game_slug'],
             'source': RATINGS_URL, 'updatedAt': now(), 'currentIteration': meta['current_iteration'],
             'releases': sorted(releases, key=lambda r: r['week']), 'players': people}
@@ -188,6 +222,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--edition', help='Madden edition number (e.g. 27). Default: whatever EA is serving')
     parser.add_argument('--refresh', action='store_true', help='Fetch every release again')
+    parser.add_argument('--no-maddenratings', action='store_true', help="Don't add free agents from maddenratings.com")
     args = parser.parse_args(argv)
     try:
         return run(args)

@@ -8670,7 +8670,9 @@ function applyEaRatings(data, ea, season = seasons.includes(currentLeagueYear())
       if (!row) continue;
       const [overall, note] = row;
       if (release.week === 0) { r.base = overall; prev = overall; continue; }
-      if (prev === null) { prev = overall; continue; }
+      // First seen after Launch Ratings (a free agent added from maddenratings.com, a player EA added mid-season):
+      // that rating is his starting overall when he doesn't have one yet.
+      if (prev === null) { if (r.base == null) r.base = overall; prev = overall; continue; }
       const change = overall - prev;
       prev = overall;
       r.d ||= {}; r.n ||= {};
