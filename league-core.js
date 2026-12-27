@@ -188,7 +188,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validActivityChecks(data.activityChecks) && validRosterSizeIssues(data.rosterSizeIssues) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validActivityChecks(data.activityChecks) && validRosterSizeIssues(data.rosterSizeIssues) && validRosterFloorIssues(data.rosterFloorIssues) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -549,7 +549,30 @@ function validRosterSizeIssues(v) {
   return Object.entries(v).every(([id, r]) => nflTeams.some((t) => t.id === id) && r && typeof r.since === "string" && r.since.length <= 40 &&
     typeof r.under === "boolean" && isIntegerInRange(r.count, 0, 300));
 }
+// Same 48-hour clock for the roster minimums (not enough healthy players at a position group, rosterFloorShortfalls):
+// data.rosterFloorIssues = { [teamId]: { since } }, from when the team first went short until it's back above them.
+function validRosterFloorIssues(v) {
+  if (v === undefined) return true;
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  return Object.entries(v).every(([id, r]) => nflTeams.some((t) => t.id === id) && r && typeof r.since === "string" && r.since.length <= 40);
+}
+const rosterFloorNotice = "The player Madden signs to fill the minimum requirement will be signed to your team once the timer expires.";
+function rosterFloorDeadline(data, teamId) {
+  const r = data?.rosterFloorIssues?.[teamId];
+  if (!r || !inRegularSeasonOrLater(data) || !rosterFloorShortfalls(data, teamId).length) return null;
+  const deadline = new Date(Date.parse(r.since) + rosterFixHours * 36e5);
+  return { since: r.since, deadline: deadline.toISOString(), overdue: deadline.getTime() < Date.now() };
+}
 function syncRosterSizeIssues(data) {
+  const floor = data.rosterFloorIssues && typeof data.rosterFloorIssues === "object" ? data.rosterFloorIssues : {};
+  const inSeason = inRegularSeasonOrLater(data);
+  for (const { id } of nflTeams) {
+    if (id === freeAgentTeamId || !data.teams?.[id]) continue;
+    const short = inSeason ? rosterFloorShortfalls(data, id) : [];
+    if (!short.length) delete floor[id];
+    else if (!floor[id]) floor[id] = { since: new Date().toISOString() };
+  }
+  data.rosterFloorIssues = floor;
   const issues = data.rosterSizeIssues && typeof data.rosterSizeIssues === "object" ? data.rosterSizeIssues : {};
   const now = new Date().toISOString();
   for (const { id } of nflTeams) {

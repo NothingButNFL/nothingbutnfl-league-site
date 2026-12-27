@@ -141,6 +141,15 @@
     let short = [];
     try { short = rosterFloorShortfalls(JSON.parse(localStorage.getItem(officeStorageKey) || "null"), team); } catch { short = []; }
     box.hidden = !short.length;
+    const dl = document.querySelector("#roster-floor-deadline");
+    if (dl) {
+      let fix = null;
+      try { fix = rosterFloorDeadline(JSON.parse(localStorage.getItem(officeStorageKey) || "null"), team); } catch { fix = null; }
+      dl.replaceChildren();
+      const b = document.createElement("strong");
+      b.textContent = fix ? (fix.overdue ? `The 48-hour deadline passed ${rosterDeadlineText(fix.deadline)}; the commissioner has been told.` : `48-hour notice: you have until ${rosterDeadlineText(fix.deadline)}.`) : "48-hour notice:";
+      dl.append(b, ` ${rosterFloorNotice}`);
+    }
     const overBox = document.querySelector("#roster-over");
     if (overBox) {
       let over = null;

@@ -748,7 +748,7 @@ function discordStreamItems(data) {
 // fa, extensions, restructures, stream, upgrades, injuries) to that admin page's channel. A key includes the state it
 // describes, so the same trade posts again when it moves on (offer received → accepted by everyone → approved).
 const discordAlertScopes = [["admin:trades", "Trade approvals"], ["admin:fa", "Free agent offers"], ["admin:extensions", "Extensions"],
-  ["admin:restructures", "Restructures"], ["admin:stream", "Stream updates (depth charts)"], ["admin:positions", "Position change requests"], ["admin:upgrades", "Player upgrade lock-ins"], ["admin:injuries", "Injury returns and IR placements"], ["admin:activity", "Activity check results"], ["admin:roster", "Rosters still over/under 53 after 48 hours"]];
+  ["admin:restructures", "Restructures"], ["admin:stream", "Stream updates (depth charts)"], ["admin:positions", "Position change requests"], ["admin:upgrades", "Player upgrade lock-ins"], ["admin:injuries", "Injury returns and IR placements"], ["admin:activity", "Activity check results"], ["admin:roster", "Rosters still over/under 53 or short of the minimums after 48 hours"]];
 function discordAlerts(data) {
   const base = discordSiteBase();
   const out = [];
@@ -1015,10 +1015,16 @@ function discordAlerts(data) {
       let short = [];
       try { short = rosterFloorShortfalls(data, t.id); } catch { short = []; }
       if (!short.length) continue;
+      const fix = typeof rosterFloorDeadline === "function" ? rosterFloorDeadline(data, t.id) : null;
       toTeam(t.id, `team-roster-floor-${currentLeagueYear()}-${t.id}-${short.map((g) => `${g.label}${g.healthy}of${g.min}`).join("-")}`,
         "⚠ Not enough healthy players to field a team",
-        `${short.map((g) => `• ${rosterFloorText(g)}`).join("\n")}\n\nInjured players don't count, on IR or not. Make a roster move (sign, trade or elevate) to get back to the minimum. **If you don't take action, Madden will auto-cut a player to fill the positional requirement.**`,
+        `${short.map((g) => `• ${rosterFloorText(g)}`).join("\n")}\n\nInjured players don't count, on IR or not. Make a roster move (sign or trade) to get back to the minimum. **If you don't take action, Madden will auto-cut a player to fill the positional requirement.**` +
+          `\n\n**48-hour notice:**${fix ? ` you have until **${rosterDeadlineText(fix.deadline)}**.` : " you have 48 hours."} ${rosterFloorNotice}`,
         `${base}team.html?team=${t.id}#roster-floor`, [], red);
+      if (fix?.overdue) add(`admin-roster-floor-${t.id}-${fix.since}`, "admin:roster", [t.id],
+        `${discordTeam(t.id)} still short of the roster minimums after 48 hours`,
+        `Short since ${rosterDeadlineText(fix.since)} (deadline ${rosterDeadlineText(fix.deadline)}):\n${short.map((g) => `• ${rosterFloorText(g)}`).join("\n")}\n\nSign the player Madden adds to fill the minimum to their team.`,
+        `${base}team.html?team=${t.id}#roster-floor`, red);
     }
   }
   return out;
