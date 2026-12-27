@@ -7,7 +7,7 @@ https://www.maddenratings.com/<player-slug> has each one's overall, position, co
 ea_ratings.py calls free_agents() and adds the ones missing from EA's newest release to that release (overall and
 attributes), so the site applies them like any other EA rating. Player pages are cached in maddenratings-cache.json
 and only fetched again when the free-agent list shows a different overall or attribute total, so an hourly run
-makes one request plus one per changed player.
+makes one request plus one per changed player (at most 20, 2 seconds apart; the rest wait for the next run).
 """
 from datetime import datetime
 import html as htmllib
@@ -94,7 +94,7 @@ def stable_id(slug):
     return str(900000000 + zlib.crc32(slug.encode()) % 99999999)
 
 
-def free_agents(download, edition, log=print, delay=0.6):
+def free_agents(download, edition, log=print, delay=2.0, per_run=20):
     """Every free agent maddenratings.com lists for this edition: [{id, slug, name, position, team, college, birth,
     overall, attributes}]. Uses (and updates) the page cache."""
     try:
@@ -110,24 +110,37 @@ def free_agents(download, edition, log=print, delay=0.6):
         title = re.search(r'<title>([^<]*)</title>', page or '', re.I)
         log(f'maddenratings.com: no free agents found on the list page ({len(page or "")} bytes, title: {title.group(1).strip() if title else "none"!r}): {(page or "")[:200]!r}; nothing changed')
         return [{**p, 'slug': s} for s, p in players.items() if not p.get('skip')]
-    out, fetched = [], 0
+    # Be gentle with the site: a pause before every player page, at most per_run pages a run (the rest come in the
+    # next hourly runs), and stop for this run after 3 failures in a row (the site is asking us to slow down).
+    out, fetched, failures, stopped = [], 0, 0, False
     for slug, pid, ovr, total in listing:
         cached = players.get(slug)
-        if not cached or cached.get('overall') != ovr or cached.get('total') != total:
+        stale = not cached or cached.get('overall') != ovr or cached.get('total') != total
+        if stale and not stopped and fetched < per_run:
+            time.sleep(delay)
+            fetched += 1
             try:
                 page = download(f'{SITE}/{slug}')
-            except Exception as error:  # one bad page shouldn't stop the rest
+                failures = 0
+            except Exception as error:
+                failures += 1
                 log(f'maddenratings.com: skipped {slug} ({error})')
+                if failures >= 3:
+                    stopped = True
+                    log('maddenratings.com: the site is refusing requests; trying the rest next run')
+                if not cached:
+                    continue
+                out.append({**cached, 'slug': slug}) if not cached.get('skip') else None
                 continue
             info = parse_player(page, edition)
-            fetched += 1
-            time.sleep(delay)
             if not info:
                 log(f'maddenratings.com: {slug} has no Madden {edition} page, skipped')
                 players[slug] = {'skip': True, 'overall': ovr, 'total': total}  # don't fetch it again until the list changes
                 continue
             cached = {**info, 'total': total, 'id': pid or (cached or {}).get('id') or stable_id(slug)}
             players[slug] = cached
+        elif stale and not cached:
+            continue  # not fetched yet: next run
         if cached.get('skip'):
             continue
         out.append({**cached, 'slug': slug})
@@ -135,5 +148,6 @@ def free_agents(download, edition, log=print, delay=0.6):
     keep = {slug for slug, *_ in listing}
     cache = {'edition': str(edition), 'source': FA_LIST, 'players': {s: p for s, p in sorted(players.items()) if s in keep}}
     CACHE.write_text(json.dumps(cache, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
-    log(f'maddenratings.com: {len(out)} free agents ({fetched} page(s) fetched)')
+    waiting = sum(1 for slug, *_ in listing if slug not in players)
+    log(f'maddenratings.com: {len(out)} free agents ({fetched} page(s) fetched{f", {waiting} still to fetch" if waiting else ""})')
     return out
