@@ -295,12 +295,11 @@ async function postNew(client, state) {
       if (!channel?.isTextBased()) { log(`Can't post ${label}: channel ${channelId} not found or the bot can't see it.`); continue; }
       // The site's discordMessages lays them out (a week's box scores in one card, the schedule as text) and puts in the logos.
       // The schedule tags each team's role (@Lions); the roles come from this channel's server.
-      // Front office alerts (trade offers, practice squad offers, roster warnings…) tag that team's role so its members
-      // get a mention notification, not just an unread channel.
-      const teamAlerts = type === "alerts" && list.every((i) => /^team:[A-Z]{2,3}$/.test(i.scope || ""));
-      const pings = ["schedule", "injuries", "potw"].includes(type) || teamAlerts;
+      // Front office alerts (trade offers, roster warnings…) go to the team's private channel without tagging its role:
+      // only that front office is in the channel.
+      const pings = ["schedule", "injuries", "potw"].includes(type);
       const roles = pings ? await teamRolesFor(channel) : {};
-      const outgoing = teamAlerts ? list.map((i) => ({ ...i, content: `{{mention:${i.scope.slice(5)}}}`, attach: [i.embed] })) : list;
+      const outgoing = list;
       const messages = await page.evaluate(([t, items, icons]) => (typeof discordMessages === "function" ? discordMessages(t, items, icons)
         : items.map((i) => ({ embeds: [i.embed], keys: [i.key] }))), [type, outgoing, { ...teamIcons, "@roles": roles }]);
       for (const message of messages) {
