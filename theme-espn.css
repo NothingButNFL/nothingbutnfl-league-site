@@ -1471,3 +1471,5 @@ html[data-theme="espn"] .do-round.is-active { background-color: #121213; color: 
 html[data-theme="espn"] .activity-banner { color: #121213; box-shadow: rgba(0, 0, 0, 0.063) 0px 6px 20px; }
 html[data-theme="espn"] .activity-banner-button { background-color: #121213; color: #ffffff; }
 html[data-theme="espn"] .activity-table th, html[data-theme="espn"] .activity-table td { border-top-color: rgba(18, 18, 19, 0.112); }
+html[data-theme="espn"] .ef-board { box-shadow: rgb(42, 45, 49) 0px 0px 0px 2px inset, rgba(0, 0, 0, 0.087) 0px 10px 30px; }
+html[data-theme="espn"] .ef-leaders th, html[data-theme="espn"] .ef-leaders td { border-top-color: rgba(18, 18, 19, 0.112); }

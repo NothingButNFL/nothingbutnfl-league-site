@@ -5659,3 +5659,30 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .activity-past { margin-top: 12px; }
 .activity-past summary { cursor: pointer; font-weight: 700; }
 .activity-past ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; opacity: .85; }
+
+/* Arcade: Electric Football */
+.ef-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 10px; }
+.ef-down { margin: 0; font: 800 26px var(--display); text-transform: uppercase; letter-spacing: .02em; }
+.ef-status { margin: 4px 0 0; min-height: 22px; opacity: .85; font-size: 14px; }
+.ef-score { font: 900 40px var(--display); color: #facc15; white-space: nowrap; }
+.ef-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 12px; }
+.ef-controls label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; }
+.ef-controls select { min-height: 38px; }
+.ef-action { background: #facc15; color: #111; border: 0; font-weight: 900; animation: ef-pulse 0.8s infinite alternate; }
+@keyframes ef-pulse { from { box-shadow: 0 0 0 0 rgba(250,204,21,.6); } to { box-shadow: 0 0 0 8px rgba(250,204,21,0); } }
+.ef-board { width: 100%; overflow: hidden; box-sizing: border-box; border-radius: 12px; border: 6px solid #5b5f66; background: #3f444b; box-shadow: inset 0 0 0 2px #2a2d31, 0 10px 30px rgba(0,0,0,.35); }
+.ef-board canvas { display: block; margin: 0 auto; touch-action: none; cursor: crosshair; }
+.ef-save-note { min-height: 20px; margin: 8px 0; font-weight: 700; color: #4ade80; }
+.ef-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.ef-panel { border: 1px solid #23406a; border-radius: 10px; padding: 12px 14px; background: rgba(8,24,48,.55); }
+.ef-panel h3 { margin: 0 0 8px; font: 800 16px var(--display); text-transform: uppercase; letter-spacing: .04em; }
+.ef-leaders { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ef-leaders th, .ef-leaders td { text-align: left !important; padding: 5px 6px; border-top: 1px solid rgba(255,255,255,.08); }
+.ef-leaders .ef-rank { font-weight: 900; width: 26px; }
+.ef-leaders .ef-pts { font-weight: 900; color: #facc15; }
+.ef-leaders tr.is-new td { background: rgba(250,204,21,.15); }
+.ef-muted { opacity: .7; }
+.ef-log { margin: 0; padding-left: 18px; max-height: 320px; overflow-y: auto; font-size: 13px; }
+.ef-log li { margin-bottom: 6px; }
+.ef-log b { margin-left: 6px; color: #facc15; }
+.ef-rules ul { margin: 0 0 10px; padding-left: 18px; font-size: 13px; line-height: 1.45; opacity: .9; }

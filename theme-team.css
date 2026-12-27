@@ -874,3 +874,4 @@ html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .do
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .do-via { background-color: rgb(var(--tm-23406a)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .do-split td { border-top-color: rgb(var(--tm-5b8bd0)); }
 html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .activity-banner-button { color: rgb(var(--tm-0b1f3a)); }
+html:is([data-theme^="team-"], [data-theme^="season-"], [data-theme="neon"]) .ef-panel { border-top-color: rgb(var(--tm-23406a)); border-right-color: rgb(var(--tm-23406a)); border-bottom-color: rgb(var(--tm-23406a)); border-left-color: rgb(var(--tm-23406a)); background-color: rgb(var(--tm-081830) / 0.55); }
