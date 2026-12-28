@@ -657,6 +657,15 @@ function discordRecordsBroken(data) {
   const franchiseReady = !fr || nflFile;
   const bookKey = { "passing.yds": "passYds", "passing.td": "passTd", "rushing.yds": "rushYds", "rushing.td": "rushTd", "receiving.yds": "recYds",
     "receiving.td": "recTd", "receiving.rec": "rec", "defense.tackles": "tkl", "defense.sacks": "sacks", "defense.int": "int", "kicking.fgm": "fgm" };
+  // League records start from the Record Book's Game Highs too: the imported NFL single-game records
+  // (data.importedRecords, through the imported season), so a box score only "breaks" a record when it beats those.
+  const ir = data.importedRecords;
+  for (const [cat, field] of stats) {
+    const k = `${cat}.${field}`;
+    const top = (ir?.views?.game?.[bookKey[k]] || []).filter((e) => Number.isFinite(Number(e.v)) && (!ir.through || e.y <= ir.through))
+      .sort((a, b) => Number(b.v) - Number(a.v))[0];
+    if (top) best[k] = { value: Number(top.v), player: top.n, team: top.t || "NFL", when: `${top.y}${top.w ? ` Week ${top.w}` : ""}, NFL` };
+  }
   for (const { id: team } of nflTeams) for (const [cat, field] of stats) {
     const k = `${cat}.${field}`, sk = bookKey[k];
     const entries = [
