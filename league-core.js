@@ -5348,18 +5348,36 @@ function playoffSeeds(data) {
 // scores, weeks 1–18) and the standings records:
 //  Division:  head-to-head · division record · common games · conference record · strength of victory · strength of
 //             schedule · combined rank in points scored and allowed (conference, then league) · net points in common
-//             games · net points in all games · coin toss (here: alphabetical).
+//             games · net points in all games · net touchdowns in all games · coin toss (here: alphabetical).
 //  Wild card and seeding: first only the top club of each division stays in (the division tiebreak), then
 //             head-to-head (two clubs who played; with three or more, only a sweep) · conference record · common games
 //             (at least 4) · strength of victory · strength of schedule · points ranks · net points in conference
-//             games · net points in all games · coin toss.
-// Once a step separates any club, the procedure starts over for the clubs still tied (as the NFL does).
+//             games · net points in all games · net touchdowns in all games · coin toss.
+// (NFL procedure: https://www.nfl.com/standings/tie-breaking-procedures.) Strength of victory/schedule are the combined
+// records of the opponents, one entry per game. Net touchdowns count only when every game of the tied clubs has a box
+// score (touchdowns = extra points tried + two-point tries). Each step names one club; once a step separates any club,
+// the procedure starts over for the clubs still tied (two-club or three-club format, as the NFL does).
 function nflTiebreakContext(data, records, season = playoffSeason(data)) {
   const games = archivedGames(data).filter((g) => g.season === season && Number.isInteger(g.week) && g.week >= 1 && g.week <= 18 &&
     Number.isFinite(g.awayScore) && Number.isFinite(g.homeScore) && g.away !== g.home);
   const byTeam = {};
-  for (const g of games) for (const [me, them, mine, theirs] of [[g.away, g.home, g.awayScore, g.homeScore], [g.home, g.away, g.homeScore, g.awayScore]])
-    (byTeam[me] ||= []).push({ opp: them, pf: mine, pa: theirs, r: mine > theirs ? 1 : mine < theirs ? 0 : 0.5 });
+  const boxById = new Map((data.games || []).map((b) => [b.id, b]));
+  const touchdowns = (box, team) => { // extra points tried + two-point tries, else the players' touchdowns
+    if (!box?.players) return null;
+    const kicks = (box.players.kicking || []).filter((k) => k.team === team);
+    const two = Number(box.teamStats?.[team]?.twoPtAtt ?? box.teamStats?.[team]?.twoPtConv ?? 0) || 0;
+    if (kicks.length) return kicks.reduce((n, k) => n + (Number(k.xpa) || 0), 0) + two;
+    const sum = (cat) => (box.players[cat] || []).filter((r) => r.team === team).reduce((n, r) => n + (Number(r.td) || 0), 0);
+    return sum("rushing") + sum("receiving") + sum("defense");
+  };
+  for (const g of games) {
+    const box = g.boxId ? boxById.get(g.boxId) : null;
+    for (const [me, them, mine, theirs] of [[g.away, g.home, g.awayScore, g.homeScore], [g.home, g.away, g.homeScore, g.awayScore]]) {
+      const tdFor = touchdowns(box, me), tdAgainst = touchdowns(box, them);
+      (byTeam[me] ||= []).push({ opp: them, pf: mine, pa: theirs, r: mine > theirs ? 1 : mine < theirs ? 0 : 0.5,
+        netTd: tdFor === null || tdAgainst === null ? null : tdFor - tdAgainst });
+    }
+  }
   const divOf = {}, confOf = {};
   for (const d of nflDivisions) for (const t of d.teams) { divOf[t] = d.name; confOf[t] = d.conference; }
   const ctx = { records, byTeam, divOf, confOf, divRank: {} };
@@ -5390,7 +5408,11 @@ function nflPickBest(ctx, group, kind) {
   const games = (t, oppOk) => (ctx.byTeam[t] || []).filter((g) => oppOk(g.opp));
   const pctIn = (list) => list.length ? list.reduce((n, g) => n + g.r, 0) / list.length : null;
   const net = (list) => list.reduce((n, g) => n + g.pf - g.pa, 0);
-  const recPct = (opp) => winPct(ctx.records[opp] || { w: 0, l: 0, t: 0 });
+  const combined = (opps) => { // opponents' combined record, one entry per game
+    let won = 0, played = 0;
+    for (const o of opps) { const r = ctx.records[o] || { w: 0, l: 0, t: 0 }; won += r.w + r.t / 2; played += r.w + r.l + r.t; }
+    return played ? won / played : 0;
+  };
   const inGroup = new Set(group);
   const commonOpps = (() => {
     const sets = group.map((t) => new Set((ctx.byTeam[t] || []).map((g) => g.opp).filter((o) => !inGroup.has(o))));
@@ -5419,13 +5441,15 @@ function nflPickBest(ctx, group, kind) {
   const division = (t) => pctIn(games(t, (o) => ctx.divOf[o] === ctx.divOf[t]));
   const conference = (t) => pctIn(games(t, (o) => ctx.confOf[o] === ctx.confOf[t]));
   const common = (min) => (t) => { const l = games(t, (o) => commonOpps.has(o)); return l.length >= min ? pctIn(l) : null; };
-  const sov = (t) => { const beat = (ctx.byTeam[t] || []).filter((g) => g.r === 1); return beat.length ? beat.reduce((n, g) => n + recPct(g.opp), 0) / beat.length : 0; };
-  const sos = (t) => { const l = ctx.byTeam[t] || []; return l.length ? l.reduce((n, g) => n + recPct(g.opp), 0) / l.length : null; };
+  const sov = (t) => combined((ctx.byTeam[t] || []).filter((g) => g.r === 1).map((g) => g.opp));
+  const sos = (t) => { const l = ctx.byTeam[t] || []; return l.length ? combined(l.map((g) => g.opp)) : null; };
+  const netTd = (t) => { const l = ctx.byTeam[t] || []; return l.every((g) => g.netTd !== null) ? l.reduce((n, g) => n + g.netTd, 0) : null; };
   if (kind === "division") steps.push(division, common(1), conference);
   else steps.push(conference, common(4));
-  steps.push(sov, sos, ptsRank(confPool), ptsRank(leaguePool), (t) => commonOpps.size ? net(games(t, (o) => commonOpps.has(o))) : null);
-  if (kind !== "division") steps.push((t) => net(games(t, (o) => ctx.confOf[o] === ctx.confOf[t])));
-  steps.push((t) => net(ctx.byTeam[t] || []));
+  steps.push(sov, sos, ptsRank(confPool), ptsRank(leaguePool));
+  if (kind === "division") steps.push((t) => commonOpps.size ? net(games(t, (o) => commonOpps.has(o))) : null);
+  else steps.push((t) => net(games(t, (o) => ctx.confOf[o] === ctx.confOf[t])));
+  steps.push((t) => net(ctx.byTeam[t] || []), netTd);
   for (const step of steps) {
     const vals = group.map((t) => step(t));
     if (vals.some((v) => v === null || v === undefined || !Number.isFinite(v))) continue; // the step doesn't apply to everyone
