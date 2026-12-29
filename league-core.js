@@ -6112,7 +6112,7 @@ const noIncomeTaxTeams = new Set(["DAL", "HOU", "MIA", "JAX", "TB", "TEN", "SEA"
 const faMotivationList = [
   ["contender", "Championship Contender", "Last season's record: up to ±17%"],
   ["tax", "No State Income Tax", "Last priority: +5% from teams in Texas, Florida, Tennessee, Washington or Nevada"],
-  ["playing", "Playing Time", "His overall vs the team's last starter at his position (5th-best OL; 2nd-best WR, CB, S, EDGE, DL, LB): 2% a point either way, up to ±17%"],
+  ["playing", "Playing Time", "His overall vs the team's last starter in his group (top QB/RB/FB/TE/K/P/LS; 2nd-best WR, OT, EDGE, DL, LB, CB, S; 3rd-best IOL): 2% a point either way, up to ±17%"],
   ["loyalty", "Loyalty", "+17% from the team he played for last season"]
 ];
 // Two motivations per player, the same every time (from his name).
@@ -6181,7 +6181,7 @@ function faFairOffer(data, info, ovrs = null) {
 //     backs and linemen: run rate; edge rushers: sacks; interior DL/linebackers: run defense; DBs: interceptions).
 const faVeteranAge = 32;
 const faVeteranFactors = [
-  ["starter", "Starter role", "His overall vs the team's last starter at his position (5th-best OL; 2nd-best WR, CB, S, EDGE, DL, LB): ±2.5% a point, up to ±25%"],
+  ["starter", "Starter role", "His overall vs the team's last starter in his group (top QB/RB/FB/TE/K/P/LS; 2nd-best WR, OT, EDGE, DL, LB, CB, S; 3rd-best IOL): ±2.5% a point, up to ±25%"],
   ["contender", "Championship Contender", "Last season's finish (title +20% … missed playoffs down to −15%), returning core ±3%, team overall ±5%"],
   ["coach", "Head Coach Prestige", "Whoever runs the team: their record the last 2 seasons, up to ±10%"],
   ["scheme", "Scheme Fit", "His style vs what the team did last season (pass/run rate, sacks, run defense, interceptions), up to ±8%"],
@@ -6262,16 +6262,24 @@ function faSeasonFinish(data, teamId, season) {
   });
 }
 const faStageText = { champion: "won the Super Bowl", superbowl: "lost the Super Bowl", conference: "lost the conference title game", divisional: "lost in the divisional round", wildcard: "lost in the wild card round", playoffs: "made the playoffs", missed: "missed the playoffs" };
-// Starting spots per position group for free agent bidding: he's compared with the last starter in his group (the 5th-best
-// OL, the 2nd-best WR/CB/S/EDGE/DL/LB). Other positions have one starter.
+// Free agent bidding position groups (the position menu) and how many starters each has: a player is compared with the
+// last starter in his group (the highest overall for one-starter groups, the 2nd-best for two, the 3rd-best IOL).
 const faStarterGroups = [
-  ["OL", 5, ["LT", "LG", "C", "RG", "RT", "OT", "OG", "G", "T", "OL"]],
-  ["WR", 2, ["WR"]],
-  ["CB", 2, ["CB"]],
-  ["S", 2, ["FS", "SS", "S"]],
+  ["QB", 1, ["QB"]],
+  ["RB", 1, ["HB", "RB", "PWHB", "3DRB"]],
+  ["FB", 1, ["FB"]],
+  ["WR", 2, ["WR", "SLWR"]],
+  ["TE", 1, ["TE"]],
+  ["OT", 2, ["LT", "RT", "OT", "T"]],
+  ["IOL", 3, ["LG", "C", "RG", "OG", "G", "IOL", "OL"]],
   ["EDGE", 2, ["LE", "RE", "LEDG", "REDG", "DE", "EDGE", "LOLB", "ROLB", "OLB"]],
-  ["DL", 2, ["DT", "NT", "DL"]],
-  ["LB", 2, ["MIKE", "WILL", "SAM", "MLB", "ILB", "LB"]]
+  ["DL", 2, ["DT", "NT", "DL", "RDT"]],
+  ["LB", 2, ["MIKE", "WILL", "SAM", "MLB", "ILB", "LB", "SUBLB"]],
+  ["CB", 2, ["CB", "SLCB", "DB"]],
+  ["S", 2, ["FS", "SS", "S"]],
+  ["K", 1, ["K"]],
+  ["P", 1, ["P"]],
+  ["LS", 1, ["LS"]]
 ];
 const faStarterGroupFor = (pos) => faStarterGroups.find(([, , list]) => list.includes(String(pos || "").toUpperCase())) || null;
 const faOrdinal = (n) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
@@ -6289,7 +6297,7 @@ function faProjectedStarter(data, info, teamId) {
     const [name, count, list] = group;
     const top = ranked(roster.filter((p) => list.includes(posOf(p))));
     if (top.length < count) return null;
-    return { ...top[count - 1], label: `the ${faOrdinal(count)}-best ${name}` };
+    return { ...top[count - 1], label: count === 1 ? `the top ${name}` : `the ${faOrdinal(count)}-best ${name}` };
   }
   const chart = (data.depthCharts?.[teamId]?.slots?.[pos] || []).map((id) => roster.find((p) => p.id === id)).find(Boolean);
   const same = roster.filter((p) => posOf(p) === pos);

@@ -143,9 +143,9 @@
   const search = document.querySelector("#fab-search");
   function fillFilter() {
     const keep = filterSel.value;
-    const groups = [...new Set(pool.map((e) => positionGroupFor(e.pos)))];
+    const count = (g) => pool.filter((e) => faStarterGroupFor(e.pos)?.[0] === g).length;
     filterSel.replaceChildren(new Option("Top 100", "top"), new Option(`All (${pool.length})`, "all"),
-      ...rosterPositionGroups.filter(([k]) => groups.includes(k)).map(([k, label]) => new Option(label, k)));
+      ...faStarterGroups.map(([g]) => new Option(`${g} (${count(g)})`, g)));
     if ([...filterSel.options].some((o) => o.value === keep)) filterSel.value = keep;
   }
   let selectedKey = null;
@@ -153,7 +153,7 @@
     const q = search.value.trim().toLowerCase();
     let list = pool.filter((e) => !q || e.player.name.toLowerCase().includes(q));
     if (filterSel.value === "top") list = list.slice(0, 100);
-    else if (filterSel.value !== "all") list = list.filter((e) => positionGroupFor(e.pos) === filterSel.value);
+    else if (filterSel.value !== "all") list = list.filter((e) => faStarterGroupFor(e.pos)?.[0] === filterSel.value);
     return list;
   }
   function renderList() {
