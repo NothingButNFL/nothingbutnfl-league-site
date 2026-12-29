@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=d906bb05">
+    <link rel="stylesheet" href="styles.css?v=3efa9949">
     <link rel="stylesheet" href="theme-light.css?v=f60b116f">
     <link rel="stylesheet" href="theme-gray.css?v=9721cba4">
     <link rel="stylesheet" href="theme-espn.css?v=bb4bfb85">
@@ -42,7 +42,7 @@
     </script>
     <script src="teams.js?v=147caef0" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=ea65a5cd" defer></script>
+    <script src="league-core.js?v=405f1a81" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
     <script src="admin-trades.js?v=bbc128c0" defer></script>
@@ -90,10 +90,19 @@
             <a class="admin-menu-link" href="stats.html" role="menuitem"><span>Season Stats</span></a>
             <a class="admin-menu-link" href="award-race.html" role="menuitem"><span>Award Race</span></a>
             <a class="admin-menu-link" href="schedule.html" role="menuitem"><span>Schedule</span></a>
-            <a class="admin-menu-link" href="draft.html" role="menuitem"><span>Draft</span></a>
-            <a class="admin-menu-link" href="comp-picks.html" role="menuitem"><span>Compensatory Picks</span></a>
             <a class="admin-menu-link" href="minimum-spending.html" role="menuitem"><span>Minimum Spending Window</span></a>
             <a class="admin-menu-link" href="cap-compliance.html" role="menuitem"><span>Salary Cap Compliance</span></a>
+          </div>
+        </div>
+        <div class="admin-menu season-menu offseason-menu">
+          <button class="admin-trigger season-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="offseason-dropdown">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M9.5 4.5 12 6.5l2.5-2M9.5 19.5 12 17.5l2.5 2"/></svg></span><span class="nav-label">Offseason</span><span class="admin-chevron" aria-hidden="true">›</span>
+          </button>
+          <div class="admin-dropdown season-dropdown" id="offseason-dropdown" aria-label="Offseason pages">
+            <a class="admin-menu-link" href="draft.html" role="menuitem"><span>Draft</span></a>
+            <a class="admin-menu-link" href="comp-picks.html" role="menuitem"><span>Compensatory Picks</span></a>
+            <a class="admin-menu-link" href="fa-bidding.html" role="menuitem"><span>Free Agent Bidding</span></a>
+            <a class="admin-menu-link" href="undrafted-free-agents.html" role="menuitem"><span>Undrafted Free Agents</span></a>
           </div>
         </div>
         <div class="admin-menu season-menu">

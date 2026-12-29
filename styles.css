@@ -5687,3 +5687,11 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .ef-log b { margin-left: 6px; color: #facc15; }
 .ef-rules ul { margin: 0 0 10px; padding-left: 18px; font-size: 13px; line-height: 1.45; opacity: .9; }
 .ef-action[hidden] { display: none !important; }
+
+/* Offseason: in-season free agency closed (Super Bowl to June 1), Offseason pages' status box */
+.offseason-lock, .offseason-status { border: 1px solid var(--line, rgba(255,255,255,.14)); border-left: 4px solid #f5b942; border-radius: 10px; padding: 16px 18px; margin: 0 0 18px; background: rgba(245,185,66,.08); }
+.offseason-lock strong, .offseason-status strong { display: block; font-size: 1.05rem; margin-bottom: 4px; }
+.offseason-lock p, .offseason-status p { margin: 0 0 10px; }
+.offseason-status p:last-child { margin-bottom: 0; }
+.offseason-status.is-open { border-left-color: #7bd389; background: rgba(123,211,137,.08); }
+.team-fa-panel[data-locked] > :not(.offseason-lock) { display: none !important; }

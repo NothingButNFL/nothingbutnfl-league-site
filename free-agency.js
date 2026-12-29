@@ -19,6 +19,14 @@ try {
     ? "Saved front-office data could not be read. It has not been overwritten; restore a valid backup from a team sheet."
     : `${error.message || "Browser storage is unavailable."} No saved data was changed.`;
 }
+// The offseason (Super Bowl to June 1): in-season free agency is closed (league-core.js offseasonWindow).
+const faOffseason = offseasonWindow(officeData);
+if (faOffseason) {
+  canSave = false;
+  document.querySelector("#fa-offseason-lock").hidden = false;
+  document.querySelector("#fa-offseason-text").textContent = freeAgencyLockText(faOffseason);
+  document.querySelector(".front-office-section.admin-section").hidden = true;
+}
 let signingId = null;
 const faEditor = createContractEditor(document.querySelector("#fa-contract"), { getData: () => officeData });
 

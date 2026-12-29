@@ -4180,6 +4180,41 @@ const countedGames = (data) => {
 // Every season's non-preseason box scores (record book, game history, schedule results).
 const allCountedGames = (data) => (data?.games || []).filter((game) => !isPreseasonGame(game));
 
+// ---- Offseason (the Super Bowl to June 1) ----
+// Seasons whose Super Bowl (a Week 22 box score) has been logged: { [season]: true }. Cached per games list.
+const crownedCache = new WeakMap();
+function crownedSeasons(data) {
+  const games = data?.games || [];
+  const hit = crownedCache.get(games);
+  if (hit && hit.n === games.length) return hit.seasons;
+  const seasonsDone = {};
+  for (const g of games) if (!isPreseasonGame(g) && g.week === 22) seasonsDone[boxSeason(data, g).season] = true;
+  crownedCache.set(games, { n: games.length, seasons: seasonsDone });
+  return seasonsDone;
+}
+const seasonCrowned = (data, season) => Boolean(crownedSeasons(data)[season]);
+// League rule: once a Super Bowl winner is crowned, the offseason runs until June 1 of the next calendar year. In that
+// window in-season free agency (Front Office › Free Agency, team sheet › Free Agents) is closed: offseason signings go
+// through Offseason › Free Agent Bidding. Returns { season, until: "YYYY-MM-DD" } while it's on, else null.
+function offseasonWindow(data, now = new Date()) {
+  const done = Object.keys(crownedSeasons(data)).map(Number).filter(Number.isInteger);
+  if (!done.length) return null;
+  const season = Math.max(...done);
+  const until = `${season + 1}-06-01`;
+  return localDateString(now) < until ? { season, until } : null;
+}
+const offseasonUntilText = (w) => new Date(`${w.until}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+function freeAgencyLockText(w) {
+  return `Free agency is closed for the offseason. The ${w.season} season is over, and in-season free agency reopens on ${offseasonUntilText(w)}. Offseason signings go through Offseason › Free Agent Bidding.`;
+}
+// A league year's draft is finished when its draft-room order is set and every pick in it has been made.
+function draftFinalized(data, year) {
+  const order = draftOrderFor(data, year);
+  if (!order.length) return false;
+  const made = new Set((data.draftHistory || []).filter((d) => d.year === year).map((d) => d.pick));
+  return order.every((slot) => made.has(slot.pick));
+}
+
 // ---- Starting totals (season to date) ----
 // A pasted Season Stats table can be marked "season totals through week N" (table.throughWeek). Its numbers become each
 // player's starting totals, and only box scores after week N add to them, so a league can start logging box scores
@@ -8414,6 +8449,12 @@ function ratingTimeline(data, season, playerId) {
       overall = madden;
       waiting = [];
     }
+    // League rule: once the Super Bowl is played, every player's league overall becomes his final Madden overall.
+    if (w === ratingWeeks && waiting.length && seasonCrowned(data, season)) {
+      for (const done of waiting) done.state = "auto";
+      overall = madden;
+      waiting = [];
+    }
     row.overall = base === null ? null : ratingClamp(overall);
     row.pending = madden - overall;
   }
@@ -8424,15 +8465,24 @@ function ratingCurrent(data, season, playerId, week = ratingLatestWeek(data, sea
   return ratingTimeline(data, season, playerId)[Math.max(0, Math.min(ratingWeeks, week))].overall;
 }
 // League overall for a list of players this season ({ id → overall or null }), working out the latest week once.
+// A player with nothing for this season yet (a new league year before its ratings are in) keeps last season's final
+// overall once that season's Super Bowl has been played.
 function currentOveralls(data, playerIds) {
   const season = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
   const week = ratingLatestWeek(data, season);
-  return Object.fromEntries(playerIds.map((id) => { try { return [id, ratingCurrent(data, season, id, week)]; } catch { return [id, null]; } }));
+  const last = seasonCrowned(data, season - 1) && ratingsSeason(data, season - 1) ? season - 1 : null;
+  return Object.fromEntries(playerIds.map((id) => {
+    try {
+      const now = ratingCurrent(data, season, id, week);
+      return [id, now ?? (last !== null ? ratingCurrent(data, last, id, ratingWeeks) : null)];
+    } catch { return [id, null]; }
+  }));
 }
-// The latest week with a change or an update entered for anyone (0 before Week 1).
+// The latest week with a change or an update entered for anyone (0 before Week 1); the Super Bowl week once it's played.
 function ratingLatestWeek(data, season) {
   const s = ratingsSeason(data, season);
   if (!s) return 0;
+  if (seasonCrowned(data, season)) return ratingWeeks;
   let latest = 0;
   for (const r of Object.values(s.players || {})) for (const [w, v] of Object.entries(r.d || {})) if (v) latest = Math.max(latest, Number(w));
   for (const byWeek of Object.values(s.upgrades || {})) for (const [w, ids] of Object.entries(byWeek)) if (ids.length) latest = Math.max(latest, Number(w));

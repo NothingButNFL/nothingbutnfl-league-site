@@ -93,6 +93,20 @@ function teamFaOfferCard(offer) {
 }
 
 function renderTeamFreeAgents() {
+  // The offseason (Super Bowl to June 1): closed here; offseason signings go through Free Agent Bidding.
+  const panel = document.querySelector("#team-fa-panel");
+  const off = offseasonWindow(officeData);
+  let lock = panel.querySelector(":scope > .offseason-lock");
+  if (off && !lock) {
+    lock = document.createElement("div");
+    lock.className = "offseason-lock";
+    lock.setAttribute("role", "status");
+    lock.innerHTML = '<strong>Closed for the offseason</strong><p></p><a class="button button-lime" href="fa-bidding.html">Go to Free Agent Bidding</a>';
+    panel.prepend(lock);
+  }
+  if (lock) { lock.hidden = !off; if (off) lock.querySelector("p").textContent = freeAgencyLockText(off); }
+  panel.toggleAttribute("data-locked", Boolean(off));
+  if (off) return;
   renderTeamFaCap();
   const all = currentFreeAgents();
   const keep = teamFaPos.value;
