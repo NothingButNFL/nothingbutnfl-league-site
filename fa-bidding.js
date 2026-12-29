@@ -1,6 +1,5 @@
-// Offseason › Free Agent Bidding: Madden-style "Free Agent Offers" screen. The pool is every player whose contract ends
-// after the season being played (league-core.js expiringContracts), i.e. next league year's free agents.
-// Bidding itself (placing, top bids, signings) is added once the league's process is set; this is the board.
+// Offseason › Free Agent Bidding: Madden-style "Free Agent Offers" board with offer points (rules in league-core.js:
+// faBidPool, faFairOffer, faBidPoints, placeFaBid, awardFaBids). Bidding opens March 3 (faBiddingStatus).
 (function () {
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -8,20 +7,22 @@
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  let data = null;
-  try { data = readStoredOffice(); } catch { data = null; }
-  data ||= emptyOfficeData();
-  const money = (v) => (v === null || v === undefined ? "—" : Math.abs(v) >= 1e6 ? `${v < 0 ? "-" : ""}$${Number((Math.abs(v) / 1e6).toFixed(Math.abs(v) >= 1e8 ? 0 : 1))}M` : formatCurrency(v));
-
-  const year = closingLeagueYear(data);
-  const faYear = year + 1;
+  const money = (v) => (v === null || v === undefined ? "—" : Math.abs(v) >= 1e6 ? `${v < 0 ? "-" : ""}$${Number((Math.abs(v) / 1e6).toFixed(Math.abs(v) >= 1e8 ? 0 : 2))}M` : formatCurrency(v));
   const typeText = { ufa: "UFA", rfa: "RFA", erfa: "ERFA" };
-  const pool = expiringContracts(data, year).map((e) => {
-    const entry = seasonEntry(e.player, year) || {};
-    return { ...e, pos: entry.position || e.player.position || "" };
-  });
-  const ovr = currentOveralls(data, pool.map((e) => e.player.id));
-  pool.sort((a, b) => (ovr[b.player.id] ?? -1) - (ovr[a.player.id] ?? -1) || a.player.name.localeCompare(b.player.name));
+  const shortName = (name) => { const parts = name.split(/\s+/); return parts.length > 1 ? `${parts[0][0]}.${parts.slice(1).join(" ")}` : name; };
+
+  let data, faYear, lastYear, pool, ovr, bidding;
+  function load() {
+    try { data = readStoredOffice(); } catch { data = null; }
+    data ||= emptyOfficeData();
+    bidding = faBiddingStatus(data);
+    faYear = faBidYear(data);
+    lastYear = faYear - 1;
+    pool = faBidPool(data, faYear).map((x) => ({ ...x, season: lastYear }));
+    ovr = currentOveralls(data, pool.map((e) => e.player.id));
+    pool.sort((a, b) => (ovr[b.player.id] ?? -1) - (ovr[a.player.id] ?? -1) || a.player.name.localeCompare(b.player.name));
+  }
+  load();
 
   // My team: the signed-in member's; a commissioner (or this browser without a host) picks one.
   const me = typeof siteMe === "function" ? siteMe() : {};
@@ -30,32 +31,27 @@
   const chooseTeam = !myTeam;
   if (chooseTeam) { try { myTeam = localStorage.getItem(teamKey) || null; } catch { /* none */ } }
   if (!nflTeams.some((t) => t.id === myTeam)) myTeam = nflTeams[0].id;
+  const isCommish = typeof siteIsCommissioner === "function" && siteIsCommissioner();
+  const mayEdit = () => (typeof siteMayEditPage !== "function" || siteMayEditPage()) && (typeof siteCanManageTeam !== "function" || siteCanManageTeam(myTeam));
 
-  // Fair offer: what the league pays rostered players at his position group with a similar overall (±3) this season,
-  // by contract APY (else cap hit); years by age. An estimate until the bidding rules set one.
-  const leagueRows = Object.entries(data.teams || {}).flatMap(([teamId, t]) => (t.roster || [])
-    .filter((p) => isContractSeason(p, year) && !isPracticeSquad(seasonEntry(p, year)))
-    .map((p) => ({ id: p.id, teamId, group: positionGroupFor(seasonEntry(p, year).position || p.position), apy: contractAav(playerContract(p)) || capHitFor(seasonEntry(p, year)) })));
-  const leagueOvr = currentOveralls(data, leagueRows.map((r) => r.id));
-  function fairOffer(e) {
-    const o = ovr[e.player.id];
-    const group = positionGroupFor(e.pos);
-    const same = leagueRows.filter((r) => r.group === group && r.apy > 0 && leagueOvr[r.id] !== null && leagueOvr[r.id] !== undefined);
-    let near = o === null || o === undefined ? [] : same.filter((r) => Math.abs(leagueOvr[r.id] - o) <= 3);
-    if (near.length < 3 && o !== null && o !== undefined) near = same.filter((r) => Math.abs(leagueOvr[r.id] - o) <= 6);
-    if (!near.length) return null;
-    const apys = near.map((r) => r.apy).sort((a, b) => a - b);
-    const apy = Math.round(apys[Math.floor(apys.length / 2)] / 1e5) * 1e5;
-    const age = playerAge(e.player);
-    const years = age === null ? 3 : age <= 25 ? 5 : age <= 27 ? 4 : age <= 29 ? 3 : age <= 31 ? 2 : 1;
-    const total = apy * years;
-    return { apy, years, bonus: Math.round(total * 0.45 / 1e5) * 1e5, total };
+  function save(okText, msgEl) {
+    try {
+      writeStoredOffice(data);
+      if (msgEl) { msgEl.textContent = okText; msgEl.className = "fab-msg is-ok"; }
+      return true;
+    } catch (error) {
+      if (msgEl) { msgEl.textContent = `Could not save: ${error.message}.`; msgEl.className = "fab-msg is-error"; }
+      load();
+      return false;
+    }
   }
 
-  const photoOf = (player) => profilePhotoSrc(playerProfile(player));
+  const fairCache = new Map();
+  const fairFor = (e) => { if (!fairCache.has(e.key)) fairCache.set(e.key, faFairOffer(data, e, ovr)); return fairCache.get(e.key); };
+
   function portrait(player, className) {
     const wrap = el("div", className);
-    const src = photoOf(player);
+    const src = profilePhotoSrc(playerProfile(player));
     const initials = () => { wrap.textContent = player.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join(""); wrap.classList.add("is-initials"); };
     if (src) {
       const img = document.createElement("img");
@@ -65,12 +61,11 @@
     } else initials();
     return wrap;
   }
-  const shortName = (name) => { const parts = name.split(/\s+/); return parts.length > 1 ? `${parts[0][0]}.${parts.slice(1).join(" ")}` : name; };
 
-  // ---- Header and team ----
+  // ---- Header ----
   function renderMe() {
     const box = document.querySelector("#fab-me");
-    const room = seasonCapFigures(myTeam, faYear, data).remaining;
+    const room = faBidCapRoom(data, myTeam, faYear);
     const text = el("div", "fab-me-text");
     text.append(el("strong", "", me.name || teamName(myTeam)), el("span", "", `${me.role || "Front office"} · ${teamName(myTeam)} · ${faYear} cap room ${money(room)}`));
     const logo = el("img", "fab-me-logo");
@@ -86,33 +81,60 @@
       box.append(sel);
     }
   }
-  // Bidding opens March 3 (league-core.js faBiddingStatus), once the playoffs are over; until then the board is a preview.
-  const bidding = faBiddingStatus(data);
   function renderWindow() {
     const off = bidding.window;
     const p = document.querySelector("#fab-window");
     p.className = `fab-window ${bidding.open ? "is-open" : "is-closed"}`;
-    p.textContent = bidding.open
+    p.replaceChildren(bidding.open
       ? `Bidding is open. Offseason free agency runs until ${offseasonUntilText(off)}.`
       : off
         ? `The season is over. Bidding opens on ${dateLongText(bidding.opensOn)}; in-season free agency is closed until ${offseasonUntilText(off)}.`
-        : `Preview: the ${faYear} free agent class. Bidding opens on ${dateLongText(bidding.opensOn)} (once the playoffs are over) and runs until June 1.`;
+        : `Preview: the ${faYear} free agent class. Bidding opens on ${dateLongText(bidding.opensOn)} (once the playoffs are over) and runs until June 1.`);
+    const withBids = new Set(activeFaBids(data, faYear).map((b) => b.key)).size;
+    if (isCommish && withBids) {
+      const btn = el("button", "workspace-button fab-award-all", `Award all players with bids (${withBids})`);
+      btn.type = "button";
+      const msg = el("span", "fab-msg");
+      btn.addEventListener("click", async () => {
+        if (!(await confirmAction(`Close bidding on all ${withBids} players with bids? Each signs with his top bid (if that team still has the cap room).`, { confirmLabel: "Award all" }))) return;
+        award(null, msg);
+      });
+      p.append(" ", btn, " ", msg);
+    }
+  }
+  function award(keys, msgEl) {
+    const r = awardFaBids(data, keys, faYear);
+    const text = [r.signed.length ? `Signed: ${r.signed.map((s) => `${s.name} → ${s.teamId} (${s.points} pts)`).join("; ")}.` : "",
+      r.skipped.length ? `Not signed: ${r.skipped.map((s) => `${s.name} (${s.reason})`).join("; ")}.` : ""].filter(Boolean).join(" ") || "Nothing to award.";
+    if (r.signed.length || r.skipped.length) { if (save(text, msgEl)) { load(); fairCache.clear(); renderAll(); showFlash(text); } }
+    else if (msgEl) msgEl.textContent = text;
+  }
+  function showFlash(text) {
+    const p = document.querySelector("#fab-window");
+    const m = el("p", "fab-msg is-ok fab-flash", text);
+    p.after(m);
+    setTimeout(() => m.remove(), 15000);
   }
   function renderFunds() {
-    const figures = seasonCapFigures(myTeam, faYear, data);
+    const room = faBidCapRoom(data, myTeam, faYear);
     const signed = (data.teams[myTeam]?.roster || []).filter((p) => isContractSeason(p, faYear) && !isPracticeSquad(seasonEntry(p, faYear))).length;
     const box = document.querySelector("#fab-funds");
     const cell = (label, value, tone = "") => { const d = el("div", `fab-fund ${tone}`.trim()); d.append(el("span", "", label), el("strong", "", value)); return d; };
-    box.replaceChildren(cell(`${faYear} cap room`, money(figures.remaining), figures.remaining !== null && figures.remaining < 0 ? "is-negative" : ""), cell(`Under contract ${faYear}`, String(signed)));
+    box.replaceChildren(cell(`${faYear} cap room`, money(room), room !== null && room < 0 ? "is-negative" : ""), cell(`Under contract ${faYear}`, String(signed)));
+    box.title = "Cap room after the first-year cap hits of your open bids.";
   }
 
   // ---- Player list ----
   const filterSel = document.querySelector("#fab-filter");
   const search = document.querySelector("#fab-search");
-  const groups = [...new Set(pool.map((e) => positionGroupFor(e.pos)))];
-  filterSel.append(new Option("Top 100", "top"), new Option(`All (${pool.length})`, "all"),
-    ...rosterPositionGroups.filter(([k]) => groups.includes(k)).map(([k, label]) => new Option(label, k)));
-  let selectedId = pool[0]?.player.id || null;
+  function fillFilter() {
+    const keep = filterSel.value;
+    const groups = [...new Set(pool.map((e) => positionGroupFor(e.pos)))];
+    filterSel.replaceChildren(new Option("Top 100", "top"), new Option(`All (${pool.length})`, "all"),
+      ...rosterPositionGroups.filter(([k]) => groups.includes(k)).map(([k, label]) => new Option(label, k)));
+    if ([...filterSel.options].some((o) => o.value === keep)) filterSel.value = keep;
+  }
+  let selectedKey = null;
   function shownPlayers() {
     const q = search.value.trim().toLowerCase();
     let list = pool.filter((e) => !q || e.player.name.toLowerCase().includes(q));
@@ -123,32 +145,36 @@
   function renderList() {
     const list = shownPlayers();
     const box = document.querySelector("#fab-list");
-    if (!list.some((e) => e.player.id === selectedId)) selectedId = list[0]?.player.id || null;
+    if (!list.some((e) => e.key === selectedKey)) selectedKey = list[0]?.key || null;
     box.replaceChildren(...list.map((e) => {
-      const b = el("button", `fab-card${e.player.id === selectedId ? " is-selected" : ""}`);
+      const bids = faBidsOn(data, e.key, faYear);
+      const mineAt = bids.findIndex((b) => b.teamId === myTeam);
+      const b = el("button", `fab-card${e.key === selectedKey ? " is-selected" : ""}`);
       b.type = "button";
       b.setAttribute("role", "option");
-      b.setAttribute("aria-selected", String(e.player.id === selectedId));
-      const icon = el("span", "fab-card-icon", "$");
+      b.setAttribute("aria-selected", String(e.key === selectedKey));
       const main = el("span", "fab-card-main");
       main.append(el("strong", "", shortName(e.player.name)), el("small", "", `${e.pos || "?"} Overall ${ovr[e.player.id] ?? "—"}`));
       const side = el("span", "fab-card-side");
-      side.append(el("span", `fab-type is-${e.status}`, typeText[e.status] || ""), el("small", "", "Bids 0"));
-      b.append(icon, main, side);
-      b.addEventListener("click", () => { selectedId = e.player.id; renderList(); renderDetail(); });
+      const tags = el("span", "fab-card-tags");
+      if (mineAt === 0) tags.append(el("span", "fab-type is-top", "TOP BID"));
+      else if (mineAt > 0) tags.append(el("span", "fab-type is-outbid", "OUTBID"));
+      tags.append(el("span", `fab-type is-${e.status}`, typeText[e.status] || ""));
+      side.append(tags, el("small", "", `Bids ${bids.length}`));
+      b.append(el("span", "fab-card-icon", "$"), main, side);
+      b.addEventListener("click", () => { selectedKey = e.key; renderList(); renderDetail(); });
       return b;
     }));
-    if (!list.length) box.append(el("p", "fab-none", pool.length ? "No players match." : `No contracts end after ${year}.`));
+    if (!list.length) box.append(el("p", "fab-none", pool.length ? "No players match." : `No free agents for ${faYear} yet.`));
     box.querySelector(".is-selected")?.scrollIntoView({ block: "nearest" });
   }
 
   // ---- Detail ----
   function depthRows(e) {
     const pos = String(e.pos || "").toUpperCase();
-    const chart = data.depthCharts?.[myTeam]?.slots?.[pos] || [];
     const roster = data.teams[myTeam]?.roster || [];
-    const onTeam = (id) => roster.find((p) => p.id === id && isContractSeason(p, faYear));
-    let players = chart.map(onTeam).filter(Boolean);
+    const chart = data.depthCharts?.[myTeam]?.slots?.[pos] || [];
+    let players = chart.map((id) => roster.find((p) => p.id === id && isContractSeason(p, faYear))).filter(Boolean);
     if (!players.length) {
       const group = positionGroupFor(pos);
       const same = roster.filter((p) => isContractSeason(p, faYear) && !isPracticeSquad(seasonEntry(p, faYear)) && positionGroupFor(seasonEntry(p, faYear).position || p.position) === group);
@@ -158,9 +184,76 @@
     return players.slice(0, 2);
   }
   const grade = (avg) => (avg === null ? "—" : avg >= 90 ? "A" : avg >= 86 ? "A-" : avg >= 83 ? "B+" : avg >= 80 ? "B" : avg >= 77 ? "C+" : avg >= 73 ? "C" : avg >= 68 ? "D" : "F");
-  function renderDetail() {
+  const toM = (v) => Number((v / 1e6).toFixed(2));
+  const fromM = (v) => Math.round(Number(v) * 1e6);
+
+  function bidBlock(e, fair) {
+    const block = el("section", "fab-block fab-bid-block");
+    block.append(el("h3", "fab-h", "Your bid"));
+    const mine = faBidsOn(data, e.key, faYear).find((b) => b.teamId === myTeam);
+    const canBid = bidding.open && mayEdit();
+    const base = mine || (fair ? { years: fair.years, salary: Math.round((fair.total - fair.bonus) / fair.years / 1e4) * 1e4, bonus: fair.bonus } : { years: 1, salary: 1e6, bonus: 0 });
+    const form = el("form", "fab-bid-form");
+    const field = (label, input) => { const l = el("label", "fab-field"); l.append(el("span", "", label), input); return l; };
+    const years = el("select");
+    years.name = "years";
+    for (let y = 1; y <= faBidMaxYears; y += 1) years.append(new Option(`${y} year${y === 1 ? "" : "s"}`, String(y)));
+    years.value = String(base.years);
+    const salary = el("input"); Object.assign(salary, { type: "number", name: "salary", min: "0", step: "0.05", value: String(toM(base.salary)) });
+    const bonus = el("input"); Object.assign(bonus, { type: "number", name: "bonus", min: "0", step: "0.05", value: String(toM(base.bonus)) });
+    const inputs = el("div", "fab-fields");
+    inputs.append(field("Length", years), field("Base salary / yr ($M)", salary), field("Signing bonus ($M)", bonus));
+    for (const input of [years, salary, bonus]) input.disabled = !canBid;
+    const live = el("div", "fab-points");
+    const msg = el("p", "fab-msg");
+    const update = () => {
+      const offer = { years: Number(years.value), salary: fromM(salary.value || 0), bonus: fromM(bonus.value || 0) };
+      const pts = faBidPoints(data, e, myTeam, offer, fair);
+      const room = faBidCapRoom(data, myTeam, faYear, e.key);
+      const hit = faBidCapHit(offer);
+      const big = el("div", "fab-points-big");
+      big.append(el("strong", "", String(pts.total)), el("small", "", "Offer points"));
+      const parts = el("div", "fab-points-parts");
+      parts.append(el("span", "", `Bonus ${pts.bonus}`), el("span", "", `Salary ${pts.salary}`), el("span", pts.length < 0 ? "is-minus" : "", `Length ${pts.length > 0 ? "+" : ""}${pts.length}`),
+        ...pts.motivations.map((m) => el("span", m.points > 0 ? "is-plus" : m.points < 0 ? "is-minus" : "", `${m.label} ${m.points > 0 ? "+" : ""}${m.points}`)));
+      const cap = el("p", `fab-sub${room !== null && hit > room ? " is-error" : ""}`, `Total ${money(offer.salary * offer.years + offer.bonus)} · ${faYear} cap hit ${money(hit)} · cap room for it ${money(room)}`);
+      live.replaceChildren(big, parts, cap);
+    };
+    form.addEventListener("input", update);
+    update();
+    const actions = el("div", "fab-actions");
+    const place = el("button", "button button-lime fab-bid", mine ? "Update bid" : "Place bid");
+    place.type = "submit";
+    place.disabled = !canBid;
+    actions.append(place);
+    if (mine && canBid) {
+      const withdraw = el("button", "workspace-button", "Withdraw");
+      withdraw.type = "button";
+      withdraw.addEventListener("click", async () => {
+        if (!(await confirmAction(`Withdraw your bid on ${e.player.name}?`, { confirmLabel: "Withdraw", danger: true }))) return;
+        const r = withdrawFaBid(data, myTeam, e.key, faYear);
+        if (r.error) { msg.textContent = r.error; msg.className = "fab-msg is-error"; return; }
+        if (save("Bid withdrawn.", msg)) renderAll(`Bid on ${e.player.name} withdrawn.`);
+      });
+      actions.append(withdraw);
+    }
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      if (!canBid) return;
+      const r = placeFaBid(data, myTeam, e.key, { years: Number(years.value), salary: fromM(salary.value || 0), bonus: fromM(bonus.value || 0) }, me.name || "");
+      if (r.error) { msg.textContent = r.error; msg.className = "fab-msg is-error"; return; }
+      if (save("Saved.", msg)) renderAll(`${r.updated ? "Bid updated" : "Bid placed"} on ${e.player.name}: ${r.bid.points} points.`);
+    });
+    form.append(inputs, live, actions);
+    block.append(form, msg);
+    if (!bidding.open) block.append(el("p", "fab-sub", `Bidding opens on ${dateLongText(bidding.opensOn)}.`));
+    else if (!mayEdit()) block.append(el("p", "fab-sub", `Only the ${teamName(myTeam)}' front office can bid for them.`));
+    return block;
+  }
+
+  function renderDetail(flash = "") {
     const box = document.querySelector("#fab-detail");
-    const e = pool.find((x) => x.player.id === selectedId);
+    const e = pool.find((x) => x.key === selectedKey);
     if (!e) { box.replaceChildren(el("p", "fab-none", "Pick a player.")); return; }
     const { player } = e;
     const profile = playerProfile(player);
@@ -175,32 +268,26 @@
     const age = playerAge(player);
     const facts = [age !== null ? `Age ${age}` : "", profile.height ? `Height ${profile.height}` : "", profile.weight ? `Weight ${profile.weight} lbs` : "",
       e.accrued !== null && e.accrued !== undefined ? `${e.accrued} accrued season${e.accrued === 1 ? "" : "s"}` : ""].filter(Boolean);
-    who.append(el("span", "fab-pos", `${e.pos || "?"} · ${typeText[e.status] || ""} · from ${e.teamId}`), nameEl, el("span", "fab-facts", facts.join("  |  ")));
+    const motives = el("div", "fab-motives");
+    motives.append(el("span", "fab-motives-label", "Motivations"));
+    for (const [, label, why] of faMotivations(e.key)) { const m = el("span", "fab-motive", label); m.title = why; motives.append(m); }
+    who.append(el("span", "fab-pos", `${e.pos || "?"} · ${typeText[e.status] || ""} · last with ${e.teamId}`), nameEl, el("span", "fab-facts", facts.join("  |  ")), motives);
     const ring = el("div", "fab-ovr");
     ring.style.setProperty("--ovr", String(o ?? 0));
     ring.append(el("strong", "", o === null || o === undefined ? "—" : String(o)), el("small", "", "OVR"));
     head.append(who, ring);
 
-    // Your bid / fair offer
+    const fair = fairFor(e);
     const bidRow = el("div", "fab-row");
-    const bid = el("section", "fab-block");
-    bid.append(el("h3", "fab-h", "Your bid"));
-    const btn = el("button", "button button-lime fab-bid", "Place bid");
-    btn.type = "button";
-    btn.disabled = true; // no bid can be placed before faBiddingStatus(data).open (March 3)
-    bid.append(btn, el("p", "fab-sub", bidding.open ? "Bidding goes live once the bidding rules are set up." : `Bidding opens on ${dateLongText(bidding.opensOn)}.`));
-    const fair = el("section", "fab-block");
-    fair.append(el("h3", "fab-h", "Fair offer"));
-    const f = fairOffer(e);
+    const fairBlock = el("section", "fab-block");
+    fairBlock.append(el("h3", "fab-h", "Fair offer"));
     const fairRow = el("div", "fab-fair");
     const fc = (big, small) => { const d = el("div", "fab-fair-cell"); d.append(el("strong", "", big), el("small", "", small)); return d; };
-    if (f) fairRow.append(fc(money(f.apy), `over ${f.years} year${f.years === 1 ? "" : "s"}`), fc(money(f.bonus), "Bonus"), fc(money(f.total), "Total"));
+    if (fair) fairRow.append(fc(money(fair.apy), `over ${fair.years} year${fair.years === 1 ? "" : "s"}`), fc(money(fair.bonus), "Bonus"), fc(money(fair.total), "Total"));
     else fairRow.append(el("p", "fab-sub", "Not enough league contracts at his position and overall to estimate."));
-    fair.append(fairRow);
-    if (f) fair.append(el("p", "fab-sub", "Estimate: what the league pays players at his position within a few overall points."));
-    bidRow.append(bid, fair);
+    fairBlock.append(fairRow, el("p", "fab-sub", "Points are measured against this. Signing bonus earns the most points per dollar, then base salary; the length he wants earns +10, and each year off it costs 4. His two motivations add or take away points by team. When bidding closes, the most points wins."));
+    bidRow.append(bidBlock(e, fair), fairBlock);
 
-    // Your depth chart / top bids
     const lowRow = el("div", "fab-row");
     const depth = el("section", "fab-block");
     const rows = depthRows(e);
@@ -218,36 +305,95 @@
       a.href = profileUrl(p.id);
       const pa = playerAge(p);
       info.append(el("small", "", seasonEntry(p, faYear).position || p.position || ""), a, el("small", "", `${pa !== null ? `Age ${pa}  |  ` : ""}OVR ${dOvr[p.id] ?? "—"}`));
-      const c = playerContract(p);
       const left = p.activeSeasons.filter((y) => y >= faYear && isContractSeason(p, y)).length;
       const contract = el("div", "fab-depth-contract");
-      contract.append(el("small", "", "Contract"), el("strong", "", money(contractAav(c) ?? capHitFor(seasonEntry(p, faYear)))), el("small", "", `${left} year${left === 1 ? "" : "s"} left`));
+      contract.append(el("small", "", "Contract"), el("strong", "", money(contractAav(playerContract(p)) ?? capHitFor(seasonEntry(p, faYear)))), el("small", "", `${left} year${left === 1 ? "" : "s"} left`));
       card.append(info, contract);
       depth.append(card);
     }
+
     const top = el("section", "fab-block fab-topbids");
-    top.append(el("h3", "fab-h", "Top bids"), el("p", "fab-nobids", "No bids have been made for this player."));
+    top.append(el("h3", "fab-h", "Top bids"));
+    const bids = faBidsOn(data, e.key, faYear);
+    if (!bids.length) top.append(el("p", "fab-nobids", "No bids have been made for this player."));
+    else {
+      const ol = el("ol", "fab-bidlist");
+      bids.slice(0, 5).forEach((b, i) => {
+        const li = el("li", b.teamId === myTeam ? "is-mine" : "");
+        const logo = el("img", "fab-bid-logo"); logo.src = themeLogoUrl(b.teamId); logo.alt = "";
+        logo.addEventListener("error", () => { logo.style.visibility = "hidden"; }, { once: true });
+        li.append(el("span", "fab-bid-rank", `#${i + 1}`), logo, el("span", "fab-bid-team", teamName(b.teamId)), el("strong", "", `${b.points} pts`));
+        ol.append(li);
+      });
+      top.append(ol);
+      if (bids.length > 5) top.append(el("p", "fab-sub", `+${bids.length - 5} more bid${bids.length - 5 === 1 ? "" : "s"}.`));
+      top.append(el("p", "fab-sub", "Points only; the money in each bid stays private until he signs."));
+      if (isCommish) {
+        const msg = el("p", "fab-msg");
+        const btn = el("button", "workspace-button", "Close bidding and award him");
+        btn.type = "button";
+        btn.addEventListener("click", async () => {
+          if (!(await confirmAction(`Close bidding on ${e.player.name}? He signs with the top bid (${teamName(bids[0].teamId)}, ${bids[0].points} points) if they still have the cap room.`, { confirmLabel: "Award" }))) return;
+          award([e.key], msg);
+        });
+        top.append(btn, msg);
+      }
+    }
     lowRow.append(depth, top);
     box.replaceChildren(head, bidRow, lowRow);
+    if (flash) { const m = box.querySelector(".fab-bid-block .fab-msg"); if (m) { m.textContent = flash; m.className = "fab-msg is-ok"; } }
   }
 
-  // ---- Tabs ----
-  const otherText = {
-    negotiations: "Your open bids will show here once bidding is live.",
-    signings: "Players you sign in offseason free agency will show here.",
-    league: "Every offseason free agent signing around the league will show here."
-  };
-  document.querySelectorAll("[data-fab-tab]").forEach((tab) => tab.addEventListener("click", () => {
-    const which = tab.dataset.fabTab;
-    document.querySelectorAll("[data-fab-tab]").forEach((t) => { const on = t === tab; t.classList.toggle("is-active", on); t.setAttribute("aria-selected", String(on)); });
+  // ---- Other tabs ----
+  let tab = "available";
+  function bidTable(rows, cols) {
+    if (!rows.length) return null;
+    const table = el("table", "management-table fab-table");
+    const thead = el("thead"); const tr = el("tr");
+    tr.append(...cols.map(([label]) => el("th", "", label)));
+    thead.append(tr);
+    const tbody = el("tbody");
+    for (const r of rows) { const row = el("tr"); row.append(...cols.map(([, fn]) => { const td = el("td"); const v = fn(r); if (v instanceof Node) td.append(v); else td.textContent = v; return td; })); tbody.append(row); }
+    table.append(thead, tbody);
+    const wrap = el("div", "management-table-wrap");
+    wrap.append(table);
+    return wrap;
+  }
+  const contractText = (b) => `${b.years} yr · ${money(b.salary)}/yr · ${money(b.bonus)} bonus · ${money(b.salary * b.years + b.bonus)} total`;
+  function goTo(key) {
+    const a = el("button", "workspace-button", "View");
+    a.type = "button";
+    a.addEventListener("click", () => { selectedKey = key; filterSel.value = "all"; search.value = ""; showTab("available"); renderList(); renderDetail(); });
+    return a;
+  }
+  function renderOther() {
+    const box = document.querySelector("#fab-other");
+    const season = (data.faBids || []).filter((b) => b.season === faYear);
+    if (tab === "negotiations") {
+      const mine = season.filter((b) => b.teamId === myTeam && b.status === "active").map((b) => { const all = faBidsOn(data, b.key, faYear); return { ...b, rank: all.findIndex((x) => x.id === b.id) + 1, count: all.length }; });
+      const t = bidTable(mine, [["Player", (b) => b.playerName], ["Offer", contractText], ["Points", (b) => String(b.points)], ["Standing", (b) => (b.rank === 1 ? `Top bid (of ${b.count})` : `#${b.rank} of ${b.count}`)], ["", (b) => goTo(b.key)]]);
+      box.replaceChildren(el("h3", "fab-h", `${teamName(myTeam)} open bids`), t || el("p", "fab-none", "No open bids."));
+    } else if (tab === "signings") {
+      const won = season.filter((b) => b.teamId === myTeam && b.status === "won");
+      const t = bidTable(won, [["Player", (b) => b.playerName], ["Contract", contractText], ["Points", (b) => String(b.points)], ["Bid placed", (b) => String(b.at).slice(0, 10)]]);
+      box.replaceChildren(el("h3", "fab-h", `${teamName(myTeam)} signings`), t || el("p", "fab-none", "No offseason signings yet."));
+    } else if (tab === "league") {
+      const won = season.filter((b) => b.status === "won").sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      const t = bidTable(won, [["Player", (b) => b.playerName], ["Team", (b) => b.teamId], ["Contract", contractText], ["Points", (b) => String(b.points)]]);
+      box.replaceChildren(el("h3", "fab-h", `${faYear} offseason signings`), t || el("p", "fab-none", "No offseason signings yet."));
+    }
+  }
+  function showTab(which) {
+    tab = which;
+    document.querySelectorAll("[data-fab-tab]").forEach((t) => { const on = t.dataset.fabTab === which; t.classList.toggle("is-active", on); t.setAttribute("aria-selected", String(on)); });
     document.querySelector("#fab-board").hidden = which !== "available";
-    const other = document.querySelector("#fab-other");
-    other.hidden = which === "available";
-    other.textContent = otherText[which] || "";
-  }));
+    document.querySelector("#fab-other").hidden = which === "available";
+    if (which !== "available") renderOther();
+  }
+  document.querySelectorAll("[data-fab-tab]").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.fabTab)));
 
   filterSel.addEventListener("change", () => { renderList(); renderDetail(); });
   search.addEventListener("input", () => { renderList(); renderDetail(); });
-  function renderAll() { renderMe(); renderWindow(); renderFunds(); renderList(); renderDetail(); }
+  function renderAll(flash = "") { renderMe(); renderWindow(); renderFunds(); fillFilter(); renderList(); renderDetail(flash); if (tab !== "available") renderOther(); }
   renderAll();
 })();

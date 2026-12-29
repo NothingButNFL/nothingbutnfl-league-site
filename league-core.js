@@ -188,7 +188,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validActivityChecks(data.activityChecks) && validRosterSizeIssues(data.rosterSizeIssues) && validArcadeScores(data.arcadeScores) && validRosterFloorIssues(data.rosterFloorIssues) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validActivityChecks(data.activityChecks) && validRosterSizeIssues(data.rosterSizeIssues) && validArcadeScores(data.arcadeScores) && validFaBids(data.faBids) && validRosterFloorIssues(data.rosterFloorIssues) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -6080,6 +6080,194 @@ function validArcadeScores(list) {
     Number.isInteger(e.score) && Math.abs(e.score) <= 100000 && typeof e.at === "string" && e.at.length <= 40 &&
     (e.teamId === undefined || nflTeams.some((t) => t.id === e.teamId)) && (e.result === undefined || (typeof e.result === "string" && e.result.length <= 40)) &&
     ["yards", "firstDowns", "plays"].every((k) => e[k] === undefined || (Number.isInteger(e[k]) && Math.abs(e[k]) <= 10000)));
+}
+
+// ---- Offseason free agent bidding (Offseason › Free Agent Bidding) ----
+// Madden-style "offer points": each bid scores points from its signing bonus (most per dollar), base salary and length
+// (against the player's fair offer), plus the player's two motivations (a boost or penalty by team). When the commissioner
+// closes bidding on a player, the highest-point bid that still fits its team's cap wins and he signs on those terms.
+// data.faBids = [{ id, season (the free agency league year), key (normalized name), playerName, teamId, years (1–5),
+//   salary (base per year), bonus (signing bonus), points, at, by?, status: "active" | "withdrawn" | "won" | "lost" | "void", note? }]
+const faBidStatuses = ["active", "withdrawn", "won", "lost", "void"];
+const faBidMaxYears = 5;
+function validFaBids(list) {
+  if (list === undefined) return true;
+  if (!Array.isArray(list) || list.length > 6000) return false;
+  const ids = new Set();
+  for (const b of list) {
+    if (!b || typeof b.id !== "string" || !b.id || b.id.length > 80 || ids.has(b.id) || !isIntegerInRange(b.season, 2000, 2100) ||
+        typeof b.key !== "string" || !b.key || b.key.length > 100 || typeof b.playerName !== "string" || !b.playerName || b.playerName.length > 70 ||
+        !nflTeams.some((t) => t.id === b.teamId) || !isIntegerInRange(b.years, 1, faBidMaxYears) ||
+        !isIntegerInRange(b.salary, 0, 200000000) || !isIntegerInRange(b.bonus, 0, 300000000) ||
+        typeof b.points !== "number" || !Number.isFinite(b.points) || Math.abs(b.points) > 100000 ||
+        typeof b.at !== "string" || b.at.length > 40 || !faBidStatuses.includes(b.status) ||
+        (b.by !== undefined && (typeof b.by !== "string" || b.by.length > 70)) ||
+        (b.note !== undefined && (typeof b.note !== "string" || b.note.length > 200))) return false;
+    ids.add(b.id);
+  }
+  return true;
+}
+// Teams in states with no state income tax.
+const noIncomeTaxTeams = new Set(["DAL", "HOU", "MIA", "JAX", "TB", "TEN", "SEA", "LV"]);
+const faMotivationList = [
+  ["contender", "Championship Contender", "Better last-season record = more points (up to ±8)"],
+  ["tax", "No State Income Tax", "+6 from teams in Texas, Florida, Tennessee, Washington or Nevada"],
+  ["playing", "Playing Time", "+8 if he'd start for the team, +3 if close, −4 if he'd be a backup"],
+  ["loyalty", "Loyalty", "+8 from the team he played for last season"]
+];
+// Two motivations per player, the same every time (from his name).
+function faMotivations(key) {
+  let h = 0;
+  for (const ch of String(key)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const first = h % faMotivationList.length;
+  const second = (first + 1 + (Math.floor(h / 7) % (faMotivationList.length - 1))) % faMotivationList.length;
+  return [faMotivationList[first], faMotivationList[second]];
+}
+// The league year this offseason's free agency is for: the year after the season that just ended (or is being played).
+function faBidYear(data, now = new Date()) {
+  const w = offseasonWindow(data, now);
+  return w ? w.season + 1 : closingLeagueYear(data) + 1;
+}
+// Who's in the bidding: every player whose contract ended after the last season (tendered ERFAs/RFAs stay with the
+// tender process instead). Before the new league year starts they're still on their team's sheet; after, each one is
+// matched to his entry in the free agent pool (needed to sign him). [{ key, player, entry, teamId, pos, status, accrued }]
+function faBidPool(data, faYear = faBidYear(data)) {
+  const lastYear = faYear - 1;
+  const started = isLeagueYearStarted(data, faYear);
+  const pool = new Map((data.contractPlayers || []).filter((p) => p.team === freeAgentTeamId && !isRetiredPlayer(p)).map((p) => [normalizePlayerName(p.name), p]));
+  const won = new Set((data.faBids || []).filter((b) => b.season === faYear && b.status === "won").map((b) => b.key));
+  const out = [];
+  for (const e of expiringContracts(data, lastYear)) {
+    const key = normalizePlayerName(e.player.name);
+    if (won.has(key)) continue;
+    const entry = pool.get(key) || null;
+    if (started ? !entry || entry.restricted : tenderFor(data, e.player.id, faYear)) continue;
+    out.push({ key, player: e.player, entry, teamId: e.teamId, pos: seasonEntry(e.player, lastYear).position || e.player.position || "", status: e.status, accrued: e.accrued });
+  }
+  return out;
+}
+// Fair offer: what the league pays rostered players at his position group within a few overall points (contract APY,
+// else cap hit), years by age. { apy, years, bonus, total } or null.
+function faFairOffer(data, info, ovrs = null) {
+  const year = info.season ?? faBidYear(data) - 1;
+  const o = (ovrs || currentOveralls(data, [info.player.id]))[info.player.id];
+  if (o === null || o === undefined) return null;
+  const group = positionGroupFor(info.pos);
+  const rows = [];
+  for (const t of Object.values(data.teams || {})) for (const p of t.roster || []) {
+    if (!isContractSeason(p, year) || isPracticeSquad(seasonEntry(p, year)) || positionGroupFor(seasonEntry(p, year).position || p.position) !== group) continue;
+    rows.push(p);
+  }
+  const lo = currentOveralls(data, rows.map((p) => p.id));
+  const apyOf = (p) => contractAav(playerContract(p)) || capHitFor(seasonEntry(p, year));
+  let near = rows.filter((p) => lo[p.id] !== null && lo[p.id] !== undefined && Math.abs(lo[p.id] - o) <= 3 && apyOf(p) > 0);
+  if (near.length < 3) near = rows.filter((p) => lo[p.id] !== null && lo[p.id] !== undefined && Math.abs(lo[p.id] - o) <= 6 && apyOf(p) > 0);
+  if (!near.length) return null;
+  const apys = near.map(apyOf).sort((a, b) => a - b);
+  const apy = Math.max(100000, Math.round(apys[Math.floor(apys.length / 2)] / 1e5) * 1e5);
+  const age = playerAge(info.player);
+  const years = age === null ? 3 : age <= 25 ? 5 : age <= 27 ? 4 : age <= 29 ? 3 : age <= 31 ? 2 : 1;
+  const total = apy * years;
+  return { apy, years, bonus: Math.round((total * 0.45) / 1e5) * 1e5, total };
+}
+// A bid's points: { total, bonus, salary, length, motivations: [{ label, points }] }.
+function faBidPoints(data, info, teamId, offer, fair = faFairOffer(data, info)) {
+  const years = Math.max(1, offer.years || 1);
+  const ideal = fair?.years ?? 3;
+  const fairTotal = Math.max(1, fair?.total ?? 1e6 * ideal);
+  const bonus = 45 * (offer.bonus || 0) / fairTotal;
+  const salary = 30 * ((offer.salary || 0) * years) / fairTotal;
+  const length = 10 - 4 * Math.abs(years - ideal);
+  const lastYear = (info.season ?? faBidYear(data) - 1);
+  const motivations = faMotivations(info.key).map(([id, label]) => {
+    let pts = 0;
+    if (id === "contender") {
+      const r = data.seasonRecords?.[lastYear]?.[teamId] || regularSeasonRecord(data, teamId);
+      const games = (r.w || 0) + (r.l || 0) + (r.t || 0);
+      pts = games ? Math.round(16 * (((r.w || 0) + (r.t || 0) / 2) / games - 0.5)) : 0;
+    } else if (id === "tax") pts = noIncomeTaxTeams.has(teamId) ? 6 : 0;
+    else if (id === "loyalty") pts = teamId === info.teamId ? 8 : 0;
+    else if (id === "playing") {
+      const group = positionGroupFor(info.pos);
+      const mates = (data.teams[teamId]?.roster || []).filter((p) => p.id !== info.player.id && isContractSeason(p, lastYear + 1) && !isPracticeSquad(seasonEntry(p, lastYear + 1)) &&
+        positionGroupFor(seasonEntry(p, lastYear + 1).position || p.position) === group);
+      const o = currentOveralls(data, [info.player.id, ...mates.map((p) => p.id)]);
+      const best = Math.max(-1, ...mates.map((p) => o[p.id] ?? -1));
+      const mine = o[info.player.id] ?? 0;
+      pts = best < 0 || mine > best ? 8 : mine >= best - 3 ? 3 : -4;
+    }
+    return { label, points: pts };
+  });
+  const total = Math.round((bonus + salary + length + motivations.reduce((t, m) => t + m.points, 0)) * 10) / 10;
+  return { total, bonus: Math.round(bonus * 10) / 10, salary: Math.round(salary * 10) / 10, length, motivations };
+}
+const faBidCapHit = (bid) => (bid.salary || 0) + Math.round((bid.bonus || 0) / Math.min(5, Math.max(1, bid.years || 1)));
+const activeFaBids = (data, faYear = faBidYear(data)) => (data.faBids || []).filter((b) => b.season === faYear && b.status === "active");
+// A team's cap room for bidding: next league year's room minus the first-year cap hits of its other active bids.
+function faBidCapRoom(data, teamId, faYear = faBidYear(data), exceptKey = null) {
+  const room = seasonCapFigures(teamId, faYear, data).remaining;
+  if (room === null) return null;
+  return room - activeFaBids(data, faYear).filter((b) => b.teamId === teamId && b.key !== exceptKey).reduce((t, b) => t + faBidCapHit(b), 0);
+}
+// Ranked active bids on one player (most points first; ties: the earlier bid).
+const faBidsOn = (data, key, faYear = faBidYear(data)) => activeFaBids(data, faYear).filter((b) => b.key === key)
+  .sort((a, b) => b.points - a.points || String(a.at).localeCompare(String(b.at)));
+// A team bids on (or updates its bid on) a player. Returns { bid } or { error }.
+function placeFaBid(data, teamId, key, offer, by = "", now = new Date()) {
+  if (!faBiddingStatus(data, now).open) return { error: `Bidding opens on ${dateLongText(faBiddingStatus(data, now).opensOn)}.` };
+  const faYear = faBidYear(data, now);
+  const info = faBidPool(data, faYear).find((x) => x.key === key);
+  if (!info) return { error: "He isn't in the bidding any more." };
+  const years = Number(offer.years), salary = Math.round(Number(offer.salary)), bonus = Math.round(Number(offer.bonus || 0));
+  if (!isIntegerInRange(years, 1, faBidMaxYears)) return { error: `Contracts are 1 to ${faBidMaxYears} years.` };
+  if (!Number.isFinite(salary) || salary <= 0) return { error: "Enter a base salary." };
+  if (!Number.isFinite(bonus) || bonus < 0) return { error: "The signing bonus can't be negative." };
+  const min = minimumSalaryFor(data, { name: info.player.name, experience: info.accrued ?? seasonEntry(info.player, faYear - 1).experience ?? info.player.experience }, faYear);
+  if (!min.error && salary < min.amount) return { error: `His ${faYear} minimum base salary is ${formatCurrency(min.amount)}.` };
+  const bid = { years, salary, bonus };
+  const room = faBidCapRoom(data, teamId, faYear, key);
+  if (room !== null && faBidCapHit(bid) > room) return { error: `That's a ${formatCurrency(faBidCapHit(bid))} cap hit in ${faYear}, but the ${teamId} have ${formatCurrency(Math.max(0, room))} of cap room left after their other bids.` };
+  const points = faBidPoints(data, { ...info, season: faYear - 1 }, teamId, bid).total;
+  if (!Array.isArray(data.faBids)) data.faBids = [];
+  const old = data.faBids.find((b) => b.season === faYear && b.key === key && b.teamId === teamId && b.status === "active");
+  if (old) Object.assign(old, bid, { points, at: now.toISOString(), by: String(by || "").slice(0, 70) || undefined });
+  else data.faBids.push({ id: newRecordId("fa-bid"), season: faYear, key, playerName: info.player.name.slice(0, 70), teamId, ...bid, points, at: now.toISOString(), ...(by ? { by: String(by).slice(0, 70) } : {}), status: "active" });
+  if (data.faBids.length > 5500) data.faBids = data.faBids.filter((b) => b.status === "active" || b.status === "won").concat(data.faBids.filter((b) => b.status !== "active" && b.status !== "won").slice(-2000));
+  return { bid: old || data.faBids[data.faBids.length - 1], updated: Boolean(old) };
+}
+function withdrawFaBid(data, teamId, key, faYear = faBidYear(data)) {
+  const bid = (data.faBids || []).find((b) => b.season === faYear && b.key === key && b.teamId === teamId && b.status === "active");
+  if (!bid) return { error: "No open bid to withdraw." };
+  bid.status = "withdrawn";
+  return { bid };
+}
+// Commissioner: close bidding on players (keys; null = every player with a bid). The top bid whose team still has the
+// cap room wins: he signs that contract (base salary each year, bonus prorated, bonus guaranteed). Needs the new league
+// year started (players in the free agent pool). Returns { signed: [...], skipped: [{ name, reason }] }.
+function awardFaBids(data, keys = null, faYear = faBidYear(data)) {
+  const pool = new Map(faBidPool(data, faYear).map((x) => [x.key, x]));
+  const want = keys ? new Set(keys) : new Set(activeFaBids(data, faYear).map((b) => b.key));
+  const signed = [], skipped = [];
+  for (const key of want) {
+    const bids = faBidsOn(data, key, faYear);
+    if (!bids.length) continue;
+    const info = pool.get(key);
+    if (!info?.entry) { skipped.push({ name: bids[0].playerName, reason: isLeagueYearStarted(data, faYear) ? "he isn't in the free agent pool" : `start the ${faYear} league year first (Admin), so he's in the free agent pool` }); continue; }
+    let winner = null;
+    for (const b of bids) {
+      const room = faBidCapRoom(data, b.teamId, faYear, key);
+      if (room === null || faBidCapHit(b) <= room) { winner = b; break; }
+      b.status = "void"; b.note = "Not enough cap room when bidding closed.";
+    }
+    if (!winner) { skipped.push({ name: bids[0].playerName, reason: "no bidding team had the cap room left" }); continue; }
+    const contract = { years: winner.years, totalValue: winner.salary * winner.years + winner.bonus, signingBonus: winner.bonus, guaranteed: winner.bonus };
+    const tx = signFreeAgent(data, info.entry.id, winner.teamId, contract, localDateString(), ` (offseason bidding: ${winner.points} points, beat ${bids.filter((b) => b !== winner && b.status === "active").length} other bid${bids.length === 2 ? "" : "s"})`);
+    if (!tx) { skipped.push({ name: winner.playerName, reason: "he couldn't be signed (no longer a free agent?)" }); continue; }
+    winner.status = "won";
+    for (const b of bids) if (b !== winner && b.status === "active") b.status = "lost";
+    signed.push({ name: winner.playerName, teamId: winner.teamId, points: winner.points, contract });
+  }
+  return { signed, skipped };
 }
 
 // ---- Activity checks ----
