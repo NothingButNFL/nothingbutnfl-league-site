@@ -289,7 +289,7 @@
     const facts = [age !== null ? `Age ${age}` : "", profile.height ? `Height ${profile.height}` : "", profile.weight ? `Weight ${profile.weight} lbs` : "",
       e.accrued !== null && e.accrued !== undefined ? `${e.accrued} accrued season${e.accrued === 1 ? "" : "s"}` : ""].filter(Boolean);
     const motives = el("div", "fab-motives");
-    motives.append(el("span", "fab-motives-label", faIsVeteran(e) ? `Veteran priorities for the ${myTeam}` : `Motivations for the ${myTeam}`));
+    motives.append(el("span", "fab-motives-label", `${faIsVeteran(e) ? `Veteran (${faVeteranAge}+) priorities` : "Priorities"} for the ${myTeam}`));
     for (const f of factorsFor(e)) {
       const m = el("span", `fab-motive ${gradeClass(f.grade)}`);
       m.append(el("b", "", f.grade), ` ${f.label}`);
@@ -310,9 +310,7 @@
     const fc = (big, small) => { const d = el("div", "fab-fair-cell"); d.append(el("strong", "", big), el("small", "", small)); return d; };
     if (fair) fairRow.append(fc(money(fair.apy), `over ${fair.years} year${fair.years === 1 ? "" : "s"}`), fc(money(fair.bonus), "Bonus"), fc(money(fair.total), "Total"));
     else fairRow.append(el("p", "fab-sub", "Not enough league contracts at his position and overall to estimate."));
-    fairBlock.append(fairRow, el("p", "fab-sub", faIsVeteran(e)
-      ? `Contract points (signing bonus earns the most per dollar, then base salary; +10 at the length he wants, −4 a year off it) are multiplied by his priorities after money, graded for your team: starter role (±25%), championship contender (−23% to +33%), head coach prestige (±10%), scheme fit (±8%) and, last, no state income tax (+3%). The most points wins when bidding closes.`
-      : "Contract points (signing bonus earns the most per dollar, then base salary; +10 at the length he wants, −4 a year off it) are multiplied by his two motivations, graded for your team. The most points wins when bidding closes."));
+    fairBlock.append(fairRow, el("p", "fab-sub", `Points: contract (signing bonus earns the most per dollar, then base salary; +10 at the length he wants, −4 a year off it) × his priorities after money, graded for your team, in order: ${faPriorityText(faIsVeteran(e)).join(", ")}. The most points wins when bidding closes.`));
     bidRow.append(bidBlock(e, fair), fairBlock);
 
     const lowRow = el("div", "fab-row");

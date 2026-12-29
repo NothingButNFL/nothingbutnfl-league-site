@@ -6109,20 +6109,6 @@ function validFaBids(list) {
 }
 // Teams in states with no state income tax.
 const noIncomeTaxTeams = new Set(["DAL", "HOU", "MIA", "JAX", "TB", "TEN", "SEA", "LV"]);
-const faMotivationList = [
-  ["contender", "Championship Contender", "Last season's record: up to ±17%"],
-  ["tax", "No State Income Tax", "Last priority: +5% from teams in Texas, Florida, Tennessee, Washington or Nevada"],
-  ["playing", "Playing Time", "His overall vs the team's last starter in his group (top QB/RB/FB/TE/K/P/LS; 2nd-best WR, OT, EDGE, DL, LB, CB, S; 3rd-best IOL): 2% a point either way, up to ±17%"],
-  ["loyalty", "Loyalty", "+17% from the team he played for last season"]
-];
-// Two motivations per player, the same every time (from his name).
-function faMotivations(key) {
-  let h = 0;
-  for (const ch of String(key)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const first = h % faMotivationList.length;
-  const second = (first + 1 + (Math.floor(h / 7) % (faMotivationList.length - 1))) % faMotivationList.length;
-  return [faMotivationList[first], faMotivationList[second]];
-}
 // The league year this offseason's free agency is for: the year after the season that just ended (or is being played).
 function faBidYear(data, now = new Date()) {
   const w = offseasonWindow(data, now);
@@ -6170,23 +6156,30 @@ function faFairOffer(data, info, ovrs = null) {
   const total = apy * years;
   return { apy, years, bonus: Math.round((total * 0.45) / 1e5) * 1e5, total };
 }
-// ---- Veterans (32 and older): contract first, then four multipliers, in this order of weight ----
-//   Starter role ±25%: his overall vs the bidding team's projected starter at his position (2.5% a point).
-//   Championship Contender −15% to +25%: last season's finish (title +20%, lost Super Bowl +15%, conference +10%,
-//     divisional +6%, wild card +3%, missed the playoffs −15% to 0% by record), ±3% for how much of last season's
-//     core (top 22 by overall) returns, ±5% for the team's overall vs the league.
-//   Head Coach Prestige ±10%: the record over the last 2 seasons of whoever runs the team (their own record, whichever
-//     team they had; a new coach is neutral).
-//   Scheme Fit ±8%: how his position's style matches what the team did last season (passers/receivers: pass rate;
-//     backs and linemen: run rate; edge rushers: sacks; interior DL/linebackers: run defense; DBs: interceptions).
+// ---- Player priorities: contract first, then five multipliers, in each age group's order of weight ----
+// Every factor is graded for the bidding team (A+ … F) and its percentage multiplies the contract points.
+//   Playing Time: his overall vs the team's last starter in his group (faStarterGroups), a % per point.
+//   Championship Contender: last season's finish (title, Super Bowl, conference, divisional, wild card, missed by
+//     record), how much of last season's core (top 22 by overall) returns, and the team's overall vs the league.
+//   Head Coach Prestige: the record over the last 2 seasons of whoever runs the team (whichever team they had).
+//   Scheme Fit: how his position's style matches what the team did last season (passers/receivers: pass rate; backs
+//     and linemen: run rate; edge rushers: sacks; interior DL/linebackers: run defense; DBs: interceptions).
+//   No State Income Tax: always last.
 const faVeteranAge = 32;
-const faVeteranFactors = [
-  ["starter", "Starter role", "His overall vs the team's last starter in his group (top QB/RB/FB/TE/K/P/LS; 2nd-best WR, OT, EDGE, DL, LB, CB, S; 3rd-best IOL): ±2.5% a point, up to ±25%"],
-  ["contender", "Championship Contender", "Last season's finish (title +20% … missed playoffs down to −15%), returning core ±3%, team overall ±5%"],
-  ["coach", "Head Coach Prestige", "Whoever runs the team: their record the last 2 seasons, up to ±10%"],
-  ["scheme", "Scheme Fit", "His style vs what the team did last season (pass/run rate, sacks, run defense, interceptions), up to ±8%"],
-  ["tax", "No State Income Tax", "Last priority: +3% from teams in Texas, Florida, Tennessee, Washington or Nevada"]
-];
+// Each age group's order and weights: playing [% a point, cap], contender (scale of the full −23%…+33%),
+// coach / scheme (cap), tax (bonus).
+const faFactorInfo = { playing: ["Playing Time", "PT"], contender: ["Championship Contender", "WIN"], coach: ["Head Coach Prestige", "HC"], scheme: ["Scheme Fit", "FIT"], tax: ["No State Income Tax", "TAX"] };
+const faPriorityProfiles = {
+  young: { order: ["playing", "scheme", "coach", "contender", "tax"], playing: [0.02, 0.2], contender: 0.27, coach: 0.1, scheme: 0.12, tax: 0.03 },
+  veteran: { order: ["playing", "contender", "coach", "scheme", "tax"], playing: [0.025, 0.25], contender: 1, coach: 0.1, scheme: 0.08, tax: 0.03 }
+};
+const faPct = (v) => `${Math.round(v * 1000) / 10}%`;
+// The priority list with ranges, for the help text: ["Playing Time (±20%)", …].
+function faPriorityText(veteran) {
+  const prof = faPriorityProfiles[veteran ? "veteran" : "young"];
+  const range = { playing: `±${faPct(prof.playing[1])}`, contender: `${faPct(-0.23 * prof.contender)} to +${faPct(0.33 * prof.contender)}`, coach: `±${faPct(prof.coach)}`, scheme: `±${faPct(prof.scheme)}`, tax: `+${faPct(prof.tax)}` };
+  return prof.order.map((id) => `${faFactorInfo[id][0]} (${range[id]})`);
+}
 const clampPct = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const faCache = new WeakMap();
 function faCached(data, key, make) {
@@ -6305,22 +6298,24 @@ function faProjectedStarter(data, info, teamId) {
   return best ? { ...best, label: `the starting ${pos || "player"}` } : null;
 }
 // The veteran multipliers for one team: [{ id, label, pct, why }].
-function faVeteranMultipliers(data, info, teamId) {
+// The raw factors for one bidding team (before the age group's weights).
+function faFactorInputs(data, info, teamId) {
   const lastYear = info.season ?? faBidYear(data) - 1;
   const faYear = lastYear + 1;
   const pos = String(info.pos || "").toUpperCase();
   const mine = currentOveralls(data, [info.player.id])[info.player.id] ?? null;
-  const out = [];
-  // Starter role
-  const roster = (data.teams[teamId]?.roster || []).filter((p) => p.id !== info.player.id && isContractSeason(p, faYear) && !isPracticeSquad(seasonEntry(p, faYear)));
-  const starter = faProjectedStarter(data, info, teamId);
-  if (!starter) out.push({ id: "starter", pct: 0.25, why: faStarterGroupFor(pos) ? `Fewer than ${faStarterGroupFor(pos)[1]} ${faStarterGroupFor(pos)[0]} under contract: he'd start` : `No ${pos || "player"} under contract: he'd start` });
-  else if (mine === null) out.push({ id: "starter", pct: 0, why: "His overall isn't known" });
+  const out = {};
+  // Playing Time: the overall gap to the team's last starter in his group.
+  const starter = faProjectedStarter(data, { ...info, season: lastYear }, teamId);
+  const grp = faStarterGroupFor(pos);
+  if (!starter) out.playing = { diff: null, why: grp ? `Fewer than ${grp[1]} ${grp[0]} under contract: he'd start` : `No ${pos || "player"} under contract: he'd start` };
+  else if (mine === null) out.playing = { diff: 0, why: "His overall isn't known" };
   else {
     const diff = mine - starter.ovr;
-    out.push({ id: "starter", pct: clampPct(diff * 0.025, -0.25, 0.25), why: `${diff >= 0 ? "+" : ""}${diff} vs ${starter.player.name} (${starter.ovr}), ${starter.label}` });
+    out.playing = { diff, why: `${diff > 0 ? "+" : ""}${diff} vs ${starter.player.name} (${starter.ovr}), ${starter.label}${diff > 0 ? ": he'd start" : diff < 0 ? ": he'd back up" : ""}` };
   }
-  // Championship Contender
+  // Championship Contender (full scale −23% … +33%).
+  const roster = (data.teams[teamId]?.roster || []).filter((p) => p.id !== info.player.id && isContractSeason(p, faYear) && !isPracticeSquad(seasonEntry(p, faYear)));
   const finish = faSeasonFinish(data, teamId, lastYear);
   const r = finish.record;
   const games = r.w + r.l + r.t;
@@ -6333,8 +6328,8 @@ function faVeteranMultipliers(data, info, teamId) {
   const core = returning === null ? 0 : clampPct((returning - 0.7) * 0.1, -0.03, 0.03);
   const teamAvg = next.byTeam[teamId]?.avg;
   const level = teamAvg === null || teamAvg === undefined || next.league === null ? 0 : clampPct((teamAvg - next.league) * 0.01, -0.05, 0.05);
-  out.push({ id: "contender", pct: c + core + level, why: `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}, ${faStageText[finish.stage]}${returning === null ? "" : `; ${Math.round(returning * 100)}% of last year's core returns`}${teamAvg ? `; team overall ${teamAvg.toFixed(1)}` : ""}` });
-  // Head Coach Prestige: whoever runs the team now, their record the last 2 seasons.
+  out.contender = { pct: c + core + level, why: `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}, ${faStageText[finish.stage]}${returning === null ? "" : `; ${Math.round(returning * 100)}% of last year's core returns`}${teamAvg ? `; team overall ${teamAvg.toFixed(1)}` : ""}` };
+  // Head Coach Prestige: whoever runs the team now, their record the last 2 seasons (−1 … +1 of the cap).
   const coach = (data.members || []).find((m) => m.teamId === teamId && memberRoleList(m).includes("Coach"))?.name || currentTeamStaff(data, teamId)[0] || null;
   let w = 0, l = 0, t = 0, found = false;
   for (const season of [lastYear - 1, lastYear]) {
@@ -6347,32 +6342,23 @@ function faVeteranMultipliers(data, info, teamId) {
     }
   }
   const cg = w + l + t;
-  out.push({ id: "coach", pct: found && cg ? clampPct(((w + t / 2) / cg - 0.5) * 0.4, -0.1, 0.1) : 0,
-    why: found && cg ? `${coach || "The team"}: ${w}-${l}${t ? `-${t}` : ""} the last 2 seasons` : `${coach || "The team"}: no record the last 2 seasons (neutral)` });
-  // Scheme Fit
+  out.coach = { share: found && cg ? clampPct(((w + t / 2) / cg - 0.5) * 4, -1, 1) : 0,
+    why: found && cg ? `${coach || "The team"}: ${w}-${l}${t ? `-${t}` : ""} the last 2 seasons` : `${coach || "The team"}: no record the last 2 seasons (neutral)` };
+  // Scheme Fit (−1 … +1 of the cap).
   const style = faTeamStyles(data, lastYear)[teamId];
   const group = positionGroupFor(pos);
   const kind = /^(QB|WR|TE|SLWR)$/.test(pos) ? ["pass", 1, "pass rate"] : /^(HB|RB|FB|PWHB|3DRB)$/.test(pos) || group === "OL" ? ["pass", -1, "run rate"]
     : /^(LE|RE|LEDG|REDG|LOLB|ROLB|EDGE|DE|OLB)$/.test(pos) ? ["sacks", 1, "sacks"] : /^(DT|NT|MIKE|MLB|ILB|WILL|SAM|LB)$/.test(pos) ? ["runD", 1, "run defense"]
-      : /^(CB|FS|SS|S|SLCB)$/.test(pos) ? ["ints", 1, "interceptions"] : null;
-  if (!kind || !style) out.push({ id: "scheme", pct: 0, why: !kind ? "No scheme effect for his position" : "Not enough box scores from last season" });
+      : /^(CB|FS|SS|S|SLCB|DB)$/.test(pos) ? ["ints", 1, "interceptions"] : null;
+  if (!kind || !style) out.scheme = { share: 0, why: !kind ? "No scheme effect for his position" : "Not enough box scores from last season" };
   else {
     const z = style[kind[0]] * kind[1];
-    out.push({ id: "scheme", pct: clampPct(z * 0.04, -0.08, 0.08), why: `Team's ${kind[2]} last season: ${z >= 0.5 ? "a strong fit" : z <= -0.5 ? "a poor fit" : "about average"}` });
+    out.scheme = { share: clampPct(z / 2, -1, 1), why: `Team's ${kind[2]} last season: ${z >= 0.5 ? "a strong fit" : z <= -0.5 ? "a poor fit" : "about average"}` };
   }
-  // No State Income Tax: last priority.
-  out.push({ id: "tax", pct: noIncomeTaxTeams.has(teamId) ? 0.03 : 0, why: noIncomeTaxTeams.has(teamId) ? "No state income tax" : "State income tax" });
-  return out.map((m) => ({ ...m, label: faVeteranFactors.find(([id]) => id === m.id)[1], pct: Math.round(m.pct * 1000) / 1000 }));
+  out.tax = { yes: noIncomeTaxTeams.has(teamId), why: noIncomeTaxTeams.has(teamId) ? "No state income tax" : "State income tax" };
+  return out;
 }
 const faIsVeteran = (info) => (playerAge(info.player) ?? 0) >= faVeteranAge;
-
-// Motivation multipliers for one bidding team, each with a letter grade (how good that team is on it, for him):
-// [{ id, label, short, pct, why, grade }]. Under 32: his two motivations. 32 and older: the four veteran factors.
-const faFactorRanges = {
-  contender: [-0.17, 0.17], tax: [0, 0.05], playing: [-0.17, 0.17], loyalty: [0, 0.17],
-  starter: [-0.25, 0.25], vetContender: [-0.23, 0.33], coach: [-0.1, 0.1], scheme: [-0.08, 0.08], vetTax: [0, 0.03]
-};
-const faFactorShort = { contender: "WIN", tax: "TAX", playing: "PT", loyalty: "LOY", starter: "STR", vetContender: "WIN", coach: "HC", scheme: "FIT", vetTax: "TAX" };
 function faGrade(pct, [lo, hi]) {
   if (pct >= 0) {
     if (!hi) return "C";
@@ -6382,38 +6368,22 @@ function faGrade(pct, [lo, hi]) {
   const r = lo ? pct / -lo : -1;
   return r >= -0.08 ? "C" : r >= -0.3 ? "C-" : r >= -0.55 ? "D" : r >= -0.8 ? "D-" : "F";
 }
+// The priority multipliers for one bidding team, in his age group's order, each graded for that team:
+// [{ id, label, short, pct, why, grade }].
 function faMotivationFactors(data, info, teamId) {
-  const lastYear = info.season ?? faBidYear(data) - 1;
-  if (faIsVeteran(info)) {
-    return faVeteranMultipliers(data, { ...info, season: lastYear }, teamId).map((m) => {
-      const range = m.id === "contender" ? "vetContender" : m.id === "tax" ? "vetTax" : m.id;
-      return { ...m, short: faFactorShort[range], grade: faGrade(m.pct, faFactorRanges[range]) };
-    });
-  }
-  return faMotivations(info.key).map(([id, label]) => {
-    let pct = 0, why = "";
-    if (id === "contender") {
-      const r = seasonRecordFor(data, teamId, lastYear) || { w: 0, l: 0, t: 0 };
-      const games = r.w + r.l + r.t;
-      pct = games ? clampPct(((r.w + r.t / 2) / games - 0.5) * 0.34, -0.17, 0.17) : 0;
-      why = games ? `${r.w}-${r.l}${r.t ? `-${r.t}` : ""} last season` : "No record last season";
-    } else if (id === "tax") {
-      pct = noIncomeTaxTeams.has(teamId) ? 0.05 : 0; // the smallest motivation: last priority
-      why = pct ? "No state income tax" : "State income tax";
-    } else if (id === "loyalty") {
-      pct = teamId === info.teamId ? 0.17 : 0;
-      why = pct ? "His team last season" : `Not his last team (${info.teamId})`;
-    } else if (id === "playing") {
-      // Scaled by the overall gap to the team's projected starter: 2% a point either way, up to ±17%.
-      const starter = faProjectedStarter(data, { ...info, season: lastYear }, teamId);
-      const mine = currentOveralls(data, [info.player.id])[info.player.id] ?? 0;
-      const diff = starter ? mine - starter.ovr : null;
-      pct = diff === null ? 0.17 : clampPct(diff * 0.02, -0.17, 0.17);
-      const grp = faStarterGroupFor(info.pos);
-      why = diff === null ? (grp ? `Fewer than ${grp[1]} ${grp[0]} under contract: he'd start` : "No one at his position: he'd start")
-        : `${diff > 0 ? "+" : ""}${diff} vs ${starter.player.name} (${starter.ovr}), ${starter.label}${diff > 0 ? ": he'd start" : diff < 0 ? ": he'd back up" : ""}`;
-    }
-    return { id, label, short: faFactorShort[id], pct: Math.round(pct * 1000) / 1000, why, grade: faGrade(pct, faFactorRanges[id]) };
+  const prof = faPriorityProfiles[faIsVeteran(info) ? "veteran" : "young"];
+  const x = faFactorInputs(data, info, teamId);
+  const calc = {
+    playing: () => [x.playing.diff === null ? prof.playing[1] : clampPct(x.playing.diff * prof.playing[0], -prof.playing[1], prof.playing[1]), [-prof.playing[1], prof.playing[1]]],
+    contender: () => [x.contender.pct * prof.contender, [-0.23 * prof.contender, 0.33 * prof.contender]],
+    coach: () => [x.coach.share * prof.coach, [-prof.coach, prof.coach]],
+    scheme: () => [x.scheme.share * prof.scheme, [-prof.scheme, prof.scheme]],
+    tax: () => [x.tax.yes ? prof.tax : 0, [0, prof.tax]]
+  };
+  return prof.order.map((id) => {
+    const [raw, range] = calc[id]();
+    const pct = Math.round(raw * 1000) / 1000;
+    return { id, label: faFactorInfo[id][0], short: faFactorInfo[id][1], pct, why: x[id].why, grade: faGrade(pct, range) };
   });
 }
 
