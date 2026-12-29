@@ -14,7 +14,8 @@
   const rowsBody = document.querySelector("#fyt-rows");
 
   const classYear = fifthYearClassYear(data);
-  const items = nflTeams.flatMap(({ id }) => fifthYearCandidates(data, id).map((c) => ({ ...c, teamId: id })));
+  const gather = () => nflTeams.flatMap(({ id }) => fifthYearCandidates(data, id).map((c) => ({ ...c, teamId: id })));
+  let items = gather();
   const statusOf = (c) => c.decision?.status || "pending";
   const statusText = { pending: "Pending", exercised: "Exercised", declined: "Declined" };
 
@@ -35,6 +36,7 @@
   }
 
   function render() {
+    items = gather();
     const want = statusSelect.value;
     const counts = { pending: 0, exercised: 0, declined: 0 };
     for (const c of items) counts[statusOf(c)] += 1;
@@ -97,6 +99,72 @@
       history.append(tr);
     }
   }
+  // ---- Pro Bowl selections (commissioner): one checkbox per first-round pick per season of his first three ----
+  const pbPanel = document.querySelector("#fyt-pb-panel");
+  const pbClass = document.querySelector("#fyt-pb-class");
+  const pbMsg = document.querySelector("#fyt-pb-msg");
+  const isPb = (a) => /pro\s*bowl/i.test(a.award);
+  function firstRounders(year) {
+    return nflTeams.flatMap(({ id }) => (data.teams[id]?.roster || []).filter((p) => !isRetiredPlayer(p))
+      .map((player) => ({ player, teamId: id, draft: fifthYearDraftInfo(player, id) })).filter((x) => x.draft.round === 1 && x.draft.year === year))
+      .sort((a, b) => (Number(a.draft.pick) || 99) - (Number(b.draft.pick) || 99) || a.player.name.localeCompare(b.player.name));
+  }
+  function renderProBowls() {
+    const year = Number(pbClass.value);
+    const now = currentLeagueYear();
+    const cols = [year, year + 1, year + 2].filter((y) => y <= now);
+    const head = el("tr");
+    head.append(...["PLAYER", "TEAM", "POS", "PICK", ...cols.map((y) => `${y} PRO BOWL`), "PROJECTED TIER"].map((t) => el("th", "", t)));
+    document.querySelector("#fyt-pb-head").replaceChildren(head);
+    const list = firstRounders(year);
+    const cache = {};
+    document.querySelector("#fyt-pb-rows").replaceChildren(...list.map(({ player, teamId, draft }) => {
+      const tr = el("tr");
+      const name = normalizePlayerName(player.name);
+      const pos = String(seasonEntry(player, player.activeSeasons.at(-1))?.position || player.position || "");
+      const proj = fifthYearProjection(data, player, year, cache);
+      const tierTd = el("td", "", fifthYearTiers[proj.tier]);
+      tierTd.title = proj.why;
+      tr.append(playerCell(player), teamCell(teamId), el("td", "", pos), el("td", "", draft.pick ? `#${draft.pick}` : "Rd 1"));
+      for (const season of cols) {
+        const td = el("td");
+        const box = el("input");
+        box.type = "checkbox";
+        box.checked = (data.awards || []).some((a) => isPb(a) && a.season === season && normalizePlayerName(a.winner) === name);
+        box.setAttribute("aria-label", `${player.name}: ${season} Pro Bowl`);
+        box.addEventListener("change", () => {
+          if (box.checked) {
+            data.awards = [...(data.awards || []), { id: newRecordId("award"), season, award: "Pro Bowl", winner: player.name.slice(0, awardTextLimits.winner), teamId,
+              ...(pos ? { position: pos.slice(0, awardTextLimits.position) } : {}), notes: "Original ballot (entered on 5th-Year Options)" }];
+          } else data.awards = (data.awards || []).filter((a) => !(isPb(a) && a.season === season && normalizePlayerName(a.winner) === name));
+          try {
+            writeStoredOffice(data);
+            pbMsg.textContent = `${player.name}: ${box.checked ? "made" : "removed from"} the ${season} Pro Bowl. Projected tier: ${fifthYearTiers[fifthYearProjection(data, player, year, {}).tier]}.`;
+            pbMsg.className = "fab-msg is-ok";
+          } catch (error) {
+            pbMsg.textContent = `Could not save: ${error.message}.`; pbMsg.className = "fab-msg is-error";
+            try { data = readStoredOffice() || data; } catch { /* keep */ }
+          }
+          renderProBowls(); render();
+        });
+        td.append(box);
+        tr.append(td);
+      }
+      tr.append(tierTd);
+      return tr;
+    }));
+    if (!list.length) {
+      const tr = el("tr"); const td = el("td", "empty-state", `No ${year} first-round picks found on any roster.`); td.colSpan = 5 + cols.length; tr.append(td);
+      document.querySelector("#fyt-pb-rows").append(tr);
+    }
+  }
+  if (typeof siteIsCommissioner === "function" && siteIsCommissioner()) {
+    pbPanel.hidden = false;
+    pbClass.append(...[classYear, classYear + 1].map((y) => new Option(`${y} draft`, String(y))));
+    pbClass.addEventListener("change", renderProBowls);
+    renderProBowls();
+  }
+
   statusSelect.addEventListener("change", render);
   render();
 })();

@@ -44,7 +44,7 @@
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
     <script src="league-core.js?v=55f168b8" defer></script>
     <script src="nfl-experience.js?v=fa36c2d5" defer></script>
-    <script src="fyo-tracker.js?v=cd6032a5" defer></script>
+    <script src="fyo-tracker.js?v=fb0e49f7" defer></script>
   </head>
   <body class="admin-page offseason-page" data-offseason-page="fifth-year-options">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -177,6 +177,16 @@
               <tbody id="fyt-rows"></tbody>
             </table></div>
             <p class="workspace-footnote" id="fyt-note"></p>
+          </div>
+          <div class="management-panel" id="fyt-pb-panel" hidden>
+            <div class="panel-heading"><div><span class="panel-index">COMMISSIONER</span><h3>Pro Bowl selections</h3></div>
+              <label class="cp-year">Draft class<select id="fyt-pb-class"></select></label></div>
+            <p class="workspace-footnote">Tick each season a first-round pick made the Pro Bowl on the original ballot (alternates don't count). One Pro Bowl in his first three seasons projects the 1 Pro Bowl tier; two or more, the 2+ Pro Bowls tier. Each tick is saved as a "Pro Bowl" entry in League History › Awards.</p>
+            <div class="management-table-wrap"><table class="management-table fyt-table">
+              <thead id="fyt-pb-head"></thead>
+              <tbody id="fyt-pb-rows"></tbody>
+            </table></div>
+            <p class="fab-msg" id="fyt-pb-msg" role="status"></p>
           </div>
           <div class="management-panel">
             <div class="panel-heading"><div><span class="panel-index">HISTORY</span><h3>Earlier decisions</h3></div></div>
