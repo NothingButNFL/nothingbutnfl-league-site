@@ -5823,6 +5823,35 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .fab-lottery-table tr.is-mine td { color: #2fe0b0; font-weight: 700; }
 .fab-numbers summary { cursor: pointer; font-size: .85rem; margin: 4px 0; }
 .fab-numbers .fab-sub { word-break: break-word; line-height: 1.5; }
+.fab-type.is-timer { background: rgba(47,224,176,.18); font-variant-numeric: tabular-nums; }
+.fab-type.is-timer.is-soon { background: rgba(245,158,11,.4); }
+.fab-timer { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; }
+.fab-timer small { font-size: .8rem; opacity: .75; text-transform: uppercase; letter-spacing: .06em; }
+.fab-timer-left { font-size: 1.7rem; font-variant-numeric: tabular-nums; color: #2fe0b0; }
+.fab-timer-left.is-soon { color: #f5b041; }
+.fab-bidlist li.is-openable { cursor: pointer; }
+.fab-bidlist li.is-openable:hover, .fab-bidlist li.is-open { background: rgba(255,255,255,.07); }
+.fab-offer { list-style: none; margin: 0 0 8px; padding: 8px 12px; border-left: 3px solid #2fe0b0; background: rgba(255,255,255,.04); border-radius: 0 6px 6px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 14px; font-size: .85rem; }
+.fab-offer[hidden] { display: none; }
+.fab-offer-row { display: flex; justify-content: space-between; gap: 8px; }
+.fab-offer-row span { opacity: .7; }
+.fab-how { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fab-draw-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(4,8,20,.82); backdrop-filter: blur(3px); }
+.fab-draw-card { width: min(560px, 92vw); padding: 26px 24px 22px; border-radius: 16px; background: #0f1a30; border: 1px solid rgba(47,224,176,.35); text-align: center; color: #fff; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.fab-draw-card h3 { margin: 4px 0 14px; font-size: 1.5rem; }
+.fab-draw-kicker { letter-spacing: .12em; font-size: .75rem; color: #2fe0b0; }
+.fab-draw-ball { width: 150px; height: 150px; margin: 6px auto 12px; border-radius: 50%; display: grid; place-items: center; font-size: 3rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  color: #0f1a30; background: radial-gradient(circle at 35% 30%, #fff 0 18%, #e8eef8 40%, #b9c6dc 100%); box-shadow: inset -8px -10px 20px rgba(0,0,0,.25), 0 8px 22px rgba(0,0,0,.4); }
+.fab-draw-ball.is-final { animation: fab-pop .5s ease-out; background: radial-gradient(circle at 35% 30%, #fff 0 18%, #b8ffe9 45%, #2fe0b0 100%); }
+@keyframes fab-pop { 0% { transform: scale(.8); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+.fab-draw-holder { min-height: 1.6em; font-size: 1.05rem; margin-bottom: 14px; opacity: .9; }
+.fab-draw-card.is-done .fab-draw-holder { font-size: 1.2rem; opacity: 1; }
+.fab-draw-odds { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 16px; }
+.fab-draw-team { display: grid; justify-items: center; gap: 2px; min-width: 84px; padding: 8px 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); transition: background .12s, transform .12s; }
+.fab-draw-team img { width: 34px; height: 34px; object-fit: contain; }
+.fab-draw-team small { font-size: .72rem; opacity: .75; }
+.fab-draw-team.is-lit { background: rgba(47,224,176,.22); border-color: #2fe0b0; transform: translateY(-2px); }
+.fab-draw-card.is-done .fab-draw-team:not(.is-lit) { opacity: .4; }
 .fab-lottery .button, .fab-lottery .workspace-button { margin-top: 8px; }
 .fab-bidlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .fab-bidlist li { display: grid; grid-template-columns: 32px 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 10px; background: rgba(255,255,255,.06); border-radius: 3px; }

@@ -6164,8 +6164,8 @@ function faFairOffer(data, info, ovrs = null) {
 //   Championship Contender: last season's finish (title, Super Bowl, conference, divisional, wild card, missed by
 //     record), how much of last season's core (top 22 by overall) returns, and the team's overall vs the league.
 //   Head Coach Prestige: the record over the last 2 seasons of whoever runs the team (whichever team they had).
-//   Scheme Fit: how his position's style matches what the team did last season (passers/receivers: pass rate; backs
-//     and linemen: run rate; edge rushers: sacks; interior DL/linebackers: run defense; DBs: interceptions).
+//   Scheme Fit: how his position's style matches what the team did last season (passers/receivers: pass rate; offensive
+//     tackles: sacks allowed and yards per carry; backs and interior linemen: run rate; edge rushers: sacks; interior DL/linebackers: run defense; DBs: interceptions).
 //   Loyalty: a bonus from the team he played for last season.
 //   No State Income Tax: always last.
 const faVeteranAge = 32;
@@ -6216,19 +6216,22 @@ function faTeamStyles(data, season) {
       if (ids.length !== 2) continue;
       for (const [me, them] of [[ids[0], ids[1]], [ids[1], ids[0]]]) {
         const sum = (cat, field, team) => (g.players[cat] || []).filter((r) => r.team === team).reduce((t, r) => t + (Number(r[field]) || 0), 0);
-        const t = (tot[me] ||= { games: 0, passAtt: 0, rushAtt: 0, sacks: 0, ints: 0, rushAllowed: 0 });
+        const t = (tot[me] ||= { games: 0, passAtt: 0, rushAtt: 0, rushYds: 0, sacked: 0, sacks: 0, ints: 0, rushAllowed: 0 });
         t.games += 1;
         t.passAtt += sum("passing", "att", me);
         t.rushAtt += sum("rushing", "att", me);
+        t.rushYds += sum("rushing", "yds", me);
+        t.sacked += sum("passing", "sacks", me);
         t.sacks += sum("defense", "sacks", me);
         t.ints += sum("defense", "int", me);
         t.rushAllowed += sum("rushing", "yds", them);
       }
     }
     const raw = {};
-    for (const [id, t] of Object.entries(tot)) if (t.games >= 3) raw[id] = { pass: t.passAtt / Math.max(1, t.passAtt + t.rushAtt), sacks: t.sacks / t.games, ints: t.ints / t.games, runD: -t.rushAllowed / t.games };
+    for (const [id, t] of Object.entries(tot)) if (t.games >= 3) raw[id] = { pass: t.passAtt / Math.max(1, t.passAtt + t.rushAtt), sacks: t.sacks / t.games, ints: t.ints / t.games, runD: -t.rushAllowed / t.games,
+      protect: -t.sacked / t.games, ypc: t.rushAtt ? t.rushYds / t.rushAtt : 0 };
     const out = {};
-    for (const k of ["pass", "sacks", "ints", "runD"]) {
+    for (const k of ["pass", "sacks", "ints", "runD", "protect", "ypc"]) {
       const v = Object.values(raw).map((x) => x[k]);
       const mean = v.reduce((a, b) => a + b, 0) / (v.length || 1);
       const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (v.length || 1)) || 1;
@@ -6350,10 +6353,16 @@ function faFactorInputs(data, info, teamId) {
   // Scheme Fit (−1 … +1 of the cap).
   const style = faTeamStyles(data, lastYear)[teamId];
   const group = positionGroupFor(pos);
-  const kind = /^(QB|WR|TE|SLWR)$/.test(pos) ? ["pass", 1, "pass rate"] : /^(HB|RB|FB|PWHB|3DRB)$/.test(pos) || group === "OL" ? ["pass", -1, "run rate"]
+  // Offensive tackles: pass protection (fewest sacks allowed) and yards per carry, averaged.
+  if (/^(LT|RT|OT|T)$/.test(pos) && style) {
+    const z = ((style.protect ?? 0) + (style.ypc ?? 0)) / 2;
+    const word = (v) => (v >= 0.5 ? "good" : v <= -0.5 ? "poor" : "average");
+    out.scheme = { share: clampPct(z / 2, -1, 1), why: `Team's sacks allowed (${word(style.protect ?? 0)}) and yards per carry (${word(style.ypc ?? 0)}) last season: ${z >= 0.5 ? "a strong fit" : z <= -0.5 ? "a poor fit" : "about average"}` };
+  }
+  const kind = out.scheme ? null : /^(QB|WR|TE|SLWR)$/.test(pos) ? ["pass", 1, "pass rate"] : /^(HB|RB|FB|PWHB|3DRB)$/.test(pos) || group === "OL" ? ["pass", -1, "run rate"]
     : /^(LE|RE|LEDG|REDG|LOLB|ROLB|EDGE|DE|OLB)$/.test(pos) ? ["sacks", 1, "sacks"] : /^(DT|NT|MIKE|MLB|ILB|WILL|SAM|LB)$/.test(pos) ? ["runD", 1, "run defense"]
       : /^(CB|FS|SS|S|SLCB|DB)$/.test(pos) ? ["ints", 1, "interceptions"] : null;
-  if (!kind || !style) out.scheme = { share: 0, why: !kind ? "No scheme effect for his position" : "Not enough box scores from last season" };
+  if (out.scheme) { /* set above */ } else if (!kind || !style) out.scheme = { share: 0, why: !kind ? "No scheme effect for his position" : "Not enough box scores from last season" };
   else {
     const z = style[kind[0]] * kind[1];
     out.scheme = { share: clampPct(z / 2, -1, 1), why: `Team's ${kind[2]} last season: ${z >= 0.5 ? "a strong fit" : z <= -0.5 ? "a poor fit" : "about average"}` };
@@ -6569,17 +6578,20 @@ function faLotteryDraw(data, key, faYear = faBidYear(data), now = new Date()) {
   const balls = raw.map((r) => 1 + Math.floor(r));
   let left = faLotteryBalls - balls.reduce((t, n) => t + n, 0);
   raw.map((r, i) => [r - Math.floor(r), i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (left > 0) { balls[i] += 1; left -= 1; } });
-  const numbers = Array.from({ length: faLotteryBalls }, (_, i) => i + 1);
-  const rand = faSeededRandom(`${faYear}|${key}|${clock?.closesAt || ""}`);
-  for (let i = numbers.length - 1; i > 0; i -= 1) { const j = Math.floor(rand() * (i + 1)); [numbers[i], numbers[j]] = [numbers[j], numbers[i]]; }
-  let at = 0;
-  const entries = eligible.map((b, i) => {
-    const mine = numbers.slice(at, at + balls[i]).sort((x, y) => x - y);
-    at += balls[i];
-    return { bid: b, teamId: b.teamId, points: b.points, balls: balls[i], pct: Math.round((balls[i] / faLotteryBalls) * 1000) / 10, numbers: mine };
-  });
+  const nums = faLotteryNumbers(faYear, key, clock?.closesAt || "", balls);
+  const entries = eligible.map((b, i) => ({ bid: b, teamId: b.teamId, points: b.points, balls: balls[i], pct: Math.round((balls[i] / faLotteryBalls) * 1000) / 10, numbers: nums[i] }));
   return { closesAt: clock?.closesAt || null, entries };
 }
+// The shuffled numbers for each team, in the order of the balls list ([[sorted numbers], ...]).
+function faLotteryNumbers(faYear, key, closesAt, balls) {
+  const numbers = Array.from({ length: faLotteryBalls }, (_, i) => i + 1);
+  const rand = faSeededRandom(`${faYear}|${key}|${closesAt}`);
+  for (let i = numbers.length - 1; i > 0; i -= 1) { const j = Math.floor(rand() * (i + 1)); [numbers[i], numbers[j]] = [numbers[j], numbers[i]]; }
+  let at = 0;
+  return balls.map((n) => { const mine = numbers.slice(at, at + n).sort((x, y) => x - y); at += n; return mine; });
+}
+// A finished lottery's numbers by team ({ teamId: [numbers] }), for replaying the drawing.
+const faLotteryRecordNumbers = (l) => { const nums = faLotteryNumbers(l.season, l.key, l.closedAt, l.balls.map((b) => b.balls)); return Object.fromEntries(l.balls.map((b, i) => [b.teamId, nums[i]])); };
 // Sign a winning bid (or, in a test run, only mark it won). Returns { name, teamId, points, contract, test } or { error }.
 function faSignWinner(data, key, winner, faYear, extra = "") {
   const bids = faBidsOn(data, key, faYear);

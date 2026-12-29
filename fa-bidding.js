@@ -197,12 +197,13 @@
       const tags = el("span", "fab-card-tags");
       const clock = faBidClock(data, e.key, faYear);
       if (clock?.closed) tags.append(el("span", "fab-type is-closed", faLotteryOn(data) ? "LOTTERY" : "CLOSED"));
+      else if (clock) { const tm = el("span", "fab-type is-timer", ""); tm.dataset.closes = clock.closesAt; tm.dataset.fmt = "short"; tm.title = "Bidding closes when this runs out (it restarts on every new bid)."; tags.append(tm); }
       if (mineAt === 0) tags.append(el("span", "fab-type is-top", "TOP BID"));
       else if (mineAt > 0) tags.append(el("span", "fab-type is-outbid", "OUTBID"));
       tags.append(el("span", `fab-type is-${e.status}`, typeText[e.status] || ""));
       side.append(tags, el("small", "", `Bids ${bids.length}`));
       b.append(el("span", "fab-card-icon", "$"), main, side);
-      b.addEventListener("click", () => { selectedKey = e.key; renderList(); renderDetail(); });
+      b.addEventListener("click", () => { selectedKey = e.key; renderList(); renderDetail(); tickTimers(); });
       return b;
     }));
     if (!list.length) box.append(el("p", "fab-none", pool.length ? "No players match." : `No free agents for ${faYear} yet.`));
@@ -287,6 +288,7 @@
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
       if (!canBid) return;
+      if (typeof siteCanManageTeam === "function" && !siteCanManageTeam(myTeam)) { msg.textContent = `You can only bid for your own team.`; msg.className = "fab-msg is-error"; return; }
       const r = placeFaBid(data, myTeam, e.key, { years: Number(years.value), salary: fromM(salary.value || 0), bonus: fromM(bonus.value || 0) }, me.name || "");
       if (r.error) { msg.textContent = r.error; msg.className = "fab-msg is-error"; return; }
       if (save("Saved.", msg)) renderAll(`${r.updated ? "Bid updated" : "Bid placed"} on ${e.player.name}: ${r.bid.points} points.`);
@@ -371,16 +373,30 @@
     if (!bids.length) top.append(el("p", "fab-nobids", "No bids have been made for this player."));
     else {
       const ol = el("ol", "fab-bidlist");
-      bids.slice(0, 5).forEach((b, i) => {
-        const li = el("li", b.teamId === myTeam ? "is-mine" : "");
+      (isCommish ? bids : bids.slice(0, 5)).forEach((b, i) => {
+        const li = el("li", `${b.teamId === myTeam ? "is-mine" : ""}${isCommish ? " is-openable" : ""}`.trim());
         const logo = el("img", "fab-bid-logo"); logo.src = themeLogoUrl(b.teamId); logo.alt = "";
         logo.addEventListener("error", () => { logo.style.visibility = "hidden"; }, { once: true });
         li.append(el("span", "fab-bid-rank", `#${i + 1}`), logo, el("span", "fab-bid-team", teamName(b.teamId)), el("strong", "", `${b.points} pts`));
-        ol.append(li);
+        if (isCommish) {
+          // Commissioners: click a bid to see the offer.
+          li.tabIndex = 0; li.setAttribute("role", "button"); li.setAttribute("aria-expanded", "false"); li.title = "Show this offer";
+          const info = el("div", "fab-offer");
+          info.hidden = true;
+          const row = (k, v) => { const d = el("div", "fab-offer-row"); d.append(el("span", "", k), el("b", "", v)); return d; };
+          const total = b.salary * b.years + b.bonus;
+          info.append(row("Length", `${b.years} year${b.years === 1 ? "" : "s"}`), row("Base salary", `${money(b.salary)} a year`), row("Signing bonus", money(b.bonus)),
+            row("Total", money(total)), row("APY", money(Math.round(total / b.years))), row(`${faYear} cap hit`, money(faBidCapHit(b))),
+            row("Points", String(b.points)), row("Placed", `${new Date(b.at).toLocaleString()}${b.by ? ` by ${b.by}` : ""}`), ...(b.test ? [row("Test run", "Yes")] : []));
+          const toggle = () => { info.hidden = !info.hidden; li.setAttribute("aria-expanded", String(!info.hidden)); li.classList.toggle("is-open", !info.hidden); };
+          li.addEventListener("click", toggle);
+          li.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); } });
+          ol.append(li, info);
+        } else ol.append(li);
       });
       top.append(ol);
-      if (bids.length > 5) top.append(el("p", "fab-sub", `+${bids.length - 5} more bid${bids.length - 5 === 1 ? "" : "s"}.`));
-      top.append(el("p", "fab-sub", "Points only; the money in each bid stays private until he signs."));
+      if (!isCommish && bids.length > 5) top.append(el("p", "fab-sub", `+${bids.length - 5} more bid${bids.length - 5 === 1 ? "" : "s"}.`));
+      top.append(el("p", "fab-sub", isCommish ? "Click a bid to see the offer (only admins can). Teams see points only until he signs." : "Points only; the money in each bid stays private until he signs."));
       top.append(lotteryBlock(e));
     }
     lowRow.append(depth, top);
@@ -397,7 +413,10 @@
     if (!clock) return wrap;
     const msg = el("p", "fab-msg");
     if (!clock.closed) {
-      wrap.append(el("p", "fab-clock", `Bidding closes ${whenText(clock.closesAt)} (${inText(clock.closesAt)}) unless a new bid comes in. Every new or updated bid restarts the ${faBidQuietHours}-hour clock.`));
+      const timer = el("div", "fab-timer");
+      const left = el("strong", "fab-timer-left"); left.dataset.closes = clock.closesAt;
+      timer.append(el("small", "", "Bidding closes in"), left);
+      wrap.append(timer, el("p", "fab-clock", `${whenText(clock.closesAt)}, unless a new bid comes in. Every new or updated bid restarts the ${faBidQuietHours}-hour clock.`));
       if (isCommish) {
         const btn = el("button", "workspace-button", "Close bidding now");
         btn.type = "button";
@@ -434,6 +453,7 @@
       const btn = el("button", "button button-lime", on ? "Run lottery drawing" : `Award to the ${draw.entries[0].teamId}`);
       btn.type = "button";
       btn.addEventListener("click", async () => {
+        if (!isCommish) return;
         const test = draw.entries.some((x) => x.bid.test);
         if (!(await confirmAction(on ? `Draw the lottery for ${e.player.name}? One number from 1 to ${faLotteryBalls} is drawn at random and that team ${test ? "wins (test run: nobody signs)" : "signs him on its bid"}.`
           : `Award ${e.player.name} to the ${teamName(draw.entries[0].teamId)} (top bid, ${draw.entries[0].points} points)?${test ? " Test run: nobody signs." : ""}`, { confirmLabel: on ? "Draw" : "Award" }))) return;
@@ -441,11 +461,72 @@
         if (r.error) { msg.textContent = r.error; msg.className = "fab-msg is-error"; return; }
         const l = r.lottery;
         const text = `${l.test ? "[Test] " : ""}${e.player.name} → ${teamName(l.teamId)}${l.mode === "lottery" ? ` (lottery number ${l.number}, ${l.balls.find((b) => b.teamId === l.teamId).balls} of ${faLotteryBalls} balls)` : " (top bid)"}${l.test ? ": nothing signed." : "."}`;
-        if (save(text, msg)) { load(); fairCache.clear(); renderAll(); showFlash(text); }
+        if (!save(text, msg)) return;
+        const done = () => { load(); fairCache.clear(); renderAll(); showFlash(text); };
+        if (l.mode === "lottery") playDrawing(l, done); else done();
       });
       wrap.append(btn, msg);
-    } else wrap.append(el("p", "fab-sub", on ? "Waiting for an admin to run the lottery drawing." : "Waiting for an admin to award him."));
+    } else wrap.append(el("p", "fab-sub", on ? "Waiting for an admin (commissioner or co-commissioner) to run the lottery drawing." : "Waiting for an admin to award him."));
     return wrap;
+  }
+
+  // Live countdowns: every [data-closes] element; when one runs out the board redraws (that player is now closed).
+  const pad = (n) => String(n).padStart(2, "0");
+  function tickTimers() {
+    let expired = false;
+    for (const node of document.querySelectorAll("[data-closes]")) {
+      const ms = Date.parse(node.dataset.closes) - Date.now();
+      if (ms <= 0) { expired = true; node.textContent = "0:00:00"; continue; }
+      const sec = Math.floor(ms / 1000), h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+      node.textContent = node.dataset.fmt === "short" ? `⏱ ${h}h ${pad(m)}m` : `${h}:${pad(m)}:${pad(x)}`;
+      node.classList.toggle("is-soon", ms < 6 * 3600000);
+    }
+    if (expired && !document.querySelector(".fab-draw-overlay")) { load(); renderAll(); }
+  }
+  setInterval(tickTimers, 1000);
+
+  // The lottery drawing, shown as it happens: numbers spin and slow down, landing on the drawn number and its team.
+  // The result is already saved before this plays, so closing the page can't change it.
+  function playDrawing(l, done = () => {}) {
+    const byTeam = faLotteryRecordNumbers(l);
+    const owner = new Map();
+    for (const [team, nums] of Object.entries(byTeam)) for (const n of nums) owner.set(n, team);
+    const overlay = el("div", "fab-draw-overlay");
+    overlay.setAttribute("role", "dialog"); overlay.setAttribute("aria-modal", "true"); overlay.setAttribute("aria-label", `Lottery drawing: ${l.playerName}`);
+    const card = el("div", "fab-draw-card");
+    const odds = el("div", "fab-draw-odds");
+    for (const b of l.balls) {
+      const d = el("div", "fab-draw-team"); d.dataset.team = b.teamId;
+      const logo = el("img"); logo.src = themeLogoUrl(b.teamId); logo.alt = ""; logo.addEventListener("error", () => { logo.style.visibility = "hidden"; }, { once: true });
+      d.append(logo, el("b", "", b.teamId), el("small", "", `${b.balls} balls · ${(b.balls / 10).toFixed(1)}%`));
+      odds.append(d);
+    }
+    const ball = el("div", "fab-draw-ball", "—");
+    const holder = el("div", "fab-draw-holder", "Drawing…");
+    const close = el("button", "button button-lime fab-draw-close", "Close");
+    close.type = "button"; close.hidden = true;
+    card.append(el("small", "fab-draw-kicker", `${l.test ? "TEST · " : ""}LOTTERY DRAWING · 1 TO ${faLotteryBalls}`), el("h3", "", l.playerName), ball, holder, odds, close);
+    overlay.append(card);
+    document.body.append(overlay);
+    const highlight = (team) => odds.querySelectorAll(".fab-draw-team").forEach((d) => d.classList.toggle("is-lit", d.dataset.team === team));
+    const finish = () => { overlay.remove(); done(); };
+    close.addEventListener("click", finish);
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const steps = reduce ? 1 : 46;
+    let i = 0;
+    const spin = () => {
+      i += 1;
+      const last = i >= steps;
+      const n = last ? l.number : 1 + Math.floor(Math.random() * faLotteryBalls);
+      ball.textContent = String(n);
+      highlight(owner.get(n));
+      if (!last) { holder.textContent = owner.get(n) ? `${owner.get(n)}'s ball` : ""; setTimeout(spin, 40 + Math.pow(i / steps, 3) * 520); return; }
+      ball.classList.add("is-final");
+      holder.replaceChildren(el("span", "", "Number "), el("b", "", String(l.number)), el("span", "", ` belongs to the ${teamName(l.teamId)}`));
+      card.classList.add("is-done");
+      close.hidden = false; close.focus();
+    };
+    setTimeout(spin, reduce ? 0 : 400);
   }
 
   // ---- Other tabs ----
@@ -483,7 +564,17 @@
       box.replaceChildren(el("h3", "fab-h", `${teamName(myTeam)} signings`), t || el("p", "fab-none", "No offseason signings yet."));
     } else if (tab === "league") {
       const won = season.filter((b) => b.status === "won").sort((a, b) => String(b.at).localeCompare(String(a.at)));
-      const how = (b) => { const l = (data.faLotteries || []).find((x) => x.bidId === b.id); return `${b.test ? "Test · " : ""}${!l ? "Awarded" : l.mode === "lottery" ? `Lottery #${l.number} (${l.balls.find((x) => x.teamId === b.teamId)?.balls ?? "?"} of ${faLotteryBalls} balls)` : "Top bid"}`; };
+      const how = (b) => {
+        const l = (data.faLotteries || []).find((x) => x.bidId === b.id);
+        const text = `${b.test ? "Test · " : ""}${!l ? "Awarded" : l.mode === "lottery" ? `Lottery #${l.number} (${l.balls.find((x) => x.teamId === b.teamId)?.balls ?? "?"} of ${faLotteryBalls} balls)` : "Top bid"}`;
+        if (!l || l.mode !== "lottery") return text;
+        const wrap = el("span", "fab-how", `${text} `);
+        const watch = el("button", "workspace-button", "Watch the drawing");
+        watch.type = "button";
+        watch.addEventListener("click", () => playDrawing(l));
+        wrap.append(watch);
+        return wrap;
+      };
       const t = bidTable(won, [["Player", (b) => b.playerName], ["Team", (b) => b.teamId], ["Contract", contractText], ["Points", (b) => String(b.points)], ["How", how]]);
       box.replaceChildren(el("h3", "fab-h", `${faYear} offseason signings`), t || el("p", "fab-none", "No offseason signings yet."));
     }
@@ -499,6 +590,6 @@
 
   filterSel.addEventListener("change", () => { renderList(); renderDetail(); });
   search.addEventListener("input", () => { renderList(); renderDetail(); });
-  function renderAll(flash = "") { factorCache.clear(); renderMe(); renderWindow(); renderFunds(); fillFilter(); renderList(); renderDetail(flash); if (tab !== "available") renderOther(); }
+  function renderAll(flash = "") { factorCache.clear(); renderMe(); renderWindow(); renderFunds(); fillFilter(); renderList(); renderDetail(flash); if (tab !== "available") renderOther(); tickTimers(); }
   renderAll();
 })();
