@@ -6112,7 +6112,7 @@ const noIncomeTaxTeams = new Set(["DAL", "HOU", "MIA", "JAX", "TB", "TEN", "SEA"
 const faMotivationList = [
   ["contender", "Championship Contender", "Last season's record: up to ±17%"],
   ["tax", "No State Income Tax", "Last priority: +5% from teams in Texas, Florida, Tennessee, Washington or Nevada"],
-  ["playing", "Playing Time", "+17% if he'd start, +6% if close, −9% if he'd be a backup"],
+  ["playing", "Playing Time", "His overall vs the team's current starter: 2% a point either way, up to ±17%"],
   ["loyalty", "Loyalty", "+17% from the team he played for last season"]
 ];
 // Two motivations per player, the same every time (from his name).
@@ -6262,7 +6262,21 @@ function faSeasonFinish(data, teamId, season) {
   });
 }
 const faStageText = { champion: "won the Super Bowl", superbowl: "lost the Super Bowl", conference: "lost the conference title game", divisional: "lost in the divisional round", wildcard: "lost in the wild card round", playoffs: "made the playoffs", missed: "missed the playoffs" };
-// The 4 veteran multipliers for one team: [{ id, label, pct, why }].
+// The bidding team's projected starter at his position next season: the depth chart starter at that slot, else the
+// best overall at his exact position, else in his position group. { player, ovr } or null.
+function faProjectedStarter(data, info, teamId) {
+  const faYear = (info.season ?? faBidYear(data) - 1) + 1;
+  const pos = String(info.pos || "").toUpperCase();
+  const roster = (data.teams[teamId]?.roster || []).filter((p) => p.id !== info.player.id && isContractSeason(p, faYear) && !isPracticeSquad(seasonEntry(p, faYear)));
+  const posOf = (p) => String(seasonEntry(p, faYear).position || p.position || "").toUpperCase();
+  const chart = (data.depthCharts?.[teamId]?.slots?.[pos] || []).map((id) => roster.find((p) => p.id === id)).find(Boolean);
+  const same = roster.filter((p) => posOf(p) === pos);
+  const pool = chart ? [chart] : same.length ? same : roster.filter((p) => positionGroupFor(posOf(p)) === positionGroupFor(pos));
+  const o = currentOveralls(data, pool.map((p) => p.id));
+  const best = pool.filter((p) => o[p.id] !== null && o[p.id] !== undefined).sort((a, b) => o[b.id] - o[a.id])[0];
+  return best ? { player: best, ovr: o[best.id] } : null;
+}
+// The veteran multipliers for one team: [{ id, label, pct, why }].
 function faVeteranMultipliers(data, info, teamId) {
   const lastYear = info.season ?? faBidYear(data) - 1;
   const faYear = lastYear + 1;
@@ -6271,16 +6285,12 @@ function faVeteranMultipliers(data, info, teamId) {
   const out = [];
   // Starter role
   const roster = (data.teams[teamId]?.roster || []).filter((p) => p.id !== info.player.id && isContractSeason(p, faYear) && !isPracticeSquad(seasonEntry(p, faYear)));
-  const chartStarter = (data.depthCharts?.[teamId]?.slots?.[pos] || []).map((id) => roster.find((p) => p.id === id)).find(Boolean);
-  const samePos = roster.filter((p) => String(seasonEntry(p, faYear).position || p.position || "").toUpperCase() === pos);
-  const pool = samePos.length ? samePos : roster.filter((p) => positionGroupFor(seasonEntry(p, faYear).position || p.position) === positionGroupFor(pos));
-  const o = currentOveralls(data, pool.concat(chartStarter ? [chartStarter] : []).map((p) => p.id));
-  const starter = chartStarter || pool.filter((p) => o[p.id] !== null && o[p.id] !== undefined).sort((a, b) => o[b.id] - o[a.id])[0];
-  if (!starter || o[starter.id] === null || o[starter.id] === undefined) out.push({ id: "starter", pct: 0.25, why: `No ${pos || "player"} under contract: he'd start` });
+  const starter = faProjectedStarter(data, info, teamId);
+  if (!starter) out.push({ id: "starter", pct: 0.25, why: `No ${pos || "player"} under contract: he'd start` });
   else if (mine === null) out.push({ id: "starter", pct: 0, why: "His overall isn't known" });
   else {
-    const diff = mine - o[starter.id];
-    out.push({ id: "starter", pct: clampPct(diff * 0.025, -0.25, 0.25), why: `${diff >= 0 ? "+" : ""}${diff} vs ${starter.name} (${o[starter.id]})` });
+    const diff = mine - starter.ovr;
+    out.push({ id: "starter", pct: clampPct(diff * 0.025, -0.25, 0.25), why: `${diff >= 0 ? "+" : ""}${diff} vs ${starter.player.name} (${starter.ovr})` });
   }
   // Championship Contender
   const finish = faSeasonFinish(data, teamId, lastYear);
@@ -6331,7 +6341,7 @@ const faIsVeteran = (info) => (playerAge(info.player) ?? 0) >= faVeteranAge;
 // Motivation multipliers for one bidding team, each with a letter grade (how good that team is on it, for him):
 // [{ id, label, short, pct, why, grade }]. Under 32: his two motivations. 32 and older: the four veteran factors.
 const faFactorRanges = {
-  contender: [-0.17, 0.17], tax: [0, 0.05], playing: [-0.09, 0.17], loyalty: [0, 0.17],
+  contender: [-0.17, 0.17], tax: [0, 0.05], playing: [-0.17, 0.17], loyalty: [0, 0.17],
   starter: [-0.25, 0.25], vetContender: [-0.23, 0.33], coach: [-0.1, 0.1], scheme: [-0.08, 0.08], vetTax: [0, 0.03]
 };
 const faFactorShort = { contender: "WIN", tax: "TAX", playing: "PT", loyalty: "LOY", starter: "STR", vetContender: "WIN", coach: "HC", scheme: "FIT", vetTax: "TAX" };
@@ -6366,14 +6376,12 @@ function faMotivationFactors(data, info, teamId) {
       pct = teamId === info.teamId ? 0.17 : 0;
       why = pct ? "His team last season" : `Not his last team (${info.teamId})`;
     } else if (id === "playing") {
-      const pos = String(info.pos || "").toUpperCase();
-      const mates = (data.teams[teamId]?.roster || []).filter((p) => p.id !== info.player.id && isContractSeason(p, lastYear + 1) && !isPracticeSquad(seasonEntry(p, lastYear + 1)) &&
-        positionGroupFor(seasonEntry(p, lastYear + 1).position || p.position) === positionGroupFor(pos));
-      const o = currentOveralls(data, [info.player.id, ...mates.map((p) => p.id)]);
-      const best = mates.filter((p) => o[p.id] !== null && o[p.id] !== undefined).sort((a, b) => o[b.id] - o[a.id])[0];
-      const mine = o[info.player.id] ?? 0;
-      pct = !best || mine > o[best.id] ? 0.17 : mine >= o[best.id] - 3 ? 0.06 : -0.09;
-      why = !best ? "He'd start" : mine > o[best.id] ? `He'd start over ${best.name} (${o[best.id]})` : mine >= o[best.id] - 3 ? `Close to ${best.name} (${o[best.id]})` : `Backup to ${best.name} (${o[best.id]})`;
+      // Scaled by the overall gap to the team's projected starter: 2% a point either way, up to ±17%.
+      const starter = faProjectedStarter(data, { ...info, season: lastYear }, teamId);
+      const mine = currentOveralls(data, [info.player.id])[info.player.id] ?? 0;
+      const diff = starter ? mine - starter.ovr : null;
+      pct = diff === null ? 0.17 : clampPct(diff * 0.02, -0.17, 0.17);
+      why = diff === null ? "No one at his position: he'd start" : `${diff > 0 ? "+" : ""}${diff} vs ${starter.player.name} (${starter.ovr})${diff > 0 ? ", he'd start" : diff < 0 ? ", he'd back up" : ""}`;
     }
     return { id, label, short: faFactorShort[id], pct: Math.round(pct * 1000) / 1000, why, grade: faGrade(pct, faFactorRanges[id]) };
   });
