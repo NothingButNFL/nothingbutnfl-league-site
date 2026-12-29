@@ -5695,3 +5695,10 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .offseason-status p:last-child { margin-bottom: 0; }
 .offseason-status.is-open { border-left-color: #7bd389; background: rgba(123,211,137,.08); }
 .team-fa-panel[data-locked] > :not(.offseason-lock) { display: none !important; }
+
+/* Offseason › 5th-Year Options tracker */
+.fyt-table td { vertical-align: middle; }
+.fyt-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .78rem; font-weight: 700; letter-spacing: .02em; background: rgba(245,185,66,.16); color: #f5b942; }
+.fyt-badge.is-exercised { background: rgba(123,211,137,.16); color: #7bd389; }
+.fyt-badge.is-declined { background: rgba(255,107,107,.16); color: #ff8a8a; }
+.fyt-date { opacity: .7; }

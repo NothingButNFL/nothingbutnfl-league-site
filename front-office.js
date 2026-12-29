@@ -10,7 +10,7 @@ const salaryEmpty = document.querySelector("#salary-empty");
 const requestedTeamId = new URLSearchParams(window.location.search).get("team")?.toUpperCase();
 let activeTeamId = nflTeams.some(({ id }) => id === requestedTeamId) ? requestedTeamId : nflTeams[0].id;
 let activeSeason = firstSeason;
-let activeTab = location.hash === "#depth-chart" ? "depth-chart" : location.hash === "#player-hub" ? "player-hub" : location.hash === "#free-agents" ? "free-agents" : location.hash === "#restructure" ? "restructure" : location.hash === "#extend" ? "extend" : location.hash === "#ratings" ? "ratings" : location.hash === "#trade-block" ? "trade-block" : location.hash === "#trade" ? "trade" : "salary"; // #depth-chart opens that tab (links from Stream Updates)
+let activeTab = location.hash === "#depth-chart" ? "depth-chart" : location.hash === "#player-hub" ? "player-hub" : location.hash === "#free-agents" ? "free-agents" : location.hash === "#restructure" ? "restructure" : location.hash === "#extend" ? "extend" : location.hash === "#ratings" ? "ratings" : location.hash === "#trade-block" ? "trade-block" : location.hash === "#trade" ? "trade" : location.hash === "#fifth-year" ? "fifth-year" : "salary"; // #depth-chart opens that tab (links from Stream Updates)
 let officeData = emptyOfficeData(activeTeamId);
 let storageIsAvailable = true;
 let tradePartnerIds = ["", ""];
