@@ -2358,7 +2358,7 @@ function fifthYearDraftInfo(player, teamId) {
 }
 // The decision window for a player whose rookie deal ends after `lastYear` (his 4th season): it opens once his 3rd
 // regular season (lastYear − 1) is over and closes on the deadline (data.fifthYearDeadline "MM-DD", default May 1) of
-// the offseason heading into year 4. Returns { state: "early" | "open" | "closed", deadline: "YYYY-MM-DD", text }.
+// the offseason heading into year 4 (the deadline day is the last day to decide). Returns { state: "early" | "open" | "closed", deadline: "YYYY-MM-DD", text }.
 const fifthYearDeadlineDefault = "05-01";
 const validFifthYearDeadline = (v) => v === undefined || (typeof v === "string" && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v));
 function regularSeasonOver(data, season, now = new Date()) {
@@ -2370,7 +2370,7 @@ function regularSeasonOver(data, season, now = new Date()) {
 function fifthYearWindow(data, lastYear, now = new Date()) {
   const deadline = `${lastYear}-${validFifthYearDeadline(data.fifthYearDeadline) && data.fifthYearDeadline ? data.fifthYearDeadline : fifthYearDeadlineDefault}`;
   const deadlineText = new Date(`${deadline}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
-  if (localDateString(now) >= deadline) return { state: "closed", deadline, deadlineText, text: `The deadline (${deadlineText}) has passed.` };
+  if (localDateString(now) > deadline) return { state: "closed", deadline, deadlineText, text: `The deadline (${deadlineText}) has passed.` };
   if (!regularSeasonOver(data, lastYear - 1, now)) return { state: "early", deadline, deadlineText, text: `Opens when the ${lastYear - 1} regular season ends (his 3rd season); decide by ${deadlineText}.` };
   return { state: "open", deadline, deadlineText, text: `Decide by ${deadlineText}.` };
 }
@@ -2408,7 +2408,7 @@ function fifthYearProjection(data, player, draftYear, cache = {}) {
 function fifthYearClassYear(data, now = new Date()) {
   const mmdd = validFifthYearDeadline(data.fifthYearDeadline) && data.fifthYearDeadline ? data.fifthYearDeadline : fifthYearDeadlineDefault;
   const y = now.getFullYear();
-  return (localDateString(now) < `${y}-${mmdd}` ? y : y + 1) - 3;
+  return (localDateString(now) <= `${y}-${mmdd}` ? y : y + 1) - 3;
 }
 // Players sharing a draft slot (same year, round and pick): one of them has the wrong draft details.
 // [{ year, round, pick, players: [{ player, teamId }] }]
