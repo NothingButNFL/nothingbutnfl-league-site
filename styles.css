@@ -5884,3 +5884,7 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .fab-gbadge.is-f, .fab-motive.is-f b { background: #d64545; color: #fff; }
 .fab-motive b { display: inline-block; min-width: 22px; text-align: center; border-radius: 3px; padding: 0 3px; margin-right: 2px; }
 .fab-why .fab-gbadge { min-width: 24px; justify-content: center; }
+/* Admin › Stream Updates › Fill Roster */
+.fr-card .su-group ul { margin: 6px 0; padding-left: 18px; }
+.fr-card .su-group li { display: list-item; }
+.fr-note { margin: 6px 0 0; font-size: .85rem; opacity: .8; }

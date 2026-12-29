@@ -76,7 +76,7 @@ const siteMayApproveMoves = (teamId) => siteIsCommissioner() ||
 const siteMaySeeDepthChart = (teamId) => siteCanManageTeam(teamId);
 const sitePage = (location.pathname.split("/").pop() || "index.html").toLowerCase();
 const siteAdminPages = new Set(["admin.html", "admin-trades.html", "admin-fa-offers.html", "admin-restructures.html", "admin-extensions.html",
-  "admin-schedule.html", "notifications.html", "site-appearance.html", "admin-headshots.html", "injury-reviews.html", "draft-picks.html", "stream-updates.html", "upgrade-updates.html", "members.html", "admin-top-players.html", "admin-ppe.html"]);
+  "admin-schedule.html", "notifications.html", "site-appearance.html", "admin-headshots.html", "injury-reviews.html", "draft-picks.html", "stream-updates.html", "upgrade-updates.html", "fill-roster.html", "members.html", "admin-top-players.html", "admin-ppe.html"]);
 const siteCommissionerPages = new Set([...siteAdminPages, "stats.html", "standings.html", "schedule.html", "awards.html", "record-book.html",
   "game-log.html", "boxscore.html", "transactions.html", "injuries.html", "contracts.html", "career-stats.html", "drafts.html", "retired.html",
   "super-bowls.html", "minimum-spending.html", "cap-compliance.html", "player.html", "cap-summary.html", "roster-breakdown.html", "draft.html", "comp-picks.html"]);
@@ -706,6 +706,7 @@ function refreshNavNotifications() {
   let upgrades = 0;
   let injuries = 0;
   let availability = 0;
+  let fill = 0;
   try {
     const data = siteStoredOfficeRaw();
     if (Array.isArray(data?.pendingTrades)) trades = data.pendingTrades.filter((trade) => trade?.status === "awaiting-admin").length;
@@ -725,6 +726,8 @@ function refreshNavNotifications() {
     // Automatic rating updates (±3 or more) waiting for the stream (league-core.js; counted once it has loaded).
     try { if (typeof autoUpgradeEntries === "function") upgrades += autoUpgradeEntries(data).filter((u) => !u.done).length; } catch { /* just the locks */ }
     if (Array.isArray(data?.extensionOffers)) extensions = data.extensionOffers.filter((o) => o?.status === "pending").length;
+    // Teams past a 48-hour roster deadline (league-core.js; counted once it has loaded).
+    try { if (typeof fillRosterItems === "function") fill = fillRosterItems(data).filter((x) => !x.done).length; } catch { fill = 0; }
   } catch {
     trades = 0;
     stream = 0;
@@ -746,12 +749,13 @@ function refreshNavNotifications() {
   show("admin-restructure", restructures, `${restructures} ${restructures === 1 ? "restructure" : "restructures"} waiting`);
   show("admin-extension", extensions, `${extensions} ${extensions === 1 ? "extension" : "extensions"} waiting`);
   // The Admin menu's Stream Updates link counts both of its tabs (depth chart updates and player upgrades).
-  show("admin-stream-all", stream + upgrades, [stream ? `${stream} depth chart ${stream === 1 ? "update" : "updates"}` : "", upgrades ? `${upgrades} player upgrade ${upgrades === 1 ? "lock-in" : "lock-ins"}` : ""].filter(Boolean).join(", ") + " for the stream");
+  show("admin-stream-all", stream + upgrades + fill, [stream ? `${stream} depth chart ${stream === 1 ? "update" : "updates"}` : "", upgrades ? `${upgrades} player upgrade ${upgrades === 1 ? "lock-in" : "lock-ins"}` : "", fill ? `${fill} ${fill === 1 ? "team" : "teams"} to fill (missed the 48-hour roster deadline)` : ""].filter(Boolean).join(", ") + " for the stream");
+  show("admin-fill-roster", fill, `${fill} ${fill === 1 ? "team" : "teams"} missed the 48-hour roster deadline`);
   show("admin-upgrades", upgrades, `${upgrades} player upgrade ${upgrades === 1 ? "lock-in" : "lock-ins"} for the stream`);
   show("admin-injuries", injuries, `${injuries} injured ${injuries === 1 ? "player is" : "players are"} ready to return and waiting for approval`);
   show("admin-availability", availability, `${availability} ${availability === 1 ? "player" : "players"} reported retired or back at school, to review`);
   show("admin-player-details", injuries + availability, [injuries ? `${injuries} injury ${injuries === 1 ? "return" : "returns"} to approve` : "", availability ? `${availability} retirement/school ${availability === 1 ? "report" : "reports"} to review` : ""].filter(Boolean).join(", ") || "Nothing waiting");
-  const total = trades + stream + fa + restructures + extensions + upgrades + injuries + availability;
+  const total = trades + stream + fa + restructures + extensions + upgrades + injuries + availability + fill;
   show("admin-total", total, [trades ? `${trades} ${trades === 1 ? "trade" : "trades"} awaiting approval` : "", fa ? `${fa} free agent ${fa === 1 ? "offer" : "offers"}` : "", restructures ? `${restructures} ${restructures === 1 ? "restructure" : "restructures"}` : "", extensions ? `${extensions} ${extensions === 1 ? "extension" : "extensions"}` : "", stream ? `${stream} stream ${stream === 1 ? "update" : "updates"}` : "", upgrades ? `${upgrades} player upgrade ${upgrades === 1 ? "lock-in" : "lock-ins"}` : "", injuries ? `${injuries} injury ${injuries === 1 ? "return" : "returns"} to approve` : "", availability ? `${availability} retirement/school ${availability === 1 ? "report" : "reports"}` : ""].filter(Boolean).join(", ") || "Nothing waiting");
 }
 
