@@ -1,5 +1,6 @@
 // Offseason › Free Agent Bidding: Madden-style "Free Agent Offers" board with offer points (rules in league-core.js:
-// faBidPool, faFairOffer, faBidPoints, placeFaBid, awardFaBids). Bidding opens March 3 (faBiddingStatus).
+// faBidPool, faFairOffer, faBidPoints, placeFaBid, faBidClock, faLotteryDraw, runFaLottery). Bidding opens March 3
+// (faBiddingStatus), or now during a commissioner's test run.
 (function () {
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -28,10 +29,11 @@
   const me = typeof siteMe === "function" ? siteMe() : {};
   const teamKey = "nbnfl-fab-team";
   let myTeam = nflTeams.some((t) => t.id === me.teamId) ? me.teamId : null;
-  const chooseTeam = !myTeam;
-  if (chooseTeam) { try { myTeam = localStorage.getItem(teamKey) || null; } catch { /* none */ } }
-  if (!nflTeams.some((t) => t.id === myTeam)) myTeam = nflTeams[0].id;
   const isCommish = typeof siteIsCommissioner === "function" && siteIsCommissioner();
+  // Commissioners can bid as any team (handy for a test run).
+  const chooseTeam = !myTeam || isCommish;
+  if (chooseTeam) { try { myTeam = localStorage.getItem(teamKey) || myTeam; } catch { /* none */ } }
+  if (!nflTeams.some((t) => t.id === myTeam)) myTeam = nflTeams[0].id;
   const mayEdit = () => (typeof siteMayEditPage !== "function" || siteMayEditPage()) && (typeof siteCanManageTeam !== "function" || siteCanManageTeam(myTeam));
 
   function save(okText, msgEl) {
@@ -99,29 +101,51 @@
     const off = bidding.window;
     const p = document.querySelector("#fab-window");
     p.className = `fab-window ${bidding.open ? "is-open" : "is-closed"}`;
-    p.replaceChildren(bidding.open
-      ? `Bidding is open. Offseason free agency runs until ${offseasonUntilText(off)}.`
-      : off
-        ? `The season is over. Bidding opens on ${dateLongText(bidding.opensOn)}; in-season free agency is closed until ${offseasonUntilText(off)}.`
-        : `Preview: the ${faYear} free agent class. Bidding opens on ${dateLongText(bidding.opensOn)} (once the playoffs are over) and runs until June 1.`);
-    const withBids = new Set(activeFaBids(data, faYear).map((b) => b.key)).size;
-    if (isCommish && withBids) {
-      const btn = el("button", "workspace-button fab-award-all", `Award all players with bids (${withBids})`);
-      btn.type = "button";
-      const msg = el("span", "fab-msg");
-      btn.addEventListener("click", async () => {
-        if (!(await confirmAction(`Close bidding on all ${withBids} players with bids? Each signs with his top bid (if that team still has the cap room).`, { confirmLabel: "Award all" }))) return;
-        award(null, msg);
+    const lotteryText = faLotteryOn(data) ? `the top ${faLotteryTeams} bids go into a lottery (${faLotteryBalls} balls, by points)` : "the top bid wins (lottery drawings are off)";
+    p.replaceChildren(bidding.test
+      ? `Test run: bidding is open now for testing. Bids are marked as test bids and nothing signs. A player's bidding closes after ${faBidQuietHours} hours without a new bid; then ${lotteryText}.`
+      : bidding.open
+        ? `Bidding is open until ${offseasonUntilText(off)}. A player's bidding closes after ${faBidQuietHours} hours without a new bid; then ${lotteryText}.`
+        : off
+          ? `The season is over. Bidding opens on ${dateLongText(bidding.opensOn)}; in-season free agency is closed until ${offseasonUntilText(off)}.`
+          : `Preview: the ${faYear} free agent class. Bidding opens on ${dateLongText(bidding.opensOn)} (once the playoffs are over) and runs until June 1.`);
+    document.querySelector("#fab-admin")?.remove();
+    if (!isCommish) return;
+    const box = el("div", "fab-admin");
+    box.id = "fab-admin";
+    const msg = el("span", "fab-msg");
+    const check = (label, on, title, change) => {
+      const l = el("label", "fab-check"); const c = el("input"); c.type = "checkbox"; c.checked = on;
+      c.addEventListener("change", () => change(c.checked, c)); l.title = title; l.append(c, ` ${label}`); return l;
+    };
+    const setSetting = (patch, text) => {
+      const next = { ...faBidSettings(data), ...patch };
+      for (const [k, v] of Object.entries(next)) if (v === false || v === undefined) delete next[k];
+      data.faBidSettings = next;
+      if (save(text, msg)) { load(); renderAll(); showFlash(text); }
+    };
+    box.append(el("strong", "", "Commissioner"),
+      check("Test run", bidding.test, "Opens bidding now so you can test it. Bids are marked as test bids and nothing signs; clear the test run when you're done.", async (on, c) => {
+        if (on && !(await confirmAction("Start a test run? Bidding opens now for every team. Test bids and lottery results are saved like real ones but nobody signs, and Clear test run removes them all.", { confirmLabel: "Start test run" }))) { c.checked = false; return; }
+        setSetting({ test: on }, on ? "Test run started: bidding is open." : "Test run stopped (test bids are kept until you clear them).");
+      }),
+      check("Lottery drawings", faLotteryOn(data), `On: when a player's bidding closes, the top ${faLotteryTeams} bids get lottery balls by points and an admin draws the winner. Off (free-for-all): the top bid wins.`,
+        (on) => setSetting({ lotteryOff: !on }, on ? "Lottery drawings are on." : "Lottery drawings are off: the top bid wins when bidding closes.")));
+    const tests = (data.faBids || []).filter((b) => b.test).length;
+    if (tests || (data.faLotteries || []).some((l) => l.test)) {
+      const clear = el("button", "workspace-button", `Clear test run (${tests} test bid${tests === 1 ? "" : "s"})`);
+      clear.type = "button";
+      clear.addEventListener("click", async () => {
+        if (!(await confirmAction("Clear the test run? Every test bid and test lottery result is deleted, and bidding goes back to its real dates.", { confirmLabel: "Clear test run", danger: true }))) return;
+        const n = clearFaBidTest(data);
+        if (save(`Test run cleared (${n} test bids removed).`, msg)) { load(); renderAll(); showFlash(`Test run cleared (${n} test bids removed).`); }
       });
-      p.append(" ", btn, " ", msg);
+      box.append(clear);
     }
-  }
-  function award(keys, msgEl) {
-    const r = awardFaBids(data, keys, faYear);
-    const text = [r.signed.length ? `Signed: ${r.signed.map((s) => `${s.name} → ${s.teamId} (${s.points} pts)`).join("; ")}.` : "",
-      r.skipped.length ? `Not signed: ${r.skipped.map((s) => `${s.name} (${s.reason})`).join("; ")}.` : ""].filter(Boolean).join(" ") || "Nothing to award.";
-    if (r.signed.length || r.skipped.length) { if (save(text, msgEl)) { load(); fairCache.clear(); renderAll(); showFlash(text); } }
-    else if (msgEl) msgEl.textContent = text;
+    const waiting = faClosedKeys(data, faYear).length;
+    if (waiting) box.append(el("span", "fab-admin-note", `${waiting} player${waiting === 1 ? "" : "s"} closed and waiting for ${faLotteryOn(data) ? "a lottery drawing" : "the award"}.`));
+    box.append(msg);
+    p.after(box);
   }
   function showFlash(text) {
     const p = document.querySelector("#fab-window");
@@ -171,6 +195,8 @@
       main.append(el("strong", "", shortName(e.player.name)), el("small", "", `${e.pos || "?"} Overall ${ovr[e.player.id] ?? "—"}${faIsVeteran(e) ? " · 32+" : ""}`), gradeBadges(factorsFor(e)));
       const side = el("span", "fab-card-side");
       const tags = el("span", "fab-card-tags");
+      const clock = faBidClock(data, e.key, faYear);
+      if (clock?.closed) tags.append(el("span", "fab-type is-closed", faLotteryOn(data) ? "LOTTERY" : "CLOSED"));
       if (mineAt === 0) tags.append(el("span", "fab-type is-top", "TOP BID"));
       else if (mineAt > 0) tags.append(el("span", "fab-type is-outbid", "OUTBID"));
       tags.append(el("span", `fab-type is-${e.status}`, typeText[e.status] || ""));
@@ -205,7 +231,8 @@
     const block = el("section", "fab-block fab-bid-block");
     block.append(el("h3", "fab-h", "Your bid"));
     const mine = faBidsOn(data, e.key, faYear).find((b) => b.teamId === myTeam);
-    const canBid = bidding.open && mayEdit();
+    const closed = Boolean(faBidClock(data, e.key, faYear)?.closed);
+    const canBid = bidding.open && mayEdit() && !closed;
     const base = mine || (fair ? { years: fair.years, salary: Math.round((fair.total - fair.bonus) / fair.years / 1e4) * 1e4, bonus: fair.bonus } : { years: 1, salary: 1e6, bonus: 0 });
     const form = el("form", "fab-bid-form");
     const field = (label, input) => { const l = el("label", "fab-field"); l.append(el("span", "", label), input); return l; };
@@ -266,7 +293,8 @@
     });
     form.append(inputs, live, actions);
     block.append(form, msg);
-    if (!bidding.open) block.append(el("p", "fab-sub", `Bidding opens on ${dateLongText(bidding.opensOn)}.`));
+    if (closed) block.append(el("p", "fab-sub", `Bidding on him has closed (${faBidQuietHours} hours without a new bid).`));
+    else if (!bidding.open) block.append(el("p", "fab-sub", `Bidding opens on ${dateLongText(bidding.opensOn)}.`));
     else if (!mayEdit()) block.append(el("p", "fab-sub", `Only the ${teamName(myTeam)}' front office can bid for them.`));
     return block;
   }
@@ -353,20 +381,71 @@
       top.append(ol);
       if (bids.length > 5) top.append(el("p", "fab-sub", `+${bids.length - 5} more bid${bids.length - 5 === 1 ? "" : "s"}.`));
       top.append(el("p", "fab-sub", "Points only; the money in each bid stays private until he signs."));
-      if (isCommish) {
-        const msg = el("p", "fab-msg");
-        const btn = el("button", "workspace-button", "Close bidding and award him");
-        btn.type = "button";
-        btn.addEventListener("click", async () => {
-          if (!(await confirmAction(`Close bidding on ${e.player.name}? He signs with the top bid (${teamName(bids[0].teamId)}, ${bids[0].points} points) if they still have the cap room.`, { confirmLabel: "Award" }))) return;
-          award([e.key], msg);
-        });
-        top.append(btn, msg);
-      }
+      top.append(lotteryBlock(e));
     }
     lowRow.append(depth, top);
     box.replaceChildren(head, bidRow, lowRow);
     if (flash) { const m = box.querySelector(".fab-bid-block .fab-msg"); if (m) { m.textContent = flash; m.className = "fab-msg is-ok"; } }
+  }
+
+  const whenText = (iso) => new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const inText = (iso) => { const m = Math.max(1, Math.round((Date.parse(iso) - Date.now()) / 60000)); return m >= 60 ? `in ${Math.floor(m / 60)}h ${m % 60}m` : `in ${m}m`; };
+  // The clock, and once bidding closes the lottery (balls, numbers, the drawing) or the top-bid award.
+  function lotteryBlock(e) {
+    const wrap = el("div", "fab-lottery");
+    const clock = faBidClock(data, e.key, faYear);
+    if (!clock) return wrap;
+    const msg = el("p", "fab-msg");
+    if (!clock.closed) {
+      wrap.append(el("p", "fab-clock", `Bidding closes ${whenText(clock.closesAt)} (${inText(clock.closesAt)}) unless a new bid comes in. Every new or updated bid restarts the ${faBidQuietHours}-hour clock.`));
+      if (isCommish) {
+        const btn = el("button", "workspace-button", "Close bidding now");
+        btn.type = "button";
+        btn.addEventListener("click", async () => {
+          if (!(await confirmAction(`Close bidding on ${e.player.name} now? No more bids can be placed or withdrawn${faLotteryOn(data) ? `, and the top ${faLotteryTeams} bids go into the lottery` : ""}.`, { confirmLabel: "Close bidding" }))) return;
+          closeFaBidding(data, e.key, faYear);
+          if (save("Bidding closed.", msg)) { load(); renderAll(`Bidding on ${e.player.name} closed.`); }
+        });
+        wrap.append(btn, msg);
+      }
+      return wrap;
+    }
+    const draw = faLotteryDraw(data, e.key, faYear);
+    const on = faLotteryOn(data);
+    wrap.append(el("h4", "fab-h", on ? `Lottery: ${faLotteryBalls} balls` : "Bidding closed: top bid wins"));
+    wrap.append(el("p", "fab-sub", `Closed ${whenText(clock.closesAt)}.${on ? ` The top ${draw.entries.length} bid${draw.entries.length === 1 ? "" : "s"} (teams with the cap room) get balls by points; the numbers are shuffled.` : ""}`));
+    if (!draw.entries.length) { wrap.append(el("p", "fab-msg is-error", "None of the top bidders has the cap room for his bid any more.")); return wrap; }
+    const table = el("table", "management-table fab-lottery-table");
+    const head = el("tr"); head.append(...["Team", "Points", ...(on ? ["Balls", "Odds"] : [])].map((t) => el("th", "", t)));
+    table.append(el("thead"), el("tbody")); table.tHead.append(head);
+    for (const x of draw.entries) {
+      const tr = el("tr", x.teamId === myTeam ? "is-mine" : "");
+      tr.append(el("td", "", teamName(x.teamId)), el("td", "", String(x.points)), ...(on ? [el("td", "", String(x.balls)), el("td", "", `${x.pct}%`)] : []));
+      table.tBodies[0].append(tr);
+    }
+    wrap.append(table);
+    if (on) {
+      const det = el("details", "fab-numbers");
+      det.append(el("summary", "", "Each team's lottery numbers"));
+      for (const x of draw.entries) det.append(el("p", "fab-sub", `${x.teamId} (${x.balls}): ${x.numbers.join(", ")}`));
+      wrap.append(det);
+    }
+    if (isCommish) {
+      const btn = el("button", "button button-lime", on ? "Run lottery drawing" : `Award to the ${draw.entries[0].teamId}`);
+      btn.type = "button";
+      btn.addEventListener("click", async () => {
+        const test = draw.entries.some((x) => x.bid.test);
+        if (!(await confirmAction(on ? `Draw the lottery for ${e.player.name}? One number from 1 to ${faLotteryBalls} is drawn at random and that team ${test ? "wins (test run: nobody signs)" : "signs him on its bid"}.`
+          : `Award ${e.player.name} to the ${teamName(draw.entries[0].teamId)} (top bid, ${draw.entries[0].points} points)?${test ? " Test run: nobody signs." : ""}`, { confirmLabel: on ? "Draw" : "Award" }))) return;
+        const r = runFaLottery(data, e.key, me.name || "", faYear);
+        if (r.error) { msg.textContent = r.error; msg.className = "fab-msg is-error"; return; }
+        const l = r.lottery;
+        const text = `${l.test ? "[Test] " : ""}${e.player.name} → ${teamName(l.teamId)}${l.mode === "lottery" ? ` (lottery number ${l.number}, ${l.balls.find((b) => b.teamId === l.teamId).balls} of ${faLotteryBalls} balls)` : " (top bid)"}${l.test ? ": nothing signed." : "."}`;
+        if (save(text, msg)) { load(); fairCache.clear(); renderAll(); showFlash(text); }
+      });
+      wrap.append(btn, msg);
+    } else wrap.append(el("p", "fab-sub", on ? "Waiting for an admin to run the lottery drawing." : "Waiting for an admin to award him."));
+    return wrap;
   }
 
   // ---- Other tabs ----
@@ -400,11 +479,12 @@
       box.replaceChildren(el("h3", "fab-h", `${teamName(myTeam)} open bids`), t || el("p", "fab-none", "No open bids."));
     } else if (tab === "signings") {
       const won = season.filter((b) => b.teamId === myTeam && b.status === "won");
-      const t = bidTable(won, [["Player", (b) => b.playerName], ["Contract", contractText], ["Points", (b) => String(b.points)], ["Bid placed", (b) => String(b.at).slice(0, 10)]]);
+      const t = bidTable(won, [["Player", (b) => `${b.test ? "[Test] " : ""}${b.playerName}`], ["Contract", contractText], ["Points", (b) => String(b.points)], ["Bid placed", (b) => String(b.at).slice(0, 10)]]);
       box.replaceChildren(el("h3", "fab-h", `${teamName(myTeam)} signings`), t || el("p", "fab-none", "No offseason signings yet."));
     } else if (tab === "league") {
       const won = season.filter((b) => b.status === "won").sort((a, b) => String(b.at).localeCompare(String(a.at)));
-      const t = bidTable(won, [["Player", (b) => b.playerName], ["Team", (b) => b.teamId], ["Contract", contractText], ["Points", (b) => String(b.points)]]);
+      const how = (b) => { const l = (data.faLotteries || []).find((x) => x.bidId === b.id); return `${b.test ? "Test · " : ""}${!l ? "Awarded" : l.mode === "lottery" ? `Lottery #${l.number} (${l.balls.find((x) => x.teamId === b.teamId)?.balls ?? "?"} of ${faLotteryBalls} balls)` : "Top bid"}`; };
+      const t = bidTable(won, [["Player", (b) => b.playerName], ["Team", (b) => b.teamId], ["Contract", contractText], ["Points", (b) => String(b.points)], ["How", how]]);
       box.replaceChildren(el("h3", "fab-h", `${faYear} offseason signings`), t || el("p", "fab-none", "No offseason signings yet."));
     }
   }

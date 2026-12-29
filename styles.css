@@ -5812,6 +5812,18 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .fab-card-tags { display: flex; gap: 4px; }
 .fab-type.is-top { background: rgba(123,211,137,.35); }
 .fab-type.is-outbid { background: rgba(255,107,107,.35); }
+.fab-type.is-closed { background: rgba(245,158,11,.4); }
+.fab-admin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: -6px 0 14px; padding: 10px 12px; border: 1px dashed rgba(245,158,11,.55); border-radius: 8px; font-size: .88rem; }
+.fab-admin .fab-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.fab-admin-note { color: #f5b041; }
+.fab-lottery { margin-top: 12px; }
+.fab-lottery .fab-h { font-size: 1rem; margin: 6px 0 4px; }
+.fab-clock { font-size: .85rem; margin: 10px 0 6px; color: #f5b041; }
+.fab-lottery-table { width: 100%; margin: 8px 0; font-size: .88rem; }
+.fab-lottery-table tr.is-mine td { color: #2fe0b0; font-weight: 700; }
+.fab-numbers summary { cursor: pointer; font-size: .85rem; margin: 4px 0; }
+.fab-numbers .fab-sub { word-break: break-word; line-height: 1.5; }
+.fab-lottery .button, .fab-lottery .workspace-button { margin-top: 8px; }
 .fab-bidlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .fab-bidlist li { display: grid; grid-template-columns: 32px 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 10px; background: rgba(255,255,255,.06); border-radius: 3px; }
 .fab-bidlist li.is-mine { outline: 2px solid #2fe0b0; }

@@ -189,7 +189,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validActivityChecks(data.activityChecks) && validRosterSizeIssues(data.rosterSizeIssues) && validArcadeScores(data.arcadeScores) && validFaBids(data.faBids) && validRosterFloorIssues(data.rosterFloorIssues) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validActivityChecks(data.activityChecks) && validRosterSizeIssues(data.rosterSizeIssues) && validArcadeScores(data.arcadeScores) && validFaBids(data.faBids) && validFaBidSettings(data.faBidSettings) && validFaLotteries(data.faLotteries) && validRosterFloorIssues(data.rosterFloorIssues) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -4211,7 +4211,8 @@ function faBiddingStatus(data, now = new Date()) {
   const today = localDateString(now);
   const season = window ? window.season : seasonInPlay(data) ?? currentLeagueYear(now);
   const opensOn = `${season + 1}-03-03`;
-  return { open: Boolean(window) && today >= opensOn, opensOn, window };
+  const test = data.faBidSettings?.test === true;
+  return { open: test || (Boolean(window) && today >= opensOn), opensOn, window, test };
 }
 const dateLongText = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 const offseasonUntilText = (w) => new Date(`${w.until}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
@@ -6103,7 +6104,7 @@ function validFaBids(list) {
         typeof b.points !== "number" || !Number.isFinite(b.points) || Math.abs(b.points) > 100000 ||
         typeof b.at !== "string" || b.at.length > 40 || !faBidStatuses.includes(b.status) ||
         (b.by !== undefined && (typeof b.by !== "string" || b.by.length > 70)) ||
-        (b.note !== undefined && (typeof b.note !== "string" || b.note.length > 200))) return false;
+        (b.note !== undefined && (typeof b.note !== "string" || b.note.length > 200)) || (b.test !== undefined && typeof b.test !== "boolean")) return false;
     ids.add(b.id);
   }
   return true;
@@ -6423,6 +6424,8 @@ function placeFaBid(data, teamId, key, offer, by = "", now = new Date()) {
   const faYear = faBidYear(data, now);
   const info = faBidPool(data, faYear).find((x) => x.key === key);
   if (!info) return { error: "He isn't in the bidding any more." };
+  if (faLotteryFor(data, key, faYear)) return { error: `${info.player.name} has already been awarded.` };
+  if (faBidClock(data, key, faYear, now)?.closed) return { error: `Bidding on ${info.player.name} has closed (${faBidQuietHours} hours without a new bid).` };
   const years = Number(offer.years), salary = Math.round(Number(offer.salary)), bonus = Math.round(Number(offer.bonus || 0));
   if (!isIntegerInRange(years, 1, faBidMaxYears)) return { error: `Contracts are 1 to ${faBidMaxYears} years.` };
   if (!Number.isFinite(salary) || salary <= 0) return { error: "Enter a base salary." };
@@ -6435,14 +6438,16 @@ function placeFaBid(data, teamId, key, offer, by = "", now = new Date()) {
   const points = faBidPoints(data, { ...info, season: faYear - 1 }, teamId, bid).total;
   if (!Array.isArray(data.faBids)) data.faBids = [];
   const old = data.faBids.find((b) => b.season === faYear && b.key === key && b.teamId === teamId && b.status === "active");
-  if (old) Object.assign(old, bid, { points, at: now.toISOString(), by: String(by || "").slice(0, 70) || undefined });
-  else data.faBids.push({ id: newRecordId("fa-bid"), season: faYear, key, playerName: info.player.name.slice(0, 70), teamId, ...bid, points, at: now.toISOString(), ...(by ? { by: String(by).slice(0, 70) } : {}), status: "active" });
+  const test = faBidTestMode(data) ? { test: true } : {};
+  if (old) { Object.assign(old, bid, test, { points, at: now.toISOString() }); if (by) old.by = String(by).slice(0, 70); else delete old.by; }
+  else data.faBids.push({ id: newRecordId("fa-bid"), season: faYear, key, playerName: info.player.name.slice(0, 70), teamId, ...bid, points, at: now.toISOString(), ...(by ? { by: String(by).slice(0, 70) } : {}), status: "active", ...test });
   if (data.faBids.length > 5500) data.faBids = data.faBids.filter((b) => b.status === "active" || b.status === "won").concat(data.faBids.filter((b) => b.status !== "active" && b.status !== "won").slice(-2000));
   return { bid: old || data.faBids[data.faBids.length - 1], updated: Boolean(old) };
 }
-function withdrawFaBid(data, teamId, key, faYear = faBidYear(data)) {
+function withdrawFaBid(data, teamId, key, faYear = faBidYear(data), now = new Date()) {
   const bid = (data.faBids || []).find((b) => b.season === faYear && b.key === key && b.teamId === teamId && b.status === "active");
   if (!bid) return { error: "No open bid to withdraw." };
+  if (faBidClock(data, key, faYear, now)?.closed) return { error: "Bidding on him has closed, so bids can't be withdrawn." };
   bid.status = "withdrawn";
   return { bid };
 }
@@ -6473,6 +6478,159 @@ function awardFaBids(data, keys = null, faYear = faBidYear(data)) {
     signed.push({ name: winner.playerName, teamId: winner.teamId, points: winner.points, contract });
   }
   return { signed, skipped };
+}
+
+// ---- Bidding clock, test runs and the lottery ----
+// A player's bidding closes once he goes faBidQuietHours without a new or updated bid (or when the commissioner closes
+// it). Then the top faLotteryTeams bids (teams that still have the cap room) get lottery balls in proportion to their
+// points, faLotteryBalls in all, numbered 1…1000 in a shuffled order (seeded by the player and the close time, so the
+// site and the Discord bot show the same numbers). An admin draws one number and that team signs him. With the lottery
+// turned off (data.faBidSettings.lotteryOff, for the free-for-all once the big names are gone), the top bid wins.
+// data.faBidSettings = { test?: true (a test run: bidding open now, nothing signs; bids are marked test), lotteryOff?,
+//   closed?: { "season|key": ISO time closed by the commissioner } }
+// data.faLotteries = [{ id, season, key, playerName, closedAt, at, by?, mode: "lottery" | "top", number?, teamId, bidId,
+//   balls: [{ teamId, bidId, points, balls }], test? }]
+const faBidQuietHours = 48;
+const faLotteryBalls = 1000;
+const faLotteryTeams = 5;
+function validFaBidSettings(s) {
+  if (s === undefined) return true;
+  if (!s || typeof s !== "object" || Array.isArray(s)) return false;
+  if (s.test !== undefined && typeof s.test !== "boolean") return false;
+  if (s.lotteryOff !== undefined && typeof s.lotteryOff !== "boolean") return false;
+  if (s.closed !== undefined) {
+    if (!s.closed || typeof s.closed !== "object" || Array.isArray(s.closed) || Object.keys(s.closed).length > 3000) return false;
+    if (!Object.entries(s.closed).every(([k, v]) => k.length <= 120 && typeof v === "string" && v.length <= 40)) return false;
+  }
+  return true;
+}
+function validFaLotteries(list) {
+  if (list === undefined) return true;
+  if (!Array.isArray(list) || list.length > 3000) return false;
+  const team = (id) => nflTeams.some((t) => t.id === id);
+  const ids = new Set();
+  for (const l of list) {
+    if (!l || typeof l.id !== "string" || !l.id || l.id.length > 80 || ids.has(l.id) || !isIntegerInRange(l.season, 2000, 2100) ||
+        typeof l.key !== "string" || !l.key || l.key.length > 100 || typeof l.playerName !== "string" || l.playerName.length > 70 ||
+        typeof l.closedAt !== "string" || l.closedAt.length > 40 || typeof l.at !== "string" || l.at.length > 40 ||
+        (l.by !== undefined && (typeof l.by !== "string" || l.by.length > 70)) || !["lottery", "top"].includes(l.mode) ||
+        (l.number !== undefined && !isIntegerInRange(l.number, 1, faLotteryBalls)) || !team(l.teamId) || typeof l.bidId !== "string" ||
+        (l.test !== undefined && typeof l.test !== "boolean") || !Array.isArray(l.balls) || l.balls.length > faLotteryTeams ||
+        !l.balls.every((b) => b && team(b.teamId) && typeof b.bidId === "string" && typeof b.points === "number" && Number.isFinite(b.points) && isIntegerInRange(b.balls, 0, faLotteryBalls))) return false;
+    ids.add(l.id);
+  }
+  return true;
+}
+const faBidSettings = (data) => data.faBidSettings || {};
+const faBidTestMode = (data) => faBidSettings(data).test === true;
+const faLotteryOn = (data) => faBidSettings(data).lotteryOff !== true;
+const faLotteryFor = (data, key, faYear = faBidYear(data)) => (data.faLotteries || []).find((l) => l.season === faYear && l.key === key) || null;
+// When his bidding closes: { lastAt, closesAt (ISO), closed, forced } or null (no open bids, or already decided).
+function faBidClock(data, key, faYear = faBidYear(data), now = new Date()) {
+  if (faLotteryFor(data, key, faYear)) return null;
+  const mine = (data.faBids || []).filter((b) => b.season === faYear && b.key === key);
+  if (!mine.some((b) => b.status === "active")) return null;
+  const lastAt = mine.map((b) => b.at).sort().at(-1);
+  const forced = faBidSettings(data).closed?.[`${faYear}|${key}`] || null;
+  const closesAt = forced || new Date(Date.parse(lastAt) + faBidQuietHours * 3600000).toISOString();
+  return { lastAt, closesAt, closed: now.getTime() >= Date.parse(closesAt), forced: Boolean(forced) };
+}
+// Players whose bidding has closed and who are waiting for the lottery (or the top-bid award).
+function faClosedKeys(data, faYear = faBidYear(data), now = new Date()) {
+  return [...new Set(activeFaBids(data, faYear).map((b) => b.key))].filter((key) => faBidClock(data, key, faYear, now)?.closed);
+}
+// The commissioner closes a player's bidding now.
+function closeFaBidding(data, key, faYear = faBidYear(data), now = new Date()) {
+  data.faBidSettings = { ...faBidSettings(data), closed: { ...(faBidSettings(data).closed || {}), [`${faYear}|${key}`]: now.toISOString() } };
+}
+// A small seeded random number generator (the shuffle has to come out the same everywhere).
+function faSeededRandom(text) {
+  let h = 1779033703 ^ text.length;
+  for (let i = 0; i < text.length; i += 1) { h = Math.imul(h ^ text.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  let a = h >>> 0;
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+// The lottery for a closed player: the top bids (teams with the cap room), each team's balls (1000 in all, by points,
+// at least 1 each) and its numbers. { closesAt, entries: [{ bid, teamId, points, balls, pct, numbers: [sorted] }] }.
+function faLotteryDraw(data, key, faYear = faBidYear(data), now = new Date()) {
+  const clock = faBidClock(data, key, faYear, now);
+  const bids = faBidsOn(data, key, faYear);
+  const eligible = [];
+  for (const b of bids) {
+    const room = faBidCapRoom(data, b.teamId, faYear, key);
+    if (room === null || faBidCapHit(b) <= room) eligible.push(b);
+    if (eligible.length >= faLotteryTeams) break;
+  }
+  if (!eligible.length) return { closesAt: clock?.closesAt || null, entries: [] };
+  const weights = eligible.map((b) => Math.max(0.1, b.points));
+  const sum = weights.reduce((t, w) => t + w, 0);
+  const spare = faLotteryBalls - eligible.length; // everyone gets 1, the rest by points
+  const raw = weights.map((w) => (w / sum) * spare);
+  const balls = raw.map((r) => 1 + Math.floor(r));
+  let left = faLotteryBalls - balls.reduce((t, n) => t + n, 0);
+  raw.map((r, i) => [r - Math.floor(r), i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (left > 0) { balls[i] += 1; left -= 1; } });
+  const numbers = Array.from({ length: faLotteryBalls }, (_, i) => i + 1);
+  const rand = faSeededRandom(`${faYear}|${key}|${clock?.closesAt || ""}`);
+  for (let i = numbers.length - 1; i > 0; i -= 1) { const j = Math.floor(rand() * (i + 1)); [numbers[i], numbers[j]] = [numbers[j], numbers[i]]; }
+  let at = 0;
+  const entries = eligible.map((b, i) => {
+    const mine = numbers.slice(at, at + balls[i]).sort((x, y) => x - y);
+    at += balls[i];
+    return { bid: b, teamId: b.teamId, points: b.points, balls: balls[i], pct: Math.round((balls[i] / faLotteryBalls) * 1000) / 10, numbers: mine };
+  });
+  return { closesAt: clock?.closesAt || null, entries };
+}
+// Sign a winning bid (or, in a test run, only mark it won). Returns { name, teamId, points, contract, test } or { error }.
+function faSignWinner(data, key, winner, faYear, extra = "") {
+  const bids = faBidsOn(data, key, faYear);
+  if (!winner.test) {
+    const info = faBidPool(data, faYear).find((x) => x.key === key);
+    if (!info?.entry) return { error: isLeagueYearStarted(data, faYear) ? `${winner.playerName} isn't in the free agent pool.` : `Start the ${faYear} league year first (Admin), so ${winner.playerName} is in the free agent pool.` };
+    const contract = { years: winner.years, totalValue: winner.salary * winner.years + winner.bonus, signingBonus: winner.bonus, guaranteed: winner.bonus };
+    const tx = signFreeAgent(data, info.entry.id, winner.teamId, contract, localDateString(), ` (offseason bidding: ${winner.points} points${extra})`);
+    if (!tx) return { error: `${winner.playerName} couldn't be signed (no longer a free agent?).` };
+  }
+  winner.status = "won";
+  for (const b of bids) if (b !== winner && b.status === "active") b.status = "lost";
+  return { name: winner.playerName, teamId: winner.teamId, points: winner.points, test: Boolean(winner.test),
+    contract: { years: winner.years, totalValue: winner.salary * winner.years + winner.bonus, signingBonus: winner.bonus } };
+}
+// An admin runs the lottery for a closed player (or, with the lottery off, awards the top bid). rand() → [0, 1).
+// Returns { lottery, signed } or { error }.
+function runFaLottery(data, key, by = "", faYear = faBidYear(data), now = new Date(), rand = null) {
+  const clock = faBidClock(data, key, faYear, now);
+  if (!clock) return { error: faLotteryFor(data, key, faYear) ? "He has already been awarded." : "No open bids on him." };
+  if (!clock.closed) return { error: `His bidding is still open (it closes ${new Date(clock.closesAt).toLocaleString()}).` };
+  const draw = faLotteryDraw(data, key, faYear, now);
+  if (!draw.entries.length) return { error: "None of the top bidders has the cap room for his bid any more." };
+  const lotteryMode = faLotteryOn(data);
+  let number, pick;
+  if (lotteryMode) {
+    const r = rand ? rand() : (() => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; })();
+    number = 1 + Math.floor(r * faLotteryBalls);
+    pick = draw.entries.find((x) => x.numbers.includes(number));
+  } else pick = draw.entries[0];
+  const others = draw.entries.length - 1;
+  const signed = faSignWinner(data, key, pick.bid, faYear, lotteryMode ? `, won the lottery with number ${number} of ${faLotteryBalls} (${pick.balls} balls)` : others ? `, the top bid` : "");
+  if (signed.error) return signed;
+  const lottery = { id: newRecordId("fa-lottery"), season: faYear, key, playerName: pick.bid.playerName, closedAt: clock.closesAt, at: now.toISOString(),
+    ...(by ? { by: String(by).slice(0, 70) } : {}), mode: lotteryMode ? "lottery" : "top", ...(lotteryMode ? { number } : {}), teamId: pick.teamId, bidId: pick.bid.id,
+    balls: draw.entries.map((x) => ({ teamId: x.teamId, bidId: x.bid.id, points: x.points, balls: x.balls })), ...(pick.bid.test ? { test: true } : {}) };
+  if (!Array.isArray(data.faLotteries)) data.faLotteries = [];
+  data.faLotteries.push(lottery);
+  return { lottery, signed };
+}
+// End a test run: test bids, test lotteries and commissioner closes go; bidding goes back to its real dates.
+function clearFaBidTest(data) {
+  const before = (data.faBids || []).length;
+  const testKeys = new Set((data.faBids || []).filter((b) => b.test).map((b) => `${b.season}|${b.key}`));
+  data.faBids = (data.faBids || []).filter((b) => !b.test);
+  data.faLotteries = (data.faLotteries || []).filter((l) => !l.test);
+  const s = { ...faBidSettings(data) };
+  delete s.test;
+  if (s.closed) { s.closed = Object.fromEntries(Object.entries(s.closed).filter(([k]) => !testKeys.has(k))); if (!Object.keys(s.closed).length) delete s.closed; }
+  data.faBidSettings = s;
+  return before - data.faBids.length;
 }
 
 // ---- Activity checks ----

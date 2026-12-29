@@ -997,6 +997,34 @@ function discordAlerts(data) {
       `The ${discordTeam(row.teamId)} put ${row.player} on Injured Reserve${row.injury ? ` (${row.injury}${Number.isInteger(row.weeks) && row.weeks > 0 ? `, ${row.weeks} ${row.weeks === 1 ? "week" : "weeks"} left` : ""})` : ""}.${row.note.match(/\((.+)\)$/) ? ` By ${row.note.match(/\((.+)\)$/)[1]}.` : ""} Make the move in the game too.`,
       `${base}injuries.html`, red);
   }
+  // Offseason Free Agent Bidding (free agent offers channel): a player's bidding closed (48 hours without a bid), with
+  // the top 5 bids and their lottery balls; then the lottery result (or the top-bid award when lotteries are off).
+  try {
+    if (typeof faBidClock === "function") {
+      const faYear = faBidYear(data);
+      const recent = Date.now() - 7 * 864e5;
+      const lotteryOn = faLotteryOn(data);
+      for (const key of faClosedKeys(data, faYear)) {
+        const draw = faLotteryDraw(data, key, faYear);
+        if (!draw.entries.length || !(Date.parse(draw.closesAt) > recent)) continue;
+        const name = draw.entries[0].bid.playerName;
+        const test = draw.entries.some((x) => x.bid.test) ? "[TEST] " : "";
+        const lines = draw.entries.map((x, i) => `${i + 1}. **${discordTeam(x.teamId)}**: ${x.points} pts${lotteryOn ? ` · ${x.balls} ball${x.balls === 1 ? "" : "s"} (${x.pct}%)` : ""}`);
+        add(`admin-fab-closed-${faYear}-${key}-${draw.closesAt}`, "admin:fa", draw.entries.map((x) => x.teamId), `${test}Bidding closed: ${name}`,
+          `${lotteryOn ? `Top ${draw.entries.length} bid${draw.entries.length === 1 ? "" : "s"} by total points, with lottery balls (${faLotteryBalls} in all, numbers shuffled):` : "Top bids by total points (lottery drawings are off: the top bid wins):"}\n${lines.join("\n")}\n\n${lotteryOn ? "Run the lottery drawing" : "Award him"} on Offseason › Free Agent Bidding.`,
+          `${base}fa-bidding.html`, amber);
+      }
+      for (const l of data.faLotteries || []) {
+        if (l.season !== faYear || !(Date.parse(l.at) > recent)) continue;
+        const mine = l.balls.find((b) => b.teamId === l.teamId);
+        add(`admin-fab-lottery-${l.id}`, "admin:fa", [l.teamId], `${l.test ? "[TEST] " : ""}${l.playerName} → ${discordTeam(l.teamId)}`,
+          l.mode === "lottery"
+            ? `Lottery number **${l.number}** was drawn: the ${discordTeam(l.teamId)} held ${mine?.balls ?? "?"} of ${faLotteryBalls} balls (${l.balls.map((b) => `${b.teamId} ${b.balls}`).join(", ")}).${l.test ? " Test run: nobody signed." : ` He signs on their bid (${mine?.points ?? "?"} points).`}`
+            : `Top bid (${mine?.points ?? "?"} points) with lottery drawings off.${l.test ? " Test run: nobody signed." : " He signs on their bid."}`,
+          `${base}fa-bidding.html`, green);
+      }
+    }
+  } catch { /* the site's league-core.js is older than this bot */ }
   // Roster moves to make in the game before the stream (the depth chart / upgrades channel): main-roster signings,
   // releases and IR placements from the last 3 days. Practice squad signings and releases aren't sent.
   const moveSince = Date.now() - 3 * 864e5;
