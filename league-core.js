@@ -6164,8 +6164,8 @@ function faFairOffer(data, info, ovrs = null) {
 //   Championship Contender: last season's finish (title, Super Bowl, conference, divisional, wild card, missed by
 //     record), how much of last season's core (top 22 by overall) returns, and the team's overall vs the league.
 //   Head Coach Prestige: the record over the last 2 seasons of whoever runs the team (whichever team they had).
-//   Scheme Fit: how his position's style matches what the team did last season (passers/receivers: pass rate; offensive
-//     tackles: sacks allowed and yards per carry; backs and interior linemen: run rate; edge rushers: sacks; interior DL/linebackers: run defense; DBs: interceptions).
+//   Scheme Fit: what his position group values (faSchemeRecipes), from the team's box scores last season and its
+//     starters next season.
 //   Loyalty: a bonus from the team he played for last season.
 //   No State Income Tax: always last.
 const faVeteranAge = 32;
@@ -6205,40 +6205,125 @@ function faTeamStrength(data, year) {
     return { byTeam, league: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null };
   });
 }
-// Each team's style last season from its box scores: z-scores vs the league for pass rate, sacks, interceptions and
-// rushing yards allowed per game. { [teamId]: { pass, sacks, ints, runD } } (missing: fewer than 3 box scores).
+// Each team's style last season from its regular-season box scores, as z-scores vs the league (0 = average, + = better
+// for the player who values it). Missing: fewer than 3 box scores. Keys (per game unless noted):
+//   passY / passTd / passInt (fewer interceptions thrown) · rushY / rushTd / ypc (yards per carry) · recY / recTd ·
+//   protect (fewer sacks allowed) · defSacks / tfl / tackles / pd / defInt · passD / rushD / totD (fewer yards allowed) ·
+//   fga (field goal attempts) / fgDist (average of each game's longest field goal: box scores don't list every kick) ·
+//   puntRate (fewer punts per offensive play) / netPunt (gross punt average minus the opponent's punt return yards per
+//   punt). Punts aren't in the box scores, so they're estimated: failed 3rd downs − 4th-down tries − field goal tries.
 function faTeamStyles(data, season) {
   return faCached(data, `styles-${season}`, () => {
     const tot = {};
+    const keys = ["games", "passAtt", "passYds", "passTd", "intThrown", "sacked", "rushAtt", "rushYds", "rushTd", "recYds", "recTd", "defSacks", "tfl", "tackles",
+      "pd", "defInt", "oppPass", "oppRush", "fga", "fgLong", "fgLongGames", "puntAvg", "puntAvgGames", "punts", "puntGames", "plays", "oppPuntRet"];
     for (const g of data.games || []) {
       if (isPreseasonGame(g) || !(g.week <= 18) || boxSeason(data, g).season !== season || !g.players) continue;
       const ids = (g.teams || []).map((t) => t.team);
       if (ids.length !== 2) continue;
       for (const [me, them] of [[ids[0], ids[1]], [ids[1], ids[0]]]) {
         const sum = (cat, field, team) => (g.players[cat] || []).filter((r) => r.team === team).reduce((t, r) => t + (Number(r[field]) || 0), 0);
-        const t = (tot[me] ||= { games: 0, passAtt: 0, rushAtt: 0, rushYds: 0, sacked: 0, sacks: 0, ints: 0, rushAllowed: 0 });
+        const max = (cat, field, team) => Math.max(0, ...(g.players[cat] || []).filter((r) => r.team === team).map((r) => Number(r[field]) || 0));
+        const t = (tot[me] ||= Object.fromEntries(keys.map((k) => [k, 0])));
+        const ts = g.teamStats?.[me] || {}, os = g.teamStats?.[them] || {};
+        const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
         t.games += 1;
-        t.passAtt += sum("passing", "att", me);
-        t.rushAtt += sum("rushing", "att", me);
-        t.rushYds += sum("rushing", "yds", me);
-        t.sacked += sum("passing", "sacks", me);
-        t.sacks += sum("defense", "sacks", me);
-        t.ints += sum("defense", "int", me);
-        t.rushAllowed += sum("rushing", "yds", them);
+        const passAtt = sum("passing", "att", me), rushAtt = sum("rushing", "att", me);
+        t.passAtt += passAtt; t.rushAtt += rushAtt; t.plays += passAtt + rushAtt;
+        t.passYds += sum("passing", "yds", me); t.passTd += sum("passing", "td", me); t.intThrown += sum("passing", "int", me); t.sacked += sum("passing", "sacks", me);
+        t.rushYds += sum("rushing", "yds", me); t.rushTd += sum("rushing", "td", me);
+        t.recYds += sum("receiving", "yds", me); t.recTd += sum("receiving", "td", me);
+        t.defSacks += sum("defense", "sacks", me); t.tfl += sum("defense", "tfl", me); t.pd += sum("defense", "pd", me); t.defInt += sum("defense", "int", me);
+        t.tackles += (g.players.defense || []).filter((r) => r.team === me).reduce((x, r) => x + (Number(r.tackles) || (Number(r.solo) || 0) + (Number(r.ast) || 0)), 0);
+        t.oppPass += sum("passing", "yds", them); t.oppRush += sum("rushing", "yds", them);
+        const fga = sum("kicking", "fga", me);
+        t.fga += fga;
+        if (fga) { t.fgLong += max("kicking", "long", me); t.fgLongGames += 1; }
+        if (num(ts.puntAvg) !== null) { t.puntAvg += num(ts.puntAvg); t.puntAvgGames += 1; }
+        if (num(ts.thirdAtt) !== null && num(ts.thirdConv) !== null) {
+          const punts = Math.max(0, num(ts.thirdAtt) - num(ts.thirdConv) - (num(ts.fourthAtt) || 0) - fga);
+          t.punts += punts; t.puntGames += 1;
+          t.oppPuntRet += num(os.puntReturnYds) || 0;
+        }
       }
     }
     const raw = {};
-    for (const [id, t] of Object.entries(tot)) if (t.games >= 3) raw[id] = { pass: t.passAtt / Math.max(1, t.passAtt + t.rushAtt), sacks: t.sacks / t.games, ints: t.ints / t.games, runD: -t.rushAllowed / t.games,
-      protect: -t.sacked / t.games, ypc: t.rushAtt ? t.rushYds / t.rushAtt : 0 };
-    const out = {};
-    for (const k of ["pass", "sacks", "ints", "runD", "protect", "ypc"]) {
-      const v = Object.values(raw).map((x) => x[k]);
-      const mean = v.reduce((a, b) => a + b, 0) / (v.length || 1);
-      const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (v.length || 1)) || 1;
-      for (const [id, x] of Object.entries(raw)) (out[id] ||= {})[k] = (x[k] - mean) / sd;
+    for (const [id, t] of Object.entries(tot)) {
+      if (t.games < 3) continue;
+      const g = t.games;
+      raw[id] = { passY: t.passYds / g, passTd: t.passTd / g, passInt: -t.intThrown / g, rushY: t.rushYds / g, rushTd: t.rushTd / g, ypc: t.rushAtt ? t.rushYds / t.rushAtt : null,
+        recY: t.recYds / g, recTd: t.recTd / g, protect: -t.sacked / g, defSacks: t.defSacks / g, tfl: t.tfl / g, tackles: t.tackles / g, pd: t.pd / g, defInt: t.defInt / g,
+        passD: -t.oppPass / g, rushD: -t.oppRush / g, totD: -(t.oppPass + t.oppRush) / g, fga: t.fga / g, fgDist: t.fgLongGames ? t.fgLong / t.fgLongGames : null,
+        puntRate: t.puntGames >= 3 && t.plays ? -t.punts / t.plays : null,
+        netPunt: t.puntAvgGames >= 3 && t.puntGames >= 3 ? t.puntAvg / t.puntAvgGames - (t.punts ? t.oppPuntRet / t.punts : 0) : null,
+        pass: t.passAtt / Math.max(1, t.passAtt + t.rushAtt) };
     }
-    return out;
+    return faZScores(raw);
   });
+}
+// z-scores per key across teams ({ team: { key: number|null } } → same shape; null stays null).
+function faZScores(raw) {
+  const out = {};
+  const keys = new Set(Object.values(raw).flatMap((x) => Object.keys(x)));
+  for (const k of keys) {
+    const v = Object.values(raw).map((x) => x[k]).filter((n) => typeof n === "number" && Number.isFinite(n));
+    const mean = v.reduce((a, b) => a + b, 0) / (v.length || 1);
+    const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (v.length || 1)) || 1;
+    for (const [id, x] of Object.entries(raw)) (out[id] ||= {})[k] = typeof x[k] === "number" && Number.isFinite(x[k]) && v.length >= 4 ? (x[k] - mean) / sd : null;
+  }
+  return out;
+}
+// Each team's starters for next season (players under contract for faYear), as z-scores vs the league:
+// { [teamId]: { QB, RB, WR (top 2), OL (top 2 OT + top 3 IOL) } }.
+function faStarterStrength(data, faYear) {
+  return faCached(data, `starters-${faYear}`, () => {
+    const raw = {};
+    for (const { id } of nflTeams) {
+      const roster = (data.teams[id]?.roster || []).filter((p) => isContractSeason(p, faYear) && !isPracticeSquad(seasonEntry(p, faYear)));
+      const o = currentOveralls(data, roster.map((p) => p.id));
+      const top = (group, n) => {
+        const def = faStarterGroups.find(([g]) => g === group);
+        const v = roster.filter((p) => def[2].includes(String(seasonEntry(p, faYear).position || p.position || "").toUpperCase())).map((p) => o[p.id])
+          .filter((x) => typeof x === "number").sort((a, b) => b - a).slice(0, n);
+        return v.length ? v : null;
+      };
+      const avg = (list) => (list ? list.reduce((a, b) => a + b, 0) / list.length : null);
+      const ol = [...(top("OT", 2) || []), ...(top("IOL", 3) || [])];
+      raw[id] = { QB: avg(top("QB", 1)), RB: avg(top("RB", 1)), WR: avg(top("WR", 2)), OL: ol.length ? avg(ol) : null };
+    }
+    return faZScores(raw);
+  });
+}
+// What each starter group values for Scheme Fit: [key, label] (keys from faTeamStyles, or "st:X" for next season's starters).
+const faSchemeRecipes = {
+  QB: [["passY", "passing yards"], ["passTd", "passing TDs"], ["passInt", "few interceptions"], ["st:WR", "starting WR overalls"]],
+  RB: [["rushY", "rushing yards"], ["rushTd", "rushing TDs"], ["ypc", "yards per carry"], ["st:OL", "starting OL overalls"]],
+  FB: [["rushY", "rushing yards"], ["rushTd", "rushing TDs"], ["ypc", "yards per carry"], ["st:OL", "starting OL overalls"]],
+  WR: [["recY", "receiving yards"], ["recTd", "receiving TDs"], ["st:QB", "starting QB overall"]],
+  TE: [["recY", "receiving yards"], ["recTd", "receiving TDs"], ["st:QB", "starting QB overall"]],
+  OT: [["st:QB", "starting QB overall"], ["st:RB", "starting RB overall"], ["protect", "few sacks allowed"], ["ypc", "yards per carry"]],
+  IOL: [["st:QB", "starting QB overall"], ["st:RB", "starting RB overall"], ["protect", "few sacks allowed"], ["ypc", "yards per carry"]],
+  EDGE: [["defSacks", "sacks"], ["tfl", "tackles for loss"], ["passD", "few pass yards allowed"]],
+  DL: [["defSacks", "sacks"], ["tfl", "tackles for loss"], ["rushD", "few rush yards allowed"]],
+  LB: [["tackles", "tackles"], ["tfl", "tackles for loss"], ["totD", "few total yards allowed"]],
+  CB: [["pd", "passes defensed"], ["defInt", "interceptions"], ["passD", "few pass yards allowed"]],
+  S: [["tackles", "tackles"], ["pd", "passes defensed"], ["defInt", "interceptions"], ["passD", "few pass yards allowed"]],
+  K: [["fga", "field goal attempts"], ["fgDist", "field goal distance"]],
+  P: [["puntRate", "a low punt rate"], ["netPunt", "net punt average"]]
+};
+// Scheme Fit for one player and team: { z (average of the recipe's z-scores) | null, parts: [{ label, z }] }.
+function faSchemeFit(data, pos, teamId, lastYear) {
+  const group = faStarterGroupFor(pos)?.[0];
+  const recipe = group ? faSchemeRecipes[group] : null;
+  if (!recipe) return { z: null, parts: [], why: "No scheme effect for his position" };
+  const style = faTeamStyles(data, lastYear)[teamId] || {};
+  const st = faStarterStrength(data, lastYear + 1)[teamId] || {};
+  const parts = recipe.map(([k, label]) => ({ label, z: k.startsWith("st:") ? st[k.slice(3)] ?? null : style[k] ?? null })).filter((x) => typeof x.z === "number");
+  if (!parts.length) return { z: null, parts, why: "Not enough box scores from last season" };
+  const z = parts.reduce((t, x) => t + x.z, 0) / parts.length;
+  const word = (v) => (v >= 0.75 ? "great" : v >= 0.25 ? "good" : v > -0.25 ? "average" : v > -0.75 ? "weak" : "poor");
+  const missing = recipe.length - parts.length;
+  return { z, parts, why: `${parts.map((x) => `${x.label} ${word(x.z)}`).join(", ")}${missing ? ` (${missing} not tracked)` : ""}: ${z >= 0.5 ? "a strong fit" : z <= -0.5 ? "a poor fit" : "about average"}` };
 }
 // How a team's last season ended: { stage: "champion" | "superbowl" | "conference" | "divisional" | "wildcard" | "playoffs" | "missed", record }.
 function faSeasonFinish(data, teamId, season) {
@@ -6350,23 +6435,9 @@ function faFactorInputs(data, info, teamId) {
   const cg = w + l + t;
   out.coach = { share: found && cg ? clampPct(((w + t / 2) / cg - 0.5) * 4, -1, 1) : 0,
     why: found && cg ? `${coach || "The team"}: ${w}-${l}${t ? `-${t}` : ""} the last 2 seasons` : `${coach || "The team"}: no record the last 2 seasons (neutral)` };
-  // Scheme Fit (−1 … +1 of the cap).
-  const style = faTeamStyles(data, lastYear)[teamId];
-  const group = positionGroupFor(pos);
-  // Offensive tackles: pass protection (fewest sacks allowed) and yards per carry, averaged.
-  if (/^(LT|RT|OT|T)$/.test(pos) && style) {
-    const z = ((style.protect ?? 0) + (style.ypc ?? 0)) / 2;
-    const word = (v) => (v >= 0.5 ? "good" : v <= -0.5 ? "poor" : "average");
-    out.scheme = { share: clampPct(z / 2, -1, 1), why: `Team's sacks allowed (${word(style.protect ?? 0)}) and yards per carry (${word(style.ypc ?? 0)}) last season: ${z >= 0.5 ? "a strong fit" : z <= -0.5 ? "a poor fit" : "about average"}` };
-  }
-  const kind = out.scheme ? null : /^(QB|WR|TE|SLWR)$/.test(pos) ? ["pass", 1, "pass rate"] : /^(HB|RB|FB|PWHB|3DRB)$/.test(pos) || group === "OL" ? ["pass", -1, "run rate"]
-    : /^(LE|RE|LEDG|REDG|LOLB|ROLB|EDGE|DE|OLB)$/.test(pos) ? ["sacks", 1, "sacks"] : /^(DT|NT|MIKE|MLB|ILB|WILL|SAM|LB)$/.test(pos) ? ["runD", 1, "run defense"]
-      : /^(CB|FS|SS|S|SLCB|DB)$/.test(pos) ? ["ints", 1, "interceptions"] : null;
-  if (out.scheme) { /* set above */ } else if (!kind || !style) out.scheme = { share: 0, why: !kind ? "No scheme effect for his position" : "Not enough box scores from last season" };
-  else {
-    const z = style[kind[0]] * kind[1];
-    out.scheme = { share: clampPct(z / 2, -1, 1), why: `Team's ${kind[2]} last season: ${z >= 0.5 ? "a strong fit" : z <= -0.5 ? "a poor fit" : "about average"}` };
-  }
+  // Scheme Fit (−1 … +1 of the cap): his position group's recipe (faSchemeRecipes) from last season and next season's starters.
+  const fit = faSchemeFit(data, pos, teamId, lastYear);
+  out.scheme = { share: fit.z === null ? 0 : clampPct(fit.z / 2, -1, 1), why: fit.why };
   out.loyalty = { yes: !!info.teamId && info.teamId === teamId, why: info.teamId === teamId ? "He played for you last season" : info.teamId && info.teamId !== "FA" ? `He played for the ${info.teamId} last season` : "No team last season" };
   out.tax = { yes: noIncomeTaxTeams.has(teamId), why: noIncomeTaxTeams.has(teamId) ? "No state income tax" : "State income tax" };
   return out;
