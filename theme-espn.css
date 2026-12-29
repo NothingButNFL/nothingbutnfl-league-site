@@ -1486,3 +1486,9 @@ html[data-theme="espn"] .fab-depth { background-color: rgba(18, 18, 19, 1.000); 
 html[data-theme="espn"] .fab-depth-photo { background-color: rgba(0, 0, 0, 0.020); }
 html[data-theme="espn"] .fab-points-parts span { background-color: rgba(18, 18, 19, 0.112); }
 html[data-theme="espn"] .fab-bidlist li { background-color: rgba(18, 18, 19, 0.084); }
+html[data-theme="espn"] .fab-gbadge { background-color: rgba(18, 18, 19, 0.168); }
+html[data-theme="espn"] .fab-gbadge.is-a, html[data-theme="espn"] .fab-motive.is-a b { color: #121213; }
+html[data-theme="espn"] .fab-gbadge.is-b, html[data-theme="espn"] .fab-motive.is-b b { color: #121213; }
+html[data-theme="espn"] .fab-gbadge.is-c, html[data-theme="espn"] .fab-motive.is-c b { color: #121213; }
+html[data-theme="espn"] .fab-gbadge.is-d, html[data-theme="espn"] .fab-motive.is-d b { color: #121213; }
+html[data-theme="espn"] .fab-gbadge.is-f, html[data-theme="espn"] .fab-motive.is-f b { color: #121213; }

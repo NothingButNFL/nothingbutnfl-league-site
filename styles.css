@@ -5823,3 +5823,14 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .fab-factor { font-weight: 800; background: rgba(47,224,176,.2) !important; }
 .fab-why { grid-column: 1 / -1; margin: 2px 0 0; padding-left: 18px; font-size: .78rem; opacity: .85; }
 .fab-why li { margin: 1px 0; }
+/* Motivation grades (A+ … F) */
+.fab-grades { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.fab-gbadge { display: inline-flex; align-items: baseline; gap: 3px; padding: 0 5px; border-radius: 3px; font-size: .7rem; line-height: 1.5; background: rgba(255,255,255,.12); font-weight: 800; }
+.fab-gbadge small { font-size: .62rem; opacity: .85; font-weight: 700; }
+.fab-gbadge.is-a, .fab-motive.is-a b { background: #1f9d55; color: #fff; }
+.fab-gbadge.is-b, .fab-motive.is-b b { background: #4cae4c; color: #fff; }
+.fab-gbadge.is-c, .fab-motive.is-c b { background: #8a8f98; color: #fff; }
+.fab-gbadge.is-d, .fab-motive.is-d b { background: #e08a2e; color: #fff; }
+.fab-gbadge.is-f, .fab-motive.is-f b { background: #d64545; color: #fff; }
+.fab-motive b { display: inline-block; min-width: 22px; text-align: center; border-radius: 3px; padding: 0 3px; margin-right: 2px; }
+.fab-why .fab-gbadge { min-width: 24px; justify-content: center; }

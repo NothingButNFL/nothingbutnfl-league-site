@@ -6110,10 +6110,10 @@ function validFaBids(list) {
 // Teams in states with no state income tax.
 const noIncomeTaxTeams = new Set(["DAL", "HOU", "MIA", "JAX", "TB", "TEN", "SEA", "LV"]);
 const faMotivationList = [
-  ["contender", "Championship Contender", "Better last-season record = more points (up to ±8)"],
-  ["tax", "No State Income Tax", "+6 from teams in Texas, Florida, Tennessee, Washington or Nevada"],
-  ["playing", "Playing Time", "+8 if he'd start for the team, +3 if close, −4 if he'd be a backup"],
-  ["loyalty", "Loyalty", "+8 from the team he played for last season"]
+  ["contender", "Championship Contender", "Last season's record: up to ±17%"],
+  ["tax", "No State Income Tax", "+13% from teams in Texas, Florida, Tennessee, Washington or Nevada"],
+  ["playing", "Playing Time", "+17% if he'd start, +6% if close, −9% if he'd be a backup"],
+  ["loyalty", "Loyalty", "+17% from the team he played for last season"]
 ];
 // Two motivations per player, the same every time (from his name).
 function faMotivations(key) {
@@ -6325,44 +6325,71 @@ function faVeteranMultipliers(data, info, teamId) {
 }
 const faIsVeteran = (info) => (playerAge(info.player) ?? 0) >= faVeteranAge;
 
-// A bid's points: { total, bonus, salary, length, motivations: [{ label, points }], multipliers?: [...], veteran }.
-// Under 32: contract points + two motivations. 32 and older: contract points × (1 + the four veteran multipliers).
-function faBidPoints(data, info, teamId, offer, fair = faFairOffer(data, info)) {
+// Motivation multipliers for one bidding team, each with a letter grade (how good that team is on it, for him):
+// [{ id, label, short, pct, why, grade }]. Under 32: his two motivations. 32 and older: the four veteran factors.
+const faFactorRanges = {
+  contender: [-0.17, 0.17], tax: [0, 0.13], playing: [-0.09, 0.17], loyalty: [0, 0.17],
+  starter: [-0.25, 0.25], vetContender: [-0.23, 0.33], coach: [-0.1, 0.1], scheme: [-0.08, 0.08]
+};
+const faFactorShort = { contender: "WIN", tax: "TAX", playing: "PT", loyalty: "LOY", starter: "STR", vetContender: "WIN", coach: "HC", scheme: "FIT" };
+function faGrade(pct, [lo, hi]) {
+  if (pct >= 0) {
+    if (!hi) return "C";
+    const r = pct / hi;
+    return r >= 0.85 ? "A+" : r >= 0.65 ? "A" : r >= 0.45 ? "B+" : r >= 0.25 ? "B" : r >= 0.08 ? "C+" : "C";
+  }
+  const r = lo ? pct / -lo : -1;
+  return r >= -0.08 ? "C" : r >= -0.3 ? "C-" : r >= -0.55 ? "D" : r >= -0.8 ? "D-" : "F";
+}
+function faMotivationFactors(data, info, teamId) {
+  const lastYear = info.season ?? faBidYear(data) - 1;
+  if (faIsVeteran(info)) {
+    return faVeteranMultipliers(data, { ...info, season: lastYear }, teamId).map((m) => {
+      const range = m.id === "contender" ? "vetContender" : m.id;
+      return { ...m, short: faFactorShort[range], grade: faGrade(m.pct, faFactorRanges[range]) };
+    });
+  }
+  return faMotivations(info.key).map(([id, label]) => {
+    let pct = 0, why = "";
+    if (id === "contender") {
+      const r = seasonRecordFor(data, teamId, lastYear) || { w: 0, l: 0, t: 0 };
+      const games = r.w + r.l + r.t;
+      pct = games ? clampPct(((r.w + r.t / 2) / games - 0.5) * 0.34, -0.17, 0.17) : 0;
+      why = games ? `${r.w}-${r.l}${r.t ? `-${r.t}` : ""} last season` : "No record last season";
+    } else if (id === "tax") {
+      pct = noIncomeTaxTeams.has(teamId) ? 0.13 : 0;
+      why = pct ? "No state income tax" : "State income tax";
+    } else if (id === "loyalty") {
+      pct = teamId === info.teamId ? 0.17 : 0;
+      why = pct ? "His team last season" : `Not his last team (${info.teamId})`;
+    } else if (id === "playing") {
+      const pos = String(info.pos || "").toUpperCase();
+      const mates = (data.teams[teamId]?.roster || []).filter((p) => p.id !== info.player.id && isContractSeason(p, lastYear + 1) && !isPracticeSquad(seasonEntry(p, lastYear + 1)) &&
+        positionGroupFor(seasonEntry(p, lastYear + 1).position || p.position) === positionGroupFor(pos));
+      const o = currentOveralls(data, [info.player.id, ...mates.map((p) => p.id)]);
+      const best = mates.filter((p) => o[p.id] !== null && o[p.id] !== undefined).sort((a, b) => o[b.id] - o[a.id])[0];
+      const mine = o[info.player.id] ?? 0;
+      pct = !best || mine > o[best.id] ? 0.17 : mine >= o[best.id] - 3 ? 0.06 : -0.09;
+      why = !best ? "He'd start" : mine > o[best.id] ? `He'd start over ${best.name} (${o[best.id]})` : mine >= o[best.id] - 3 ? `Close to ${best.name} (${o[best.id]})` : `Backup to ${best.name} (${o[best.id]})`;
+    }
+    return { id, label, short: faFactorShort[id], pct: Math.round(pct * 1000) / 1000, why, grade: faGrade(pct, faFactorRanges[id]) };
+  });
+}
+
+// A bid's points: contract points (bonus + salary + length) × (1 + the motivation multipliers).
+// { total, bonus, salary, length, contract, factor, factors: [...], veteran }.
+function faBidPoints(data, info, teamId, offer, fair = faFairOffer(data, info), factors = null) {
   const years = Math.max(1, offer.years || 1);
   const ideal = fair?.years ?? 3;
   const fairTotal = Math.max(1, fair?.total ?? 1e6 * ideal);
   const bonus = 45 * (offer.bonus || 0) / fairTotal;
   const salary = 30 * ((offer.salary || 0) * years) / fairTotal;
   const length = 10 - 4 * Math.abs(years - ideal);
-  const lastYear = (info.season ?? faBidYear(data) - 1);
-  if (faIsVeteran(info)) {
-    const multipliers = faVeteranMultipliers(data, { ...info, season: lastYear }, teamId);
-    const contract = bonus + salary + length;
-    const factor = 1 + multipliers.reduce((t, m) => t + m.pct, 0);
-    const total = Math.round(contract * factor * 10) / 10;
-    return { total, bonus: Math.round(bonus * 10) / 10, salary: Math.round(salary * 10) / 10, length, motivations: [], multipliers, factor: Math.round(factor * 1000) / 1000, veteran: true };
-  }
-  const motivations = faMotivations(info.key).map(([id, label]) => {
-    let pts = 0;
-    if (id === "contender") {
-      const r = data.seasonRecords?.[lastYear]?.[teamId] || regularSeasonRecord(data, teamId);
-      const games = (r.w || 0) + (r.l || 0) + (r.t || 0);
-      pts = games ? Math.round(16 * (((r.w || 0) + (r.t || 0) / 2) / games - 0.5)) : 0;
-    } else if (id === "tax") pts = noIncomeTaxTeams.has(teamId) ? 6 : 0;
-    else if (id === "loyalty") pts = teamId === info.teamId ? 8 : 0;
-    else if (id === "playing") {
-      const group = positionGroupFor(info.pos);
-      const mates = (data.teams[teamId]?.roster || []).filter((p) => p.id !== info.player.id && isContractSeason(p, lastYear + 1) && !isPracticeSquad(seasonEntry(p, lastYear + 1)) &&
-        positionGroupFor(seasonEntry(p, lastYear + 1).position || p.position) === group);
-      const o = currentOveralls(data, [info.player.id, ...mates.map((p) => p.id)]);
-      const best = Math.max(-1, ...mates.map((p) => o[p.id] ?? -1));
-      const mine = o[info.player.id] ?? 0;
-      pts = best < 0 || mine > best ? 8 : mine >= best - 3 ? 3 : -4;
-    }
-    return { label, points: pts };
-  });
-  const total = Math.round((bonus + salary + length + motivations.reduce((t, m) => t + m.points, 0)) * 10) / 10;
-  return { total, bonus: Math.round(bonus * 10) / 10, salary: Math.round(salary * 10) / 10, length, motivations, veteran: false };
+  factors ||= faMotivationFactors(data, info, teamId);
+  const contract = bonus + salary + length;
+  const factor = 1 + factors.reduce((t, m) => t + m.pct, 0);
+  const r1 = (v) => Math.round(v * 10) / 10;
+  return { total: r1(contract * factor), bonus: r1(bonus), salary: r1(salary), length, contract: r1(contract), factor: Math.round(factor * 1000) / 1000, factors, veteran: faIsVeteran(info) };
 }
 const faBidCapHit = (bid) => (bid.salary || 0) + Math.round((bid.bonus || 0) / Math.min(5, Math.max(1, bid.years || 1)));
 const activeFaBids = (data, faYear = faBidYear(data)) => (data.faBids || []).filter((b) => b.season === faYear && b.status === "active");

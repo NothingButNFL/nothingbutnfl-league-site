@@ -47,6 +47,20 @@
   }
 
   const fairCache = new Map();
+  const factorCache = new Map();
+  const factorsFor = (e) => { const k = `${myTeam}|${e.key}`; if (!factorCache.has(k)) factorCache.set(k, faMotivationFactors(data, e, myTeam)); return factorCache.get(k); };
+  const gradeClass = (g) => `is-${g[0].toLowerCase()}`;
+  const pctText = (v) => `${v > 0 ? "+" : ""}${Math.round(v * 1000) / 10}%`;
+  function gradeBadges(factors, className = "fab-grades") {
+    const wrap = el("span", className);
+    for (const f of factors) {
+      const b = el("span", `fab-gbadge ${gradeClass(f.grade)}`);
+      b.append(el("small", "", f.short), el("b", "", f.grade));
+      b.title = `${f.label}: ${f.grade} (${pctText(f.pct)}) · ${f.why}`;
+      wrap.append(b);
+    }
+    return wrap;
+  }
   const fairFor = (e) => { if (!fairCache.has(e.key)) fairCache.set(e.key, faFairOffer(data, e, ovr)); return fairCache.get(e.key); };
 
   function portrait(player, className) {
@@ -77,7 +91,7 @@
       sel.setAttribute("aria-label", "Team");
       sel.append(...nflTeams.map((t) => new Option(`${t.id} · ${teamName(t.id)}`, t.id)));
       sel.value = myTeam;
-      sel.addEventListener("change", () => { myTeam = sel.value; try { localStorage.setItem(teamKey, myTeam); } catch { /* fine */ } renderAll(); });
+      sel.addEventListener("change", () => { myTeam = sel.value; try { localStorage.setItem(teamKey, myTeam); } catch { /* fine */ } factorCache.clear(); renderAll(); });
       box.append(sel);
     }
   }
@@ -154,7 +168,7 @@
       b.setAttribute("role", "option");
       b.setAttribute("aria-selected", String(e.key === selectedKey));
       const main = el("span", "fab-card-main");
-      main.append(el("strong", "", shortName(e.player.name)), el("small", "", `${e.pos || "?"} Overall ${ovr[e.player.id] ?? "—"}`));
+      main.append(el("strong", "", shortName(e.player.name)), el("small", "", `${e.pos || "?"} Overall ${ovr[e.player.id] ?? "—"}${faIsVeteran(e) ? " · 32+" : ""}`), gradeBadges(factorsFor(e)));
       const side = el("span", "fab-card-side");
       const tags = el("span", "fab-card-tags");
       if (mineAt === 0) tags.append(el("span", "fab-type is-top", "TOP BID"));
@@ -208,24 +222,22 @@
     const msg = el("p", "fab-msg");
     const update = () => {
       const offer = { years: Number(years.value), salary: fromM(salary.value || 0), bonus: fromM(bonus.value || 0) };
-      const pts = faBidPoints(data, e, myTeam, offer, fair);
+      const pts = faBidPoints(data, e, myTeam, offer, fair, factorsFor(e));
       const room = faBidCapRoom(data, myTeam, faYear, e.key);
       const hit = faBidCapHit(offer);
       const big = el("div", "fab-points-big");
       big.append(el("strong", "", String(pts.total)), el("small", "", "Offer points"));
       const parts = el("div", "fab-points-parts");
       parts.append(el("span", "", `Bonus ${pts.bonus}`), el("span", "", `Salary ${pts.salary}`), el("span", pts.length < 0 ? "is-minus" : "", `Length ${pts.length > 0 ? "+" : ""}${pts.length}`),
-        ...pts.motivations.map((m) => el("span", m.points > 0 ? "is-plus" : m.points < 0 ? "is-minus" : "", `${m.label} ${m.points > 0 ? "+" : ""}${m.points}`)));
-      if (pts.veteran) {
-        const pctText = (v) => `${v > 0 ? "+" : ""}${Math.round(v * 1000) / 10}%`;
-        for (const m of pts.multipliers) { const sp = el("span", m.pct > 0 ? "is-plus" : m.pct < 0 ? "is-minus" : "", `${m.label} ${pctText(m.pct)}`); sp.title = m.why; parts.append(sp); }
-        parts.append(el("span", "fab-factor", `Contract × ${pts.factor}`));
-        const whyList = el("ul", "fab-why");
-        for (const m of pts.multipliers) whyList.append(el("li", "", `${m.label}: ${m.why}`));
-        live.replaceChildren(big, parts, whyList);
+        el("span", "fab-factor", `Contract ${pts.contract} × ${pts.factor}`));
+      const whyList = el("ul", "fab-why");
+      for (const f of pts.factors) {
+        const li = el("li");
+        li.append(el("span", `fab-gbadge ${gradeClass(f.grade)}`, f.grade), ` ${f.label} ${pctText(f.pct)}: ${f.why}`);
+        whyList.append(li);
       }
       const cap = el("p", `fab-sub${room !== null && hit > room ? " is-error" : ""}`, `Total ${money(offer.salary * offer.years + offer.bonus)} · ${faYear} cap hit ${money(hit)} · cap room for it ${money(room)}`);
-      if (pts.veteran) live.append(cap); else live.replaceChildren(big, parts, cap);
+      live.replaceChildren(big, parts, whyList, cap);
     };
     form.addEventListener("input", update);
     update();
@@ -277,15 +289,12 @@
     const facts = [age !== null ? `Age ${age}` : "", profile.height ? `Height ${profile.height}` : "", profile.weight ? `Weight ${profile.weight} lbs` : "",
       e.accrued !== null && e.accrued !== undefined ? `${e.accrued} accrued season${e.accrued === 1 ? "" : "s"}` : ""].filter(Boolean);
     const motives = el("div", "fab-motives");
-    if (faIsVeteran(e)) {
-      motives.append(el("span", "fab-motives-label", "Veteran priorities"));
-      const contract = el("span", "fab-motive", "1. Contract");
-      contract.title = "The contract's points are the base; the others multiply them.";
-      motives.append(contract);
-      faVeteranFactors.forEach(([, label, why], i) => { const m = el("span", "fab-motive", `${i + 2}. ${label}`); m.title = why; motives.append(m); });
-    } else {
-      motives.append(el("span", "fab-motives-label", "Motivations"));
-      for (const [, label, why] of faMotivations(e.key)) { const m = el("span", "fab-motive", label); m.title = why; motives.append(m); }
+    motives.append(el("span", "fab-motives-label", faIsVeteran(e) ? `Veteran priorities for the ${myTeam}` : `Motivations for the ${myTeam}`));
+    for (const f of factorsFor(e)) {
+      const m = el("span", `fab-motive ${gradeClass(f.grade)}`);
+      m.append(el("b", "", f.grade), ` ${f.label}`);
+      m.title = `${f.grade} (${pctText(f.pct)}) · ${f.why}`;
+      motives.append(m);
     }
     who.append(el("span", "fab-pos", `${e.pos || "?"} · ${typeText[e.status] || ""} · last with ${e.teamId}`), nameEl, el("span", "fab-facts", facts.join("  |  ")), motives);
     const ring = el("div", "fab-ovr");
@@ -302,8 +311,8 @@
     if (fair) fairRow.append(fc(money(fair.apy), `over ${fair.years} year${fair.years === 1 ? "" : "s"}`), fc(money(fair.bonus), "Bonus"), fc(money(fair.total), "Total"));
     else fairRow.append(el("p", "fab-sub", "Not enough league contracts at his position and overall to estimate."));
     fairBlock.append(fairRow, el("p", "fab-sub", faIsVeteran(e)
-      ? `Points are measured against this. Signing bonus earns the most points per dollar, then base salary; the length he wants earns +10, and each year off it costs 4. At ${faVeteranAge}+ he weighs more than money: those contract points are multiplied by starter role (±25%), championship contender (−15% to +25%), head coach prestige (±10%) and scheme fit (±8%). When bidding closes, the most points wins.`
-      : "Points are measured against this. Signing bonus earns the most points per dollar, then base salary; the length he wants earns +10, and each year off it costs 4. His two motivations add or take away points by team. When bidding closes, the most points wins."));
+      ? `Contract points (signing bonus earns the most per dollar, then base salary; +10 at the length he wants, −4 a year off it) are multiplied by his priorities after money, graded for your team: starter role (±25%), championship contender (−23% to +33%), head coach prestige (±10%) and scheme fit (±8%). The most points wins when bidding closes.`
+      : "Contract points (signing bonus earns the most per dollar, then base salary; +10 at the length he wants, −4 a year off it) are multiplied by his two motivations, graded for your team. The most points wins when bidding closes."));
     bidRow.append(bidBlock(e, fair), fairBlock);
 
     const lowRow = el("div", "fab-row");
@@ -412,6 +421,6 @@
 
   filterSel.addEventListener("change", () => { renderList(); renderDetail(); });
   search.addEventListener("input", () => { renderList(); renderDetail(); });
-  function renderAll(flash = "") { renderMe(); renderWindow(); renderFunds(); fillFilter(); renderList(); renderDetail(flash); if (tab !== "available") renderOther(); }
+  function renderAll(flash = "") { factorCache.clear(); renderMe(); renderWindow(); renderFunds(); fillFilter(); renderList(); renderDetail(flash); if (tab !== "available") renderOther(); }
   renderAll();
 })();
