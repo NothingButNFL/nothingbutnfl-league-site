@@ -1471,3 +1471,14 @@ html[data-theme="light"] .activity-banner-button { background-color: #121213; co
 html[data-theme="light"] .activity-table th, html[data-theme="light"] .activity-table td { border-top-color: rgba(18, 18, 19, 0.112); }
 html[data-theme="light"] .ef-board { box-shadow: rgb(42, 45, 49) 0px 0px 0px 2px inset, rgba(0, 0, 0, 0.087) 0px 10px 30px; }
 html[data-theme="light"] .ef-leaders th, html[data-theme="light"] .ef-leaders td { border-top-color: rgba(18, 18, 19, 0.112); }
+html[data-theme="light"] .fab-me { background-color: rgba(0, 0, 0, 0.087); border-top-color: rgba(18, 18, 19, 0.112); border-right-color: rgba(18, 18, 19, 0.112); border-bottom-color: rgba(18, 18, 19, 0.112); border-left-color: rgba(18, 18, 19, 0.112); }
+html[data-theme="light"] .fab-tabs { border-bottom-color: rgba(18, 18, 19, 0.168); }
+html[data-theme="light"] .fab-list-col, html[data-theme="light"] .fab-detail { border-top-color: rgba(18, 18, 19, 0.112); border-right-color: rgba(18, 18, 19, 0.112); border-bottom-color: rgba(18, 18, 19, 0.112); border-left-color: rgba(18, 18, 19, 0.112); }
+html[data-theme="light"] .fab-card { background-color: rgba(18, 18, 19, 0.084); }
+html[data-theme="light"] .fab-card:hover { background-color: rgba(18, 18, 19, 0.140); }
+html[data-theme="light"] .fab-type { background-color: rgba(18, 18, 19, 0.168); }
+html[data-theme="light"] .fab-photo { background-color: rgba(18, 18, 19, 0.084); }
+html[data-theme="light"] .fab-h::after { background-color: rgba(18, 18, 19, 0.490); }
+html[data-theme="light"] .fab-fair-cell + .fab-fair-cell { border-left-color: rgba(18, 18, 19, 0.420); }
+html[data-theme="light"] .fab-depth { background-color: rgba(18, 18, 19, 1.000); }
+html[data-theme="light"] .fab-depth-photo { background-color: rgba(0, 0, 0, 0.020); }

@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=2a9d5566">
-    <link rel="stylesheet" href="theme-light.css?v=f60b116f">
+    <link rel="stylesheet" href="styles.css?v=5dd8ce94">
+    <link rel="stylesheet" href="theme-light.css?v=72a75e6b">
     <link rel="stylesheet" href="theme-gray.css?v=9721cba4">
-    <link rel="stylesheet" href="theme-espn.css?v=bb4bfb85">
-    <link rel="stylesheet" href="theme-team.css?v=b89aa2a9">
+    <link rel="stylesheet" href="theme-espn.css?v=50d67d52">
+    <link rel="stylesheet" href="theme-team.css?v=2dd7f7a8">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,10 +40,10 @@
         });
       })();
     </script>
-    <script src="teams.js?v=147caef0" defer></script>
+    <script src="teams.js?v=d46a1de3" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
     <script src="league-core.js?v=405f1a81" defer></script>
-    <script src="offseason.js?v=67297aad" defer></script>
+    <script src="fa-bidding.js?v=27d7873f" defer></script>
   </head>
   <body class="admin-page offseason-page" data-offseason-page="fa-bidding">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -158,20 +158,31 @@
     </header>
 
     <main id="main">
-      <section class="front-office-section admin-section">
+      <section class="front-office-section admin-section fab-section">
         <div class="section-wrap">
-          <div class="section-heading-row front-office-heading">
-            <div>
-              <div class="section-kicker"><span>01</span> OFFSEASON</div>
-              <h2>Free Agent <span>Bidding</span></h2>
-              <p class="section-subtitle">Offseason free agency. Once a Super Bowl winner is crowned, in-season free agency closes until June 1 and free agents are signed through bidding here.</p>
-            </div>
+          <div class="fab-top">
+            <h1 class="fab-title">Free Agent Offers</h1>
+            <div class="fab-me" id="fab-me"></div>
           </div>
-          <div class="offseason-status" id="os-status" role="status"></div>
-          <div class="management-panel">
-            <div class="panel-heading"><div><span class="panel-index">HOW IT WORKS</span><h3>The bidding process</h3></div></div>
-            <p class="workspace-footnote">The bidding rules are being set up. This page will hold the bids once they're in place.</p>
+          <div class="fab-tabs" role="tablist" aria-label="Free agent offers">
+            <button class="fab-tab is-active" type="button" role="tab" data-fab-tab="available" aria-selected="true">Available</button>
+            <button class="fab-tab" type="button" role="tab" data-fab-tab="negotiations" aria-selected="false">My Negotiations</button>
+            <button class="fab-tab" type="button" role="tab" data-fab-tab="signings" aria-selected="false">My Signings</button>
+            <button class="fab-tab" type="button" role="tab" data-fab-tab="league" aria-selected="false">League Signings</button>
           </div>
+          <p class="fab-window" id="fab-window" role="status"></p>
+          <div class="fab-board" id="fab-board">
+            <aside class="fab-list-col">
+              <div class="fab-funds" id="fab-funds"></div>
+              <div class="fab-filter">
+                <select id="fab-filter" aria-label="Which players"></select>
+                <input id="fab-search" type="search" placeholder="Search" aria-label="Search players">
+              </div>
+              <div class="fab-list" id="fab-list" role="listbox" aria-label="Free agents"></div>
+            </aside>
+            <div class="fab-detail" id="fab-detail"></div>
+          </div>
+          <div class="fab-empty-tab" id="fab-other" hidden></div>
         </div>
       </section>
     </main>
