@@ -5833,6 +5833,15 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .fab-bidlist li.is-openable:hover, .fab-bidlist li.is-open { background: rgba(255,255,255,.07); }
 .fab-offer { list-style: none; margin: 0 0 8px; padding: 8px 12px; border-left: 3px solid #2fe0b0; background: rgba(255,255,255,.04); border-radius: 0 6px 6px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 14px; font-size: .85rem; }
 .fab-offer[hidden] { display: none; }
+.fab-head-clock { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; background: rgba(47,224,176,.15); font-size: .85rem; }
+.fab-head-clock b { font-variant-numeric: tabular-nums; color: #2fe0b0; }
+.fab-head-clock b.is-soon { color: #f5b041; }
+.fab-head-clock.is-closed { background: rgba(245,158,11,.25); }
+.fab-offer-years { grid-column: 1 / -1; width: 100%; margin-top: 6px; border-collapse: collapse; font-size: .8rem; }
+.fab-offer-years th, .fab-offer-years td { padding: 3px 6px; text-align: right; border-bottom: 1px solid rgba(255,255,255,.08); }
+.fab-offer-years th:first-child, .fab-offer-years td:first-child { text-align: left; }
+.fab-bid-block .fab-contract { margin: 6px 0 12px; }
+.fab-bid-block .fab-contract.is-locked { opacity: .7; }
 .fab-offer-row { display: flex; justify-content: space-between; gap: 8px; }
 .fab-offer-row span { opacity: .7; }
 .fab-how { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }

@@ -323,6 +323,11 @@ function createContractEditor(container, { getData = () => null, startYear: star
       if (extension) { terms.includesCurrent = true; terms.currentProrated = current.proratedBonus; }
       return terms;
     },
+    // The terms as typed so far, without checks or moving the cursor (for live previews such as bid points).
+    peek() {
+      const { total, gtd } = totals();
+      return { years, voidYears, signingBonus, startYear: startYear(), totalValue: total, guaranteed: gtd, yearsDetail: rows.slice(0, rowCount()).map((r) => offerYearDetail({ ...r })) };
+    },
     firstYearCapHit() {
       const { shares } = totals();
       return rows[0] ? (vmb ? vmb.capBase : rows[0].baseSalary) + (shares[0] || 0) + existingBonus(0) + rows[0].rosterBonus : 0;
