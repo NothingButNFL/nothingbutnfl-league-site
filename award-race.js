@@ -208,12 +208,29 @@ function arBuild() {
       score: gap, detail: sides.map((s) => `${s.teamId} got ${s.got.join(", ") || "nothing"}`).join(" · ") };
   }).filter((c) => c.score > 0).sort((a, b) => b.score - a.score);
 
+  // Kick / punt return totals this regular season from box scores: name|team → { ret, yds, td }.
+  const retCache = {};
+  const arReturns = (cat) => (retCache[cat] ||= (() => {
+    const m = new Map();
+    for (const g of data.games || []) {
+      if (isPreseasonGame(g) || !(g.week <= 18) || boxSeason(data, g).season !== season) continue;
+      for (const r of g.players?.[cat] || []) {
+        const k = `${normalizePlayerName(r.player || "")}|${r.team}`;
+        const t = m.get(k) || { ret: 0, yds: 0, td: 0 };
+        t.ret += Number(r.ret) || 0; t.yds += Number(r.yds) || 0; t.td += Number(r.td) || 0;
+        m.set(k, t);
+      }
+    }
+    return m;
+  })());
   // Pro Bowl pools: everyone on a team in each conference, by Pro Bowl position, best first.
   const slotOf = (pos) => {
     const p = String(pos || "").toUpperCase();
-    const map = { QB: "QB", RB: "RB", HB: "RB", FB: "FB", WR: "WR", TE: "TE", OT: "OT", T: "OT", LT: "OT", RT: "OT", OG: "OG", G: "OG", LG: "OG", RG: "OG", C: "C",
-      DE: "DE", EDGE: "DE", LEDG: "DE", REDG: "DE", LE: "DE", RE: "DE", DT: "DT", NT: "DT", DL: "DT", IDL: "DT", OLB: "OLB", LOLB: "OLB", ROLB: "OLB", SAM: "OLB", WILL: "OLB",
-      LB: "ILB", ILB: "ILB", MLB: "ILB", MIKE: "ILB", CB: "CB", NB: "CB", S: "S", FS: "S", SS: "S", SAF: "S", DB: "S", K: "K", PK: "K", P: "P", LS: "LS" };
+    const map = { QB: "QB", RB: "RB", HB: "RB", PWHB: "RB", "3DRB": "RB", FB: "FB", WR: "WR", SLWR: "WR", TE: "TE", OT: "OT", T: "OT", LT: "OT", RT: "OT",
+      OG: "IOL", G: "IOL", LG: "IOL", RG: "IOL", C: "IOL", IOL: "IOL", OL: "IOL",
+      DE: "EDGE", EDGE: "EDGE", LEDG: "EDGE", REDG: "EDGE", LE: "EDGE", RE: "EDGE", OLB: "EDGE", LOLB: "EDGE", ROLB: "EDGE",
+      DT: "DL", NT: "DL", DL: "DL", IDL: "DL", RDT: "DL", LB: "LB", ILB: "LB", MLB: "LB", MIKE: "LB", SAM: "LB", WILL: "LB", SUBLB: "LB",
+      CB: "CB", NB: "CB", SLCB: "CB", S: "S", FS: "S", SS: "S", SAF: "S", DB: "S", K: "K", PK: "K", P: "P", LS: "LS" };
     return map[p] || "";
   };
   const prodByName = new Map(rows.map((r) => [`${r.key}|${r.team}`, r]));
@@ -231,8 +248,21 @@ function arBuild() {
       const over = Number.isFinite(o[p.id]) ? o[p.id] : null;
       const key = `${conf}-${slot}`;
       (pool[key] ||= []).push({ id: `p:${normalizePlayerName(p.name)}`, playerId: p.id, label: p.name, team: teamId, pos, score: (over ?? 60) + prod * 0.25,
-        detail: [over != null ? `${over} OVR` : "", r ? statLine(r, ["DE", "DT", "OLB", "ILB", "CB", "S"].includes(slot) ? "def" : "off") : ""].filter(Boolean).join(" · ") });
+        detail: [over != null ? `${over} OVR` : "", r ? statLine(r, ["EDGE", "DL", "LB", "CB", "S"].includes(slot) ? "def" : "off") : ""].filter(Boolean).join(" · ") });
+      // Return specialists: anyone with kick / punt returns this season (yards + 50 a touchdown), any position.
+      for (const [slotKey, cat] of [["KR", "kickReturn"], ["PR", "puntReturn"]]) {
+        const ret = arReturns(cat).get(`${normalizePlayerName(p.name)}|${teamId}`);
+        if (!ret) continue;
+        (pool[`${conf}-${slotKey}`] ||= []).push({ id: `p:${normalizePlayerName(p.name)}`, playerId: p.id, label: p.name, team: teamId, pos, score: ret.yds + ret.td * 50,
+          detail: [over != null ? `${over} OVR` : "", `${ret.ret} ret · ${ret.yds} yds · ${ret.td} TD`].filter(Boolean).join(" · ") });
+      }
     }
+  }
+  // No return stats in the box scores yet: list the usual returners (receivers, backs, corners, safeties) by overall.
+  for (const conf of ["AFC", "NFC"]) for (const slotKey of ["KR", "PR"]) {
+    if (pool[`${conf}-${slotKey}`]?.length) continue;
+    pool[`${conf}-${slotKey}`] = ["WR", "RB", "CB", "S"].flatMap((g) => pool[`${conf}-${g}`] || [])
+      .map((c) => ({ ...c, detail: `${c.detail}${c.detail ? " · " : ""}no return stats in the box scores` }));
   }
   for (const list of Object.values(pool)) list.sort((a, b) => b.score - a.score);
   arModel = { season, awards: out, pool };
@@ -357,11 +387,20 @@ async function arClose() {
       .slice(0, spots).forEach((c) => { if (c.playerId) pbIn.push(c); });
   }
   const replacing = winners.filter((w) => (officeData.awards || []).some((a) => a.season === season && a.award === w.name));
-  const text = `Close voting, name ${winners.length} winner${winners.length === 1 ? "" : "s"} on the Awards page and mark ${pbIn.length} Pro Bowler${pbIn.length === 1 ? "" : "s"} for the Proven Performance Escalators?${replacing.length ? ` This replaces the ${season} ${replacing.map((w) => w.key).join(", ")} already entered.` : ""}`;
+  const text = `Close voting, name ${winners.length} winner${winners.length === 1 ? "" : "s"} on the Awards page and name ${pbIn.length} Pro Bowler${pbIn.length === 1 ? "" : "s"} (Awards page, Proven Performance Escalators and 5th-year option tiers)?${replacing.length ? ` This replaces the ${season} ${replacing.map((w) => w.key).join(", ")} already entered.` : ""}`;
   if (typeof confirmAction === "function" && !(await confirmAction(text, { confirmLabel: "Close voting" }))) return;
   const ok = arSave((s) => {
     s.status = "closed";
     officeData.awards = (officeData.awards || []).filter((a) => !(a.season === season && winners.some((w) => w.name === a.award)));
+    // Pro Bowlers also go on the Awards page as "Pro Bowl" (they count for 5th-year option tiers); this vote's earlier
+    // entries are replaced, ones entered by hand stay.
+    const pbNote = "Pro Bowl vote (Award Race)";
+    officeData.awards = officeData.awards.filter((a) => !(a.season === season && /pro\s*bowl/i.test(a.award) && a.notes === pbNote));
+    for (const c of pbIn) {
+      if ((officeData.awards || []).some((a) => a.season === season && /pro\s*bowl/i.test(a.award) && normalizePlayerName(a.winner) === normalizePlayerName(c.label))) continue;
+      officeData.awards.push({ id: newRecordId("award"), season, award: "Pro Bowl", winner: c.label.slice(0, awardTextLimits.winner), ...(c.team ? { teamId: c.team } : {}),
+        ...(c.pos ? { position: c.pos.slice(0, awardTextLimits.position) } : {}), notes: pbNote });
+    }
     for (const w of winners) {
       const entry = { id: newRecordId("award"), season, award: w.name, winner: w.label.slice(0, awardTextLimits.winner) };
       if (w.team) entry.teamId = w.team;

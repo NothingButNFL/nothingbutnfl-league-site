@@ -3855,8 +3855,12 @@ function awardFromText(text) {
 // position, per member. Voting opens when the regular season ends (or when the commissioner opens it). marked: the Pro
 // Bowlers whose "made a Pro Bowl" box (data.ppe.inputs) the vote checked, so closing again can take it back.
 const awardVoteKeys = ["MVP", "OPOY", "DPOY", "OROY", "DROY", "CPOY", "COTY", "GMOY", "KW", "SB", "HW"];
-const proBowlSlots = [["QB", 3], ["RB", 3], ["FB", 1], ["WR", 4], ["TE", 2], ["OT", 3], ["OG", 3], ["C", 2], ["DE", 3], ["DT", 3],
-  ["OLB", 3], ["ILB", 2], ["CB", 4], ["S", 3], ["K", 1], ["P", 1], ["LS", 1]];
+// Spots per conference. IOL = guards and centers; EDGE = ends and outside linebackers; DL = interior linemen; LB = all
+// other linebackers; KR / PR = return specialists (any position).
+const proBowlSlots = [["QB", 3], ["RB", 3], ["FB", 1], ["WR", 4], ["TE", 2], ["OT", 3], ["IOL", 5], ["EDGE", 3], ["DL", 3],
+  ["LB", 5], ["CB", 4], ["S", 3], ["K", 1], ["P", 1], ["KR", 1], ["PR", 1], ["LS", 1]];
+// Positions on ballots saved before the change (still valid so old seasons load).
+const proBowlLegacySlots = [["OG", 3], ["C", 2], ["DE", 3], ["DT", 3], ["OLB", 3], ["ILB", 2]];
 function validAwardVotes(votes) {
   if (votes === undefined) return true;
   if (!votes || typeof votes !== "object" || Array.isArray(votes)) return false;
@@ -3869,13 +3873,13 @@ function validAwardVotes(votes) {
       (b.awards === undefined || (typeof b.awards === "object" && Object.entries(b.awards).every(([k, v]) => awardVoteKeys.includes(k) && pair(v)))) &&
       (b.proBowl === undefined || (typeof b.proBowl === "object" && Object.entries(b.proBowl).every(([k, list]) => {
         const [conf, pos] = k.split("-");
-        const slot = proBowlSlots.find(([p]) => p === pos);
+        const slot = proBowlSlots.find(([p]) => p === pos) || proBowlLegacySlots.find(([p]) => p === pos);
         return (conf === "AFC" || conf === "NFC") && slot && Array.isArray(list) && list.length <= slot[1] && list.every(pair);
       })))));
 }
 function validAwards(awards) {
   if (awards === undefined) return true;
-  if (!Array.isArray(awards) || awards.length > 2000) return false;
+  if (!Array.isArray(awards) || awards.length > 6000) return false;
   const ids = new Set();
   for (const entry of awards) {
     if (!entry || typeof entry.id !== "string" || !entry.id || ids.has(entry.id) || !isIntegerInRange(entry.season, 1920, 2100) ||
