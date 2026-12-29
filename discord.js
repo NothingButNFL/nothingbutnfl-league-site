@@ -757,7 +757,7 @@ function discordStreamItems(data) {
 // fa, extensions, restructures, stream, upgrades, injuries) to that admin page's channel. A key includes the state it
 // describes, so the same trade posts again when it moves on (offer received → accepted by everyone → approved).
 const discordAlertScopes = [["admin:trades", "Trade approvals"], ["admin:fa", "Free agent offers"], ["admin:extensions", "Extensions"],
-  ["admin:restructures", "Restructures"], ["admin:stream", "Stream updates (depth charts)"], ["admin:positions", "Position change requests"], ["admin:upgrades", "Player upgrade lock-ins"], ["admin:injuries", "Injury returns and IR placements"], ["admin:activity", "Activity check results"], ["admin:roster", "Rosters still over/under 53 or short of the minimums after 48 hours"]];
+  ["admin:restructures", "Restructures"], ["admin:stream", "Stream updates (depth charts)"], ["admin:positions", "Position change requests"], ["admin:upgrades", "Player upgrade lock-ins"], ["admin:moves", "Main-roster signings, releases and IR placements (stream channel)"], ["admin:injuries", "Injury returns and IR placements"], ["admin:activity", "Activity check results"], ["admin:roster", "Rosters still over/under 53 or short of the minimums after 48 hours"]];
 function discordAlerts(data) {
   const base = discordSiteBase();
   const out = [];
@@ -996,6 +996,23 @@ function discordAlerts(data) {
     add(`admin-ir-placed-${row.id}`, "admin:injuries", [row.teamId], `Placed on IR: ${who} (${discordTeam(row.teamId)})`,
       `The ${discordTeam(row.teamId)} put ${row.player} on Injured Reserve${row.injury ? ` (${row.injury}${Number.isInteger(row.weeks) && row.weeks > 0 ? `, ${row.weeks} ${row.weeks === 1 ? "week" : "weeks"} left` : ""})` : ""}.${row.note.match(/\((.+)\)$/) ? ` By ${row.note.match(/\((.+)\)$/)[1]}.` : ""} Make the move in the game too.`,
       `${base}injuries.html`, red);
+  }
+  // Roster moves to make in the game before the stream (the depth chart / upgrades channel): main-roster signings,
+  // releases and IR placements from the last 3 days. Practice squad signings and releases aren't sent.
+  const moveSince = Date.now() - 3 * 864e5;
+  const psOnly = (t) => t.type === "signing" ? /to (?:their|the) practice squad|\(practice squad\)\.?$/im.test(t.details || "")
+    : /Practice squad release/i.test(t.details || "");
+  for (const t of data.transactions || []) {
+    if (!["signing", "release"].includes(t.type) || !(Date.parse(t.createdAt || t.date) > moveSince) || psOnly(t)) continue;
+    const team = t.type === "signing" ? (t.teams || []).find((id) => id !== freeAgentTeamId) : (t.teams || [])[0];
+    if (!real(team)) continue;
+    add(`admin-move-${t.id}`, "admin:moves", [team], `${t.type === "signing" ? "Signed" : "Released"}: ${t.player || "player"} (${discordTeam(team)})`,
+      `${String(t.details || "").split("\n")[0]}\nMake the move in the game too.`, `${base}transactions.html`, t.type === "signing" ? green : amber);
+  }
+  for (const row of data.injuryLog || []) {
+    if (!/^Placed on Injured Reserve/.test(row.note || "") || !(Date.parse(row.at) > moveSince) || !real(row.teamId)) continue;
+    add(`admin-move-ir-${row.id}`, "admin:moves", [row.teamId], `Placed on IR: ${row.position ? `${row.position} ` : ""}${row.player || "player"} (${discordTeam(row.teamId)})`,
+      `The ${discordTeam(row.teamId)} put ${row.player} on Injured Reserve${row.injury ? ` (${row.injury})` : ""}. Make the move in the game too.`, `${base}injuries.html`, red);
   }
   for (const e of eligible) toTeam(e.teamId, `team-injury-eligible-${e.id}-${e.clockWeek || 0}-${e.weeks ?? "x"}`, `Eligible to return from IR: ${e.position ? `${e.position} ` : ""}${e.player}`,
     "He can come off Injured Reserve. To bring him back, open his ⚙ menu on your salary sheet and choose Designate To Return From IR; the commissioner approves it.", `${base}team.html?team=${e.teamId}`, [], green);

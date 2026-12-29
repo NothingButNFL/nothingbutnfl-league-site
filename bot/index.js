@@ -37,6 +37,8 @@ const alertChannelFor = (scope) => {
   if (kind === "team") return env(`CHANNEL_TEAM_${which}`);
   // Position change requests go to the stream channel unless they have their own.
   if (which === "positions") return env("CHANNEL_ADMIN_POSITIONS") || env("CHANNEL_ADMIN_STREAM") || env("CHANNEL_ADMIN");
+  // Main-roster signings, releases and IR placements go to the stream (depth chart) channel unless they have their own.
+  if (which === "moves") return env("CHANNEL_ADMIN_MOVES") || env("CHANNEL_ADMIN_STREAM") || env("CHANNEL_ADMIN");
   return env(`CHANNEL_ADMIN_${which.toUpperCase()}`) || env("CHANNEL_ADMIN");
 };
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
