@@ -6165,20 +6165,21 @@ function faFairOffer(data, info, ovrs = null) {
 //   Head Coach Prestige: the record over the last 2 seasons of whoever runs the team (whichever team they had).
 //   Scheme Fit: how his position's style matches what the team did last season (passers/receivers: pass rate; backs
 //     and linemen: run rate; edge rushers: sacks; interior DL/linebackers: run defense; DBs: interceptions).
+//   Loyalty: a bonus from the team he played for last season.
 //   No State Income Tax: always last.
 const faVeteranAge = 32;
 // Each age group's order and weights: playing [% a point, cap], contender (scale of the full −23%…+33%),
 // coach / scheme (cap), tax (bonus).
-const faFactorInfo = { playing: ["Playing Time", "PT"], contender: ["Championship Contender", "WIN"], coach: ["Head Coach Prestige", "HC"], scheme: ["Scheme Fit", "FIT"], tax: ["No State Income Tax", "TAX"] };
+const faFactorInfo = { playing: ["Playing Time", "PT"], contender: ["Championship Contender", "WIN"], coach: ["Head Coach Prestige", "HC"], scheme: ["Scheme Fit", "FIT"], loyalty: ["Loyalty", "LOY"], tax: ["No State Income Tax", "TAX"] };
 const faPriorityProfiles = {
-  young: { order: ["playing", "scheme", "coach", "contender", "tax"], playing: [0.02, 0.2], contender: 0.27, coach: 0.1, scheme: 0.12, tax: 0.03 },
-  veteran: { order: ["playing", "contender", "coach", "scheme", "tax"], playing: [0.025, 0.25], contender: 1, coach: 0.1, scheme: 0.08, tax: 0.03 }
+  young: { order: ["playing", "scheme", "coach", "contender", "loyalty", "tax"], playing: [0.02, 0.2], contender: 0.27, coach: 0.1, scheme: 0.12, loyalty: 0.05, tax: 0.03 },
+  veteran: { order: ["playing", "contender", "coach", "scheme", "loyalty", "tax"], playing: [0.025, 0.25], contender: 1, coach: 0.1, scheme: 0.08, loyalty: 0.05, tax: 0.03 }
 };
 const faPct = (v) => `${Math.round(v * 1000) / 10}%`;
 // The priority list with ranges, for the help text: ["Playing Time (±20%)", …].
 function faPriorityText(veteran) {
   const prof = faPriorityProfiles[veteran ? "veteran" : "young"];
-  const range = { playing: `±${faPct(prof.playing[1])}`, contender: `${faPct(-0.23 * prof.contender)} to +${faPct(0.33 * prof.contender)}`, coach: `±${faPct(prof.coach)}`, scheme: `±${faPct(prof.scheme)}`, tax: `+${faPct(prof.tax)}` };
+  const range = { playing: `±${faPct(prof.playing[1])}`, contender: `${faPct(-0.23 * prof.contender)} to +${faPct(0.33 * prof.contender)}`, coach: `±${faPct(prof.coach)}`, scheme: `±${faPct(prof.scheme)}`, loyalty: `+${faPct(prof.loyalty)} from his last team`, tax: `+${faPct(prof.tax)}` };
   return prof.order.map((id) => `${faFactorInfo[id][0]} (${range[id]})`);
 }
 const clampPct = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -6356,6 +6357,7 @@ function faFactorInputs(data, info, teamId) {
     const z = style[kind[0]] * kind[1];
     out.scheme = { share: clampPct(z / 2, -1, 1), why: `Team's ${kind[2]} last season: ${z >= 0.5 ? "a strong fit" : z <= -0.5 ? "a poor fit" : "about average"}` };
   }
+  out.loyalty = { yes: !!info.teamId && info.teamId === teamId, why: info.teamId === teamId ? "He played for you last season" : info.teamId && info.teamId !== "FA" ? `He played for the ${info.teamId} last season` : "No team last season" };
   out.tax = { yes: noIncomeTaxTeams.has(teamId), why: noIncomeTaxTeams.has(teamId) ? "No state income tax" : "State income tax" };
   return out;
 }
@@ -6379,6 +6381,7 @@ function faMotivationFactors(data, info, teamId) {
     contender: () => [x.contender.pct * prof.contender, [-0.23 * prof.contender, 0.33 * prof.contender]],
     coach: () => [x.coach.share * prof.coach, [-prof.coach, prof.coach]],
     scheme: () => [x.scheme.share * prof.scheme, [-prof.scheme, prof.scheme]],
+    loyalty: () => [x.loyalty.yes ? prof.loyalty : 0, [0, prof.loyalty]],
     tax: () => [x.tax.yes ? prof.tax : 0, [0, prof.tax]]
   };
   return prof.order.map((id) => {
