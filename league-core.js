@@ -6111,7 +6111,7 @@ function validFaBids(list) {
 const noIncomeTaxTeams = new Set(["DAL", "HOU", "MIA", "JAX", "TB", "TEN", "SEA", "LV"]);
 const faMotivationList = [
   ["contender", "Championship Contender", "Last season's record: up to ±17%"],
-  ["tax", "No State Income Tax", "+13% from teams in Texas, Florida, Tennessee, Washington or Nevada"],
+  ["tax", "No State Income Tax", "Last priority: +5% from teams in Texas, Florida, Tennessee, Washington or Nevada"],
   ["playing", "Playing Time", "+17% if he'd start, +6% if close, −9% if he'd be a backup"],
   ["loyalty", "Loyalty", "+17% from the team he played for last season"]
 ];
@@ -6184,7 +6184,8 @@ const faVeteranFactors = [
   ["starter", "Starter role", "His overall vs the team's projected starter at his position: ±2.5% a point, up to ±25%"],
   ["contender", "Championship Contender", "Last season's finish (title +20% … missed playoffs down to −15%), returning core ±3%, team overall ±5%"],
   ["coach", "Head Coach Prestige", "Whoever runs the team: their record the last 2 seasons, up to ±10%"],
-  ["scheme", "Scheme Fit", "His style vs what the team did last season (pass/run rate, sacks, run defense, interceptions), up to ±8%"]
+  ["scheme", "Scheme Fit", "His style vs what the team did last season (pass/run rate, sacks, run defense, interceptions), up to ±8%"],
+  ["tax", "No State Income Tax", "Last priority: +3% from teams in Texas, Florida, Tennessee, Washington or Nevada"]
 ];
 const clampPct = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const faCache = new WeakMap();
@@ -6321,6 +6322,8 @@ function faVeteranMultipliers(data, info, teamId) {
     const z = style[kind[0]] * kind[1];
     out.push({ id: "scheme", pct: clampPct(z * 0.04, -0.08, 0.08), why: `Team's ${kind[2]} last season: ${z >= 0.5 ? "a strong fit" : z <= -0.5 ? "a poor fit" : "about average"}` });
   }
+  // No State Income Tax: last priority.
+  out.push({ id: "tax", pct: noIncomeTaxTeams.has(teamId) ? 0.03 : 0, why: noIncomeTaxTeams.has(teamId) ? "No state income tax" : "State income tax" });
   return out.map((m) => ({ ...m, label: faVeteranFactors.find(([id]) => id === m.id)[1], pct: Math.round(m.pct * 1000) / 1000 }));
 }
 const faIsVeteran = (info) => (playerAge(info.player) ?? 0) >= faVeteranAge;
@@ -6328,10 +6331,10 @@ const faIsVeteran = (info) => (playerAge(info.player) ?? 0) >= faVeteranAge;
 // Motivation multipliers for one bidding team, each with a letter grade (how good that team is on it, for him):
 // [{ id, label, short, pct, why, grade }]. Under 32: his two motivations. 32 and older: the four veteran factors.
 const faFactorRanges = {
-  contender: [-0.17, 0.17], tax: [0, 0.13], playing: [-0.09, 0.17], loyalty: [0, 0.17],
-  starter: [-0.25, 0.25], vetContender: [-0.23, 0.33], coach: [-0.1, 0.1], scheme: [-0.08, 0.08]
+  contender: [-0.17, 0.17], tax: [0, 0.05], playing: [-0.09, 0.17], loyalty: [0, 0.17],
+  starter: [-0.25, 0.25], vetContender: [-0.23, 0.33], coach: [-0.1, 0.1], scheme: [-0.08, 0.08], vetTax: [0, 0.03]
 };
-const faFactorShort = { contender: "WIN", tax: "TAX", playing: "PT", loyalty: "LOY", starter: "STR", vetContender: "WIN", coach: "HC", scheme: "FIT" };
+const faFactorShort = { contender: "WIN", tax: "TAX", playing: "PT", loyalty: "LOY", starter: "STR", vetContender: "WIN", coach: "HC", scheme: "FIT", vetTax: "TAX" };
 function faGrade(pct, [lo, hi]) {
   if (pct >= 0) {
     if (!hi) return "C";
@@ -6345,7 +6348,7 @@ function faMotivationFactors(data, info, teamId) {
   const lastYear = info.season ?? faBidYear(data) - 1;
   if (faIsVeteran(info)) {
     return faVeteranMultipliers(data, { ...info, season: lastYear }, teamId).map((m) => {
-      const range = m.id === "contender" ? "vetContender" : m.id;
+      const range = m.id === "contender" ? "vetContender" : m.id === "tax" ? "vetTax" : m.id;
       return { ...m, short: faFactorShort[range], grade: faGrade(m.pct, faFactorRanges[range]) };
     });
   }
@@ -6357,7 +6360,7 @@ function faMotivationFactors(data, info, teamId) {
       pct = games ? clampPct(((r.w + r.t / 2) / games - 0.5) * 0.34, -0.17, 0.17) : 0;
       why = games ? `${r.w}-${r.l}${r.t ? `-${r.t}` : ""} last season` : "No record last season";
     } else if (id === "tax") {
-      pct = noIncomeTaxTeams.has(teamId) ? 0.13 : 0;
+      pct = noIncomeTaxTeams.has(teamId) ? 0.05 : 0; // the smallest motivation: last priority
       why = pct ? "No state income tax" : "State income tax";
     } else if (id === "loyalty") {
       pct = teamId === info.teamId ? 0.17 : 0;

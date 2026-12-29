@@ -311,7 +311,7 @@
     if (fair) fairRow.append(fc(money(fair.apy), `over ${fair.years} year${fair.years === 1 ? "" : "s"}`), fc(money(fair.bonus), "Bonus"), fc(money(fair.total), "Total"));
     else fairRow.append(el("p", "fab-sub", "Not enough league contracts at his position and overall to estimate."));
     fairBlock.append(fairRow, el("p", "fab-sub", faIsVeteran(e)
-      ? `Contract points (signing bonus earns the most per dollar, then base salary; +10 at the length he wants, −4 a year off it) are multiplied by his priorities after money, graded for your team: starter role (±25%), championship contender (−23% to +33%), head coach prestige (±10%) and scheme fit (±8%). The most points wins when bidding closes.`
+      ? `Contract points (signing bonus earns the most per dollar, then base salary; +10 at the length he wants, −4 a year off it) are multiplied by his priorities after money, graded for your team: starter role (±25%), championship contender (−23% to +33%), head coach prestige (±10%), scheme fit (±8%) and, last, no state income tax (+3%). The most points wins when bidding closes.`
       : "Contract points (signing bonus earns the most per dollar, then base salary; +10 at the length he wants, −4 a year off it) are multiplied by his two motivations, graded for your team. The most points wins when bidding closes."));
     bidRow.append(bidBlock(e, fair), fairBlock);
 
