@@ -21,7 +21,7 @@ function psmLogo(teamId) {
 function psMarketPlayers() {
   const year = psOfferYear();
   return nflTeams.flatMap(({ id }) => officeData.teams[id].roster
-    .filter((p) => isPlayerOnSeason(p, year) && isPracticeSquad(seasonEntry(p, year)))
+    .filter((p) => isPlayerOnSeason(p, year) && isPracticeSquad(seasonEntry(p, year)) && !reserveFutureSigned(p, year))
     .map((player) => ({ player, teamId: id, entry: seasonEntry(player, year), year })))
     .sort((a, b) => a.player.name.localeCompare(b.player.name));
 }

@@ -1125,6 +1125,13 @@ function renderSalaryRows() {
       fifth.setAttribute("aria-label", `${player.name}: 5th-year option. Click to remove`);
       nameCell.append(fifth);
     }
+    if (isReserveFuture(entry)) {
+      const rf = document.createElement("span");
+      rf.className = "vmb-mark rf-mark";
+      rf.textContent = "R/F";
+      rf.title = `${player.name} signed a reserve/future contract for ${activeSeason}: 1 year at the minimum, no signing bonus, nothing guaranteed.`;
+      nameCell.append(rf);
+    }
     if (isOnCel(entry)) {
       const cel = document.createElement("span");
       cel.className = "vmb-mark cel-mark";
@@ -2524,6 +2531,9 @@ function openPlayerMenu(cog, player) {
   const noSave = storageIsAvailable ? "" : "Saving is unavailable.";
   if (entry && isPracticeSquad(entry)) {
     add("ps-promote", "Sign To Active Roster", noSave);
+    // Reserve/future: after the regular season, a 1-year deal for next year at his minimum (only on this year's sheet).
+    if (reserveFutureSigned(player, activeSeason)) add("reserve-future", `Reserve/Future Signed (${activeSeason + 1}) ✓`, `On a ${activeSeason + 1} reserve/future contract.`);
+    else add("reserve-future", "Sign Reserve/Future Contract", noSave || notCurrent || reserveFutureProblem(officeData, activeTeamId, player, activeSeason));
     // No game-day elevations: Madden can't elevate a practice squad player without cutting someone, so a player only
     // comes up by being signed to the active roster. One elevated before this rule can still be sent back.
     if (isPsElevated(entry)) add("ps-elevate", "Remove Game-Day Elevation", noSave);
@@ -2592,6 +2602,23 @@ async function promoteFromPracticeSquad(player) {
   updateCapOverview();
   if (typeof renderDepthChart === "function") renderDepthChart();
   saveOfficeData(`${player.name} signed to the ${year} active roster on a 1-year minimum: ${formatCurrency(contract.prorated + earned)} cap hit (${active} / ${limit}).`);
+}
+
+async function signReserveFutureContract(player) {
+  const year = activeSeason;
+  const problem = reserveFutureProblem(officeData, activeTeamId, player, year);
+  if (problem) { workspaceStatus.textContent = problem; return; }
+  const terms = reserveFutureTerms(officeData, player, year);
+  if (terms.error) { await confirmAction(terms.error, { confirmLabel: "OK", cancelLabel: "Close" }); workspaceStatus.textContent = terms.error; return; }
+  const ok = await confirmAction(`Sign ${player.name} to a reserve/future contract? He signs a 1-year deal for ${year + 1} at the minimum for ${minimumTierLabel(terms.tier)} ` +
+    `(${formatCurrency(terms.amount)}), with no signing bonus and nothing guaranteed. He stays on your ${year} practice squad (not on the 53) and other teams can't sign him away.`,
+    { confirmLabel: "Sign reserve/future" });
+  if (!ok) return;
+  const result = signReserveFuture(officeData, activeTeamId, player, year);
+  if (result.error) { workspaceStatus.textContent = result.error; return; }
+  renderSalaryRows();
+  updateCapOverview();
+  saveOfficeData(`${player.name} is signed to a ${result.year} reserve/future contract: 1 year, ${formatCurrency(result.amount)}.`);
 }
 
 async function placePlayerOnCel(player) {
@@ -2667,6 +2694,7 @@ function runPlayerMenuAction(action, player) {
   if (action === "release") { recordRosterTransaction(player, "release"); return; }
   if (action === "ps-move") { recordRosterTransaction(player, "release", { toPracticeSquad: true }); return; }
   if (action === "ps-promote") { promoteFromPracticeSquad(player); return; }
+  if (action === "reserve-future") { signReserveFutureContract(player); return; }
   if (action === "ps-elevate") {
     const entry = seasonEntry(player, activeSeason);
     let message;

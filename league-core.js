@@ -166,6 +166,7 @@ function validateOfficeData(data) {
             (entry.fifthYearOption !== undefined && typeof entry.fifthYearOption !== "boolean") ||
             (entry.psElevated !== undefined && typeof entry.psElevated !== "boolean") ||
             (entry.cel !== undefined && typeof entry.cel !== "boolean") ||
+            (entry.reserveFuture !== undefined && typeof entry.reserveFuture !== "boolean") ||
             (entry.psWeekly !== undefined && !isIntegerInRange(entry.psWeekly, 0, 9999999)) ||
             (entry.psWeeks !== undefined && !isIntegerInRange(entry.psWeeks, 0, regularSeasonWeeks)) ||
             (entry.psEarned !== undefined && !isIntegerInRange(entry.psEarned, 0, 99999999)) ||
@@ -7211,6 +7212,43 @@ function psProtectionBlock(data, player, year) {
   if (week >= until) return "";
   return `${player.name} was signed off another team's practice squad, so he has to stay on your active roster for 3 weeks. He can be moved starting Week ${until}.`;
 }
+// ---- Reserve/future contracts ----
+// Once the regular season ends, a team can sign its own practice squad players to reserve/future contracts: a 1-year
+// deal for next league year at the minimum for his experience, with no signing bonus and nothing guaranteed. He stays
+// on this year's practice squad (off the 53) but can't be signed away by another team. The next-year season is marked
+// reserveFuture.
+const isReserveFuture = (entry) => entry?.reserveFuture === true;
+const reserveFutureSigned = (player, year = currentLeagueYear()) => isPlayerOnSeason(player, year + 1) && isReserveFuture(seasonEntry(player, year + 1));
+// Why he can't be signed to one now ("" = he can).
+function reserveFutureProblem(data, teamId, player, year = currentLeagueYear()) {
+  const entry = isPlayerOnSeason(player, year) ? seasonEntry(player, year) : null;
+  if (!entry || !isPracticeSquad(entry)) return `Only for players on the ${year} practice squad.`;
+  if (reserveFutureSigned(player, year)) return `Already signed to a ${year + 1} reserve/future contract.`;
+  if (isPlayerOnSeason(player, year + 1)) return `Already under contract for ${year + 1}.`;
+  if (!seasons.includes(year + 1)) return `${year + 1} isn't on the salary sheets.`;
+  if (!regularSeasonOver(data, year)) return `Opens when the ${year} regular season ends.`;
+  if (pendingPsOffers(data).some((o) => o.playerId === player.id && o.fromTeam === teamId)) return "Another team has an offer out to him: match it or let it run out first.";
+  return "";
+}
+// His reserve/future salary: next year's minimum for his experience ({ amount, tier, year } or { error }).
+function reserveFutureTerms(data, player, year = currentLeagueYear()) {
+  return minimumSalaryFor(data, player, year + 1);
+}
+function signReserveFuture(data, teamId, player, year = currentLeagueYear()) {
+  const problem = reserveFutureProblem(data, teamId, player, year);
+  if (problem) return { error: problem };
+  const terms = reserveFutureTerms(data, player, year);
+  if (terms.error) return terms;
+  const entry = seasonEntry(player, year);
+  const next = year + 1;
+  player.seasons[next] = { ...emptySeasonData(entry.position, "Active"), experience: entry.experience ?? null, baseSalary: terms.amount, yearsRemaining: 0, reserveFuture: true };
+  player.activeSeasons = [...player.activeSeasons, next].sort((a, b) => a - b);
+  player.contract = { length: 1, totalValue: terms.amount, signingBonus: 0, guaranteed: 0 };
+  const pos = entry.position ? ` (${entry.position})` : "";
+  logTransaction(data, { type: "signing", teams: [teamId], player: player.name, auto: true,
+    details: `${teamName(teamId)} signed ${player.name}${pos} to a reserve/future contract for ${next}: 1 year, ${formatCurrency(terms.amount)} (the ${next} minimum for ${minimumTierLabel(terms.tier)}), no signing bonus, nothing guaranteed.` });
+  return { amount: terms.amount, year: next };
+}
 const psOfferStatuses = ["pending", "matched", "signed", "withdrawn"];
 function validPsOffers(offers) {
   if (offers === undefined) return true;
@@ -7294,6 +7332,7 @@ function makePsOffer(data, fromTeam, playerId, toTeam) {
   const year = psOfferYear();
   const player = data.teams[fromTeam]?.roster.find((p) => p.id === playerId);
   if (!player || !isPlayerOnSeason(player, year) || !isPracticeSquad(seasonEntry(player, year))) return { error: "That player isn't on a practice squad anymore." };
+  if (reserveFutureSigned(player, year)) return { error: `${player.name} is signed to a ${year + 1} reserve/future contract with the ${teamName(fromTeam)}, so he can't be signed away.` };
   const open = pendingPsOffers(data).find((o) => o.playerId === playerId && o.fromTeam === fromTeam);
   if (open) return { error: `The ${teamName(open.toTeam)} already have an offer out to ${player.name}. ${teamName(fromTeam)} have until it runs out to match.` };
   if (!Array.isArray(data.psOffers)) data.psOffers = [];
