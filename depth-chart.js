@@ -1335,8 +1335,10 @@ depthPanel?.addEventListener("change", (event) => {
     if (value) chart.schemes[input.dataset.scheme] = value; else delete chart.schemes[input.dataset.scheme];
     input.classList.toggle("is-empty", !value);
     if (previous !== value) queueStream([{ slot: `scheme:${input.dataset.scheme}`, index: -1, from: previous, to: value }]);
-    dcHold("Team schemes saved. Sent to the commissioner's stream updates.");
-    if (input.dataset.scheme === "defense") { if (value !== previous && dcTab !== "overview" && dcTab !== "madden") dcTab = "defense"; renderDepthChart(); } // the front follows the scheme
+    // Redraw so the Save & submit bar turns on (its button stays disabled until there's a change to submit).
+    if (input.dataset.scheme === "defense" && value !== previous && dcTab !== "overview" && dcTab !== "madden") dcTab = "defense"; // the front follows the scheme
+    renderDepthChart();
+    dcHold(`${{ offense: "Offensive scheme", defense: "Defensive scheme", offPlaybook: "Offensive playbook", defPlaybook: "Defensive playbook" }[input.dataset.scheme] || "Scheme"}: ${value || "cleared"}.`);
   }
 });
 
