@@ -143,7 +143,7 @@ function renderBlock() {
     offer.textContent = "Make an offer ↗";
     offer.title = `Open the ${teamName(entry.teamId)} sheet's Team Actions › Trade Center`;
     actions.append(offer);
-    if (canSave) {
+    if (tbMayRemove(entry)) {
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "workspace-button";
@@ -157,6 +157,14 @@ function renderBlock() {
   document.querySelector("#tb-count").textContent = String(entries.length);
   tbEmpty.hidden = entries.length > 0;
   tbEmpty.textContent = officeData.tradeBlock.length ? "No players match these filters." : "Nobody is on the trade block yet. Add a player above.";
+}
+
+// Only that team's own front office (or the Commissioner / a Co-Commissioner) can take a player off the block. If he has
+// since been traded, his new team can too.
+function tbMayRemove(entry) {
+  if (!canSave) return false;
+  const now = entry.playerId && Object.entries(officeData.teams || {}).find(([, t]) => (t.roster || []).some((p) => p.id === entry.playerId))?.[0];
+  return siteCanManageTeam(entry.teamId) || Boolean(now && siteCanManageTeam(now));
 }
 
 tbForm.elements.team.addEventListener("change", fillPlayers);
@@ -188,7 +196,7 @@ tbGrid.addEventListener("click", async (event) => {
   const button = event.target.closest('[data-action="remove"]');
   const card = button?.closest("[data-entry-id]");
   const entry = card && officeData.tradeBlock.find(({ id }) => id === card.dataset.entryId);
-  if (!entry || !canSave) return;
+  if (!entry || !tbMayRemove(entry)) return;
   const ok = await confirmAction(`Take ${entry.player} off the trade block?`, { confirmLabel: "Take off the block" });
   if (!ok) return;
   officeData.tradeBlock = officeData.tradeBlock.filter(({ id }) => id !== entry.id);
