@@ -184,18 +184,18 @@
   }
 
   // ---- Detail ----
+  // The bidding team's players in his starter group (faStarterGroups: EDGE is only edge rushers, not DL), best first,
+  // as many as the group starts. Unknown positions fall back to the depth chart, then the broad position group.
   function depthRows(e) {
     const pos = String(e.pos || "").toUpperCase();
-    const roster = data.teams[myTeam]?.roster || [];
-    const chart = data.depthCharts?.[myTeam]?.slots?.[pos] || [];
-    let players = chart.map((id) => roster.find((p) => p.id === id && isContractSeason(p, faYear))).filter(Boolean);
-    if (!players.length) {
-      const group = positionGroupFor(pos);
-      const same = roster.filter((p) => isContractSeason(p, faYear) && !isPracticeSquad(seasonEntry(p, faYear)) && positionGroupFor(seasonEntry(p, faYear).position || p.position) === group);
-      const o = currentOveralls(data, same.map((p) => p.id));
-      players = same.sort((a, b) => (o[b.id] ?? -1) - (o[a.id] ?? -1));
-    }
-    return players.slice(0, 2);
+    const roster = (data.teams[myTeam]?.roster || []).filter((p) => p.id !== e.player.id && isContractSeason(p, faYear) && !isPracticeSquad(seasonEntry(p, faYear)));
+    const posOf = (p) => String(seasonEntry(p, faYear).position || p.position || "").toUpperCase();
+    const byOvr = (list) => { const o = currentOveralls(data, list.map((p) => p.id)); return list.sort((a, b) => (o[b.id] ?? -1) - (o[a.id] ?? -1)); };
+    const group = faStarterGroupFor(pos);
+    if (group) return byOvr(roster.filter((p) => group[2].includes(posOf(p)))).slice(0, Math.max(group[1], 1));
+    const chart = (data.depthCharts?.[myTeam]?.slots?.[pos] || []).map((id) => roster.find((p) => p.id === id)).filter(Boolean);
+    if (chart.length) return chart.slice(0, 2);
+    return byOvr(roster.filter((p) => positionGroupFor(posOf(p)) === positionGroupFor(pos))).slice(0, 2);
   }
   const grade = (avg) => (avg === null ? "—" : avg >= 90 ? "A" : avg >= 86 ? "A-" : avg >= 83 ? "B+" : avg >= 80 ? "B" : avg >= 77 ? "C+" : avg >= 73 ? "C" : avg >= 68 ? "D" : "F");
   const toM = (v) => Number((v / 1e6).toFixed(2));
@@ -319,7 +319,7 @@
     const dOvr = currentOveralls(data, rows.map((p) => p.id));
     const vals = rows.map((p) => dOvr[p.id]).filter((v) => v !== null && v !== undefined);
     const h = el("h3", "fab-h");
-    h.append(`Your depth chart — ${e.pos || "?"} `, el("span", "fab-grade", grade(vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null)));
+    h.append(`Your depth chart — ${faStarterGroupFor(e.pos)?.[0] || e.pos || "?"} `, el("span", "fab-grade", grade(vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null)));
     depth.append(h);
     if (!rows.length) depth.append(el("p", "fab-sub", `No ${e.pos || "players at that position"} under contract for ${faYear}.`));
     for (const p of rows) {
