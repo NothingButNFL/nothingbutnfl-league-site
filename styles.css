@@ -5820,3 +5820,6 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .fab-bid-team { font-weight: 700; }
 .fab-table td { vertical-align: middle; }
 @media (max-width: 700px) { .fab-fields { grid-template-columns: 1fr 1fr; } }
+.fab-factor { font-weight: 800; background: rgba(47,224,176,.2) !important; }
+.fab-why { grid-column: 1 / -1; margin: 2px 0 0; padding-left: 18px; font-size: .78rem; opacity: .85; }
+.fab-why li { margin: 1px 0; }

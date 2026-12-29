@@ -216,8 +216,16 @@
       const parts = el("div", "fab-points-parts");
       parts.append(el("span", "", `Bonus ${pts.bonus}`), el("span", "", `Salary ${pts.salary}`), el("span", pts.length < 0 ? "is-minus" : "", `Length ${pts.length > 0 ? "+" : ""}${pts.length}`),
         ...pts.motivations.map((m) => el("span", m.points > 0 ? "is-plus" : m.points < 0 ? "is-minus" : "", `${m.label} ${m.points > 0 ? "+" : ""}${m.points}`)));
+      if (pts.veteran) {
+        const pctText = (v) => `${v > 0 ? "+" : ""}${Math.round(v * 1000) / 10}%`;
+        for (const m of pts.multipliers) { const sp = el("span", m.pct > 0 ? "is-plus" : m.pct < 0 ? "is-minus" : "", `${m.label} ${pctText(m.pct)}`); sp.title = m.why; parts.append(sp); }
+        parts.append(el("span", "fab-factor", `Contract × ${pts.factor}`));
+        const whyList = el("ul", "fab-why");
+        for (const m of pts.multipliers) whyList.append(el("li", "", `${m.label}: ${m.why}`));
+        live.replaceChildren(big, parts, whyList);
+      }
       const cap = el("p", `fab-sub${room !== null && hit > room ? " is-error" : ""}`, `Total ${money(offer.salary * offer.years + offer.bonus)} · ${faYear} cap hit ${money(hit)} · cap room for it ${money(room)}`);
-      live.replaceChildren(big, parts, cap);
+      if (pts.veteran) live.append(cap); else live.replaceChildren(big, parts, cap);
     };
     form.addEventListener("input", update);
     update();
@@ -269,8 +277,16 @@
     const facts = [age !== null ? `Age ${age}` : "", profile.height ? `Height ${profile.height}` : "", profile.weight ? `Weight ${profile.weight} lbs` : "",
       e.accrued !== null && e.accrued !== undefined ? `${e.accrued} accrued season${e.accrued === 1 ? "" : "s"}` : ""].filter(Boolean);
     const motives = el("div", "fab-motives");
-    motives.append(el("span", "fab-motives-label", "Motivations"));
-    for (const [, label, why] of faMotivations(e.key)) { const m = el("span", "fab-motive", label); m.title = why; motives.append(m); }
+    if (faIsVeteran(e)) {
+      motives.append(el("span", "fab-motives-label", "Veteran priorities"));
+      const contract = el("span", "fab-motive", "1. Contract");
+      contract.title = "The contract's points are the base; the others multiply them.";
+      motives.append(contract);
+      faVeteranFactors.forEach(([, label, why], i) => { const m = el("span", "fab-motive", `${i + 2}. ${label}`); m.title = why; motives.append(m); });
+    } else {
+      motives.append(el("span", "fab-motives-label", "Motivations"));
+      for (const [, label, why] of faMotivations(e.key)) { const m = el("span", "fab-motive", label); m.title = why; motives.append(m); }
+    }
     who.append(el("span", "fab-pos", `${e.pos || "?"} · ${typeText[e.status] || ""} · last with ${e.teamId}`), nameEl, el("span", "fab-facts", facts.join("  |  ")), motives);
     const ring = el("div", "fab-ovr");
     ring.style.setProperty("--ovr", String(o ?? 0));
@@ -285,7 +301,9 @@
     const fc = (big, small) => { const d = el("div", "fab-fair-cell"); d.append(el("strong", "", big), el("small", "", small)); return d; };
     if (fair) fairRow.append(fc(money(fair.apy), `over ${fair.years} year${fair.years === 1 ? "" : "s"}`), fc(money(fair.bonus), "Bonus"), fc(money(fair.total), "Total"));
     else fairRow.append(el("p", "fab-sub", "Not enough league contracts at his position and overall to estimate."));
-    fairBlock.append(fairRow, el("p", "fab-sub", "Points are measured against this. Signing bonus earns the most points per dollar, then base salary; the length he wants earns +10, and each year off it costs 4. His two motivations add or take away points by team. When bidding closes, the most points wins."));
+    fairBlock.append(fairRow, el("p", "fab-sub", faIsVeteran(e)
+      ? `Points are measured against this. Signing bonus earns the most points per dollar, then base salary; the length he wants earns +10, and each year off it costs 4. At ${faVeteranAge}+ he weighs more than money: those contract points are multiplied by starter role (±25%), championship contender (−15% to +25%), head coach prestige (±10%) and scheme fit (±8%). When bidding closes, the most points wins.`
+      : "Points are measured against this. Signing bonus earns the most points per dollar, then base salary; the length he wants earns +10, and each year off it costs 4. His two motivations add or take away points by team. When bidding closes, the most points wins."));
     bidRow.append(bidBlock(e, fair), fairBlock);
 
     const lowRow = el("div", "fab-row");

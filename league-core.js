@@ -6170,7 +6170,163 @@ function faFairOffer(data, info, ovrs = null) {
   const total = apy * years;
   return { apy, years, bonus: Math.round((total * 0.45) / 1e5) * 1e5, total };
 }
-// A bid's points: { total, bonus, salary, length, motivations: [{ label, points }] }.
+// ---- Veterans (32 and older): contract first, then four multipliers, in this order of weight ----
+//   Starter role ±25%: his overall vs the bidding team's projected starter at his position (2.5% a point).
+//   Championship Contender −15% to +25%: last season's finish (title +20%, lost Super Bowl +15%, conference +10%,
+//     divisional +6%, wild card +3%, missed the playoffs −15% to 0% by record), ±3% for how much of last season's
+//     core (top 22 by overall) returns, ±5% for the team's overall vs the league.
+//   Head Coach Prestige ±10%: the record over the last 2 seasons of whoever runs the team (their own record, whichever
+//     team they had; a new coach is neutral).
+//   Scheme Fit ±8%: how his position's style matches what the team did last season (passers/receivers: pass rate;
+//     backs and linemen: run rate; edge rushers: sacks; interior DL/linebackers: run defense; DBs: interceptions).
+const faVeteranAge = 32;
+const faVeteranFactors = [
+  ["starter", "Starter role", "His overall vs the team's projected starter at his position: ±2.5% a point, up to ±25%"],
+  ["contender", "Championship Contender", "Last season's finish (title +20% … missed playoffs down to −15%), returning core ±3%, team overall ±5%"],
+  ["coach", "Head Coach Prestige", "Whoever runs the team: their record the last 2 seasons, up to ±10%"],
+  ["scheme", "Scheme Fit", "His style vs what the team did last season (pass/run rate, sacks, run defense, interceptions), up to ±8%"]
+];
+const clampPct = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const faCache = new WeakMap();
+function faCached(data, key, make) {
+  let m = faCache.get(data);
+  if (!m) { m = new Map(); faCache.set(data, m); }
+  if (!m.has(key)) m.set(key, make());
+  return m.get(key);
+}
+// Top-22 overall of a team's players under contract in a season, and the league average.
+function faTeamStrength(data, year) {
+  return faCached(data, `strength-${year}`, () => {
+    const byTeam = {};
+    for (const { id } of nflTeams) {
+      const roster = (data.teams[id]?.roster || []).filter((p) => isContractSeason(p, year) && !isPracticeSquad(seasonEntry(p, year)));
+      const o = currentOveralls(data, roster.map((p) => p.id));
+      const top = roster.map((p) => ({ id: p.id, ovr: o[p.id] })).filter((x) => x.ovr !== null && x.ovr !== undefined).sort((a, b) => b.ovr - a.ovr).slice(0, 22);
+      byTeam[id] = { avg: top.length ? top.reduce((t, x) => t + x.ovr, 0) / top.length : null, ids: top.map((x) => x.id) };
+    }
+    const vals = Object.values(byTeam).map((x) => x.avg).filter((v) => v !== null);
+    return { byTeam, league: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null };
+  });
+}
+// Each team's style last season from its box scores: z-scores vs the league for pass rate, sacks, interceptions and
+// rushing yards allowed per game. { [teamId]: { pass, sacks, ints, runD } } (missing: fewer than 3 box scores).
+function faTeamStyles(data, season) {
+  return faCached(data, `styles-${season}`, () => {
+    const tot = {};
+    for (const g of data.games || []) {
+      if (isPreseasonGame(g) || !(g.week <= 18) || boxSeason(data, g).season !== season || !g.players) continue;
+      const ids = (g.teams || []).map((t) => t.team);
+      if (ids.length !== 2) continue;
+      for (const [me, them] of [[ids[0], ids[1]], [ids[1], ids[0]]]) {
+        const sum = (cat, field, team) => (g.players[cat] || []).filter((r) => r.team === team).reduce((t, r) => t + (Number(r[field]) || 0), 0);
+        const t = (tot[me] ||= { games: 0, passAtt: 0, rushAtt: 0, sacks: 0, ints: 0, rushAllowed: 0 });
+        t.games += 1;
+        t.passAtt += sum("passing", "att", me);
+        t.rushAtt += sum("rushing", "att", me);
+        t.sacks += sum("defense", "sacks", me);
+        t.ints += sum("defense", "int", me);
+        t.rushAllowed += sum("rushing", "yds", them);
+      }
+    }
+    const raw = {};
+    for (const [id, t] of Object.entries(tot)) if (t.games >= 3) raw[id] = { pass: t.passAtt / Math.max(1, t.passAtt + t.rushAtt), sacks: t.sacks / t.games, ints: t.ints / t.games, runD: -t.rushAllowed / t.games };
+    const out = {};
+    for (const k of ["pass", "sacks", "ints", "runD"]) {
+      const v = Object.values(raw).map((x) => x[k]);
+      const mean = v.reduce((a, b) => a + b, 0) / (v.length || 1);
+      const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (v.length || 1)) || 1;
+      for (const [id, x] of Object.entries(raw)) (out[id] ||= {})[k] = (x[k] - mean) / sd;
+    }
+    return out;
+  });
+}
+// How a team's last season ended: { stage: "champion" | "superbowl" | "conference" | "divisional" | "wildcard" | "playoffs" | "missed", record }.
+function faSeasonFinish(data, teamId, season) {
+  return faCached(data, `finish-${teamId}-${season}`, () => {
+    const record = seasonRecordFor(data, teamId, season) || { w: 0, l: 0, t: 0 };
+    const bowl = (data.championships || []).find((c) => c.season === season);
+    if (bowl?.champion === teamId) return { stage: "champion", record };
+    let games = [];
+    try { games = archivedGames(data); } catch { games = []; }
+    const po = games.filter((g) => g.season === season && g.week > 18 && (g.away === teamId || g.home === teamId)).sort((a, b) => a.week - b.week);
+    const last = po[po.length - 1];
+    if (last) {
+      const won = (last.away === teamId ? last.awayScore : last.homeScore) > (last.away === teamId ? last.homeScore : last.awayScore);
+      if (last.week === 22) return { stage: won ? "champion" : "superbowl", record };
+      if (!won) return { stage: { 21: "conference", 20: "divisional", 19: "wildcard" }[last.week] || "playoffs", record };
+      return { stage: "playoffs", record };
+    }
+    if (bowl?.runnerUp === teamId) return { stage: "superbowl", record };
+    return { stage: leaguePlayoffTeams(data, season, games).has(teamId) ? "playoffs" : "missed", record };
+  });
+}
+const faStageText = { champion: "won the Super Bowl", superbowl: "lost the Super Bowl", conference: "lost the conference title game", divisional: "lost in the divisional round", wildcard: "lost in the wild card round", playoffs: "made the playoffs", missed: "missed the playoffs" };
+// The 4 veteran multipliers for one team: [{ id, label, pct, why }].
+function faVeteranMultipliers(data, info, teamId) {
+  const lastYear = info.season ?? faBidYear(data) - 1;
+  const faYear = lastYear + 1;
+  const pos = String(info.pos || "").toUpperCase();
+  const mine = currentOveralls(data, [info.player.id])[info.player.id] ?? null;
+  const out = [];
+  // Starter role
+  const roster = (data.teams[teamId]?.roster || []).filter((p) => p.id !== info.player.id && isContractSeason(p, faYear) && !isPracticeSquad(seasonEntry(p, faYear)));
+  const chartStarter = (data.depthCharts?.[teamId]?.slots?.[pos] || []).map((id) => roster.find((p) => p.id === id)).find(Boolean);
+  const samePos = roster.filter((p) => String(seasonEntry(p, faYear).position || p.position || "").toUpperCase() === pos);
+  const pool = samePos.length ? samePos : roster.filter((p) => positionGroupFor(seasonEntry(p, faYear).position || p.position) === positionGroupFor(pos));
+  const o = currentOveralls(data, pool.concat(chartStarter ? [chartStarter] : []).map((p) => p.id));
+  const starter = chartStarter || pool.filter((p) => o[p.id] !== null && o[p.id] !== undefined).sort((a, b) => o[b.id] - o[a.id])[0];
+  if (!starter || o[starter.id] === null || o[starter.id] === undefined) out.push({ id: "starter", pct: 0.25, why: `No ${pos || "player"} under contract: he'd start` });
+  else if (mine === null) out.push({ id: "starter", pct: 0, why: "His overall isn't known" });
+  else {
+    const diff = mine - o[starter.id];
+    out.push({ id: "starter", pct: clampPct(diff * 0.025, -0.25, 0.25), why: `${diff >= 0 ? "+" : ""}${diff} vs ${starter.name} (${o[starter.id]})` });
+  }
+  // Championship Contender
+  const finish = faSeasonFinish(data, teamId, lastYear);
+  const r = finish.record;
+  const games = r.w + r.l + r.t;
+  const pctWin = games ? (r.w + r.t / 2) / games : 0.5;
+  let c = { champion: 0.2, superbowl: 0.15, conference: 0.1, divisional: 0.06, wildcard: 0.03, playoffs: 0.03 }[finish.stage];
+  if (c === undefined) c = clampPct((pctWin - 0.5) * 0.3 - 0.05, -0.15, 0);
+  const last = faTeamStrength(data, lastYear).byTeam[teamId];
+  const next = faTeamStrength(data, faYear);
+  const returning = last?.ids.length ? last.ids.filter((id) => roster.some((p) => p.id === id)).length / last.ids.length : null;
+  const core = returning === null ? 0 : clampPct((returning - 0.7) * 0.1, -0.03, 0.03);
+  const teamAvg = next.byTeam[teamId]?.avg;
+  const level = teamAvg === null || teamAvg === undefined || next.league === null ? 0 : clampPct((teamAvg - next.league) * 0.01, -0.05, 0.05);
+  out.push({ id: "contender", pct: c + core + level, why: `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}, ${faStageText[finish.stage]}${returning === null ? "" : `; ${Math.round(returning * 100)}% of last year's core returns`}${teamAvg ? `; team overall ${teamAvg.toFixed(1)}` : ""}` });
+  // Head Coach Prestige: whoever runs the team now, their record the last 2 seasons.
+  const coach = (data.members || []).find((m) => m.teamId === teamId && memberRoleList(m).includes("Coach"))?.name || currentTeamStaff(data, teamId)[0] || null;
+  let w = 0, l = 0, t = 0, found = false;
+  for (const season of [lastYear - 1, lastYear]) {
+    for (const { id } of nflTeams) {
+      const ran = coach ? teamStaffFor(data, id, season).some((n) => n.trim().toLowerCase() === coach.trim().toLowerCase()) : id === teamId;
+      if (!ran) continue;
+      const sr = seasonRecordFor(data, id, season);
+      if (!sr) continue;
+      w += sr.w; l += sr.l; t += sr.t; found = true;
+    }
+  }
+  const cg = w + l + t;
+  out.push({ id: "coach", pct: found && cg ? clampPct(((w + t / 2) / cg - 0.5) * 0.4, -0.1, 0.1) : 0,
+    why: found && cg ? `${coach || "The team"}: ${w}-${l}${t ? `-${t}` : ""} the last 2 seasons` : `${coach || "The team"}: no record the last 2 seasons (neutral)` });
+  // Scheme Fit
+  const style = faTeamStyles(data, lastYear)[teamId];
+  const group = positionGroupFor(pos);
+  const kind = /^(QB|WR|TE|SLWR)$/.test(pos) ? ["pass", 1, "pass rate"] : /^(HB|RB|FB|PWHB|3DRB)$/.test(pos) || group === "OL" ? ["pass", -1, "run rate"]
+    : /^(LE|RE|LEDG|REDG|LOLB|ROLB|EDGE|DE|OLB)$/.test(pos) ? ["sacks", 1, "sacks"] : /^(DT|NT|MIKE|MLB|ILB|WILL|SAM|LB)$/.test(pos) ? ["runD", 1, "run defense"]
+      : /^(CB|FS|SS|S|SLCB)$/.test(pos) ? ["ints", 1, "interceptions"] : null;
+  if (!kind || !style) out.push({ id: "scheme", pct: 0, why: !kind ? "No scheme effect for his position" : "Not enough box scores from last season" });
+  else {
+    const z = style[kind[0]] * kind[1];
+    out.push({ id: "scheme", pct: clampPct(z * 0.04, -0.08, 0.08), why: `Team's ${kind[2]} last season: ${z >= 0.5 ? "a strong fit" : z <= -0.5 ? "a poor fit" : "about average"}` });
+  }
+  return out.map((m) => ({ ...m, label: faVeteranFactors.find(([id]) => id === m.id)[1], pct: Math.round(m.pct * 1000) / 1000 }));
+}
+const faIsVeteran = (info) => (playerAge(info.player) ?? 0) >= faVeteranAge;
+
+// A bid's points: { total, bonus, salary, length, motivations: [{ label, points }], multipliers?: [...], veteran }.
+// Under 32: contract points + two motivations. 32 and older: contract points × (1 + the four veteran multipliers).
 function faBidPoints(data, info, teamId, offer, fair = faFairOffer(data, info)) {
   const years = Math.max(1, offer.years || 1);
   const ideal = fair?.years ?? 3;
@@ -6179,6 +6335,13 @@ function faBidPoints(data, info, teamId, offer, fair = faFairOffer(data, info)) 
   const salary = 30 * ((offer.salary || 0) * years) / fairTotal;
   const length = 10 - 4 * Math.abs(years - ideal);
   const lastYear = (info.season ?? faBidYear(data) - 1);
+  if (faIsVeteran(info)) {
+    const multipliers = faVeteranMultipliers(data, { ...info, season: lastYear }, teamId);
+    const contract = bonus + salary + length;
+    const factor = 1 + multipliers.reduce((t, m) => t + m.pct, 0);
+    const total = Math.round(contract * factor * 10) / 10;
+    return { total, bonus: Math.round(bonus * 10) / 10, salary: Math.round(salary * 10) / 10, length, motivations: [], multipliers, factor: Math.round(factor * 1000) / 1000, veteran: true };
+  }
   const motivations = faMotivations(info.key).map(([id, label]) => {
     let pts = 0;
     if (id === "contender") {
@@ -6199,7 +6362,7 @@ function faBidPoints(data, info, teamId, offer, fair = faFairOffer(data, info)) 
     return { label, points: pts };
   });
   const total = Math.round((bonus + salary + length + motivations.reduce((t, m) => t + m.points, 0)) * 10) / 10;
-  return { total, bonus: Math.round(bonus * 10) / 10, salary: Math.round(salary * 10) / 10, length, motivations };
+  return { total, bonus: Math.round(bonus * 10) / 10, salary: Math.round(salary * 10) / 10, length, motivations, veteran: false };
 }
 const faBidCapHit = (bid) => (bid.salary || 0) + Math.round((bid.bonus || 0) / Math.min(5, Math.max(1, bid.years || 1)));
 const activeFaBids = (data, faYear = faBidYear(data)) => (data.faBids || []).filter((b) => b.season === faYear && b.status === "active");
