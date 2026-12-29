@@ -86,13 +86,17 @@
       box.append(sel);
     }
   }
+  // Bidding opens March 3 (league-core.js faBiddingStatus), once the playoffs are over; until then the board is a preview.
+  const bidding = faBiddingStatus(data);
   function renderWindow() {
-    const off = offseasonWindow(data);
+    const off = bidding.window;
     const p = document.querySelector("#fab-window");
-    p.className = `fab-window ${off ? "is-open" : "is-closed"}`;
-    p.textContent = off
-      ? `Offseason free agency is on: in-season free agency is closed until ${offseasonUntilText(off)}.`
-      : `Preview: the ${faYear} free agent class. Bidding opens when the playoffs end (a Super Bowl winner is crowned) and runs until June 1.`;
+    p.className = `fab-window ${bidding.open ? "is-open" : "is-closed"}`;
+    p.textContent = bidding.open
+      ? `Bidding is open. Offseason free agency runs until ${offseasonUntilText(off)}.`
+      : off
+        ? `The season is over. Bidding opens on ${dateLongText(bidding.opensOn)}; in-season free agency is closed until ${offseasonUntilText(off)}.`
+        : `Preview: the ${faYear} free agent class. Bidding opens on ${dateLongText(bidding.opensOn)} (once the playoffs are over) and runs until June 1.`;
   }
   function renderFunds() {
     const figures = seasonCapFigures(myTeam, faYear, data);
@@ -181,11 +185,10 @@
     const bidRow = el("div", "fab-row");
     const bid = el("section", "fab-block");
     bid.append(el("h3", "fab-h", "Your bid"));
-    const open = Boolean(offseasonWindow(data));
     const btn = el("button", "button button-lime fab-bid", "Place bid");
     btn.type = "button";
-    btn.disabled = true;
-    bid.append(btn, el("p", "fab-sub", open ? "Bidding goes live once the bidding rules are set up." : "Bidding opens when the playoffs end."));
+    btn.disabled = true; // no bid can be placed before faBiddingStatus(data).open (March 3)
+    bid.append(btn, el("p", "fab-sub", bidding.open ? "Bidding goes live once the bidding rules are set up." : `Bidding opens on ${dateLongText(bidding.opensOn)}.`));
     const fair = el("section", "fab-block");
     fair.append(el("h3", "fab-h", "Fair offer"));
     const f = fairOffer(e);

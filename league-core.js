@@ -4203,9 +4203,19 @@ function offseasonWindow(data, now = new Date()) {
   const until = `${season + 1}-06-01`;
   return localDateString(now) < until ? { season, until } : null;
 }
+// Offseason free agent bidding (Offseason › Free Agent Bidding) opens March 3, two days into the new league year, and
+// runs through the offseason window. Returns { open, opensOn: "YYYY-MM-DD", window } (opensOn: next March 3 if no window).
+function faBiddingStatus(data, now = new Date()) {
+  const window = offseasonWindow(data, now);
+  const today = localDateString(now);
+  const season = window ? window.season : seasonInPlay(data) ?? currentLeagueYear(now);
+  const opensOn = `${season + 1}-03-03`;
+  return { open: Boolean(window) && today >= opensOn, opensOn, window };
+}
+const dateLongText = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 const offseasonUntilText = (w) => new Date(`${w.until}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 function freeAgencyLockText(w) {
-  return `Free agency is closed for the offseason. The ${w.season} season is over, and in-season free agency reopens on ${offseasonUntilText(w)}. Offseason signings go through Offseason › Free Agent Bidding.`;
+  return `Free agency is closed for the offseason. The ${w.season} season is over, and in-season free agency reopens on ${offseasonUntilText(w)}. Offseason signings go through Offseason › Free Agent Bidding (bidding opens March 3).`;
 }
 // A league year's draft is finished when its draft-room order is set and every pick in it has been made.
 function draftFinalized(data, year) {
