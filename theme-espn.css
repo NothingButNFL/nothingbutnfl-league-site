@@ -1499,3 +1499,8 @@ html[data-theme="espn"] .fab-gbadge.is-b, html[data-theme="espn"] .fab-motive.is
 html[data-theme="espn"] .fab-gbadge.is-c, html[data-theme="espn"] .fab-motive.is-c b { color: #121213; }
 html[data-theme="espn"] .fab-gbadge.is-d, html[data-theme="espn"] .fab-motive.is-d b { color: #121213; }
 html[data-theme="espn"] .fab-gbadge.is-f, html[data-theme="espn"] .fab-motive.is-f b { color: #121213; }
+html[data-theme="espn"] .fab-promises { border-top-color: rgba(18, 18, 19, 0.252); border-right-color: rgba(18, 18, 19, 0.252); border-bottom-color: rgba(18, 18, 19, 0.252); border-left-color: rgba(18, 18, 19, 0.252); }
+html[data-theme="espn"] .pt-card { border-top-color: rgba(18, 18, 19, 0.140); border-right-color: rgba(18, 18, 19, 0.140); border-bottom-color: rgba(18, 18, 19, 0.140); border-left-color: rgba(18, 18, 19, 0.420); background-color: rgba(18, 18, 19, 0.042); }
+html[data-theme="espn"] .pt-chip { background-color: rgba(18, 18, 19, 0.168); }
+html[data-theme="espn"] .pt-bar { background-color: rgba(18, 18, 19, 0.140); }
+html[data-theme="espn"] .pt-table tr.is-mine td { background-color: rgba(18, 18, 19, 0.084); }

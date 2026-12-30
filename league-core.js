@@ -189,7 +189,7 @@ function validateOfficeData(data) {
     pickIds.add(pick.id);
   }
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
-    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validActivityChecks(data.activityChecks) && validRosterSizeIssues(data.rosterSizeIssues) && validArcadeScores(data.arcadeScores) && validFaBids(data.faBids) && validFaBidSettings(data.faBidSettings) && validFaLotteries(data.faLotteries) && validRosterFloorIssues(data.rosterFloorIssues) && validFillRosterDone(data.fillRosterDone) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
+    validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validActivityChecks(data.activityChecks) && validRosterSizeIssues(data.rosterSizeIssues) && validArcadeScores(data.arcadeScores) && validFaBids(data.faBids) && validPromises(data.promises) && validFaBidSettings(data.faBidSettings) && validFaLotteries(data.faLotteries) && validRosterFloorIssues(data.rosterFloorIssues) && validFillRosterDone(data.fillRosterDone) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
     validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
@@ -6154,7 +6154,7 @@ function validFaBids(list) {
         (b.note !== undefined && (typeof b.note !== "string" || b.note.length > 200)) || (b.test !== undefined && typeof b.test !== "boolean") ||
         (b.voidYears !== undefined && !isIntegerInRange(b.voidYears, 0, 4)) || (b.capHit !== undefined && !isIntegerInRange(b.capHit, 0, 999999999)) ||
         (b.guaranteed !== undefined && !isIntegerInRange(b.guaranteed, 0, 999999999)) ||
-        (b.yearsDetail !== undefined && (!Array.isArray(b.yearsDetail) || b.yearsDetail.length !== b.years || b.yearsDetail.some(badOfferYear)))) return false;
+        (b.yearsDetail !== undefined && (!Array.isArray(b.yearsDetail) || b.yearsDetail.length !== b.years || b.yearsDetail.some(badOfferYear))) || !validPromiseTermsList(b.promises)) return false;
     ids.add(b.id);
   }
   return true;
@@ -6221,16 +6221,16 @@ function faFairOffer(data, info, ovrs = null) {
 const faVeteranAge = 32;
 // Each age group's order and weights: playing [% a point, cap], contender (scale of the full −23%…+33%),
 // coach / scheme (cap), tax (bonus).
-const faFactorInfo = { playing: ["Playing Time", "PT"], contender: ["Championship Contender", "WIN"], coach: ["Head Coach Prestige", "HC"], scheme: ["Scheme Fit", "FIT"], loyalty: ["Loyalty", "LOY"], tax: ["No State Income Tax", "TAX"] };
+const faFactorInfo = { playing: ["Playing Time", "PT"], contender: ["Championship Contender", "WIN"], coach: ["Head Coach Prestige", "HC"], scheme: ["Scheme Fit", "FIT"], trust: ["Team Trust", "TRU"], loyalty: ["Loyalty", "LOY"], tax: ["No State Income Tax", "TAX"] };
 const faPriorityProfiles = {
-  young: { order: ["playing", "scheme", "coach", "contender", "loyalty", "tax"], playing: [0.02, 0.2], contender: 0.27, coach: 0.1, scheme: 0.12, loyalty: 0.05, tax: 0.03 },
-  veteran: { order: ["playing", "contender", "coach", "scheme", "loyalty", "tax"], playing: [0.025, 0.25], contender: 1, coach: 0.1, scheme: 0.08, loyalty: 0.05, tax: 0.03 }
+  young: { order: ["playing", "scheme", "coach", "trust", "contender", "loyalty", "tax"], playing: [0.02, 0.2], contender: 0.27, coach: 0.1, scheme: 0.12, trust: 0.09, loyalty: 0.05, tax: 0.03 },
+  veteran: { order: ["playing", "contender", "coach", "trust", "scheme", "loyalty", "tax"], playing: [0.025, 0.25], contender: 1, coach: 0.1, scheme: 0.08, trust: 0.09, loyalty: 0.05, tax: 0.03 }
 };
 const faPct = (v) => `${Math.round(v * 1000) / 10}%`;
 // The priority list with ranges, for the help text: ["Playing Time (±20%)", …].
 function faPriorityText(veteran) {
   const prof = faPriorityProfiles[veteran ? "veteran" : "young"];
-  const range = { playing: `±${faPct(prof.playing[1])}`, contender: `${faPct(-0.23 * prof.contender)} to +${faPct(0.33 * prof.contender)}`, coach: `±${faPct(prof.coach)}`, scheme: `±${faPct(prof.scheme)}`, loyalty: `+${faPct(prof.loyalty)} from his last team`, tax: `+${faPct(prof.tax)}` };
+  const range = { playing: `±${faPct(prof.playing[1])}`, contender: `${faPct(-0.23 * prof.contender)} to +${faPct(0.33 * prof.contender)}`, coach: `±${faPct(prof.coach)}`, scheme: `±${faPct(prof.scheme)}`, trust: `±${faPct(prof.trust)} by promises kept and broken`, loyalty: `+${faPct(prof.loyalty)} from his last team`, tax: `+${faPct(prof.tax)}` };
   return prof.order.map((id) => `${faFactorInfo[id][0]} (${range[id]})`);
 }
 const clampPct = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -6488,6 +6488,9 @@ function faFactorInputs(data, info, teamId) {
   // Scheme Fit (−1 … +1 of the cap): his position group's recipe (faSchemeRecipes) from last season and next season's starters.
   const fit = faSchemeFit(data, pos, teamId, lastYear);
   out.scheme = { share: fit.z === null ? 0 : clampPct(fit.z / 2, -1, 1), why: fit.why };
+  // Team Trust: 100% → the full bonus, 80% → neutral, 60% or lower → the full penalty.
+  const tr = teamTrust(data, teamId);
+  out.trust = { share: clampPct((tr.trust - 80) / 20, -1, 1), why: `Trust ${tr.trust}%${tr.total ? ` (${tr.kept} kept, ${tr.broken} broken${tr.active ? `, ${tr.active} open` : ""})` : " (no promises yet)"}` };
   out.loyalty = { yes: !!info.teamId && info.teamId === teamId, why: info.teamId === teamId ? "He played for you last season" : info.teamId && info.teamId !== "FA" ? `He played for the ${info.teamId} last season` : "No team last season" };
   out.tax = { yes: noIncomeTaxTeams.has(teamId), why: noIncomeTaxTeams.has(teamId) ? "No state income tax" : "State income tax" };
   return out;
@@ -6512,6 +6515,7 @@ function faMotivationFactors(data, info, teamId) {
     contender: () => [x.contender.pct * prof.contender, [-0.23 * prof.contender, 0.33 * prof.contender]],
     coach: () => [x.coach.share * prof.coach, [-prof.coach, prof.coach]],
     scheme: () => [x.scheme.share * prof.scheme, [-prof.scheme, prof.scheme]],
+    trust: () => [x.trust.share * prof.trust, [-prof.trust, prof.trust]],
     loyalty: () => [x.loyalty.yes ? prof.loyalty : 0, [0, prof.loyalty]],
     tax: () => [x.tax.yes ? prof.tax : 0, [0, prof.tax]]
   };
@@ -6533,9 +6537,12 @@ function faBidPoints(data, info, teamId, offer, fair = faFairOffer(data, info), 
   const length = 10 - 4 * Math.abs(years - ideal);
   factors ||= faMotivationFactors(data, info, teamId);
   const contract = bonus + salary + length;
-  const factor = 1 + factors.reduce((t, m) => t + m.pct, 0);
+  // Promises: +2% each (up to 3), scaled by how much players trust the team.
+  const promises = Array.isArray(offer.promises) ? offer.promises.filter((t) => !promiseTermsProblem(t)).slice(0, promiseMax) : [];
+  const promisePct = Math.round(promises.length * promiseBidBonus * (teamTrust(data, teamId).trust / 100) * 1000) / 1000;
+  const factor = 1 + factors.reduce((t, m) => t + m.pct, 0) + promisePct;
   const r1 = (v) => Math.round(v * 10) / 10;
-  return { total: r1(contract * factor), bonus: r1(bonus), salary: r1(salary), length, contract: r1(contract), factor: Math.round(factor * 1000) / 1000, factors, veteran: faIsVeteran(info) };
+  return { total: r1(contract * factor), bonus: r1(bonus), salary: r1(salary), length, contract: r1(contract), factor: Math.round(factor * 1000) / 1000, factors, promisePct, veteran: faIsVeteran(info) };
 }
 // Base salary + roster bonuses over the whole deal (year-by-year offers), or salary × years (older bids).
 const faBidSalaryTotal = (o) => (Array.isArray(o.yearsDetail) ? o.yearsDetail.reduce((t, y) => t + (y.baseSalary || 0) + (y.rosterBonus || 0), 0) : (o.salary || 0) * Math.max(1, o.years || 1));
@@ -6578,6 +6585,12 @@ function placeFaBid(data, teamId, key, offer, by = "", now = new Date()) {
   const firstBase = detail ? detail[0].baseSalary : salary;
   if (!min.error && firstBase < min.amount) return { error: `His ${faYear} minimum base salary is ${formatCurrency(min.amount)}.` };
   const bid = { years, salary, bonus };
+  if (Array.isArray(offer.promises) && offer.promises.length) {
+    if (offer.promises.length > promiseMax) return { error: `Up to ${promiseMax} promises.` };
+    const bad = offer.promises.map(promiseTermsProblem).find(Boolean);
+    if (bad) return { error: `Promise: ${bad}` };
+    bid.promises = offer.promises.map(cleanPromiseTerms);
+  }
   if (detail) {
     const gtd = Math.round(Number(offer.guaranteed));
     Object.assign(bid, { voidYears, yearsDetail: detail, guaranteed: Number.isFinite(gtd) && gtd >= 0 ? gtd : bonus + detail.reduce((t, y) => t + y.guaranteedSalary, 0) });
@@ -6590,7 +6603,7 @@ function placeFaBid(data, teamId, key, offer, by = "", now = new Date()) {
   if (!Array.isArray(data.faBids)) data.faBids = [];
   const old = data.faBids.find((b) => b.season === faYear && b.key === key && b.teamId === teamId && b.status === "active");
   const test = faBidTestMode(data) ? { test: true } : {};
-  if (old) { for (const k of ["voidYears", "yearsDetail", "guaranteed", "capHit"]) delete old[k]; Object.assign(old, bid, test, { points, at: now.toISOString() }); if (by) old.by = String(by).slice(0, 70); else delete old.by; }
+  if (old) { for (const k of ["voidYears", "yearsDetail", "guaranteed", "capHit", "promises"]) delete old[k]; Object.assign(old, bid, test, { points, at: now.toISOString() }); if (by) old.by = String(by).slice(0, 70); else delete old.by; }
   else data.faBids.push({ id: newRecordId("fa-bid"), season: faYear, key, playerName: info.player.name.slice(0, 70), teamId, ...bid, points, at: now.toISOString(), ...(by ? { by: String(by).slice(0, 70) } : {}), status: "active", ...test });
   if (data.faBids.length > 5500) data.faBids = data.faBids.filter((b) => b.status === "active" || b.status === "won").concat(data.faBids.filter((b) => b.status !== "active" && b.status !== "won").slice(-2000));
   return { bid: old || data.faBids[data.faBids.length - 1], updated: Boolean(old) };
@@ -6743,6 +6756,7 @@ function faSignWinner(data, key, winner, faYear, extra = "") {
     const contract = faBidContract(winner, faYear);
     const tx = signFreeAgent(data, info.entry.id, winner.teamId, contract, localDateString(), ` (offseason bidding: ${winner.points} points${extra})`);
     if (!tx) return { error: `${winner.playerName} couldn't be signed (no longer a free agent?).` };
+    addBidPromises(data, winner, faYear);
   }
   winner.status = "won";
   for (const b of bids) if (b !== winner && b.status === "active") b.status = "lost";
@@ -6785,6 +6799,172 @@ function clearFaBidTest(data) {
   if (s.closed) { s.closed = Object.fromEntries(Object.entries(s.closed).filter(([k]) => !testKeys.has(k))); if (!Object.keys(s.closed).length) delete s.closed; }
   data.faBidSettings = s;
   return before - data.faBids.length;
+}
+
+// ---- Contract promises and team trust (League History › Promise Tracker) ----
+// A team can attach up to 3 promises to a free agent bid. When the player signs, they become data.promises records
+// for his first contract season. Each one is checked against that season automatically (the commissioner can set it
+// by hand, and must for "custom"). A broken promise costs the team trust; a kept one wins a little back.
+// Trust starts at 100% and is a priority for free agents (faPriorityProfiles: "trust"), and promises themselves add a
+// little to a bid's points (more from a team players trust).
+// data.promises = [{ id, season, teamId, playerName, playerId?, type, target?, round?, stat?, text?, createdAt, by?,
+//   source: "bid" | "manual", bidId?, status?: "kept" | "broken" | "void" (set by the commissioner), note?, setBy?, setAt? }]
+const promiseMax = 3;
+const promiseTrustStart = 100;
+const promiseBrokenCost = 10;
+const promiseKeptGain = 2;
+const promiseBidBonus = 0.02; // each promise on a bid: +2% points, times the team's trust
+const promiseTypes = {
+  wins: { label: "Win games", needs: "target" },
+  round: { label: "Reach a playoff round", needs: "round" },
+  games: { label: "Play in games", needs: "target" },
+  milestone: { label: "Reach a stat milestone", needs: "stat" },
+  noBetter: { label: "Won't bring in a better player at his position" },
+  custom: { label: "Custom promise", needs: "text" }
+};
+const promiseRounds = { playoffs: [1, "make the playoffs"], divisional: [2, "reach the divisional round"], conference: [3, "reach the conference championship"],
+  superbowl: [4, "reach the Super Bowl"], champion: [5, "win the Super Bowl"] };
+const promiseStats = { passYds: "passing yards", passTd: "passing TDs", rushYds: "rushing yards", rushTd: "rushing TDs", rec: "catches", recYds: "receiving yards",
+  recTd: "receiving TDs", sacks: "sacks", defInt: "interceptions", tackles: "tackles" };
+// One promise's terms, as on a bid: { type, target?, round?, stat?, text? } → error text or "".
+function promiseTermsProblem(t) {
+  if (!t || !promiseTypes[t.type]) return "Pick a promise.";
+  const need = promiseTypes[t.type].needs;
+  if ((need === "target" || need === "stat") && !isIntegerInRange(t.target, 1, need === "stat" ? 9999 : 22)) return t.type === "wins" ? "Wins: 1 to 22." : t.type === "games" ? "Games: 1 to 22." : "Enter the milestone number.";
+  if (need === "stat" && !promiseStats[t.stat]) return "Pick a stat.";
+  if (need === "round" && !promiseRounds[t.round]) return "Pick a playoff round.";
+  if (need === "text" && (typeof t.text !== "string" || !t.text.trim() || t.text.length > 160)) return "Write the promise (up to 160 characters).";
+  return "";
+}
+const cleanPromiseTerms = (t) => ({ type: t.type, ...(t.target !== undefined && t.target !== null && t.target !== "" ? { target: Number(t.target) } : {}),
+  ...(t.round ? { round: t.round } : {}), ...(t.stat ? { stat: t.stat } : {}), ...(t.text ? { text: String(t.text).trim().slice(0, 160) } : {}) });
+const validPromiseTermsList = (list) => list === undefined || (Array.isArray(list) && list.length <= promiseMax && list.every((t) => !promiseTermsProblem(t)));
+function validPromises(list) {
+  if (list === undefined) return true;
+  if (!Array.isArray(list) || list.length > 3000) return false;
+  const ids = new Set();
+  return list.every((p) => {
+    const ok = p && typeof p.id === "string" && p.id.length <= 80 && !ids.has(p.id) && isIntegerInRange(p.season, 2000, 2100) && nflTeams.some((t) => t.id === p.teamId) &&
+      typeof p.playerName === "string" && p.playerName.length <= 70 && (p.playerId === undefined || (typeof p.playerId === "string" && p.playerId.length <= 80)) &&
+      !promiseTermsProblem(p) && typeof p.createdAt === "string" && p.createdAt.length <= 40 && ["bid", "manual"].includes(p.source) &&
+      (p.bidId === undefined || typeof p.bidId === "string") && (p.by === undefined || (typeof p.by === "string" && p.by.length <= 70)) &&
+      (p.status === undefined || ["kept", "broken", "void"].includes(p.status)) && (p.note === undefined || (typeof p.note === "string" && p.note.length <= 200)) &&
+      (p.setBy === undefined || (typeof p.setBy === "string" && p.setBy.length <= 70)) && (p.setAt === undefined || (typeof p.setAt === "string" && p.setAt.length <= 40));
+    ids.add(p?.id);
+    return ok;
+  });
+}
+// "Win 10 games", "Reach the Super Bowl", "1,000 rushing yards"…
+function promiseText(p) {
+  if (p.type === "wins") return `Win ${p.target}+ games`;
+  if (p.type === "round") return promiseRounds[p.round]?.[1].replace(/^./, (c) => c.toUpperCase()) || "Playoffs";
+  if (p.type === "games") return `Play in ${p.target}+ games`;
+  if (p.type === "milestone") return `${Number(p.target).toLocaleString("en-US")}+ ${promiseStats[p.stat] || p.stat}`;
+  if (p.type === "noBetter") return "No better player brought in at his position";
+  return p.text || "Custom promise";
+}
+// How far a team got in the playoffs (0 missed … 5 won the Super Bowl) and whether it's still alive.
+function promisePlayoffLevel(data, teamId, season) {
+  let games = [];
+  try { games = archivedGames(data); } catch { games = []; }
+  if ((data.championships || []).some((c) => c.season === season && c.champion === teamId)) return { level: 5, alive: false };
+  const po = games.filter((g) => g.season === season && g.week > 18 && (g.away === teamId || g.home === teamId)).sort((a, b) => a.week - b.week);
+  const last = po.at(-1);
+  if (last) {
+    const won = (last.away === teamId ? last.awayScore : last.homeScore) > (last.away === teamId ? last.homeScore : last.awayScore);
+    const base = { 19: 1, 20: 2, 21: 3, 22: 4 }[last.week] || 1;
+    return { level: base + (won ? 1 : 0), alive: won && last.week < 22 };
+  }
+  const inField = leaguePlayoffTeams(data, season, games).has(teamId);
+  return { level: inField ? 1 : 0, alive: inField || !regularSeasonOver(data, season) };
+}
+// His season so far for this team: { games, totals: { passYds, ... } } from the box scores (regular season + playoffs).
+function promisePlayerSeason(data, p) {
+  return faCached(data, `promise-stats-${p.season}-${p.teamId}-${normalizePlayerName(p.playerName)}`, () => {
+    const key = normalizePlayerName(p.playerName);
+    const totals = {};
+    let games = 0;
+    for (const g of allCountedGames(data)) {
+      if (boxSeason(data, g).season !== p.season || !g.teams?.some((t) => t.team === p.teamId)) continue;
+      let perf = [];
+      try { perf = potwGamePerformers(g); } catch { perf = []; }
+      const me = perf.find((x) => x.team === p.teamId && normalizePlayerName(x.name) === key);
+      if (!me) continue;
+      if (Number(g.week) <= regularSeasonWeeks) games += 1;
+      for (const k of Object.keys(promiseStats)) totals[k] = (totals[k] || 0) + (Number(me.values[k]) || 0);
+    }
+    return { games, totals };
+  });
+}
+// Where a promise stands: { status: "active" | "kept" | "broken" | "void" | "review", progress, auto }.
+// "review" = the season's over but only the commissioner can decide (custom promises).
+function promiseStatus(data, p) {
+  if (p.status) return { status: p.status, progress: p.note || "Set by the commissioner", auto: false };
+  const over = regularSeasonOver(data, p.season);
+  const done = Boolean(crownedSeasons(data)[p.season]);
+  const roster = data.teams?.[p.teamId]?.roster || [];
+  const mine = roster.find((x) => (p.playerId && x.id === p.playerId) || normalizePlayerName(x.name) === normalizePlayerName(p.playerName));
+  const onTeam = mine && isPlayerOnSeason(mine, p.season);
+  if (!onTeam && p.season <= currentLeagueYear()) return { status: "broken", progress: `${p.playerName} is no longer on the ${teamName(p.teamId)}`, auto: true };
+  if (p.type === "wins") {
+    const r = seasonRecordFor(data, p.teamId, p.season) || { w: 0, l: 0, t: 0 };
+    if (r.w >= p.target) return { status: "kept", progress: `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}: ${p.target} wins reached`, auto: true };
+    return { status: over ? "broken" : "active", progress: `${r.w} of ${p.target} wins (${r.w}-${r.l}${r.t ? `-${r.t}` : ""})`, auto: true };
+  }
+  if (p.type === "round") {
+    const want = promiseRounds[p.round][0];
+    const pl = promisePlayoffLevel(data, p.teamId, p.season);
+    const names = ["missed the playoffs", "made the playoffs", "reached the divisional round", "reached the conference championship", "reached the Super Bowl", "won the Super Bowl"];
+    if (pl.level >= want) return { status: "kept", progress: `${teamName(p.teamId).split(" ").pop()} ${names[pl.level]}`, auto: true };
+    return { status: pl.alive ? "active" : "broken", progress: pl.alive ? (pl.level ? `Still alive (${names[pl.level]})` : "Season in progress") : `Season over: ${names[pl.level]}`, auto: true };
+  }
+  if (p.type === "games" || p.type === "milestone") {
+    const s = promisePlayerSeason(data, p);
+    const have = p.type === "games" ? s.games : s.totals[p.stat] || 0;
+    const what = p.type === "games" ? "games" : promiseStats[p.stat];
+    const txt = `${Number(have).toLocaleString("en-US")} of ${Number(p.target).toLocaleString("en-US")} ${what}`;
+    if (have >= p.target) return { status: "kept", progress: txt, auto: true };
+    return { status: (p.type === "games" ? over : done || over) ? "broken" : "active", progress: txt, auto: true, pct: Math.min(1, have / p.target) };
+  }
+  if (p.type === "noBetter") {
+    // Broken when the team adds a player in his position group with a higher overall after the promise.
+    const group = faStarterGroupFor(String(mine ? seasonEntry(mine, p.season).position || mine.position : ""));
+    if (group && mine) {
+      const after = Date.parse(p.createdAt) || 0;
+      const added = new Set((data.transactions || []).filter((t) => Date.parse(t.date || t.at || "") >= after - 864e5 && (t.teams || []).includes(p.teamId) && /sign|trade|claim/i.test(t.type || ""))
+        .map((t) => normalizePlayerName(t.player || "")).filter(Boolean));
+      const o = currentOveralls(data, roster.map((x) => x.id));
+      const me = o[mine.id] ?? -1;
+      const better = roster.find((x) => x.id !== mine.id && added.has(normalizePlayerName(x.name)) && isPlayerOnSeason(x, p.season) &&
+        group[2].includes(String(seasonEntry(x, p.season).position || x.position || "").toUpperCase()) && (o[x.id] ?? -1) > me);
+      if (better) return { status: "broken", progress: `Brought in ${better.name} (${o[better.id]} OVR) at ${group[0]}`, auto: true };
+    }
+    return { status: done ? "kept" : "active", progress: done ? "Season over: nobody better brought in" : "So far, so good", auto: true };
+  }
+  return { status: over ? "review" : "active", progress: over ? "Season over: waiting for the commissioner" : "In progress (the commissioner decides)", auto: false };
+}
+// A team's trust: 100% less 10 for each broken promise, plus 2 for each kept one (never above 100), in order.
+function teamTrust(data, teamId) {
+  return faCached(data, `trust-${teamId}`, () => {
+    let trust = promiseTrustStart, kept = 0, broken = 0, active = 0;
+    const list = (data.promises || []).filter((p) => p.teamId === teamId).sort((a, b) => a.season - b.season || String(a.createdAt).localeCompare(String(b.createdAt)));
+    for (const p of list) {
+      const s = promiseStatus(data, p).status;
+      if (s === "broken") { trust = Math.max(0, trust - promiseBrokenCost); broken += 1; }
+      else if (s === "kept") { trust = Math.min(100, trust + promiseKeptGain); kept += 1; }
+      else if (s === "active" || s === "review") active += 1;
+    }
+    return { trust, kept, broken, active, total: list.length };
+  });
+}
+// Turn a winning bid's promises into promise records.
+function addBidPromises(data, bid, season, now = new Date()) {
+  if (!Array.isArray(bid.promises) || !bid.promises.length) return 0;
+  if (!Array.isArray(data.promises)) data.promises = [];
+  const info = faBidPool(data, season).find((x) => x.key === bid.key);
+  for (const t of bid.promises) data.promises.push({ id: newRecordId("promise"), season, teamId: bid.teamId, playerName: bid.playerName,
+    ...(info?.player?.id ? { playerId: info.player.id } : {}), ...cleanPromiseTerms(t), createdAt: now.toISOString(), ...(bid.by ? { by: bid.by } : {}), source: "bid", bidId: bid.id });
+  return bid.promises.length;
 }
 
 // ---- Activity checks ----

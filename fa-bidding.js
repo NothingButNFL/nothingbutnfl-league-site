@@ -238,20 +238,65 @@
     if (mine?.yearsDetail) editor.load({ years: mine.years, voidYears: mine.voidYears || 0, signingBonus: mine.bonus, yearsDetail: mine.yearsDetail });
     else if (mine) editor.load({ years: mine.years, signingBonus: mine.bonus, totalValue: mine.salary * mine.years + mine.bonus });
     else if (fair) editor.load({ years: fair.years, signingBonus: fair.bonus, totalValue: fair.total });
+    // Promises (up to 3): win games, a playoff round, games played, a stat milestone, no better player, or custom.
+    let promises = (mine?.promises || []).map((t) => ({ ...t }));
+    const promBox = el("div", "fab-promises");
+    const renderPromises = () => {
+      const head = el("div", "fab-promises-head");
+      head.append(el("strong", "", "Promises"), el("span", "fab-sub", ` optional, up to ${promiseMax}. Each adds +${Math.round(promiseBidBonus * 100)}% (times your trust, ${teamTrust(data, myTeam).trust}%). Break one and your trust drops ${promiseBrokenCost}%.`));
+      const rows = promises.map((t, i) => {
+        const row = el("div", "fab-promise-row");
+        const type = el("select");
+        type.append(...Object.entries(promiseTypes).map(([k, v]) => new Option(v.label, k)));
+        type.value = t.type;
+        type.addEventListener("change", () => { promises[i] = { type: type.value, ...(promiseTypes[type.value].needs === "target" || type.value === "milestone" ? { target: type.value === "wins" ? 10 : type.value === "games" ? 14 : 1000 } : {}), ...(type.value === "round" ? { round: "playoffs" } : {}), ...(type.value === "milestone" ? { stat: "rushYds" } : {}) }; renderPromises(); update(); });
+        row.append(type);
+        const need = promiseTypes[t.type].needs;
+        if (need === "target" || need === "stat") {
+          const n = el("input"); n.type = "number"; n.min = "1"; n.max = need === "stat" ? "9999" : "22"; n.value = t.target ?? ""; n.setAttribute("aria-label", "Number");
+          n.addEventListener("input", () => { promises[i].target = n.value === "" ? "" : Number(n.value); update(); });
+          row.append(n);
+        }
+        if (need === "stat") {
+          const st = el("select"); st.append(...Object.entries(promiseStats).map(([k, v]) => new Option(v, k))); st.value = t.stat || "rushYds";
+          st.addEventListener("change", () => { promises[i].stat = st.value; update(); });
+          row.append(st);
+        }
+        if (need === "round") {
+          const r = el("select"); r.append(...Object.entries(promiseRounds).map(([k, v]) => new Option(v[1], k))); r.value = t.round || "playoffs";
+          r.addEventListener("change", () => { promises[i].round = r.value; update(); });
+          row.append(r);
+        }
+        if (need === "text") {
+          const tx = el("input"); tx.type = "text"; tx.maxLength = 160; tx.placeholder = "e.g. Starts at slot WR all season"; tx.value = t.text || "";
+          tx.addEventListener("input", () => { promises[i].text = tx.value; update(); });
+          row.append(tx);
+        }
+        const rm = el("button", "workspace-button", "Remove"); rm.type = "button";
+        rm.addEventListener("click", () => { promises.splice(i, 1); renderPromises(); update(); });
+        row.append(rm);
+        return row;
+      });
+      const add = el("button", "workspace-button", "+ Add a promise"); add.type = "button";
+      add.disabled = promises.length >= promiseMax;
+      add.addEventListener("click", () => { promises.push({ type: "wins", target: 10 }); renderPromises(); update(); });
+      promBox.replaceChildren(head, ...rows, add);
+      promBox.inert = !canBid;
+    };
     editorBox.inert = !canBid;
     editorBox.classList.toggle("is-locked", !canBid);
     const live = el("div", "fab-points");
     const msg = el("p", "fab-msg");
     const update = () => {
       const terms = editor.peek();
-      const pts = faBidPoints(data, e, myTeam, { ...terms, bonus: terms.signingBonus }, fair, factorsFor(e));
+      const pts = faBidPoints(data, e, myTeam, { ...terms, bonus: terms.signingBonus, promises }, fair, factorsFor(e));
       const room = faBidCapRoom(data, myTeam, faYear, e.key);
       const hit = editor.firstYearCapHit();
       const big = el("div", "fab-points-big");
       big.append(el("strong", "", String(pts.total)), el("small", "", "Offer points"));
       const parts = el("div", "fab-points-parts");
       parts.append(el("span", "", `Bonus ${pts.bonus}`), el("span", "", `Salary ${pts.salary}`), el("span", pts.length < 0 ? "is-minus" : "", `Length ${pts.length > 0 ? "+" : ""}${pts.length}`),
-        el("span", "fab-factor", `Contract ${pts.contract} × ${pts.factor}`));
+        ...(pts.promisePct ? [el("span", "", `Promises +${Math.round(pts.promisePct * 1000) / 10}%`)] : []), el("span", "fab-factor", `Contract ${pts.contract} × ${pts.factor}`));
       const whyList = el("ul", "fab-why");
       for (const f of pts.factors) {
         const li = el("li");
@@ -286,11 +331,14 @@
       const terms = editor.read();
       if (terms.error) { msg.textContent = terms.error; msg.className = "fab-msg is-error"; return; }
       if (terms.years > faBidMaxYears) { msg.textContent = `Bids are ${faBidMaxYears} years at most.`; msg.className = "fab-msg is-error"; return; }
-      const r = placeFaBid(data, myTeam, e.key, terms, me.name || "");
+      const bad = promises.map(promiseTermsProblem).find(Boolean);
+      if (bad) { msg.textContent = `Promise: ${bad}`; msg.className = "fab-msg is-error"; return; }
+      const r = placeFaBid(data, myTeam, e.key, { ...terms, promises: promises.map(cleanPromiseTerms) }, me.name || "");
       if (r.error) { msg.textContent = r.error; msg.className = "fab-msg is-error"; return; }
       if (save("Saved.", msg)) renderAll(`${r.updated ? "Bid updated" : "Bid placed"} on ${e.player.name}: ${r.bid.points} points.`);
     });
-    block.append(editorBox, live, actions, msg);
+    renderPromises();
+    block.append(editorBox, promBox, live, actions, msg);
     update();
     if (closed) block.append(el("p", "fab-sub", `Bidding on him has closed (${faBidQuietHours} hours without a new bid).`));
     else if (!bidding.open) block.append(el("p", "fab-sub", `Bidding opens on ${dateLongText(bidding.opensOn)}.`));
@@ -392,7 +440,8 @@
           info.append(row("Length", `${b.years} year${b.years === 1 ? "" : "s"}`), row("Base salary", b.yearsDetail ? `${money(b.salary)} a year on average` : `${money(b.salary)} a year`), row("Signing bonus", money(b.bonus)),
             row("Total", money(total)), row("APY", money(Math.round(total / b.years))), row(`${faYear} cap hit`, money(faBidCapHit(b))),
             row("Points", String(b.points)), row("Placed", `${new Date(b.at).toLocaleString()}${b.by ? ` by ${b.by}` : ""}`), ...(b.test ? [row("Test run", "Yes")] : []),
-            ...(b.guaranteed !== undefined ? [row("Total guaranteed", money(b.guaranteed))] : []), ...(b.voidYears ? [row("Void years", String(b.voidYears))] : []));
+            ...(b.guaranteed !== undefined ? [row("Total guaranteed", money(b.guaranteed))] : []), ...(b.voidYears ? [row("Void years", String(b.voidYears))] : []),
+            ...(b.promises?.length ? [row("Promises", b.promises.map(promiseText).join(" · "))] : []));
           if (b.yearsDetail) {
             const t = el("table", "fab-offer-years");
             const hr = el("tr"); hr.append(...["Year", "Base", "Bonus (prorated)", "Roster bonus", "Gtd salary", "Cap hit"].map((x) => el("th", "", x)));
