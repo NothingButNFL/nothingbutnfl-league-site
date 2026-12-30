@@ -29,7 +29,7 @@ try {
 // Who's posting: the signed-in member on nfl.nbn.today; "Commissioner" in a local copy.
 const twMe = () => {
   const me = siteMe();
-  return { name: me.name || (me.isCommissioner ? "Commissioner" : "Member"), teamId: me.teamId || "" };
+  return { name: me.name || (typeof siteIsCommissioner === "function" && siteIsCommissioner() ? "Commissioner" : "Member"), teamId: me.teamId || "" };
 };
 const twEl = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text !== undefined) e.textContent = text; return e; };
 const twLogo = (teamId) => `https://a.espncdn.com/i/teamlogos/nfl/500/${nflTeams.find((t) => t.id === teamId)?.logo || String(teamId).toLowerCase()}.png`;

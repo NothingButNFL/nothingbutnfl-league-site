@@ -9619,7 +9619,7 @@ function waiverAutoProcess(onDone) {
   try {
     if (typeof siteHosted === "function" && siteHosted()) {
       const me = siteMe();
-      if (me.canEdit === false || !(me.isCommissioner || me.access === "member")) return false;
+      if (me.canEdit === false || !(me.isCommissioner || me.access === "member" || (typeof siteIsCommissioner === "function" && siteIsCommissioner()))) return false;
     }
     if (typeof siteMayEditPage === "function" && !siteMayEditPage()) return false;
     // A GM or Coach whose moves need approval doesn't run it: their save would be held as a request and reload the
@@ -9639,7 +9639,7 @@ async function eaAutoApply(onApplied) {
   try {
     if (typeof siteHosted !== "function" || !siteHosted() || location.protocol === "file:") return false;
     const me = siteMe();
-    if (me.canEdit === false || !(me.isCommissioner || me.access === "member")) return false;
+    if (me.canEdit === false || !(me.isCommissioner || me.access === "member" || (typeof siteIsCommissioner === "function" && siteIsCommissioner()))) return false;
     if (typeof siteMayEditPage === "function" && !siteMayEditPage()) return false;
     const key = "nbnfl-ea-auto";
     const last = Number(localStorage.getItem(key)) || 0;

@@ -47,9 +47,13 @@ const nflTeams = [
 const siteLocalMe = { name: null, access: "commissioner", isCommissioner: true, canEdit: true, teamId: null, role: null, local: true };
 const siteMe = () => window.nbnfl || siteLocalMe;
 const siteHosted = () => Boolean(window.nbnfl);
-const siteIsCommissioner = () => Boolean(siteMe().isCommissioner);
+// Commissioners: whoever the sign-in server marks as one, plus Co-Commissioners (the server signs them in as members
+// with the Co-Commissioner role, either from nbn.today or on their Members entry). They see and use the Admin pages.
+const siteIsCoCommissioner = () => !siteMe().isCommissioner && siteMe().access === "member" && siteMe().canEdit !== false &&
+  siteMyRoles().some((r) => /^co[\s-]*commissioner$/i.test(r));
+const siteIsCommissioner = () => Boolean(siteMe().isCommissioner) || siteIsCoCommissioner();
 // The Commissioner proper (not a Co-Commissioner): the site owner, or a member whose role is Commissioner.
-const siteIsHeadCommissioner = () => siteIsCommissioner() && !/co[\s-]*commissioner/i.test(siteMe().role || "");
+const siteIsHeadCommissioner = () => Boolean(siteMe().isCommissioner) && !/co[\s-]*commissioner/i.test(siteMe().role || "");
 const siteCanManageTeam = (teamId) => siteIsCommissioner() ||
   (siteMe().access === "member" && siteMe().canEdit !== false && Boolean(teamId) && String(siteMe().teamId || "").toUpperCase() === String(teamId).toUpperCase());
 // Roster moves by a team's General Manager or Coach wait for an OK from that team's Owner, a Co-Commissioner or the
@@ -87,7 +91,7 @@ const siteTeamOnPage = () => {
 function siteMayEditPage() {
   const me = siteMe();
   if (me.canEdit === false) return false;
-  if (me.isCommissioner) return true;
+  if (siteIsCommissioner()) return true;
   // The draft room: members save there too (an Owner's pick, a GM's or Coach's suggestion); draft-room.js decides
   // what each role can do. Running the draft stays with the commissioners.
   if (sitePage === "draft.html") return me.access === "member";
@@ -203,7 +207,14 @@ const teamsTrigger = document.querySelector(".teams-trigger");
 // In the desktop sidebar, menu groups stay open until their own button is clicked again.
 const sidebarLayout = window.matchMedia("(min-width: 1181px)");
 const adminMenu = document.querySelector(".admin-menu:not(.season-menu)");
-if (adminMenu && !siteIsCommissioner()) adminMenu.hidden = true; // the Admin menu is for commissioners
+// The Admin menu is for commissioners and co-commissioners. Checked again once this script has run (a Co-Commissioner
+// role on a Members entry is read from the saved league) and when the league data changes.
+if (adminMenu) {
+  const showAdminMenu = () => { adminMenu.hidden = !siteIsCommissioner(); };
+  showAdminMenu();
+  setTimeout(showAdminMenu, 0);
+  window.addEventListener("storage", (event) => { if (event.key === officeStorageKey) showAdminMenu(); });
+}
 const adminTrigger = adminMenu?.querySelector(".admin-trigger");
 const adminDropdown = document.querySelector("#admin-dropdown");
 const mobileMenuToggle = document.querySelector(".menu-toggle");
@@ -340,12 +351,12 @@ if (siteHeader) {
   const labelText = !siteHosted() ? "Saved in this browser"
     : !me.name ? "Signed out · view only"
     : me.canEdit === false ? `${me.name} · view only`
-    : `${me.name} · ${me.isCommissioner ? "Commissioner" : me.teamId ? `${me.teamId} ${me.role || "GM"}` : me.role || "Member"}`;
+    : `${me.name} · ${siteIsCoCommissioner() ? "Co-Commissioner" : me.isCommissioner ? "Commissioner" : me.teamId ? `${me.teamId} ${me.role || "GM"}` : me.role || "Member"}`;
   local.title = !siteHosted()
     ? "Edits are saved in this browser only. This workspace has no league sync or live NFL data. Use Export backup in Admin to keep a copy."
     : !me.name ? "Sign in at nbn.today to make changes. Everything here is the shared league."
     : me.canEdit === false ? "You can look at everything, but your account can't make changes. Ask a commissioner to add you on the Members page."
-    : me.isCommissioner ? "Commissioner: you can change everything. Changes are saved for the whole league."
+    : siteIsCommissioner() ? `${siteIsCoCommissioner() ? "Co-Commissioner" : "Commissioner"}: you can change everything. Changes are saved for the whole league.`
     : `You can manage the ${me.teamId || "your"} team page, put in claims and offers, and use the member pages. Admin and league-wide pages are view only. Changes are saved for the whole league.`;
   local.setAttribute("aria-label", local.title);
   local.classList.toggle("is-shared", siteHosted());
@@ -770,7 +781,7 @@ document.addEventListener("DOMContentLoaded", refreshNavNotifications); // again
   if (!siteHosted()) return;
   const me = siteMe();
   const params = new URLSearchParams(location.search);
-  if (sitePage === "team.html" && !params.get("team") && me.teamId && !me.isCommissioner) {
+  if (sitePage === "team.html" && !params.get("team") && me.teamId && !siteIsCommissioner()) {
     params.set("team", String(me.teamId).toUpperCase());
     location.replace(`team.html?${params}${location.hash}`);
     return;

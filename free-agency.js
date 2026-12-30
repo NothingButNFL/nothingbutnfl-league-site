@@ -144,7 +144,7 @@ function renderFreeAgents() {
     sign.dataset.action = "sign";
     sign.textContent = "Make offer";
     sign.setAttribute("aria-label", `Make an offer to ${p.name}`);
-    const myTeam = siteMe().isCommissioner ? "" : String(siteMe().teamId || "").toUpperCase();
+    const myTeam = siteIsCommissioner() ? "" : String(siteMe().teamId || "").toUpperCase();
     const blocked = restrictedOfferError(officeData, p, myTeam || p.restricted?.teamId);
     sign.disabled = !canSave || Boolean(blocked);
     if (blocked) sign.title = blocked;
