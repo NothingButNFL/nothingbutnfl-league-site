@@ -6184,29 +6184,36 @@ function faBidPool(data, faYear = faBidYear(data)) {
   }
   return out;
 }
-// Fair offer: what the league pays rostered players at his position group within a few overall points (contract APY,
-// else cap hit), years by age. { apy, years, bonus, total } or null.
+// Fair offer: where his overall ranks among every rostered player in his position group (ties count in his favor),
+// shifted by age (27 and under move up, 30 and over move down), then the pay at that same rank in the group's
+// contracts (APY, else cap hit). A 99 overall in his prime gets a top-of-market deal even if nobody near his overall
+// is paid that. Years by age. { apy, years, bonus, total, rank, of, payRank } or null.
 function faFairOffer(data, info, ovrs = null) {
   const year = info.season ?? faBidYear(data) - 1;
   const o = (ovrs || currentOveralls(data, [info.player.id]))[info.player.id];
   if (o === null || o === undefined) return null;
-  const group = positionGroupFor(info.pos);
+  const starterGroup = faStarterGroupFor(info.pos);
+  const inGroup = (pos) => (starterGroup ? starterGroup[2].includes(String(pos || "").toUpperCase()) : positionGroupFor(pos) === positionGroupFor(info.pos));
   const rows = [];
   for (const t of Object.values(data.teams || {})) for (const p of t.roster || []) {
-    if (!isContractSeason(p, year) || isPracticeSquad(seasonEntry(p, year)) || positionGroupFor(seasonEntry(p, year).position || p.position) !== group) continue;
+    if (p.id === info.player.id || !isContractSeason(p, year) || isPracticeSquad(seasonEntry(p, year)) || !inGroup(seasonEntry(p, year).position || p.position)) continue;
     rows.push(p);
   }
   const lo = currentOveralls(data, rows.map((p) => p.id));
   const apyOf = (p) => contractAav(playerContract(p)) || capHitFor(seasonEntry(p, year));
-  let near = rows.filter((p) => lo[p.id] !== null && lo[p.id] !== undefined && Math.abs(lo[p.id] - o) <= 3 && apyOf(p) > 0);
-  if (near.length < 3) near = rows.filter((p) => lo[p.id] !== null && lo[p.id] !== undefined && Math.abs(lo[p.id] - o) <= 6 && apyOf(p) > 0);
-  if (!near.length) return null;
-  const apys = near.map(apyOf).sort((a, b) => a - b);
-  const apy = Math.max(100000, Math.round(apys[Math.floor(apys.length / 2)] / 1e5) * 1e5);
+  const groupOvrs = rows.map((p) => lo[p.id]).filter((v) => v !== null && v !== undefined);
+  const apys = rows.map(apyOf).filter((v) => v > 0).sort((a, b) => b - a);
+  if (apys.length < 3 || !groupOvrs.length) return null;
   const age = playerAge(info.player);
+  // His rank by overall (0 = best), as a share of the group.
+  const better = groupOvrs.filter((v) => v > o).length;
+  const share = better / (groupOvrs.length + 1);
+  const ageShift = age === null ? 1 : age <= 25 ? 0.8 : age <= 27 ? 0.9 : age <= 29 ? 1 : age <= 31 ? 1.25 : age <= 33 ? 1.6 : 2;
+  const at = Math.min(apys.length - 1, Math.floor(share * ageShift * apys.length));
+  const apy = Math.max(100000, Math.round(apys[at] / 1e5) * 1e5);
   const years = age === null ? 3 : age <= 25 ? 5 : age <= 27 ? 4 : age <= 29 ? 3 : age <= 31 ? 2 : 1;
   const total = apy * years;
-  return { apy, years, bonus: Math.round((total * 0.45) / 1e5) * 1e5, total };
+  return { apy, years, bonus: Math.round((total * 0.45) / 1e5) * 1e5, total, rank: better + 1, of: groupOvrs.length + 1, payRank: at + 1, group: starterGroup?.[0] || positionGroupFor(info.pos) };
 }
 // ---- Player priorities: contract first, then five multipliers, in each age group's order of weight ----
 // Every factor is graded for the bidding team (A+ … F) and its percentage multiplies the contract points.
