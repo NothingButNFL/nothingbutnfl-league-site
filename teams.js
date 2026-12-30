@@ -49,8 +49,8 @@ const siteMe = () => window.nbnfl || siteLocalMe;
 const siteHosted = () => Boolean(window.nbnfl);
 // Commissioners: whoever the sign-in server marks as one, plus Co-Commissioners (the server signs them in as members
 // with the Co-Commissioner role, either from nbn.today or on their Members entry). They see and use the Admin pages.
-const siteIsCoCommissioner = () => !siteMe().isCommissioner && siteMe().access === "member" && siteMe().canEdit !== false &&
-  siteMyRoles().some((r) => /^co[\s-]*commissioner$/i.test(r));
+const siteIsCoCommissioner = () => !siteMe().isCommissioner && Boolean(siteMe().name) && siteMe().canEdit !== false &&
+  siteMyRoles().some((r) => /^co[\s-]*commish|^co[\s-]*commissioner$/i.test(r));
 const siteIsCommissioner = () => Boolean(siteMe().isCommissioner) || siteIsCoCommissioner();
 // The Commissioner proper (not a Co-Commissioner): the site owner, or a member whose role is Commissioner.
 const siteIsHeadCommissioner = () => Boolean(siteMe().isCommissioner) && !/co[\s-]*commissioner/i.test(siteMe().role || "");
@@ -63,8 +63,11 @@ const siteCanManageTeam = (teamId) => siteIsCommissioner() ||
 function siteMyRoles() {
   const roles = [String(siteMe().role || "").trim()].filter(Boolean);
   try {
+    // Their Members entry: by the member id the sign-in server sends, else by their sign-in name.
     const id = window.nbnfl?.member?.id;
-    const entry = id ? (siteStoredOfficeRaw()?.members || []).find((m) => m.id === id) : null;
+    const name = String(siteMe().name || window.nbnfl?.member?.name || "").trim().toLowerCase();
+    const list = siteStoredOfficeRaw()?.members || [];
+    const entry = (id && list.find((m) => m.id === id)) || (name && list.find((m) => String(m.name || "").trim().toLowerCase() === name)) || null;
     for (const r of [entry?.role, ...(Array.isArray(entry?.roles) ? entry.roles : [])]) if (r && !roles.includes(String(r).trim())) roles.push(String(r).trim());
   } catch { /* just the server's role */ }
   return roles;
@@ -212,7 +215,8 @@ const adminMenu = document.querySelector(".admin-menu:not(.season-menu)");
 if (adminMenu) {
   const showAdminMenu = () => { adminMenu.hidden = !siteIsCommissioner(); };
   showAdminMenu();
-  setTimeout(showAdminMenu, 0);
+  // Again once the league data has loaded from the server (a Members-page role is read from it).
+  for (const ms of [0, 1500, 5000]) setTimeout(showAdminMenu, ms);
   window.addEventListener("storage", (event) => { if (event.key === officeStorageKey) showAdminMenu(); });
 }
 const adminTrigger = adminMenu?.querySelector(".admin-trigger");
