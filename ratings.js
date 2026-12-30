@@ -72,7 +72,7 @@ function renderRatings() {
   // Players with a +1 or +2 each week (earlier-week upgrades only fill the rest of the 3).
   const currentPickWeek = ratingCurrentPickWeek(officeData, season, activeTeamId); // where earlier-week changes are picked
   const upsAvailable = {};
-  for (let w = 1; w <= weeks; w += 1) upsAvailable[w] = players.filter(({ rows }) => rows[w].overall !== null && rows[w].change >= 1 && rows[w].change < ratingAutoThreshold).length;
+  for (let w = 1; w <= weeks; w += 1) upsAvailable[w] = players.filter(({ p, rows }) => !isPracticeSquad(seasonEntry(p, season)) && rows[w].overall !== null && rows[w].change >= 1 && rows[w].change < ratingAutoThreshold).length;
   const tbody = rtTable.tBodies[0] || rtTable.createTBody();
   tbody.replaceChildren(...players.map(({ p, rows, pos }) => {
     const tr = document.createElement("tr");
@@ -117,7 +117,8 @@ function renderRatings() {
       const locked = Boolean(upgradeLockFor(officeData, season, activeTeamId, pw)) || !ratingMayEditWeek(officeData, pw); // locked in, or the week is over
       const alreadyInCurrent = pw !== w && ratingTeamPicks(officeData, season, activeTeamId, pw).includes(p.id);
       const carryProblem = picked || locked || weekFull ? "" : ratingCarryoverProblem(officeData, season, activeTeamId, p.id, pw, rows, upsAvailable[pw]);
-      const canPick = !locked && !alreadyInCurrent && (picked || (!weekFull && !carryProblem && row.overall !== null && ratingHasWaiting(officeData, season, p.id, pw, rows)));
+      const onPs = isPracticeSquad(seasonEntry(p, season));
+      const canPick = !locked && !alreadyInCurrent && (picked || !onPs) && (picked || (!weekFull && !carryProblem && row.overall !== null && ratingHasWaiting(officeData, season, p.id, pw, rows)));
       const label = row.change ? rtSigned(row.change) : "0";
       if (canPick && storageIsAvailable && Math.abs(row.change) < ratingAutoThreshold) {
         const b = document.createElement("button");
@@ -133,7 +134,8 @@ function renderRatings() {
       if (row.note) cell.classList.add("has-note");
       cell.title = rtCellTitle(p, row, picked) + (carryProblem && row.overall !== null ? `\n${carryProblem}` : "")
         + (canPick && !picked && pw !== w ? `\nPicking him now uses one of ${ratingWeekLabel(pw)}'s ${ratingUpgradesPerWeek} updates.` : "")
-        + (alreadyInCurrent ? `\nAlready picked in ${ratingWeekLabel(pw)}.` : "");
+        + (alreadyInCurrent ? `\nAlready picked in ${ratingWeekLabel(pw)}.` : "")
+        + (onPs && !picked && row.change ? "\nPractice squad: only main-roster players can be upgraded." : "");
     }
     return tr;
   }));

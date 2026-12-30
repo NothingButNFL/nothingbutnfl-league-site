@@ -4832,7 +4832,7 @@ function autoUpgradeEntries(data, season = seasons.includes(currentLeagueYear())
   const out = new Map();
   for (const { id: teamId } of nflTeams) {
     for (const player of data.teams?.[teamId]?.roster || []) {
-      if (!isPlayerOnSeason(player, season)) continue;
+      if (!isPlayerOnSeason(player, season) || isPracticeSquad(seasonEntry(player, season))) continue;
       let rows;
       try { rows = ratingTimeline(data, season, player.id); } catch { continue; }
       for (let w = since; w <= latest; w += 1) {
@@ -9490,10 +9490,16 @@ function ratingHasWaiting(data, season, playerId, week, rows = ratingTimeline(da
 // Week 9 that wasn't picked) can only be used when the team has fewer than 3 players with a +1 or +2 this week, and only
 // to fill the rest of its 3 (2 players up this week → 1 from an earlier week). Mid-season signings' free first update
 // doesn't count either way.
+// Only main-roster players can be upgraded: practice squad players can't be picked, don't count toward a week's +1/+2s,
+// and aren't on the automatic upgrade list.
+function ratingOnPracticeSquad(data, season, playerId) {
+  const found = findPlayerById(data, playerId, { waivers: false });
+  return Boolean(found && isPracticeSquad(seasonEntry(found.player, season)));
+}
 function ratingWeekUpsAvailable(data, season, teamId, week) {
   let count = 0;
   for (const p of data.teams?.[teamId]?.roster || []) {
-    if (!isPlayerOnSeason(p, season) || (typeof isRetiredPlayer === "function" && isRetiredPlayer(p))) continue;
+    if (!isPlayerOnSeason(p, season) || (typeof isRetiredPlayer === "function" && isRetiredPlayer(p)) || isPracticeSquad(seasonEntry(p, season))) continue;
     let row;
     try { row = ratingTimeline(data, season, p.id)[week]; } catch { continue; }
     if (row && row.overall !== null && row.change >= 1 && row.change < ratingAutoThreshold) count += 1;
@@ -9544,6 +9550,7 @@ function toggleRatingUpgrade(data, season, teamId, playerId, week) {
     if (!s.upgrades[teamId][week].length) delete s.upgrades[teamId][week];
     return "";
   }
+  if (ratingOnPracticeSquad(data, season, playerId)) return "Only players on the main roster can be upgraded. Promote him from the practice squad first.";
   const row = ratingTimeline(data, season, playerId)[week];
   if (row.overall === null) return "Enter his starting overall first.";
   if (!ratingHasWaiting(data, season, playerId, week)) return "He has no rating change waiting to be applied this week.";
