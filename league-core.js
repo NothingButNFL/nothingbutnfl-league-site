@@ -6188,6 +6188,21 @@ function faBidPool(data, faYear = faBidYear(data)) {
 // shifted by age (27 and under move up, 30 and over move down), then the pay at that same rank in the group's
 // contracts (APY, else cap hit). A 99 overall in his prime gets a top-of-market deal even if nobody near his overall
 // is paid that. Years by age. { apy, years, bonus, total, rank, of, payRank } or null.
+// Players still on their rookie deals in `year` (drafted in the last 4 drafts): left out of the fair-offer pay scale,
+// since rookie-scale pay would drag every young free agent's number down. Set of player ids.
+function faRookieDealIds(data, year) {
+  return faCached(data, `rookie-deals-${year}`, () => {
+    const out = new Set();
+    for (const [teamId, t] of Object.entries(data.teams || {})) for (const p of t.roster || []) {
+      let draftYear = Number(p.profile?.draftYear) || null;
+      if (!draftYear) { try { draftYear = fifthYearDraftInfo(p, teamId).year; } catch { draftYear = null; } }
+      if (draftYear && year - draftYear >= 0 && year - draftYear <= 3) out.add(p.id);
+    }
+    return out;
+  });
+}
+// The least a free agent will take a year: 75% of his fair offer's APY. Bids below it are turned down.
+const faMinApyShare = 0.75;
 function faFairOffer(data, info, ovrs = null) {
   const year = info.season ?? faBidYear(data) - 1;
   const o = (ovrs || currentOveralls(data, [info.player.id]))[info.player.id];
@@ -6199,10 +6214,13 @@ function faFairOffer(data, info, ovrs = null) {
     if (p.id === info.player.id || !isContractSeason(p, year) || isPracticeSquad(seasonEntry(p, year)) || !inGroup(seasonEntry(p, year).position || p.position)) continue;
     rows.push(p);
   }
+  // Ranks are by everyone's overall; the pay scale is veteran contracts only (no rookie deals).
+  const rookies = faRookieDealIds(data, year);
   const lo = currentOveralls(data, rows.map((p) => p.id));
   const apyOf = (p) => contractAav(playerContract(p)) || capHitFor(seasonEntry(p, year));
   const groupOvrs = rows.map((p) => lo[p.id]).filter((v) => v !== null && v !== undefined);
-  const apys = rows.map(apyOf).filter((v) => v > 0).sort((a, b) => b - a);
+  let apys = rows.filter((p) => !rookies.has(p.id)).map(apyOf).filter((v) => v > 0).sort((a, b) => b - a);
+  if (apys.length < 3) apys = rows.map(apyOf).filter((v) => v > 0).sort((a, b) => b - a);
   if (apys.length < 3 || !groupOvrs.length) return null;
   const age = playerAge(info.player);
   // His rank by overall (0 = best), as a share of the group.
@@ -6539,8 +6557,13 @@ function faBidPoints(data, info, teamId, offer, fair = faFairOffer(data, info), 
   const years = Math.max(1, offer.years || 1);
   const ideal = fair?.years ?? 3;
   const fairTotal = Math.max(1, fair?.total ?? 1e6 * ideal);
-  const bonus = 45 * (offer.bonus || 0) / fairTotal;
-  const salary = 30 * faBidSalaryTotal(offer) / fairTotal;
+  // Yearly pay counts, not the total: 25 points at his fair APY (more for more), so a long, cheap deal can't pile up
+  // points. Signing bonus: 12 at the fair offer's bonus. Length: +10 at the length he wants, −4 a year off it.
+  const fairApy = Math.max(1, fair?.apy ?? fairTotal / ideal);
+  const fairBonus = Math.max(1, fair?.bonus ?? fairTotal * 0.45);
+  const apy = (faBidSalaryTotal(offer) + (offer.bonus || 0)) / years;
+  const salary = 25 * apy / fairApy;
+  const bonus = 12 * (offer.bonus || 0) / fairBonus;
   const length = 10 - 4 * Math.abs(years - ideal);
   factors ||= faMotivationFactors(data, info, teamId);
   const contract = bonus + salary + length;
@@ -6549,7 +6572,7 @@ function faBidPoints(data, info, teamId, offer, fair = faFairOffer(data, info), 
   const promisePct = Math.round(promises.length * promiseBidBonus * (teamTrust(data, teamId).trust / 100) * 1000) / 1000;
   const factor = 1 + factors.reduce((t, m) => t + m.pct, 0) + promisePct;
   const r1 = (v) => Math.round(v * 10) / 10;
-  return { total: r1(contract * factor), bonus: r1(bonus), salary: r1(salary), length, contract: r1(contract), factor: Math.round(factor * 1000) / 1000, factors, promisePct, veteran: faIsVeteran(info) };
+  return { total: r1(contract * factor), bonus: r1(bonus), salary: r1(salary), apy: Math.round(apy), minApy: Math.round(fairApy * faMinApyShare), length, contract: r1(contract), factor: Math.round(factor * 1000) / 1000, factors, promisePct, veteran: faIsVeteran(info) };
 }
 // Base salary + roster bonuses over the whole deal (year-by-year offers), or salary × years (older bids).
 const faBidSalaryTotal = (o) => (Array.isArray(o.yearsDetail) ? o.yearsDetail.reduce((t, y) => t + (y.baseSalary || 0) + (y.rosterBonus || 0), 0) : (o.salary || 0) * Math.max(1, o.years || 1));
@@ -6606,7 +6629,10 @@ function placeFaBid(data, teamId, key, offer, by = "", now = new Date()) {
   }
   const room = faBidCapRoom(data, teamId, faYear, key);
   if (room !== null && faBidCapHit(bid) > room) return { error: `That's a ${formatCurrency(faBidCapHit(bid))} cap hit in ${faYear}, but the ${teamId} have ${formatCurrency(Math.max(0, room))} of cap room left after their other bids.` };
-  const points = faBidPoints(data, { ...info, season: faYear - 1 }, teamId, bid).total;
+  const scored = faBidPoints(data, { ...info, season: faYear - 1 }, teamId, bid);
+  const fairNow = faFairOffer(data, { ...info, season: faYear - 1 });
+  if (fairNow && scored.apy < scored.minApy) return { error: `${info.player.name} won't sign for less than ${formatCurrency(scored.minApy)} a year (75% of his fair offer). This bid averages ${formatCurrency(scored.apy)}.` };
+  const points = scored.total;
   if (!Array.isArray(data.faBids)) data.faBids = [];
   const old = data.faBids.find((b) => b.season === faYear && b.key === key && b.teamId === teamId && b.status === "active");
   const test = faBidTestMode(data) ? { test: true } : {};

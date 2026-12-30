@@ -302,7 +302,7 @@
       const big = el("div", "fab-points-big");
       big.append(el("strong", "", String(pts.total)), el("small", "", "Offer points"));
       const parts = el("div", "fab-points-parts");
-      parts.append(el("span", "", `Bonus ${pts.bonus}`), el("span", "", `Salary ${pts.salary}`), el("span", pts.length < 0 ? "is-minus" : "", `Length ${pts.length > 0 ? "+" : ""}${pts.length}`),
+      parts.append(el("span", "", `APY ${pts.salary}`), el("span", "", `Bonus ${pts.bonus}`), el("span", pts.length < 0 ? "is-minus" : "", `Length ${pts.length > 0 ? "+" : ""}${pts.length}`),
         ...(pts.promisePct ? [el("span", "", `Promises +${Math.round(pts.promisePct * 1000) / 10}%`)] : []), el("span", "fab-factor", `Contract ${pts.contract} × ${pts.factor}`));
       const whyList = el("ul", "fab-why");
       for (const f of pts.factors) {
@@ -312,7 +312,10 @@
       }
       const over = room !== null && hit > room;
       const cap = el("p", `fab-sub${over ? " is-error" : ""}`, `${faYear} cap hit ${money(hit)} · Top 51 cap room for it ${money(room)}${terms.years > faBidMaxYears ? ` · bids are ${faBidMaxYears} years at most` : ""}`);
-      live.replaceChildren(big, parts, whyList, cap);
+      const low = fair && pts.apy < pts.minApy;
+      const floor = fair ? el("p", `fab-sub${low ? " is-error" : ""}`, low ? `Too low: this averages ${money(pts.apy)} a year. He won't sign for less than ${money(pts.minApy)} a year.` : `Averages ${money(pts.apy)} a year (his minimum is ${money(pts.minApy)}).`) : null;
+      live.replaceChildren(big, parts, whyList, ...(floor ? [floor] : []), cap);
+      place.disabled = !canBid || Boolean(low);
       sumPts.textContent = `${mine ? "Your bid" : "Offer"}: ${pts.total} pts`;
     };
     editorBox.addEventListener("contractchange", update);
@@ -401,7 +404,7 @@
     const fc = (big, small) => { const d = el("div", "fab-fair-cell"); d.append(el("strong", "", big), el("small", "", small)); return d; };
     if (fair) fairRow.append(fc(money(fair.apy), `over ${fair.years} year${fair.years === 1 ? "" : "s"}`), fc(money(fair.bonus), "Bonus"), fc(money(fair.total), "Total"));
     else fairRow.append(el("p", "fab-sub", "Not enough league contracts at his position to estimate."));
-    fairBlock.append(fairRow, ...(fair?.rank ? [el("p", "fab-sub", `${nth(fair.rank)} of ${fair.of} ${fair.group}s by overall${age !== null ? `, age ${age}` : ""}: paid like the ${nth(fair.payRank)}-highest ${fair.group} contract.`)] : []), el("p", "fab-sub", `Points: contract (signing bonus earns the most per dollar, then base salary and roster bonuses over every year; +10 at the length he wants, −4 a year off it) × his priorities after money, graded for your team, in order: ${faPriorityText(faIsVeteran(e)).join(", ")}. The most points wins when bidding closes.`));
+    fairBlock.append(fairRow, ...(fair?.rank ? [el("p", "fab-sub", `${nth(fair.rank)} of ${fair.of} ${fair.group}s by overall${age !== null ? `, age ${age}` : ""}: paid like the ${nth(fair.payRank)}-highest ${fair.group} contract.`)] : []), el("p", "fab-sub", `Points: contract (yearly pay counts, not the total: 25 at his fair APY, more for more; signing bonus up to 12 at the fair bonus; +10 at the length he wants, −4 a year off it; he won't take less than 75% of his fair APY) × his priorities after money, graded for your team, in order: ${faPriorityText(faIsVeteran(e)).join(", ")}. The most points wins when bidding closes.`));
     bidRow.append(fairBlock);
 
     const lowRow = el("div", "fab-row");
