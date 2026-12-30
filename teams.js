@@ -49,7 +49,9 @@ const siteMe = () => window.nbnfl || siteLocalMe;
 const siteHosted = () => Boolean(window.nbnfl);
 // Commissioners: whoever the sign-in server marks as one, plus Co-Commissioners (the server signs them in as members
 // with the Co-Commissioner role, either from nbn.today or on their Members entry). They see and use the Admin pages.
-const siteIsCoCommissioner = () => !siteMe().isCommissioner && Boolean(siteMe().name) && siteMe().canEdit !== false &&
+// Edit access isn't required to see the Admin pages: the sign-in server may give a Co-Commissioner view-only access,
+// and siteMayEditPage still checks canEdit before anything can be saved.
+const siteIsCoCommissioner = () => !siteMe().isCommissioner && Boolean(siteMe().name) &&
   siteMyRoles().some((r) => /^co[\s-]*commish|^co[\s-]*commissioner$/i.test(r));
 const siteIsCommissioner = () => Boolean(siteMe().isCommissioner) || siteIsCoCommissioner();
 // The Commissioner proper (not a Co-Commissioner): the site owner, or a member whose role is Commissioner.
