@@ -317,6 +317,46 @@ const fanCast = {
 const fanFallback = { game: (c) => [`${c.sc}. ${c.won ? "Good win." : c.tie ? "A tie." : "Rough one."}`], player: {
   perf: (c) => `${c.n}: ${c.what}`, ms: (c) => `${c.n} hits ${c.ms}`, hurt: (c) => `${c.n} out (${c.inj})`, back: (c) => `${c.n} is back` } };
 const fanOf = (teamId) => fanCast[teamId] || { ...fanFallback, name: `${teamName(teamId)} Fan`, handle: `${teamId}Fan` };
+// Extra lines any fan can use, mixed in with his own so the same joke doesn't come back every few weeks
+// (each fan goes through his lines in turn: fanPickLine).
+const fanGeneric = {
+  game: (c) => c.won ? [
+    `${c.sc} over the ${c.opp}. ${c.rec ? `${c.rec} now.` : ""} Not going to overthink it. Good day`,
+    c.m >= 17 && `${c.sc}. That was over by halftime and I still watched every snap. No regrets`,
+    c.m <= 3 && `Won ${c.sc}. My heart rate is fine. My heart rate is fine. My heart rate is fine`,
+    c.star && `${c.star.full}: ${c.star.line}. Put it on a T-shirt. ${c.me} win ${c.sc}`,
+    c.d && c.d.sk >= 2 && `${c.d.full} lived in the ${c.opp} backfield. ${fanS(c.d.sk, "sack")}. Win ${c.sc}`,
+    c.oto >= 2 && `${fanS(c.oto, "takeaway")} and a ${c.sc} win. Defense ate`,
+    c.rush >= 150 && `${c.rush} rushing yards. Lined up and ran it right at the ${c.opp}. Won ${c.sc}`,
+    c.streak && c.streak[0] === "W" && Number(c.streak.slice(1)) >= 2 && `${c.streak.slice(1)} straight wins. Nobody say anything. Nobody move`,
+    c.div && `Division game, division win. ${c.sc} over the ${c.opp}`] : c.lost ? [
+    `${c.sc}. Going for a walk. A long one`,
+    c.m <= -21 && `Lost ${c.sc}. I'd say it wasn't that bad but I watched it`,
+    c.m >= -3 && `Lost ${c.sc}. One play. It's always one play`,
+    c.os && `${c.os.full} (${c.os.line}) is a problem and the ${c.me} had no answer. ${c.sc}`,
+    c.to >= 3 && `${fanS(c.to, "turnover")}. Hard to beat anybody, let alone the ${c.opp}, doing that. ${c.sc}`,
+    c.orush >= 150 && `The ${c.opp} ran for ${c.orush}. Tackling is optional now, apparently. ${c.sc}`,
+    c.streak && c.streak[0] === "L" && Number(c.streak.slice(1)) >= 2 && `${c.streak.slice(1)} straight losses. Taking the flag off the porch for a week`,
+    `${c.sc} to the ${c.opp}. Next week. It's always next week`] : [],
+  player: {
+    perf: [(c) => `${c.n}: ${c.what}. Somebody pay that man`, (c) => `Can we talk about ${c.n}? ${c.what}. Thank you`, (c) => `${c.what} from ${c.n}. Just a normal day for him apparently`],
+    ms: [(c) => `${c.n} just passed ${c.ms} for the season. Frame it`, (c) => `${c.ms} for ${c.n}. And we're not done yet`],
+    hurt: [(c) => `${c.n} out (${c.inj}). Next man up, I guess`, (c) => `Bad news: ${c.n} is out (${c.inj}). Get well soon`],
+    back: [(c) => `${c.n} is back. About time`, (c) => `${c.n} back in the lineup. Exhale`]
+  }
+};
+// Goes through a fan's lines in turn, skipping the last few he used, so lines don't repeat week to week.
+// lines: candidate texts (null = the fact isn't there); used: Map key → [recent line indexes].
+function fanPickLine(lines, used, key, seed) {
+  const idx = lines.map((t, i) => (t ? i : -1)).filter((i) => i >= 0);
+  if (!idx.length) return "";
+  const recent = used.get(key) || [];
+  const fresh = idx.filter((i) => !recent.includes(i));
+  const from = fresh.length ? fresh : idx;
+  const pick = from[seed % from.length];
+  used.set(key, [...recent, pick].slice(-Math.max(1, Math.min(6, idx.length - 1))));
+  return lines[pick];
+}
 
 // League lore from #league-talk: running bits about the owners, worked into their team's fan account now and then
 // (about one game in four; fanTweets). Keep them affectionate: they're about friends in the league.
@@ -467,19 +507,24 @@ function fanTweets(data) {
   const tally = fanBeersTally(data, games);
   const out = [];
   const post = (t) => out.push({ likes: [], fan: true, ...t, text: fanClean(t.text) });
+  const used = new Map();
   for (const g of games) {
     const posted = fanPosted(g);
     g.teams.forEach((mine, side) => {
       const c = fanFacts(data, g, side, nameOf, tally);
       const seed = fanHash(`${g.id}|${mine.team}`);
       const fan = fanOf(mine.team);
-      const lorePool = !c.tie && fanLore[mine.team] && (seed >> 7) % 4 === 0 ? fanLore[mine.team](c).filter(Boolean) : [];
-      const pool = c.tie ? [`A ${c.sc} tie with the ${c.opp}. Nobody won. Everybody lost. Football`] : lorePool.length ? lorePool : fan.game(c).filter(Boolean);
-      let text = pool[seed % pool.length];
+      const lorePool = !c.tie && fanLore[mine.team] && (seed >> 7) % 4 === 0 ? fanLore[mine.team](c) : [];
+      // His own lines first, then the shared ones; each used in turn, never the same as his last few.
+      let text = c.tie ? `A ${c.sc} tie with the ${c.opp}. Nobody won. Everybody lost. Football`
+        : lorePool.some(Boolean) ? fanPickLine(lorePool, used, `${mine.team}|lore|${c.won}`, seed)
+          : fanPickLine([...fan.game(c), ...fanGeneric.game(c)], used, `${mine.team}|${c.won ? "w" : "l"}`, seed);
+      if (!text) text = `${c.sc}.`;
       // Now and then: the playoffs, a streak, a division win.
       const streakN = Number(String(c.streak).slice(1)) || 0;
       const end = (x) => `${text.replace(/[.!\s]+$/, "")}. ${x}`;
       if (c.playoff) text = `${c.won ? "PLAYOFF WIN. " : c.lost ? "Season over. " : ""}${text}`;
+      else if (/straight|in a row|division/i.test(text)) { /* the line already says it */ }
       else if (streakN >= 3 && (seed >> 3) % 2) text = end(c.streak[0] === "W" ? `That's ${streakN} straight` : `${streakN} in a row now`);
       else if (c.div && c.won && (seed >> 5) % 3 === 0) text = end("Division W");
       post({ id: `fan-${g.id}-${mine.team}`.slice(0, 80), author: fan.name, handle: fan.handle, teamId: mine.team, text,
@@ -499,7 +544,25 @@ function fanTweets(data) {
   }
   try { out.push(...fanPlayerTweets(data, season, { nameOf, games })); } catch { /* fan posts about players are extras */ }
   try { out.push(...fanCastTweets(data, { nameOf, games, tally })); } catch { /* the rest of the cast is extra */ }
-  return out;
+  return fanTrim(out);
+}
+// Keeps the timeline from piling onto one team: for each game, a team gets its fan's reaction plus at most one more
+// post about it (the first of: the beat writer, a player's own post, the hot take, a milestone, a big-game post).
+// Replies go with the post they answer. Posts about injuries (no game) and the Beers v Rodney score aren't counted.
+const fanExtraRank = { beat: 1, player: 2, take: 3, ms: 4, perf: 5 };
+function fanTrim(list) {
+  const keep = new Set();
+  const best = new Map();
+  for (const t of list) {
+    if (!t._kind || !t.gameId || t.replyTo) continue;
+    const k = `${t.gameId}|${t._about || t.teamId || ""}`;
+    const cur = best.get(k);
+    if (!cur || fanExtraRank[t._kind] < fanExtraRank[cur._kind] || (fanExtraRank[t._kind] === fanExtraRank[cur._kind] && t.id < cur.id)) best.set(k, t);
+  }
+  for (const t of best.values()) keep.add(t.id);
+  const out = list.filter((t) => !t._kind || keep.has(t.id));
+  const ids = new Set(out.map((t) => t.id));
+  return out.filter((t) => !t.replyTo || ids.has(t.replyTo)).map(({ _kind, _about, ...t }) => t);
 }
 
 // Fans reacting to players: a big game (one per team per game), a season milestone, an injury, a return from injury.
@@ -511,6 +574,9 @@ function fanPlayerTweets(data, season, { nameOf, games }) {
   const n = potwNum;
   const post = (id, teamId, text, date, extra = {}) => out.push({ id: `fan-${id}`.slice(0, 80), author: fanOf(teamId).name, handle: fanOf(teamId).handle,
     teamId, text: fanClean(text), date, likes: [], fan: true, ...extra });
+  // His own line or one of the shared ones, in turn.
+  const used = new Map();
+  const say = (teamId, kind, c, seed) => fanPickLine([fanOf(teamId).player[kind], ...fanGeneric.player[kind]].map((f) => f(c)), used, `${teamId}|${kind}`, seed);
   const ctx = (name, id, date, extra = {}) => { const full = nameOf(name, id); return { n: full, last: fanLast(full), days: fanDaysSinceSB3(date), ...extra }; };
   const totals = new Map();
   for (const g of games) {
@@ -537,19 +603,18 @@ function fanPlayerTweets(data, season, { nameOf, games }) {
         t[stat] = after;
         const mark = [...marks].reverse().find((m) => before < m && after >= m);
         if (mark) post(`ms-${g.id}-${p.team}-${stat}-${normalizePlayerName(p.name)}`, p.team,
-          fanOf(p.team).player.ms(ctx(p.name, p.playerId, g.date, { ms: `${mark.toLocaleString("en-US")} ${label}` })), new Date(posted + 300000).toISOString(), { gameId: g.id });
+          say(p.team, "ms", ctx(p.name, p.playerId, g.date, { ms: `${mark.toLocaleString("en-US")} ${label}` }), fanHash(`ms|${g.id}|${p.name}|${stat}`)), new Date(posted + 300000).toISOString(), { gameId: g.id, _kind: "ms" });
       }
       totals.set(key, t);
     }
-    for (const [team, b] of Object.entries(best)) post(`pf-${g.id}-${team}`, team, fanOf(team).player.perf(ctx(b.p.name, b.p.playerId, g.date, { what: b.what })),
-      new Date(posted + 240000).toISOString(), { gameId: g.id });
+    for (const [team, b] of Object.entries(best)) post(`pf-${g.id}-${team}`, team, say(team, "perf", ctx(b.p.name, b.p.playerId, g.date, { what: b.what }), fanHash(`pf|${g.id}|${team}`)),
+      new Date(posted + 240000).toISOString(), { gameId: g.id, _kind: "perf" });
   }
   for (const e of data.injuryLog || []) {
     if (e.season !== season || !e.player || !nflTeams.some((t) => t.id === e.teamId) || !["injured", "healthy"].includes(e.type)) continue;
-    const v = fanOf(e.teamId).player;
     const inj = `${e.injury ? e.injury.toLowerCase() : "injury"}${Number.isInteger(e.weeks) ? `, out ${injuryWeeksText(e.weeks, e.weeksMax)}` : ""}${e.ir ? ", on IR" : ""}`;
     const c = ctx(e.player, e.playerId, e.at, { inj });
-    post(`inj-${e.id}`, e.teamId, e.type === "healthy" ? v.back(c) : v.hurt(c), new Date((Date.parse(e.at || "") || Date.now()) + 600000).toISOString());
+    post(`inj-${e.id}`, e.teamId, say(e.teamId, e.type === "healthy" ? "back" : "hurt", c, fanHash(`inj|${e.id}`)), new Date((Date.parse(e.at || "") || Date.now()) + 600000).toISOString());
   }
   return out;
 }
@@ -611,7 +676,7 @@ function fanCastTweets(data, { nameOf, games, tally }) {
       const id = `fan-beat-${b.g.id}-${b.c.team}`.slice(0, 80);
       const at = fanPosted(b.g) + 30 * 60000;
       const turn = beatTurn[b.kind] = (beatTurn[b.kind] ?? b.seed) + 1;
-      post({ id, author: fanBeat.name, handle: fanBeat.handle, badge: "MEDIA", text: b.text[turn % b.text.length], date: new Date(at).toISOString(), gameId: b.g.id });
+      post({ id, author: fanBeat.name, handle: fanBeat.handle, badge: "MEDIA", text: b.text[turn % b.text.length], date: new Date(at).toISOString(), gameId: b.g.id, _kind: "beat", _about: b.c.team });
       // A reply: the player himself (if it was about him), or that team's fan.
       if (b.about && b.seed % 3 === 0) {
         const lines = b.good ? ["appreciate you walt", "print the column anyway. i'll sign it", "tell the o-line it was a team effort. it wasn't"] :
@@ -639,7 +704,7 @@ function fanCastTweets(data, { nameOf, games, tally }) {
       const seed = fanHash(`pl|${g.id}|${full}`);
       const ph = tweetHandle(full).slice(0, 14) || "Player";
       post({ id: `fan-pl-${g.id}-${normalizePlayerName(full).replace(/\s+/g, "")}`.slice(0, 80), author: full, handle: `${ph}_NBNFL`, badge: "PLAYER", teamId: c.team,
-        text, date: new Date(fanPosted(g) + (50 + (seed % 40) + extra) * 60000).toISOString(), gameId: g.id });
+        text, date: new Date(fanPosted(g) + (50 + (seed % 40) + extra) * 60000).toISOString(), gameId: g.id, _kind: "player" });
     };
     for (const { g, c, s, pts } of stars.slice(0, 3)) {
       if (pts < 28) continue;
@@ -681,7 +746,7 @@ function fanCastTweets(data, { nameOf, games, tally }) {
           post({ id: `fan-take-${g.id}`.slice(0, 80), author: fanTake.name, handle: fanTake.handle, badge: "MEDIA",
             text: `${openers[seed % openers.length]} ${full}: ${line}. THAT'S the ${c.me} win. The box score doesn't watch film.${kicker}`,
             note: `${c.star.full} had ${c.star.line}. ${full} had ${line}. The ${c.me} won ${c.sc}.`,
-            date: new Date(last + 10 * 3600000).toISOString(), gameId: g.id });
+            date: new Date(last + 10 * 3600000).toISOString(), gameId: g.id, _kind: "take", _about: c.team });
         }
       }
     }
