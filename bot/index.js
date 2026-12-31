@@ -35,6 +35,8 @@ const newsChannelFor = (kind) => {
 const alertChannelFor = (scope) => {
   const [kind, which] = scope.split(":");
   if (kind === "team") return env(`CHANNEL_TEAM_${which}`);
+  // Board of Directors: extension offers to review → CHANNEL_BOD_EXTENSIONS, else CHANNEL_BOD.
+  if (kind === "bod") return env(`CHANNEL_BOD_${which.toUpperCase()}`) || env("CHANNEL_BOD");
   // Position change requests go to the stream channel unless they have their own.
   if (which === "positions") return env("CHANNEL_ADMIN_POSITIONS") || env("CHANNEL_ADMIN_STREAM") || env("CHANNEL_ADMIN");
   // Main-roster signings, releases and IR placements go to the stream (depth chart) channel unless they have their own.
@@ -252,6 +254,10 @@ async function postNew(client, state) {
     return;
   }
   await postStreamLive(client, state, items);
+  // Board of Directors: each extension offer as a picture of its offer sheet, with a thread (posted here, not below).
+  const bod = items.alerts.filter((a) => String(a.scope).startsWith("bod:"));
+  items.alerts = items.alerts.filter((a) => !String(a.scope).startsWith("bod:"));
+  if (state.sent.alerts) await postBodSheets(client, state, bod);
   await postUpgrades(client, state, items.upgrades);
   if (items.injuryGroups) await postInjuryGroups(client, state, items.injuryGroups, items.injuries || []);
   if (items.boxLive) await postBoxScoresLive(client, state, items.boxLive);
@@ -318,6 +324,45 @@ async function postNew(client, state) {
           break;
         }
       }
+    }
+  }
+}
+
+// Board of Directors (CHANNEL_BOD_EXTENSIONS, else CHANNEL_BOD): a new extension offer posts as a picture of its offer
+// sheet (laid out like the Contract Extension Template, drawn from extensionSheetHtml in discord.js) with the offer's
+// summary, and opens a thread named "Ravens - Trenton Simpson" for the board to talk it over. No channel set = skipped.
+async function postBodSheets(client, state, list) {
+  const sent = new Set(state.sent.alerts || []);
+  const fresh = list.filter((i) => !sent.has(i.key));
+  for (const item of fresh) {
+    const markSent = () => { state.sent.alerts = [...(state.sent.alerts || []), item.key]; saveState(state); };
+    const channelId = alertChannelFor(item.scope);
+    if (!channelId) { markSent(); log("Skipped an extension offer for the board: no channel set (CHANNEL_BOD_EXTENSIONS or CHANNEL_BOD in .env)."); continue; }
+    const channel = await client.channels.fetch(channelId).catch(() => null);
+    if (!channel?.isTextBased()) { log(`Can't post an extension offer for the board: channel ${channelId} not found or the bot can't see it.`); continue; }
+    let png = null;
+    try {
+      const html = await page.evaluate((id) => (typeof extensionSheetHtml === "function" ? extensionSheetHtml(readStoredOffice(), id) : null), item.sheet);
+      if (html) {
+        const sheetPage = await browser.newPage({ viewport: { width: 900, height: 900 }, deviceScaleFactor: 2 });
+        try {
+          await sheetPage.setContent(html, { waitUntil: "load" });
+          png = await sheetPage.locator("#sheet").screenshot({ type: "png" });
+        } finally { await sheetPage.close().catch(() => {}); }
+      }
+    } catch (error) { log(`Couldn't draw the offer sheet for ${item.thread}: ${error.message}`); }
+    try {
+      const embed = cleanEmbed(item.embed, 0xf59e0b);
+      if (png) embed.image = { url: "attachment://extension-offer.png" };
+      const message = await channel.send({ embeds: [embed], files: png ? [{ attachment: png, name: "extension-offer.png" }] : [], allowedMentions: { parse: [] } });
+      markSent();
+      log(`Posted an extension offer for the board: ${item.thread}`);
+      if (item.thread && typeof message.startThread === "function") {
+        await message.startThread({ name: item.thread, autoArchiveDuration: 10080 })
+          .catch((error) => log(`Posted, but couldn't open the thread (the bot needs Create Public Threads in that channel): ${error.message}`));
+      }
+    } catch (error) {
+      log(`Couldn't post an extension offer for the board: ${error.message}`);
     }
   }
 }

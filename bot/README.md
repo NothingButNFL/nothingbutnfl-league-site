@@ -11,6 +11,12 @@ Players of the Week, NBNFL records broken (league-wide and each franchise's sing
 **Front office alerts** (to each team's private channel, `CHANNEL_TEAM_KC` etc.): a trade offer received; a trade accepted by
 every team, approved, rejected, declined or withdrawn; a free agent offer accepted, declined or matched, or an offer sheet
 you can match; an extension or restructure approved, declined or sent back; a waiver claim won, or your waived player claimed.
+**Board of Directors** (`CHANNEL_BOD_EXTENSIONS`, else `CHANNEL_BOD`): each new extension offer posts as a picture of
+its offer sheet (laid out like the Contract Extension Template: the current deal, then the deal with the extension),
+with its length, total, AAV and guarantees, and opens a thread named after the team and player ("Ravens - Trenton
+Simpson") for the board to discuss it. The bot needs **Create Public Threads** in that channel. Offers already waiting
+when you first set the channel post too.
+
 **Admin alerts** (`CHANNEL_ADMIN_…`, one per admin page or all in `CHANNEL_ADMIN`): a trade waiting for approval, a free
 agent offer, an extension, a restructure, a depth chart update or player upgrade lock-in for the stream, and an injured
 player ready to return. Like the webhooks, the schedule, box scores and Players of the Week

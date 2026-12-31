@@ -56,6 +56,7 @@ function discordSaveConfig(c) {
 }
 const discordSiteBase = () => location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
 const discordClip = (text, n) => { const s = String(text ?? ""); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
+const discordNickname = (id) => String(teamName(id) || id).trim().split(/\s+/).pop();
 const discordTeam = (id) => (id && id !== freeAgentTeamId ? teamName(id) : "Free agency");
 // The team's logo (the same ESPN image the site uses), or "" for free agency / unknown.
 const discordLogo = (id) => { const t = nflTeams.find((x) => x.id === id); return t ? `https://a.espncdn.com/i/teamlogos/nfl/500/${t.logo}.png` : ""; };
@@ -756,7 +757,7 @@ function discordStreamItems(data) {
 // Each alert: { key, scope, embed }. scope "team:KC" goes to that front office's private channel; "admin:trades" (or
 // fa, extensions, restructures, stream, upgrades, injuries) to that admin page's channel. A key includes the state it
 // describes, so the same trade posts again when it moves on (offer received → accepted by everyone → approved).
-const discordAlertScopes = [["admin:trades", "Trade approvals"], ["admin:fa", "Free agent offers"], ["admin:extensions", "Extensions"],
+const discordAlertScopes = [["bod:extensions", "Board of Directors: extension offers to review (offer sheet + thread)"], ["admin:trades", "Trade approvals"], ["admin:fa", "Free agent offers"], ["admin:extensions", "Extensions"],
   ["admin:restructures", "Restructures"], ["admin:stream", "Stream updates (depth charts)"], ["admin:positions", "Position change requests"], ["admin:upgrades", "Player upgrade lock-ins"], ["admin:moves", "Main-roster signings, releases and IR placements (stream channel)"], ["admin:injuries", "Injury returns and IR placements"], ["admin:activity", "Activity check results"], ["admin:roster", "Rosters still over/under 53 or short of the minimums after 48 hours"]];
 function discordAlerts(data) {
   const base = discordSiteBase();
@@ -843,7 +844,16 @@ function discordAlerts(data) {
   }
   // Extensions and restructures
   for (const o of data.extensionOffers || []) {
-    if (o.status === "pending") add(`admin-ext-${o.id}`, "admin:extensions", [o.teamId], `Extension waiting: ${o.playerName} (${discordTeam(o.teamId)})`, `${o.years} year${o.years === 1 ? "" : "s"}${o.voidYears ? ` + ${o.voidYears} void` : ""}`, `${base}admin-extensions.html`, amber);
+    if (o.status === "pending") {
+      add(`admin-ext-${o.id}`, "admin:extensions", [o.teamId], `Extension waiting: ${o.playerName} (${discordTeam(o.teamId)})`, `${o.years} year${o.years === 1 ? "" : "s"}${o.voidYears ? ` + ${o.voidYears} void` : ""}`, `${base}admin-extensions.html`, amber);
+      // The Board of Directors' channel (CHANNEL_BOD_EXTENSIONS, else CHANNEL_BOD): the offer sheet as a picture, with a
+      // thread "Ravens - Trenton Simpson" to talk it over. The bot draws the picture from extensionSheetHtml.
+      const aav = o.years ? Math.round(o.totalValue / o.years) : 0;
+      add(`bod-ext-${o.id}`, "bod:extensions", [o.teamId], `${discordNickname(o.teamId)} - ${o.playerName}`,
+        `Extension offer: ${o.years} year${o.years === 1 ? "" : "s"}${o.voidYears ? ` + ${o.voidYears} void` : ""}, ${formatCurrency(o.totalValue)} total, ${formatCurrency(aav)} AAV, ${formatCurrency(o.guaranteed || 0)} guaranteed.${o.notes ? `\nNotes: ${o.notes}` : ""}`,
+        `${base}admin-extensions.html`, amber);
+      Object.assign(out[out.length - 1], { sheet: o.id, thread: discordClip(`${discordNickname(o.teamId)} - ${o.playerName}`, 95) });
+    }
     else if (o.status === "approved" || o.status === "declined") {
       const word = o.status === "approved" ? "approved" : o.returned ? "sent back to you" : "declined";
       toTeam(o.teamId, `ext-${o.id}-${o.status}${o.returned ? "-returned" : ""}`, `Extension ${word}: ${o.playerName}`, o.decisionNote || "", `${base}team.html?team=${o.teamId}#extend`, [], o.status === "approved" ? green : red);
@@ -1172,4 +1182,69 @@ function discordLoadInsider() {
 if (!document.querySelector("#discord-panel")) {
   setTimeout(discordAutoRun, 4000);
   setInterval(discordAutoRun, 120000);
+}
+
+
+// ---------- The extension offer sheet (Board of Directors channel) ----------
+// One HTML page laid out like the league's Contract Extension Template: the player's current deal ("Original") and the
+// deal with the extension ("Extension": this season as it stands, then the new seasons). The Discord bot opens it and
+// posts a picture of #sheet. Everything is escaped; no scripts.
+function extensionSheetHtml(data, offerId) {
+  const o = (data.extensionOffers || []).find((x) => x.id === offerId);
+  if (!o) return null;
+  const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const money = (v) => formatCurrency(Math.round(v || 0));
+  const player = data.teams?.[o.teamId]?.roster.find((p) => p.id === o.playerId) || null;
+  const nowYear = seasons.includes(currentLeagueYear()) ? currentLeagueYear() : seasons[0];
+  const age = player ? playerAge(player) : null;
+  const ageIn = (year) => (age === null ? "" : age + year - nowYear);
+  const pos = o.position || (player ? seasonEntry(player, nowYear)?.position : "") || "";
+  // The current deal, from his salary sheet: this season on.
+  const original = player ? player.activeSeasons.filter((y) => y >= nowYear).sort((a, b) => a - b).map((y) => {
+    const e = seasonEntry(player, y);
+    return { year: y, base: e.baseSalary || 0, bonus: e.proratedBonus || 0, roster: e.rosterBonus || 0, gtd: e.guaranteedSalary || 0, cap: capHitFor(e), isVoid: isVoidSeason(e) };
+  }) : [];
+  // With the extension: this season as it stands (unless the offer reworks it), then the offer's seasons.
+  const ext = contractSeasonBreakdown(o, o.startYear).map((r) => ({ year: r.year, base: r.baseSalary, bonus: r.proratedBonus, roster: r.rosterBonus || 0, gtd: r.guaranteedSalary, cap: breakdownCapHit(r) }));
+  const extension = [...(o.includesCurrent ? [] : original.filter((r) => r.year < o.startYear && !r.isVoid)), ...ext];
+  const voided = typeof voidBonusFor === "function" ? voidBonusFor(o, o.startYear) : null;
+  const sum = (rows, k) => rows.reduce((t, r) => t + (r[k] || 0), 0);
+  const origReal = original.filter((r) => !r.isVoid);
+  const summary = (rows, length, total, bonus, gtd) => `<tr class="sum"><td>${esc(o.playerName)}</td><td>${esc(pos)}</td><td>${esc(age ?? "")}</td><td>${length}</td><td>${money(total)}</td><td>${money(bonus)}</td><td>${money(gtd)}</td><td>${money(length ? total / length : 0)}</td></tr>`;
+  const rowsHtml = (rows, min) => {
+    const out = rows.map((r) => `<tr><td>${esc(ageIn(r.year))}</td><td class="in">${r.year}${r.isVoid ? " (void)" : ""}</td><td class="in">${money(r.base)}</td><td class="in">${money(r.bonus)}</td><td class="in">${money(r.roster)}</td><td class="in">${money(r.gtd)}</td><td class="cap">${money(r.cap)}</td><td class="blank"></td></tr>`);
+    while (out.length < min) out.push(`<tr><td></td><td class="in"></td><td class="in"></td><td class="in"></td><td class="in"></td><td class="in"></td><td class="cap">$0</td><td class="blank"></td></tr>`);
+    return out.join("");
+  };
+  const totals = (rows) => `<tr class="tot"><td></td><td>Totals:</td><td>${money(sum(rows, "base"))}</td><td>${money(sum(rows, "bonus"))}</td><td>${money(sum(rows, "roster"))}</td><td>${money(sum(rows, "gtd"))}</td><td>${money(sum(rows, "cap"))}</td><td></td></tr>`;
+  const sumHead = `<tr class="hd"><th>Name</th><th>Position</th><th>Age</th><th>Contract Length</th><th>Total Value</th><th>Signing Bonus</th><th>Total GTD</th><th>AAV</th></tr>`;
+  const yrHead = `<tr class="hd"><th>Age</th><th>Year</th><th>Base Salary</th><th>Signing Bonus</th><th>Roster Bonus</th><th>GTD Salary</th><th>Cap Hit</th><th></th></tr>`;
+  const origTotal = sum(origReal, "base") + sum(origReal, "bonus") + sum(origReal, "roster");
+  const extBonusTotal = o.signingBonus || 0;
+  const created = (() => { try { return new Date(o.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); } catch { return ""; } })();
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+    body { margin: 0; background: #fff; font: 12px/1.25 Arial, Helvetica, sans-serif; color: #111; }
+    #sheet { width: 860px; padding: 10px; background: #fff; }
+    .title { background: #000; color: #fff; text-align: center; font-size: 26px; padding: 8px 0 4px; letter-spacing: .5px; }
+    .team { background: #000; color: #cfd6de; text-align: center; font-size: 12px; padding: 0 0 6px; }
+    .band { background: #000; color: #fff; text-align: center; font-weight: 700; padding: 3px 0; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    td, th { border: 1px solid #9aa7b4; padding: 3px 4px; text-align: center; height: 15px; white-space: nowrap; overflow: hidden; }
+    tr.hd th { background: #8fa1b3; color: #111; font-weight: 700; font-size: 11px; }
+    tr.sum td { background: #fff; }
+    td.in { background: #f6d3d6; }
+    td.cap { background: #fff; font-weight: 700; }
+    td.blank { background: #fff; border-left-color: #fff; border-right-color: #fff; }
+    tr.tot td { background: #8fa1b3; font-weight: 700; }
+    .note { font-size: 11px; color: #333; padding: 6px 2px 0; white-space: normal; }
+  </style></head><body><div id="sheet">
+    <div class="title">Contract Extension Template</div>
+    <div class="team">${esc(teamName(o.teamId))}${created ? ` · offered ${esc(created)}` : ""}</div>
+    <div class="band">Original</div>
+    <table>${sumHead}${summary(origReal, origReal.length, origTotal, sum(origReal, "bonus"), sum(origReal, "gtd") + sum(origReal, "bonus"))}${yrHead}${rowsHtml(original, 6)}${totals(original)}</table>
+    <div class="band">Extension</div>
+    <table>${sumHead}${summary(extension, o.years, o.totalValue, extBonusTotal, o.guaranteed || 0)}${yrHead}${rowsHtml(extension, 8)}${totals(extension)}</table>
+    ${o.voidYears ? `<div class="note">${o.voidYears} void year${o.voidYears === 1 ? "" : "s"}${voided ? `: ${esc(money(voided.amount))} of signing bonus sits on void years and becomes ${voided.year} dead cap unless he's extended again.` : "."}</div>` : ""}
+    ${o.notes ? `<div class="note"><b>Notes:</b> ${esc(o.notes)}</div>` : ""}
+  </div></body></html>`;
 }
