@@ -132,6 +132,11 @@
    "total": "2575",
    "id": "20641"
   },
+  "allen-lazard": {
+   "skip": true,
+   "overall": 74,
+   "total": "2572"
+  },
   "antonio-gibson": {
    "name": "Antonio Gibson",
    "position": "HB",
@@ -781,6 +786,11 @@
    },
    "total": "2244",
    "id": "21239"
+  },
+  "cam-akers": {
+   "skip": true,
+   "overall": 74,
+   "total": "2783"
   },
   "curtis-samuel": {
    "name": "Curtis Samuel",
@@ -1497,6 +1507,11 @@
    "total": "2510",
    "id": "17854"
   },
+  "emmanuel-ogbah": {
+   "skip": true,
+   "overall": 74,
+   "total": "2265"
+  },
   "eric-kendricks": {
    "name": "Eric Kendricks",
    "position": "MIKE",
@@ -2017,6 +2032,11 @@
    "total": "2734",
    "id": "11440"
   },
+  "hunter-renfrow": {
+   "skip": true,
+   "overall": 74,
+   "total": "2874"
+  },
   "ifeatu-melifonwu": {
    "name": "Ifeatu Melifonwu",
    "position": "SS",
@@ -2536,6 +2556,11 @@
    "total": "2872",
    "id": "12625"
   },
+  "joe-tryon": {
+   "skip": true,
+   "overall": 74,
+   "total": "2616"
+  },
   "joel-bitonio": {
    "name": "Joel Bitonio",
    "position": "LG",
@@ -2926,6 +2951,11 @@
    "total": "2614",
    "id": "956026959"
   },
+  "josh-paschal": {
+   "skip": true,
+   "overall": 74,
+   "total": "2440"
+  },
   "josh-reynolds": {
    "name": "Josh Reynolds",
    "position": "WR",
@@ -3054,6 +3084,11 @@
    },
    "total": "2821",
    "id": "20456"
+  },
+  "justin-jones": {
+   "skip": true,
+   "overall": 74,
+   "total": "2173"
   },
   "kaleb-mcgary": {
    "name": "Kaleb McGary",
@@ -3770,6 +3805,16 @@
    "total": "2408",
    "id": "17554"
   },
+  "logan-wilson": {
+   "skip": true,
+   "overall": 74,
+   "total": "2821"
+  },
+  "marcus-davenport": {
+   "skip": true,
+   "overall": 74,
+   "total": "2231"
+  },
   "marshon-lattimore": {
    "name": "Marshon Lattimore",
    "position": "CB",
@@ -4022,6 +4067,11 @@
    },
    "total": "2285",
    "id": "963792630"
+  },
+  "miles-sanders": {
+   "skip": true,
+   "overall": 74,
+   "total": "2565"
   },
   "najee-harris": {
    "name": "Najee Harris",
@@ -4929,6 +4979,11 @@
    },
    "total": "2699",
    "id": "20622"
+  },
+  "taysom-hill": {
+   "skip": true,
+   "overall": 74,
+   "total": "3781"
   },
   "terrion-arnold": {
    "name": "Terrion Arnold",
