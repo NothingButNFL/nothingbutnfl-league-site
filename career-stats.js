@@ -36,12 +36,24 @@ const crActiveCheck = () => {
   for (const p of crData.contractPlayers || []) if (!p.profile?.retired) names.add(normalizePlayerName(p.name));
   return (key) => names.has(key);
 };
+let crIsActive = () => false; // set each render from crActiveCheck
+const crActiveMark = () => Object.assign(document.createElement("span"), { className: "career-act", textContent: "ACTIVE", title: "Still active: on a roster or under contract in the league" });
 const crFound = (p) => (typeof findPlayerByName === "function" ? findPlayerByName(crData, p.name, p.teams[p.teams.length - 1]) : null);
 function crPlayerCell(p) {
   const found = crFound(p);
-  if (!found) return document.createTextNode(p.name);
+  const active = crIsActive(p.key);
+  if (!found) {
+    const plain = document.createDocumentFragment();
+    plain.append(p.name, ...(active ? [crActiveMark()] : []));
+    return plain;
+  }
   const link = Object.assign(document.createElement("a"), { href: profileUrl(found.player.id), textContent: p.name, className: "career-player-link" });
-  if (!found.player.profile?.retired) return link;
+  if (!found.player.profile?.retired) {
+    if (!active) return link;
+    const wrap = document.createDocumentFragment();
+    wrap.append(link, crActiveMark());
+    return wrap;
+  }
   const wrap = document.createDocumentFragment();
   wrap.append(link, Object.assign(document.createElement("span"), { className: "career-ret", textContent: "RET", title: `Retired${found.player.profile.retiredYear ? ` in ${found.player.profile.retiredYear}` : ""}` }));
   return wrap;
@@ -72,6 +84,7 @@ function crRender() {
     : "All-time leaders, added up across every season in the record book.";
   document.querySelector("#career-cat-input").value ||= crCategory;
   const spec = crSpec[crCategory];
+  crIsActive = crActiveCheck();
   let list = crTotals(crData, crCategory);
   const all = list;
   // Leader cards: top 10 all-time for the headline stats.
@@ -95,7 +108,7 @@ function crRender() {
   }));
   // Table
   const q = crSearch.value.trim().toLowerCase();
-  const active = crActive.checked ? crActiveCheck() : null;
+  const active = crActive.checked ? crIsActive : null;
   list = list.filter((p) => (!q || `${p.name} ${p.teams.join(" ")} ${p.teams.map((t) => (nflTeams.some(({ id }) => id === t) ? teamName(t) : "")).join(" ")}`.toLowerCase().includes(q)) && (!active || active(p.key)));
   const sort = crSort || { key: crDefaultSort[crCategory], dir: -1 };
   const val = (p) => (sort.key === "name" ? p.name : sort.key === "seasons" ? p.seasons.size : p.t[sort.key] ?? -Infinity);
@@ -119,6 +132,7 @@ function crRender() {
   const tbody = document.createElement("tbody");
   list.slice(0, 1000).forEach((p, i) => {
     const tr = tbody.insertRow();
+    if (crIsActive(p.key)) tr.classList.add("is-active-player");
     tr.insertCell().textContent = String(i + 1);
     const name = tr.insertCell();
     name.className = "stats-name career-name";
