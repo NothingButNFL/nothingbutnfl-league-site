@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=2d5bf045">
+    <link rel="stylesheet" href="styles.css?v=d1024c22">
     <link rel="stylesheet" href="theme-light.css?v=23946ecb">
     <link rel="stylesheet" href="theme-gray.css?v=9721cba4">
     <link rel="stylesheet" href="theme-espn.css?v=d9a5572e">
@@ -47,10 +47,10 @@
     <script src="career-core.js?v=68227df9" defer></script>
     <script src="nfl-history-leaders.js?v=8d237d5e" defer></script>
     <script src="stat-desk.js?v=cd26eb3a" defer></script>
-    <script src="fan-voices.js?v=ff379724" defer></script>
+    <script src="fan-voices.js?v=c827c1aa" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="twitter.js?v=faf2910b" defer></script>
+    <script src="twitter.js?v=eb3bf2a1" defer></script>
   </head>
   <body class="admin-page media-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -200,6 +200,7 @@
             <button class="tw-filter" type="button" data-filter="mentions">Mentions</button>
             <button class="tw-filter" type="button" data-filter="mine">My posts</button>
             <label class="tw-team-filter">Team <select id="tw-team"><option value="">All teams</option></select></label>
+            <button class="workspace-button tw-copy-recent" id="tw-copy-recent" type="button" hidden title="Copies the last 10 days of posts as text, to paste to Claude when it writes the next games' tweets">Copy recent posts for Claude</button>
           </div>
           <div class="tw-feed" id="tw-feed" aria-live="polite"></div>
           <button class="workspace-button tw-more" id="tw-more" type="button" hidden>Show more</button>

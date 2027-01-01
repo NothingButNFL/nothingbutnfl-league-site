@@ -407,6 +407,40 @@ const gameJsonInput = document.querySelector("#game-json-input");
 const gameJsonNote = document.querySelector("#game-json-note");
 const gameJsonDefault = gameJsonNote?.textContent || "";
 // A file holds one game ({ teams, teamStats, players, week?, date?, preseason? }), a list of games, or { games: [...] }.
+// Tweets written for the game (the nbnfl-tweets skill): "tweets": [{ author, handle, team?, text, badge?, note?, replyTo? }]
+// in the game's JSON. replyTo is the number (0 = first) of an earlier tweet in the same list. They're posted when the
+// game is added, in order, as the game's NBNFL Twitter posts (the built-in fan lines step aside for that game).
+function gameTweetsFromJson(list) {
+  if (!Array.isArray(list)) return [];
+  const clip = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+  return list.slice(0, 40).map((t) => {
+    if (!t || typeof t !== "object") return null;
+    const text = clip(t.text, tweetLimits.text), author = clip(t.author, tweetLimits.author);
+    if (!text || !author) return null;
+    const handle = clip(t.handle, 30).replace(/^@/, "").replace(/[^\w]/g, "");
+    const badge = ["FAN", "MEDIA", "PLAYER", "SCORE"].includes(String(t.badge || "").toUpperCase()) ? String(t.badge).toUpperCase() : "FAN";
+    const out = { author, handle: handle || tweetHandle(author), text, badge };
+    const team = lookupTeamId(t.team || t.teamId || "");
+    if (team) out.teamId = team;
+    if (t.note) out.note = clip(t.note, tweetLimits.text);
+    if (Number.isInteger(t.replyTo) && t.replyTo >= 0) out.replyTo = t.replyTo;
+    return out;
+  }).filter(Boolean);
+}
+// Saves a game's written tweets into data.tweets (ids ai-<game id>-<n>), a minute apart from when it was added.
+function postGameTweets(gameId, tweets) {
+  if (!tweets?.length) return 0;
+  const start = Date.now();
+  const ids = tweets.map((t, i) => `ai-${gameId}-${i}`.slice(0, 80));
+  officeData.tweets = (officeData.tweets || []).filter((t) => !ids.includes(t.id));
+  tweets.forEach((t, i) => {
+    const { replyTo, ...rest } = t;
+    const post = { id: ids[i], ...rest, date: new Date(start + i * 60000).toISOString(), likes: [], fan: true, cast: true, ai: true, gameId };
+    if (Number.isInteger(replyTo) && replyTo < i) post.replyTo = ids[replyTo];
+    officeData.tweets.push(post);
+  });
+  return tweets.length;
+}
 function gamesFromJson(parsed) {
   const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.games) ? parsed.games : [parsed];
   return list.filter((g) => g && typeof g === "object").map((raw) => {
@@ -415,6 +449,8 @@ function gamesFromJson(parsed) {
     game.week = Number.isInteger(week) && week >= 0 && week <= 30 ? week : rememberedEntryWeek(officeData).week;
     game.date = typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : localDateString();
     if (raw.preseason === true) game.preseason = true;
+    const tweets = gameTweetsFromJson(raw.tweets);
+    if (tweets.length) game.tweets = tweets;
     return game;
   });
 }
@@ -534,10 +570,11 @@ function addGame() {
     scoreOnly.teamStats = record.teamStats;
     scoreOnly.players = record.players;
     scoreOnly.statsAddedAt = record.addedAt;
+    const posted = postGameTweets(scoreOnly.id, game.tweets);
     pendingGame = null;
     gameShotNote.textContent = gameShotDefault;
     const [a, b] = record.teams;
-    saveStats(`Added the stats to ${a.team} ${a.score} – ${b.team} ${b.score}${record.week != null ? ` (week ${record.week})` : ""}, which was already entered with its score. Standings weren't changed.`);
+    saveStats(`Added the stats to ${a.team} ${a.score} – ${b.team} ${b.score}${record.week != null ? ` (week ${record.week})` : ""}, which was already entered with its score. Standings weren't changed.${posted ? ` Posted ${posted} tweet${posted === 1 ? "" : "s"}.` : ""}`);
     renderGameReview();
     nextQueuedGame();
     renderGameLog();
@@ -547,13 +584,14 @@ function addGame() {
   lockPlayoffSeedsBeforeGame(officeData, record);
   applyGameToStandings(record);
   officeData.games.push(record);
+  const posted = isPreseasonGame(record) ? 0 : postGameTweets(record.id, game.tweets);
   rememberEntryWeek(record.week, record.preseason === true);
   pendingGame = null;
   gameShotNote.textContent = gameShotDefault;
   const [a, b] = record.teams;
   saveStats(isPreseasonGame(record)
     ? `Added preseason game ${a.team} ${a.score} – ${b.team} ${b.score}. It doesn't count toward standings, stats or records.`
-    : `Added ${a.team} ${a.score} – ${b.team} ${b.score}${record.week != null ? ` (week ${record.week})` : ""}. Season stats and standings were updated.`);
+    : `Added ${a.team} ${a.score} – ${b.team} ${b.score}${record.week != null ? ` (week ${record.week})` : ""}. Season stats and standings were updated.${posted ? ` Posted ${posted} tweet${posted === 1 ? "" : "s"}.` : ""}`);
   renderGameReview();
   nextQueuedGame();
   renderGameLog();

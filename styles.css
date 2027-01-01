@@ -5935,3 +5935,5 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .pt-add-panel { margin-top: 18px; }
 .pt-add-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
 .pt-add-row label { display: grid; gap: 4px; font-size: .8rem; }
+
+.tw-copy-recent { margin-left: auto; padding: 5px 10px; font-size: 12px; }

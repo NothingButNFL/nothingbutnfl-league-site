@@ -453,3 +453,26 @@ if (location.hash.startsWith("#tw-")) {
   while (root?.replyTo && twTweets().some((t) => t.id === root.replyTo)) root = twTweets().find((t) => t.id === root.replyTo);
   if (root) { twOpenThreads.add(root.id); twRender(); document.getElementById(`tw-${id}`)?.scrollIntoView({ block: "center" }); }
 }
+
+
+// Commissioners: the last 10 days of posts as plain text (oldest first), to paste to Claude when it writes the next
+// games' tweets (the nbnfl-tweets skill), so the cast doesn't repeat itself.
+{
+  const copyButton = document.querySelector("#tw-copy-recent");
+  if (copyButton && typeof siteIsCommissioner === "function" && siteIsCommissioner()) {
+    copyButton.hidden = false;
+    copyButton.addEventListener("click", async () => {
+      const since = Date.now() - 10 * 86400000;
+      const list = twTweets().filter((t) => Date.parse(t.date) >= since && Date.parse(t.date) <= Date.now() + 3600000)
+        .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+      const byId = new Map(list.map((t) => [t.id, t]));
+      const text = [`NBNFL Twitter, last 10 days (${list.length} posts), oldest first:`, ...list.map((t) => {
+        const day = new Date(t.date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+        const parent = t.replyTo ? byId.get(t.replyTo) : null;
+        return `[${day}] ${t.author} @${twHandleOf(t)}${t.teamId ? ` (${t.teamId})` : ""}${parent ? ` replying to @${twHandleOf(parent)}` : ""}: ${String(t.text || "").replace(/\s+/g, " ")}${t.note ? ` [context: ${t.note}]` : ""}`;
+      })].join("\n");
+      try { await navigator.clipboard.writeText(text); twStatus.textContent = `Copied ${list.length} posts from the last 10 days. Paste them to Claude with the next box scores.`; }
+      catch { twStatus.textContent = "Couldn't copy to the clipboard in this browser."; }
+    });
+  }
+}

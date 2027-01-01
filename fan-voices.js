@@ -544,7 +544,13 @@ function fanTweets(data) {
   }
   try { out.push(...fanPlayerTweets(data, season, { nameOf, games })); } catch { /* fan posts about players are extras */ }
   try { out.push(...fanCastTweets(data, { nameOf, games, tally })); } catch { /* the rest of the cast is extra */ }
-  return fanTrim(out);
+  // Games whose tweets were written for them (uploaded with the box score, saved with ai: true): the built-in posts
+  // about that game step aside, except the Beers v Rodney score.
+  const written = new Set((data.tweets || []).filter((t) => t.ai && t.gameId).map((t) => t.gameId));
+  const trimmed = fanTrim(out);
+  if (!written.size) return trimmed;
+  const gone = new Set(trimmed.filter((t) => t.gameId && written.has(t.gameId) && !String(t.id).startsWith("fan-bvr-")).map((t) => t.id));
+  return trimmed.filter((t) => !gone.has(t.id) && !(t.replyTo && gone.has(t.replyTo)));
 }
 // Keeps the timeline from piling onto one team: for each game, a team gets its fan's reaction plus at most one more
 // post about it (the first of: the beat writer, a player's own post, the hot take, a milestone, a big-game post).
