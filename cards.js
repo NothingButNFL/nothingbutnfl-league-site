@@ -1,13 +1,14 @@
 // ---- NBNFL Trading Cards (cards.html) ----
 // Packs of 5 cards from one season: player-season cards for each team's top players that season (from the box scores),
 // in Base (unlimited), Silver (99 of each) and Gold (10 of each), plus Moments: the season's 10 biggest single games
-// (10 of each). Silver is 1 in 4 packs, Gold 1 in 40, a Moment 1 in 30 (the fifth card; the other four are Base).
+// (10 of each). Silver is 1 in 4 packs, Gold 1 in 40, a Moment 1 in 30 (the tenth card; the other nine are Base).
 // Each team's first pack is free (its owner opens it). After that a pack costs 500 NB¥, charged by the site's server
 // (window.nbnfl.nby.spend; until the server has it, paid packs show as coming soon).
 // A pack's cards come from a seeded draw on its id (the NB¥ charge id, or free-<team>), so a pack can't be re-rolled.
 // Saved in data.cardPacks (validCardPacks in league-core.js). Tabs: Packs, Binder, Stock, Collectors.
 (() => {
   const packPrice = 500;
+  const perPack = 10; // cards in a pack: the last one can be Silver, Gold or a Moment
   const perTeam = 14; // player cards per team per season
   const copies = { silver: 99, gold: 10, moment: 10 };
   const odds = { moment: 1 / 30, gold: 1 / 40, silver: 1 / 4 };
@@ -96,7 +97,7 @@
   }
   const pulled = (d, k, t) => packs(d).reduce((n, p) => n + p.cards.filter((c) => c.k === k && c.t === t).length, 0);
 
-  // Draws a pack's 5 cards for one season from its seed. Silver/Gold/Moment only while copies are left.
+  // Draws a pack's 10 cards for one season from its seed. Silver/Gold/Moment only while copies are left.
   function drawPack(d, season, seed) {
     const pool = pools(d).get(season);
     if (!pool) return null;
@@ -105,7 +106,7 @@
     const out = [];
     const used = new Set();
     const base = () => { let c = pick(pool.cards); for (let i = 0; i < 20 && used.has(c.k); i++) c = pick(pool.cards); used.add(c.k); return c; };
-    for (let i = 0; i < 4; i++) out.push({ ...base(), t: "base" });
+    for (let i = 0; i < perPack - 1; i++) out.push({ ...base(), t: "base" });
     const roll = r();
     const left = (t, list) => list.filter((c) => pulled(d, c.k, t) < copies[t] && !used.has(c.k));
     let fifth = null;
@@ -169,9 +170,11 @@
   }
 
   // ---------- drawing a card ----------
+  const momentPhoto = (d, k) => (d.cardMomentPhotos && typeof d.cardMomentPhotos[k] === "string" ? d.cardMomentPhotos[k] : "");
   const photoFor = (c) => {
     const d = data();
     try {
+      if (c.t === "moment" || c.k.startsWith("m:")) { const m = momentPhoto(d, c.k); if (m) return m; }
       const f = findPlayerByName(d, c.n, c.tm);
       const src = f ? profilePhotoSrc(f.player.profile || {}) : "";
       if (src) return src;
@@ -191,6 +194,7 @@
     top.append(logo, el("span", "nc-tier", c.t === "base" ? (seasonOfKey(c.k) || "") : tierName[c.t].toUpperCase()));
     const photo = el("div", "nc-photo");
     const src = photoFor(c);
+    if (src && c.t === "moment" && momentPhoto(data(), c.k) === src) photo.classList.add("nc-photo-scene");
     if (src) { const img = el("img"); img.alt = ""; img.loading = "lazy"; img.src = src; img.onerror = () => { img.remove(); photo.textContent = c.n.split(/\s+/).map((w) => w[0]).slice(0, 2).join(""); }; photo.append(img); }
     else photo.textContent = c.n.split(/\s+/).map((w) => w[0]).slice(0, 2).join("");
     const name = el("div", "nc-name", c.n);
@@ -215,12 +219,13 @@
       const slot = el("div", "nc-flip");
       slot.append(el("div", "nc-back"), cardEl(c));
       row.append(slot);
-      setTimeout(() => slot.classList.add("is-open"), 500 + i * (i === 4 ? 900 : 450));
+      const last = pack.cards.length - 1;
+      setTimeout(() => slot.classList.add("is-open"), 500 + i * 300 + (i === last ? 700 : 0));
     });
     const rare = pack.cards.find((c) => c.t !== "base");
     const note = el("p", "nc-reveal-note", rare ? `${tierName[rare.t]}! ${rare.n}, #${rare.s} of ${copies[rare.t]}.` : "All Base this time. Silver is 1 in 4 packs.");
     note.style.opacity = "0";
-    setTimeout(() => { note.style.opacity = "1"; }, 500 + 4 * 900 + 200);
+    setTimeout(() => { note.style.opacity = "1"; }, 500 + (pack.cards.length - 1) * 300 + 900);
     const close = el("button", "button button-lime", "Done");
     close.type = "button";
     close.addEventListener("click", () => { overlay.remove(); render(); });
@@ -237,7 +242,7 @@
     const team = myTeam();
     const intro = el("p", "nc-intro");
     const free = team && !freeUsed(d, team);
-    intro.textContent = `A pack is 5 cards from one season: 4 Base and a fifth that's Silver 1 in 4 packs, Gold 1 in 40 or a Moment 1 in 30. ` +
+    intro.textContent = `A pack is ${perPack} cards from one season: ${perPack - 1} Base and a last card that's Silver 1 in 4 packs, Gold 1 in 40 or a Moment 1 in 30. ` +
       (free ? `Your team's first pack is free: pick a season.` : `Packs are NB¥${packPrice}.`) +
       (hosted() && !nbySpend() ? " (Buying with NB¥ is coming soon.)" : "");
     wrap.append(intro);
@@ -315,7 +320,17 @@
       sec.append(stats);
       const moms = el("div", "nc-stock-moments");
       moms.append(el("h3", "", "Moments (10 of each)"));
-      for (const m of pool.moments) { const row = el("div", "nc-stock-row"); row.append(el("span", "", `${m.n} (${m.tm}) · ${m.sub}`), el("span", "nc-left", `${copies.moment - pulled(d, m.k, "moment")} left`)); moms.append(row); }
+      for (const m of pool.moments) {
+        const row = el("div", "nc-stock-row");
+        const label = el("span", "nc-moment-label");
+        const pic = momentPhoto(d, m.k);
+        if (pic) { const img = el("img", "nc-moment-thumb"); img.alt = ""; img.src = pic; label.append(img); }
+        label.append(document.createTextNode(`${m.n} (${m.tm}) · ${m.sub}`));
+        row.append(label);
+        if (canEditLeague()) row.append(momentPhotoButtons(m, pic));
+        row.append(el("span", "nc-left", `${copies.moment - pulled(d, m.k, "moment")} left`));
+        moms.append(row);
+      }
       sec.append(moms);
       const teams = el("div", "nc-stock-teams");
       const byTeam = new Map();
@@ -332,6 +347,66 @@
     }
     if (!wrap.children.length) wrap.append(el("p", "empty-state", "No cards yet."));
     return wrap;
+  }
+  // Commissioners can give a Moment its own photo (a play from the stream, say). It's shrunk to 480px and
+  // kept in data.cardMomentPhotos[key]; every copy of that Moment shows it, already pulled ones too.
+  const canEditLeague = () => { try { return typeof siteIsCommissioner === "function" ? siteIsCommissioner() || !hosted() : !hosted(); } catch { return false; } };
+  function shrinkPhoto(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("the file couldn't be read"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("that isn't an image the browser can open"));
+        img.onload = () => {
+          const scale = Math.min(1, 480 / img.width, 480 / img.height);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          let q = 0.8, url = canvas.toDataURL("image/jpeg", q);
+          while (url.length > 110000 && q > 0.35) { q -= 0.1; url = canvas.toDataURL("image/jpeg", q); }
+          resolve(url);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  function saveMomentPhoto(k, url) {
+    const d = data();
+    d.cardMomentPhotos = { ...(d.cardMomentPhotos || {}) };
+    if (url) d.cardMomentPhotos[k] = url; else delete d.cardMomentPhotos[k];
+    if (!Object.keys(d.cardMomentPhotos).length) delete d.cardMomentPhotos;
+    try { if (writeStoredOffice(d) === false) return "Only commissioners can change Moment photos."; }
+    catch (error) { return `Could not save: ${error.message}.`; }
+    return "";
+  }
+  function momentPhotoButtons(m, pic) {
+    const box = el("span", "nc-moment-tools");
+    const input = el("input"); input.type = "file"; input.accept = "image/*"; input.hidden = true;
+    const add = el("button", "workspace-button", pic ? "Change photo" : "Add photo"); add.type = "button";
+    add.addEventListener("click", () => input.click());
+    input.addEventListener("change", async () => {
+      const file = input.files[0];
+      if (!file) return;
+      const status = document.getElementById("cards-status");
+      status.textContent = "Working on the photo…";
+      try {
+        const url = await shrinkPhoto(file);
+        if (url.length > 150000) { status.textContent = "That photo is still too big after shrinking. Try a smaller one."; return; }
+        const err = saveMomentPhoto(m.k, url);
+        status.textContent = err || `Photo saved for ${m.n}'s Moment (${m.sub}).`;
+        render();
+      } catch (error) { status.textContent = `Couldn't use that photo: ${error.message}.`; }
+    });
+    box.append(add, input);
+    if (pic) {
+      const rm = el("button", "workspace-button", "Remove"); rm.type = "button";
+      rm.addEventListener("click", () => { const err = saveMomentPhoto(m.k, ""); document.getElementById("cards-status").textContent = err || "Photo removed; the Moment shows his portrait again."; render(); });
+      box.append(rm);
+    }
+    return box;
   }
   const fanLastName = (full) => String(full).replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i, "").split(/\s+/).pop();
 

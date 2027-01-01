@@ -5999,3 +5999,14 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .nc-stock-team { padding: 10px; border-radius: 8px; background: rgba(255,255,255,.04); }
 .nc-stock-team p { margin: 6px 0 0; font-size: 12px; opacity: .8; }
 .nc-table tbody tr { cursor: pointer; }
+.nc-photo { overflow: hidden; }
+.nc-photo img { width: 100%; height: 100%; object-fit: contain; object-position: bottom center; }
+.nc-photo.nc-photo-scene { margin: 0 -10px; border-radius: 6px; place-items: stretch; }
+.nc-photo.nc-photo-scene img { object-fit: cover; object-position: center; filter: none; }
+.nc-reveal-row { grid-template-columns: repeat(5, minmax(110px, 170px)); gap: 12px; }
+.nc-reveal { max-height: 100vh; overflow-y: auto; padding: 12px 0; }
+.nc-moment-label { display: inline-flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.nc-moment-thumb { width: 44px; height: 30px; object-fit: cover; border-radius: 4px; }
+.nc-moment-tools { display: inline-flex; gap: 6px; margin: 0 10px; }
+.nc-moment-tools .workspace-button { padding: 4px 10px; font-size: 12px; }
+.nc-stock-row { align-items: center; }
