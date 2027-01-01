@@ -1504,3 +1504,16 @@ html[data-theme="espn"] .pt-card { border-top-color: rgba(18, 18, 19, 0.140); bo
 html[data-theme="espn"] .pt-chip { background-color: rgba(18, 18, 19, 0.168); }
 html[data-theme="espn"] .pt-bar { background-color: rgba(18, 18, 19, 0.140); }
 html[data-theme="espn"] .pt-table tr.is-mine td { background-color: rgba(18, 18, 19, 0.084); }
+html[data-theme="espn"] .nc-pack-face { box-shadow: rgba(0, 0, 0, 0.100) 0px 10px 24px; border-top-color: rgba(18, 18, 19, 0.490); border-bottom-color: rgba(18, 18, 19, 0.490); }
+html[data-theme="espn"] .nc-pack-face img { filter: drop-shadow(rgba(0, 0, 0, 0.125) 0px 6px 10px); }
+html[data-theme="espn"] .nc-pack-year { text-shadow: rgba(0, 0, 0, 0.150) 0px 3px 10px; }
+html[data-theme="espn"] .nc-card { color: #121213; box-shadow: rgba(0, 0, 0, 0.087) 0px 8px 18px; }
+html[data-theme="espn"] .nc-card.nc-silver::after, html[data-theme="espn"] .nc-card.nc-gold::after, html[data-theme="espn"] .nc-card.nc-moment::after { background-image: linear-gradient(115deg, transparent 30%, rgba(18, 18, 19, 0.630) 45%, transparent 60%); }
+html[data-theme="espn"] .nc-tier { background-color: rgba(0, 0, 0, 0.087); color: #121213; }
+html[data-theme="espn"] .nc-photo img { filter: drop-shadow(rgba(0, 0, 0, 0.113) 0px 4px 8px); }
+html[data-theme="espn"] .nc-line { border-top-color: rgba(18, 18, 19, 0.350); }
+html[data-theme="espn"] .nc-silver .nc-line, html[data-theme="espn"] .nc-gold .nc-line { border-top-color: rgba(0, 0, 0, 0.050); }
+html[data-theme="espn"] .nc-serial { background-color: rgba(0, 0, 0, 0.138); color: #121213; }
+html[data-theme="espn"] .nc-stock-stat { background-color: rgba(18, 18, 19, 0.070); }
+html[data-theme="espn"] .nc-stock-row { border-bottom-color: rgba(18, 18, 19, 0.084); }
+html[data-theme="espn"] .nc-stock-team { background-color: rgba(18, 18, 19, 0.056); }
