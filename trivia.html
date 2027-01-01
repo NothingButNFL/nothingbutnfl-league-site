@@ -4,17 +4,17 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#071a33">
-    <meta name="description" content="Nothing But NFL Arcade: Electric Football, one drive against the CPU defense, with a top-10 leaderboard.">
-    <title>Electric Football — Nothing But NFL</title>
+    <meta name="description" content="Nothing But NFL Daily Trivia: 10 NFL questions a day, with NB¥ for every right answer.">
+    <title>Daily Trivia — Nothing But NFL</title>
     <link rel="icon" href="assets/nothing-but-nfl-logo.png" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=0fa49db9">
-    <link rel="stylesheet" href="theme-light.css?v=db615c48">
+    <link rel="stylesheet" href="styles.css?v=18fc0290">
+    <link rel="stylesheet" href="theme-light.css?v=3f57c52c">
     <link rel="stylesheet" href="theme-gray.css?v=9721cba4">
-    <link rel="stylesheet" href="theme-espn.css?v=7bbbbfe5">
-    <link rel="stylesheet" href="theme-team.css?v=33912bce">
+    <link rel="stylesheet" href="theme-espn.css?v=d59c2ad9">
+    <link rel="stylesheet" href="theme-team.css?v=093519d2">
     <link rel="stylesheet" href="theme-neon.css?v=55e20d45">
     <link rel="stylesheet" href="theme-seasonal.css?v=cbe84b56">
     <script>
@@ -40,12 +40,13 @@
         });
       })();
     </script>
-    <script src="teams.js?v=a5318186" defer></script>
+    <script src="teams.js?v=7aac68f0" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=6e2976bd" defer></script>
+    <script src="league-core.js?v=986a8c14" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
-    <script src="arcade.js?v=5214798c" defer></script>
+    <script src="nfl-experience.js?v=fa36c2d5" defer></script>
+    <script src="daily-games.js?v=0f7390d7" defer></script>
   </head>
   <body class="admin-page members-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -122,9 +123,17 @@
           </div>
         </div>
         <a href="members.html"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.6-3.4 3-5.3 6-5.3s5.4 1.9 6 5.3"/><circle cx="17" cy="9" r="2.5"/><path d="M16.2 14.3c2.5.1 4.3 1.8 4.8 4.7"/></svg></span><span class="nav-label">Members</span></a>
-        <a href="betting.html"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.6"/><path d="M4.5 5.5v3c0 1.45 3.36 2.6 7.5 2.6s7.5-1.15 7.5-2.6v-3"/><path d="M4.5 10.5v3c0 1.45 3.36 2.6 7.5 2.6s7.5-1.15 7.5-2.6v-3"/><path d="M4.5 15.5v3c0 1.45 3.36 2.6 7.5 2.6s7.5-1.15 7.5-2.6v-3"/><path d="M8 8.1v3M16 8.1v3M12 8.6v3M8 13.1v3M16 13.1v3M12 13.6v3M8 18.1v3M16 18.1v3M12 18.6v3"/></svg></span><span class="nav-label">Betting</span></a>
-        <a href="arcade.html" aria-current="page"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="18" cy="13.8" r="1"/></svg></span><span class="nav-label">Arcade</span></a>
-        <a href="cards.html"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="4" y="5" width="11" height="15" rx="2"/><path d="M9 3h9a2 2 0 0 1 2 2v12"/><path d="M7.5 9.5h4M7.5 13h4"/></svg></span><span class="nav-label">Trading Cards</span></a>
+        <div class="admin-menu season-menu nby-menu">
+          <button class="admin-trigger season-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="nby-dropdown">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 4l6 8 6-8"/><path d="M12 12v8.5"/><path d="M7.5 13h9M7.5 16.5h9"/></svg></span><span class="nav-label">NB¥ Corner</span><span class="admin-chevron" aria-hidden="true">›</span>
+          </button>
+          <div class="admin-dropdown season-dropdown" id="nby-dropdown" aria-label="NB¥ Corner pages">
+            <a class="admin-menu-link" href="betting.html" role="menuitem"><span>Betting</span></a>
+            <a class="admin-menu-link" href="cards.html" role="menuitem"><span>Trading Cards</span></a>
+            <a class="admin-menu-link" href="trivia.html" role="menuitem" aria-current="page"><span>Daily Trivia</span></a>
+            <a class="admin-menu-link" href="gridle.html" role="menuitem"><span>Gridle</span></a>
+          </div>
+        </div>
         <div class="admin-menu season-menu news-menu">
           <button class="admin-trigger season-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="news-dropdown">
             <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 5.5h13v12.5a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v9a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12.5h7M7 16h4"/></svg></span><span class="nav-label">News</span><span class="admin-chevron" aria-hidden="true">›</span>
@@ -165,53 +174,16 @@
     <main id="main">
       <section class="team-page-intro admin-page-intro">
         <div class="section-wrap">
-          <div class="section-kicker"><span>ARCADE</span> NBNFL MINIGAMES</div>
-          <h1>Electric <span>Football.</span></h1>
-          <p class="section-subtitle">One drive from your own 10 against the CPU defense, played like the vibrating tabletop game. Set your players' directions, flip the board on and see where they buzz.</p>
+          <div class="section-kicker"><span>NB¥ CORNER</span> ONCE A DAY</div>
+          <h1>Daily <span>Trivia.</span></h1>
+          <p class="section-subtitle">Ten NFL questions a day, the same ten for everyone: league history, NFL legends and today's players. You have 20 seconds for each one, and every right answer earns NB¥.</p>
         </div>
       </section>
-      <section class="front-office-section ef-section" aria-labelledby="ef-title">
+      <section class="front-office-section dg-section" aria-label="Daily trivia">
         <div class="section-wrap">
-          <div class="ef-top">
-            <div><h2 id="ef-title" class="ef-down" ><span id="ef-down"></span></h2><p class="ef-status" id="ef-status" role="status" aria-live="polite"></p></div>
-            <div class="ef-score" id="ef-score">0 pts</div>
-          </div>
-          <div class="ef-controls">
-            <label>Formation<select id="ef-formation"><option value="pro">Pro Set</option><option value="i">I-Formation</option><option value="gun">Shotgun Spread</option><option value="goal">Heavy (goal line)</option></select></label>
-            <label>Runner<select id="ef-runner"></select></label>
-            <button type="button" class="button button-lime" id="ef-run">RUN</button>
-            <button type="button" class="button button-lime" id="ef-pass">PASS</button>
-            <button type="button" class="button ef-action" id="ef-action" hidden>PAUSE &amp; PASS (space)</button>
-            <button type="button" class="workspace-button" id="ef-new">New drive</button>
-          </div>
-          <div class="ef-board" id="ef-board"><canvas id="ef-canvas" aria-label="Electric football board"></canvas></div>
-          <p class="ef-save-note" id="ef-save-note" role="status"></p>
-          <div class="ef-grid">
-            <div class="ef-panel">
-              <h3>Top 10</h3>
-              <div class="table-wrap"><table class="ef-leaders"><thead><tr><th>#</th><th>Player</th><th>Pts</th><th>Drive</th><th>When</th></tr></thead><tbody id="ef-leaders"></tbody></table></div>
-            </div>
-            <div class="ef-panel">
-              <h3>This drive</h3>
-              <ol class="ef-log" id="ef-log"></ol>
-            </div>
-            <div class="ef-panel ef-rules">
-              <h3>Scoring</h3>
-              <ul>
-                <li>1 point per yard gained (lost yards count against you)</li>
-                <li>10 points per first down</li>
-                <li>Long-play bonus: 20+ yards +10, 30+ +20, 40+ +30, 50+ +50</li>
-                <li>Touchdown: 7 points</li>
-              </ul>
-              <h3>Rules</h3>
-              <ul>
-                <li>Four downs to gain 10 yards. The drive ends on a touchdown, interception, lost fumble, safety or turnover on downs.</li>
-                <li>7 on the line; the ends are eligible receivers, the tackles, guards and center aren't. The QB lines up behind the center, within 10 yards.</li>
-                <li>Every base buzzes the way it's set, at its own speed, and drifts. The runner is down when a defender's base touches his, when he goes out of bounds, or if he turns around. Touched from behind: coin flip, tails is a fumble.</li>
-                <li>Pass: pause the board before a defender reaches your QB (or it's a sack), then flick. The first base the ball hits decides it: an unblocked receiver catches it and runs, an unblocked defender intercepts, a blocked player or the turf is incomplete, an ineligible lineman is 5 yards and loss of down.</li>
-              </ul>
-            </div>
-          </div>
+          <p class="workspace-status" id="dg-status" role="status" aria-live="polite"></p>
+          <div id="dg-view" data-game="trivia"></div>
+          <div id="dg-board"></div>
         </div>
       </section>
     </main>

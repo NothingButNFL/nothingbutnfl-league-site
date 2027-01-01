@@ -6010,3 +6010,41 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .nc-moment-tools { display: inline-flex; gap: 6px; margin: 0 10px; }
 .nc-moment-tools .workspace-button { padding: 4px 10px; font-size: 12px; }
 .nc-stock-row { align-items: center; }
+/* ---- NB¥ Corner daily games (trivia.html, gridle.html) ---- */
+.dg-intro { max-width: 760px; color: var(--muted, #b5c4d8); }
+.dg-question, .dg-result { max-width: 680px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 18px 20px; margin: 12px 0 24px; }
+.dg-q-top { display: flex; justify-content: space-between; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; opacity: .85; }
+.dg-timer { height: 6px; background: rgba(255,255,255,.1); border-radius: 3px; margin: 10px 0 14px; overflow: hidden; }
+.dg-timer span { display: block; height: 100%; width: 100%; background: #c8ff3d; transition: width .1s linear; }
+.dg-timer.is-low span { background: #ff6b5b; }
+.dg-q { font-size: 22px; margin: 0 0 14px; line-height: 1.25; }
+.dg-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 600px) { .dg-options { grid-template-columns: 1fr; } }
+.dg-option { text-align: left; padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.05); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.dg-option:hover:not(:disabled) { border-color: #c8ff3d; }
+.dg-option.is-right { background: #1f7a3a; border-color: #3fd06b; color: #fff; }
+.dg-option.is-wrong { background: #7a2020; border-color: #ff6b5b; color: #fff; }
+.dg-feedback { font-weight: 700; margin: 14px 0 10px; }
+.dg-big { font: 900 48px/1 var(--display, inherit); }
+.dg-dots { letter-spacing: 2px; }
+.dg-next { font-size: 13px; opacity: .75; }
+.dg-grid { display: grid; gap: 6px; justify-content: center; margin: 16px 0 8px; }
+.dg-row { display: grid; grid-template-columns: repeat(5, 54px); gap: 6px; }
+.dg-tile { height: 54px; display: grid; place-items: center; font: 900 26px/1 var(--display, inherit); border: 2px solid rgba(255,255,255,.18); border-radius: 6px; text-transform: uppercase; }
+.dg-tile.is-filled { border-color: rgba(255,255,255,.5); }
+.dg-tile.is-green, .dg-key.is-green { background: #2f8f46; border-color: #2f8f46; color: #fff; }
+.dg-tile.is-yellow, .dg-key.is-yellow { background: #b8951f; border-color: #b8951f; color: #fff; }
+.dg-tile.is-gray, .dg-key.is-gray { background: #3a4452; border-color: #3a4452; color: #c9d1dc; }
+.dg-hint { text-align: center; font-size: 14px; opacity: .85; min-height: 1.3em; }
+.dg-keys { display: grid; gap: 6px; justify-content: center; margin: 8px 0 18px; }
+.dg-key-row { display: flex; gap: 5px; justify-content: center; }
+.dg-key { min-width: 36px; height: 48px; border-radius: 6px; border: 0; background: rgba(255,255,255,.16); color: inherit; font: 700 15px/1 inherit; cursor: pointer; padding: 0 6px; }
+.dg-key.is-wide { min-width: 64px; font-size: 13px; }
+@media (max-width: 480px) { .dg-row { grid-template-columns: repeat(5, 46px); } .dg-tile { height: 46px; font-size: 22px; } .dg-key { min-width: 28px; height: 44px; } .dg-key.is-wide { min-width: 48px; } }
+.gridle-page .dg-result { margin: 12px auto 24px; text-align: center; }
+.dg-share { display: inline-block; text-align: left; background: rgba(0,0,0,.25); padding: 8px 12px; border-radius: 8px; font-size: 14px; }
+.dg-board h2 { font-size: 20px; margin: 18px 0 8px; }
+.dg-today { padding-left: 22px; }
+.dg-today li { margin: 4px 0; }
+.dg-today small { opacity: .75; }
+.dg-mini { font-size: 10px; letter-spacing: -1px; }
