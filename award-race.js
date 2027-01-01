@@ -142,9 +142,29 @@ function arBuild() {
     return { id: `t:${id}`, label: owners.length ? owners.join(" & ") : name, team: id, score: avg, detail: `${name} · best-22 average ${avg.toFixed(1)} OVR · ${recText(id)}` };
   }).filter((c) => c.score > 0).sort((a, b) => b.score - a.score);
 
-  // Kurt Warner: production well above what his overall says, against players of his own kind (4+ games).
+  // Players still on their rookie deals (drafted in the last 4 drafts, or undrafted in the last 3) can't win the Kurt
+  // Warner or Shaq Barrett awards: cheap rookie pay and low rookie overalls would hand them both to first-year players.
+  const rookieDeal = (r) => {
+    if (!r.player) return false;
+    let info = null;
+    try { info = fifthYearDraftInfo(r.player, r.team); } catch { info = null; }
+    let year = Number(info?.year) || Number(r.player.profile?.draftYear) || null;
+    let undrafted = Boolean(info?.undrafted || (!info?.round && r.player.profile?.undrafted));
+    if (!year) {
+      // Undrafted in the NFL: the year he came into the league, from the NFL experience list.
+      try {
+        const rec = matchNflExperience(r.player.name, r.pos || r.player.position || "", r.team)?.record;
+        if (rec?.entryYear && !rec.draftRound) { year = Number(rec.entryYear); undrafted = true; }
+      } catch { /* no experience list on this page */ }
+    }
+    if (!year) return false;
+    return season - year >= 0 && season - year <= (undrafted ? 2 : 3);
+  };
+  const veterans = rows.filter((r) => !rookieDeal(r));
+
+  // Kurt Warner: production well above what his overall says, against players of his own kind (4+ games). No rookie deals.
   const byFamily = new Map();
-  for (const r of rows) {
+  for (const r of veterans) {
     const fam = positionFamily(r.pos);
     if (fam === -1 || r.ovr == null || r.games < 4 || r.prod <= 0) continue;
     if (!byFamily.has(fam)) byFamily.set(fam, []);
@@ -163,8 +183,8 @@ function arBuild() {
     }
   }
   out.KW = top(kw);
-  // Shaq Barrett: the most production for the money (this season's cap hit; 6+ games).
-  out.SB = top(rows.map((r) => {
+  // Shaq Barrett: the most production for the money (this season's cap hit; 6+ games). No rookie deals.
+  out.SB = top(veterans.map((r) => {
     if (!r.player || r.games < 6 || r.prod <= 0) return { score: 0 };
     let hit = 0;
     try { const e = arEntry(r.player, season); hit = e ? capHitFor(e) : 0; } catch { hit = 0; }
@@ -279,8 +299,8 @@ const arAwards = [
   ["CPOY", "Comeback Player Of The Year", "The best season after coming back from injury or retirement (under 9 games last season)."],
   ["COTY", "Coach Of The Year", "The best-performing coach: points scored against points allowed per game, and the record."],
   ["GMOY", "General Manager Of The Year", "The owner who put together the best roster on paper (average overall of his best 22)."],
-  ["KW", "Kurt Warner Award", "The biggest overachiever for his rating: production well above his overall."],
-  ["SB", "Shaq Barrett Award", "The best performance on the cheapest deal: production per $1M of cap hit."],
+  ["KW", "Kurt Warner Award", "The biggest overachiever for his rating: production well above his overall. Players on rookie contracts aren't eligible."],
+  ["SB", "Shaq Barrett Award", "The best performance on the cheapest deal: production per $1M of cap hit. Players on rookie contracts aren't eligible."],
   ["HW", "Hershel Walker Award", "The most lopsided trade of the year."]
 ];
 
