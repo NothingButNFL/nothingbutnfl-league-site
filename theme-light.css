@@ -1526,3 +1526,8 @@ html[data-theme="light"] .dg-tile.is-green, html[data-theme="light"] .dg-key.is-
 html[data-theme="light"] .dg-tile.is-yellow, html[data-theme="light"] .dg-key.is-yellow { color: #121213; }
 html[data-theme="light"] .dg-key { background-color: rgba(18, 18, 19, 0.224); }
 html[data-theme="light"] .dg-share { background-color: rgba(0, 0, 0, 0.063); }
+html[data-theme="light"] .dg-cat { border-top-color: rgba(18, 18, 19, 0.168); border-right-color: rgba(18, 18, 19, 0.168); border-bottom-color: rgba(18, 18, 19, 0.168); border-left-color: rgba(18, 18, 19, 0.168); }
+html[data-theme="light"] .dg-cat.is-green { color: #121213; }
+html[data-theme="light"] .dg-cat.is-yellow { color: #121213; }
+html[data-theme="light"] .dg-search { border-top-color: rgba(18, 18, 19, 0.350); border-right-color: rgba(18, 18, 19, 0.350); border-bottom-color: rgba(18, 18, 19, 0.350); border-left-color: rgba(18, 18, 19, 0.350); background-color: rgba(0, 0, 0, 0.063); }
+html[data-theme="light"] .dg-suggest { border-top-color: rgba(18, 18, 19, 0.280); border-right-color: rgba(18, 18, 19, 0.280); border-bottom-color: rgba(18, 18, 19, 0.280); border-left-color: rgba(18, 18, 19, 0.280); box-shadow: rgba(0, 0, 0, 0.113) 0px 10px 30px; }

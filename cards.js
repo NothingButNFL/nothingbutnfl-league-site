@@ -435,7 +435,17 @@
     return wrap;
   }
 
+  // Trading Cards are paused while the commissioner fleshes them out: the page shows a notice, nobody can open
+  // packs, and the link is out of the NB¥ Corner menu. Set cardsPaused to false to bring them back.
+  const cardsPaused = true;
   function render() {
+    if (cardsPaused) {
+      document.querySelector(".nc-tabs")?.setAttribute("hidden", "");
+      const note = el("div", "empty-state nc-paused");
+      note.append(el("strong", "", "Trading Cards are on pause."), el("p", "", "The commissioner is working out the details. Packs, binders and the rest will be back here when they're ready."));
+      view.replaceChildren(note);
+      return;
+    }
     document.querySelectorAll(".nc-tab").forEach((b) => b.classList.toggle("is-active", b.dataset.tab === tab));
     const body = { packs: packsTab, binder: binderTab, stock: stockTab, collectors: collectorsTab }[tab] || packsTab;
     view.replaceChildren(body());

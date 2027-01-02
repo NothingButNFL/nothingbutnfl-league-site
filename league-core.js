@@ -6148,7 +6148,7 @@ function validCardPacks(list) {
 }
 // NB¥ Corner daily games (daily-games.js). data.dailyGames = [{ id, game: "trivia"|"gridle", day: "YYYY-MM-DD", name,
 // teamId?, at, reward, receipt?, score? (trivia, 0-10), answers? ("1011…"), guesses? (gridle, 1-6 or 7 for a miss),
-// grid? ("00120/22222") }], the last 45 days; one per member, game and day.
+// grid? ("00120/22222": Team, Conf, Division, Position, Age per guess) }], guesses 1-8 or 9 for a miss, the last 45 days; one per member, game and day.
 function validDailyGames(list) {
   if (list === undefined) return true;
   if (!Array.isArray(list) || list.length > 20000) return false;
@@ -6159,7 +6159,7 @@ function validDailyGames(list) {
         !str(e.name, 80) || !e.name.trim() || (e.teamId !== undefined && !nflTeams.some(({ id }) => id === e.teamId)) ||
         !str(e.at, 40) || Number.isNaN(Date.parse(e.at)) || !isIntegerInRange(e.reward, 0, 1000) || (e.receipt !== undefined && !str(e.receipt, 80))) return false;
     if (e.game === "trivia" && (!isIntegerInRange(e.score, 0, 10) || (e.answers !== undefined && !/^[01]{0,10}$/.test(e.answers)))) return false;
-    if (e.game === "gridle" && (!isIntegerInRange(e.guesses, 1, 7) || (e.grid !== undefined && !/^([012]{5}(\/[012]{5}){0,5})?$/.test(e.grid)))) return false;
+    if (e.game === "gridle" && (!isIntegerInRange(e.guesses, 1, 9) || (e.grid !== undefined && !/^([012]{5}(\/[012]{5}){0,7})?$/.test(e.grid)))) return false;
     const play = `${e.game}|${e.day}|${e.name}`;
     if (plays.has(play)) return false;
     ids.add(e.id); plays.add(play);

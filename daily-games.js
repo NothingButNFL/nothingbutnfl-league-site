@@ -11,7 +11,7 @@
 
   const rewards = {
     trivia: { perRight: 15, perfect: 50, questions: 10, seconds: 20 },
-    gridle: { byGuess: [150, 120, 90, 60, 40, 25] }, // solved on guess 1..6
+    gridle: { byGuess: [150, 130, 110, 90, 70, 55, 40, 25], tries: 8 }, // solved on guess 1..8
   };
   const keepDays = 45;
 
@@ -68,7 +68,7 @@
       t.trivia = g;
     } else {
       const g = { p: 0, w: 0, y: 0, s: 0, b: 0, last: "", ...(t.gridle || {}) };
-      const won = result.fields.guesses <= 6;
+      const won = result.fields.guesses <= rewards.gridle.tries;
       const yesterday = dayKey(new Date(Date.now() - 86400000));
       g.p++; g.y += paid;
       if (won) { g.w++; g.s = g.last === yesterday ? g.s + 1 : 1; g.b = Math.max(g.b, g.s); } else g.s = 0;
@@ -101,7 +101,7 @@
       const list = el("ol", "dg-today");
       for (const e of [...todays].sort(order)) {
         const li = el("li");
-        li.append(el("strong", "", e.name), el("span", "", game === "trivia" ? ` ${e.score}/${rewards.trivia.questions}` : ` ${e.guesses <= 6 ? `${e.guesses}/6` : "X/6"}`));
+        li.append(el("strong", "", e.name), el("span", "", game === "trivia" ? ` ${e.score}/${rewards.trivia.questions}` : ` ${e.guesses <= rewards.gridle.tries ? e.guesses : "X"}/${rewards.gridle.tries}`));
         li.append(el("small", "", ` ${yen(e.reward)}${e.receipt || !hosted() ? "" : " (not paid)"}`));
         list.append(li);
       }
@@ -132,7 +132,7 @@
 
   const rewardsLine = () => (game === "trivia"
     ? `${yen(rewards.trivia.perRight)} a right answer, plus ${yen(rewards.trivia.perfect)} for a perfect ${rewards.trivia.questions}/${rewards.trivia.questions}.`
-    : `Solve it in 1 guess: ${yen(rewards.gridle.byGuess[0])}, 2: ${yen(rewards.gridle.byGuess[1])}, 3: ${yen(rewards.gridle.byGuess[2])}, 4: ${yen(rewards.gridle.byGuess[3])}, 5: ${yen(rewards.gridle.byGuess[4])}, 6: ${yen(rewards.gridle.byGuess[5])}.`) +
+    : `NB¥ for solving it on guess ${rewards.gridle.byGuess.map((y, i) => `${i + 1}: ${yen(y)}`).join(", ")}.`) +
     (hosted() && !nbyEarn() ? " (NB¥ payouts are coming soon.)" : "");
 
   // ================= Daily Trivia =================
@@ -357,137 +357,168 @@
   }
 
   // ================= Gridle =================
-  const footballWords = ["BLITZ", "SCORE", "DRIVE", "FIELD", "CATCH", "THROW", "SNAPS", "PUNTS", "KICKS", "YARDS", "COACH", "SQUAD", "ROUTE", "SLANT", "SWEEP", "TRICK", "SPIKE", "DRAFT", "TRADE", "BENCH", "CLEAT", "PYLON", "GOALS", "CHAIN", "FLAGS", "CHIEF", "BILLS", "BEARS", "COLTS", "LIONS", "RAMS", "JETS"];
-  const answerPool = () => {
-    const seen = new Map();
-    for (const p of snapshot().map(rec)) {
-      if (!["ACT", "RES", "INA"].includes(p.status)) continue;
-      if (!((p.round >= 1 && p.round <= 3 && p.exp >= 2) || p.exp >= 5)) continue;
-      const w = lastName(p.name).toUpperCase();
-      if (!/^[A-Z]{5}$/.test(w)) continue;
-      const best = seen.get(w);
-      if (!best || p.exp + (p.round === 1 ? 4 : 0) > best.exp + (best.round === 1 ? 4 : 0)) seen.set(w, p);
+  // Guess today's player from this season's NBNFL main rosters. Each guess is graded on five categories:
+  // Team, Conference, Division, Position and Age. Green = match; yellow = close (same position group, or within
+  // 2 years of age); the age tile's arrow says whether the answer is older or younger.
+  const categories = ["Team", "Conf", "Division", "Position", "Age"];
+  const divisionOf = (team) => nflDivisions.find((d) => d.teams.includes(team)) || { conference: "", name: "" };
+  const salaryOf = (e) => (Number(e?.baseSalary) || 0) + (Number(e?.proratedBonus) || 0) + (Number(e?.rosterBonus) || 0);
+  let playerCache = null;
+  function seasonPlayers() {
+    const d = data();
+    const year = currentLeagueYear();
+    const sig = `${year}|${nflTeams.map(({ id }) => (d.teams?.[id]?.roster || []).length).join(",")}`;
+    if (playerCache?.sig === sig) return playerCache.list;
+    const list = [];
+    for (const { id: team } of nflTeams) {
+      for (const p of d.teams?.[team]?.roster || []) {
+        if (!isPlayerOnSeason(p, year)) continue;
+        const entry = seasonEntry(p, year);
+        if (!entry || isPracticeSquad(entry) || (typeof isRetiredPlayer === "function" && isRetiredPlayer(p))) continue;
+        let age = null;
+        try { age = playerAge(p); } catch { age = null; }
+        if (!Number.isFinite(age)) {
+          try { const m = matchNflExperience(p.name, entry.position, team); if (m?.record?.birthDate) age = ageFromBirthDate(m.record.birthDate); } catch { /* unknown */ }
+        }
+        const div = divisionOf(team);
+        list.push({ name: p.name, team, conf: div.conference, div: div.name.replace(/^(AFC|NFC) /, ""), pos: String(entry.position || "").toUpperCase(), age: Number.isFinite(age) ? age : null, pay: salaryOf(entry) });
+      }
     }
-    return [...seen.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  };
-  let dictionary = null;
-  const validWords = () => {
-    if (dictionary) return dictionary;
-    dictionary = new Set(footballWords.filter((w) => w.length === 5));
-    for (const p of snapshot()) { const w = lastName(p[0]).toUpperCase(); if (/^[A-Z]{5}$/.test(w)) dictionary.add(w); }
-    try { const d = data(); for (const { id } of nflTeams) for (const p of d.teams?.[id]?.roster || []) { const w = lastName(p.name || "").toUpperCase(); if (/^[A-Z]{5}$/.test(w)) dictionary.add(w); } } catch { /* no rosters */ }
-    return dictionary;
-  };
-  const todaysAnswer = () => {
-    const pool = answerPool();
-    if (!pool.length) return null;
-    const order = shuffle(pool, rng("gridle-v1"));
-    const [word, p] = order[(puzzleNo(today) - 1 + order.length * 1000) % order.length];
-    return { word, p };
-  };
-  // "2" right spot, "1" in the word elsewhere, "0" not in it (letters counted, like Wordle).
-  function score(guess, word) {
-    const res = Array(5).fill("0");
-    const left = {};
-    for (let i = 0; i < 5; i++) { if (guess[i] === word[i]) res[i] = "2"; else left[word[i]] = (left[word[i]] || 0) + 1; }
-    for (let i = 0; i < 5; i++) { if (res[i] === "0" && left[guess[i]]) { res[i] = "1"; left[guess[i]]--; } }
-    return res.join("");
+    list.sort((x, y) => x.name.localeCompare(y.name) || x.team.localeCompare(y.team));
+    playerCache = { sig, list };
+    return list;
   }
-  const gridEmoji = (grid) => String(grid).split("/").map((row) => [...row].map((c) => (c === "2" ? "🟩" : c === "1" ? "🟨" : "⬛")).join("")).join("\n");
+  // The answer: one of each team's 8 best-paid players with a known age, picked by hashing the day with each
+  // name, so it stays put even if other players move during the day.
+  function todaysAnswer() {
+    const all = seasonPlayers();
+    const pool = [];
+    for (const { id: team } of nflTeams) pool.push(...all.filter((p) => p.team === team && p.age !== null).sort((a, b) => b.pay - a.pay).slice(0, 8));
+    if (!pool.length) return null;
+    return pool.reduce((best, p) => (hash(`gridle|${today}|${p.name}`) < hash(`gridle|${today}|${best.name}`) ? p : best));
+  }
+  function grade(g, a) {
+    const ageRes = g.age === null || a.age === null ? "0" : g.age === a.age ? "2" : Math.abs(g.age - a.age) <= 2 ? "1" : "0";
+    return [
+      g.team === a.team ? "2" : "0",
+      g.conf === a.conf ? "2" : "0",
+      g.conf === a.conf && g.div === a.div ? "2" : "0",
+      g.pos === a.pos ? "2" : positionGroupFor(g.pos) === positionGroupFor(a.pos) ? "1" : "0",
+      ageRes,
+    ].join("");
+  }
+  const ageArrow = (g, a) => (g.age === null || a.age === null || g.age === a.age ? "" : a.age > g.age ? " ↑" : " ↓");
+  const gridEmoji = (grid) => String(grid).split("/").filter(Boolean).map((row) => [...row].map((c) => (c === "2" ? "🟩" : c === "1" ? "🟨" : "⬛")).join("")).join("\n");
 
   function renderGridle() {
     view.replaceChildren();
     const ans = todaysAnswer();
-    view.append(el("p", "dg-intro", `Puzzle #${puzzleNo(today)} · Guess today's NFL player's last name (5 letters) in six tries. Green: right letter, right spot. Yellow: in the name, wrong spot. ${rewardsLine()}`));
-    if (!ans) { view.append(el("p", "empty-state", "The NFL player list didn't load, so there's no puzzle.")); return; }
+    const tries = rewards.gridle.tries;
+    view.append(el("p", "dg-intro", `Puzzle #${puzzleNo(today)} · Guess today's NBNFL player in ${tries} tries. Pick any player on a ${currentLeagueYear()} main roster, and each guess shows how close it is on team, conference, division, position and age. Green: match. Yellow: close (same position group, or within 2 years). ↑/↓: the answer is older/younger. ${rewardsLine()}`));
+    if (!ans) { view.append(el("p", "empty-state", "There are no players on this season's rosters yet, so there's no puzzle.")); return; }
     const done = myEntry();
     const playing = !done && canPlay();
     if (!done && !canPlay()) view.append(el("p", "empty-state", "Sign in to the league site to play."));
-    const prog = readProgress() || { guesses: [] };
-    const doneRows = done?.grid ? done.grid.split("/") : [];
-    let current = "";
-    const gridEl = el("div", "dg-grid");
-    const hint = el("p", "dg-hint");
-    const kb = el("div", "dg-keys");
-    const keyState = {};
+    const prog = readProgress() || { guesses: [] }; // guesses: [{ name, team, conf, div, pos, age }]
+    const solved = () => prog.guesses.some((g) => g.name === ans.name && g.team === ans.team);
+    const over = () => solved() || prog.guesses.length >= tries;
+
+    const table = el("div", "dg-guesses");
     const paint = () => {
-      gridEl.replaceChildren();
-      const rows = done ? doneRows : prog.guesses.map((g) => score(g, ans.word));
-      for (let r = 0; r < 6; r++) {
-        const row = el("div", "dg-row");
-        const word = prog.guesses[r] || (!done && r === prog.guesses.length ? current : "");
-        for (let c = 0; c < 5; c++) {
-          const s = rows[r]?.[c];
-          const tile = el("div", `dg-tile${s === "2" ? " is-green" : s === "1" ? " is-yellow" : s === "0" ? " is-gray" : ""}${word[c] ? " is-filled" : ""}`, word[c] || "");
-          row.append(tile);
-        }
-        row.setAttribute("aria-label", word ? `${word}: ${rows[r] ? [...rows[r]].map((x) => (x === "2" ? "green" : x === "1" ? "yellow" : "gray")).join(", ") : "typing"}` : "empty row");
-        gridEl.append(row);
+      table.replaceChildren();
+      const head = el("div", "dg-guess dg-guess-head");
+      head.append(el("span", "dg-guess-name", "Player"), ...categories.map((c) => el("span", "dg-cat", c)));
+      table.append(head);
+      const rows = prog.guesses.length ? prog.guesses : [];
+      rows.forEach((g) => {
+        const res = grade(g, ans);
+        const row = el("div", "dg-guess");
+        row.append(el("span", "dg-guess-name", g.name));
+        const vals = [g.team, g.conf, g.div, g.pos, g.age === null ? "?" : `${g.age}${ageArrow(g, ans)}`];
+        vals.forEach((v, i) => { const t = el("span", `dg-cat ${res[i] === "2" ? "is-green" : res[i] === "1" ? "is-yellow" : "is-gray"}`, v); t.title = categories[i]; row.append(t); });
+        row.setAttribute("aria-label", `${g.name}: ${categories.map((c, i) => `${c} ${vals[i]} ${res[i] === "2" ? "match" : res[i] === "1" ? "close" : "no"}`).join(", ")}`);
+        table.append(row);
+      });
+      if (done && !prog.guesses.length && done.grid) {
+        for (const r of done.grid.split("/")) { const row = el("div", "dg-guess"); row.append(el("span", "dg-guess-name", "")); [...r].forEach((c) => row.append(el("span", `dg-cat ${c === "2" ? "is-green" : c === "1" ? "is-yellow" : "is-gray"}`, ""))); table.append(row); }
       }
-      for (const g of prog.guesses) { const s = score(g, ans.word); [...g].forEach((ch, i) => { keyState[ch] = Math.max(keyState[ch] ?? -1, Number(s[i])); }); }
-      for (const b of kb.querySelectorAll("button[data-k]")) { const v = keyState[b.dataset.k]; b.className = `dg-key${v === 2 ? " is-green" : v === 1 ? " is-yellow" : v === 0 ? " is-gray" : ""}`; }
-      const misses = prog.guesses.length;
-      const solved = prog.guesses.includes(ans.word);
-      const hints = [];
-      if (misses >= 3 || solved || done) hints.push(`Plays ${ans.p.pos}`);
-      if (misses >= 5 || solved || done) hints.push(`${teamName(ans.p.team)}, from ${ans.p.college}`);
-      hint.textContent = hints.length ? `Hint: ${hints.join(" · ")}` : "Hints: his position after 3 guesses, his team and college after 5.";
+      left.textContent = done || over() ? "" : `${tries - prog.guesses.length} ${tries - prog.guesses.length === 1 ? "guess" : "guesses"} left`;
     };
     const finishGridle = () => {
-      const won = prog.guesses.includes(ans.word);
-      const guesses = won ? prog.guesses.indexOf(ans.word) + 1 : 7;
-      const grid = prog.guesses.map((g) => score(g, ans.word)).join("/");
+      const won = solved();
+      const guesses = won ? prog.guesses.findIndex((g) => g.name === ans.name && g.team === ans.team) + 1 : tries + 1;
+      const grid = prog.guesses.map((g) => grade(g, ans)).join("/");
       const reward = won ? rewards.gridle.byGuess[guesses - 1] : 0;
+      picker.remove();
       view.append(gridleResult(won, guesses, grid, ans, reward));
       finish({ reward, fields: { guesses, grid } });
     };
-    const submit = () => {
-      if (current.length < 5) { status.textContent = "Five letters, please."; return; }
-      if (!validWords().has(current)) { status.textContent = `${current} isn't an NFL player's last name we know.`; return; }
+    const guess = (p) => {
+      if (!playing || over()) return;
+      if (prog.guesses.some((g) => g.name === p.name && g.team === p.team)) { status.textContent = `You already guessed ${p.name}.`; return; }
       status.textContent = "";
-      prog.guesses.push(current); current = "";
+      prog.guesses.push({ name: p.name, team: p.team, conf: p.conf, div: p.div, pos: p.pos, age: p.age });
       writeProgress(prog);
+      input.value = ""; list.replaceChildren(); list.hidden = true;
       paint();
-      if (prog.guesses.at(-1) === ans.word || prog.guesses.length >= 6) { kb.remove(); finishGridle(); }
+      if (over()) finishGridle(); else input.focus();
     };
-    const press = (k) => {
-      if (!playing || prog.guesses.length >= 6 || prog.guesses.includes(ans.word)) return;
-      if (k === "ENTER") submit();
-      else if (k === "BACK") current = current.slice(0, -1);
-      else if (/^[A-Z]$/.test(k) && current.length < 5) current += k;
-      paint();
+
+    // Type-ahead player picker.
+    const picker = el("div", "dg-picker");
+    const input = el("input", "dg-search");
+    input.type = "search"; input.placeholder = "Type a player's name…"; input.autocomplete = "off";
+    input.setAttribute("role", "combobox"); input.setAttribute("aria-expanded", "false"); input.setAttribute("aria-controls", "dg-suggest"); input.setAttribute("aria-label", "Guess a player");
+    const list = el("ul", "dg-suggest"); list.id = "dg-suggest"; list.setAttribute("role", "listbox"); list.hidden = true;
+    const left = el("p", "dg-left");
+    let matches = [], active = -1;
+    const norm = (t) => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, "");
+    const showList = () => {
+      const q = norm(input.value).trim();
+      list.replaceChildren(); active = -1;
+      if (!q) { list.hidden = true; input.setAttribute("aria-expanded", "false"); return; }
+      const guessed = new Set(prog.guesses.map((g) => `${g.name}|${g.team}`));
+      const all = seasonPlayers().filter((p) => !guessed.has(`${p.name}|${p.team}`));
+      const starts = all.filter((p) => norm(p.name).split(" ").some((w) => w.startsWith(q)) || norm(p.name).startsWith(q));
+      const has = all.filter((p) => !starts.includes(p) && norm(p.name).includes(q));
+      matches = [...starts, ...has].slice(0, 8);
+      matches.forEach((p, i) => {
+        const li = el("li", "dg-option-row"); li.setAttribute("role", "option"); li.id = `dg-opt-${i}`;
+        li.append(el("strong", "", p.name), el("span", "", ` ${p.team} · ${p.pos}`));
+        li.addEventListener("mousedown", (e) => { e.preventDefault(); guess(p); });
+        list.append(li);
+      });
+      if (!matches.length) list.append(el("li", "dg-option-empty", "No player on a main roster matches that."));
+      list.hidden = false; input.setAttribute("aria-expanded", "true");
     };
-    for (const row of ["QWERTYUIOP", "ASDFGHJKL", "+ZXCVBNM-"]) {
-      const r = el("div", "dg-key-row");
-      for (const ch of row) {
-        const k = ch === "+" ? "ENTER" : ch === "-" ? "BACK" : ch;
-        const b = el("button", "dg-key", ch === "+" ? "Enter" : ch === "-" ? "⌫" : ch);
-        b.type = "button"; if (k.length === 1) b.dataset.k = k; else b.classList.add("is-wide");
-        b.setAttribute("aria-label", k === "BACK" ? "Delete letter" : k === "ENTER" ? "Enter guess" : k);
-        b.addEventListener("click", () => press(k));
-        r.append(b);
-      }
-      kb.append(r);
-    }
-    view.append(gridEl, hint);
-    if (playing && prog.guesses.length < 6 && !prog.guesses.includes(ans.word)) {
-      view.append(kb);
-      document.onkeydown = (e) => {
-        if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input, textarea, select")) return;
-        const k = e.key === "Enter" ? "ENTER" : e.key === "Backspace" ? "BACK" : e.key.length === 1 ? e.key.toUpperCase() : "";
-        if (k) { e.preventDefault(); press(k); }
-      };
-    }
+    const setActive = (i) => {
+      active = (i + matches.length) % matches.length;
+      [...list.children].forEach((li, k) => li.classList.toggle("is-active", k === active));
+      input.setAttribute("aria-activedescendant", `dg-opt-${active}`);
+    };
+    input.addEventListener("input", showList);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" && matches.length) { e.preventDefault(); setActive(active + 1); }
+      else if (e.key === "ArrowUp" && matches.length) { e.preventDefault(); setActive(active - 1); }
+      else if (e.key === "Enter") { e.preventDefault(); const p = matches[active] || (matches.length === 1 ? matches[0] : null); if (p) guess(p); else if (matches.length) status.textContent = "Pick a player from the list."; }
+      else if (e.key === "Escape") { list.hidden = true; input.setAttribute("aria-expanded", "false"); }
+    });
+    input.addEventListener("blur", () => setTimeout(() => { list.hidden = true; input.setAttribute("aria-expanded", "false"); }, 150));
+    picker.append(input, list);
+
+    view.append(table);
+    if (playing && !over()) view.append(picker, left);
     paint();
-    if (playing && (prog.guesses.includes(ans.word) || prog.guesses.length >= 6)) finishGridle();
-    if (done) view.append(gridleResult(done.guesses <= 6, done.guesses, done.grid, ans, done.reward));
+    if (playing && over()) finishGridle();
+    if (done) view.append(gridleResult(done.guesses <= tries, done.guesses, done.grid, ans, done.reward));
   }
 
   function gridleResult(won, guesses, grid, ans, reward) {
+    const tries = rewards.gridle.tries;
     const box = el("div", "dg-result");
-    box.append(el("div", "dg-big", won ? `${guesses}/6` : "X/6"));
-    box.append(el("p", "", `${won ? "Got it!" : "Not today."} It was ${ans.word}: ${ans.p.name}, ${ans.p.pos}, ${teamName(ans.p.team)}.${reward ? ` Worth ${yen(reward)}.` : ""}`));
-    const share = `NBNFL Gridle #${puzzleNo(today)} ${won ? guesses : "X"}/6\n${gridEmoji(grid)}`;
+    box.append(el("div", "dg-big", won ? `${guesses}/${tries}` : `X/${tries}`));
+    box.append(el("p", "", `${won ? "Got it!" : "Not today."} It was ${ans.name}: ${ans.pos}, ${teamName(ans.team)}${ans.age !== null ? `, age ${ans.age}` : ""}.${reward ? ` Worth ${yen(reward)}.` : ""}`));
+    const share = `NBNFL Gridle #${puzzleNo(today)} ${won ? guesses : "X"}/${tries}\n${gridEmoji(grid)}`;
     box.append(el("pre", "dg-share", share));
     const copy = el("button", "workspace-button", "Copy result");
     copy.type = "button";
@@ -503,5 +534,5 @@
   const start = () => { if (typeof readStoredOffice === "function") render(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
   window.addEventListener("storage", (e) => { if (e.key === officeStorageKey) renderBoard(); });
-  window.nbnflDailyGames = { todaysQuestions: () => (game === "trivia" ? todaysQuestions() : null), todaysAnswer: () => (game === "gridle" ? todaysAnswer() : null), score, validWords, answerPool };
+  window.nbnflDailyGames = { todaysQuestions: () => (game === "trivia" ? todaysQuestions() : null), todaysAnswer: () => (game === "gridle" ? todaysAnswer() : null), seasonPlayers: () => (game === "gridle" ? seasonPlayers() : null), grade: (g, a) => grade(g, a) };
 })();
