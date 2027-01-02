@@ -704,3 +704,22 @@ document.querySelector("#fyo-deadline")?.addEventListener("change", (event) => {
   saveMinimums(updated, `5th-year option deadline set to ${value} (month-day).`);
   renderFyoAmounts(officeData);
 });
+
+// ---- Tabs: one group of cards at a time (?tab=league|offseason|salaries|cel|data, or a #panel link opens its tab) ----
+(function adminTabs() {
+  const bar = document.querySelector(".admin-tabs");
+  if (!bar) return;
+  const panels = [...document.querySelectorAll("[data-admin-tab]")];
+  const names = [...bar.querySelectorAll("[data-tab]")].map((b) => b.dataset.tab);
+  const show = (tab, push) => {
+    if (!names.includes(tab)) tab = names[0];
+    for (const b of bar.querySelectorAll("[data-tab]")) { const on = b.dataset.tab === tab; b.classList.toggle("is-active", on); b.setAttribute("aria-selected", String(on)); }
+    for (const p of panels) p.hidden = p.dataset.adminTab !== tab;
+    if (push) { const url = new URL(location.href); url.searchParams.set("tab", tab); url.hash = ""; history.replaceState(null, "", url); }
+  };
+  bar.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) show(b.dataset.tab, true); });
+  const fromHash = () => { let target = null; try { target = location.hash.length > 1 ? document.querySelector(location.hash) : null; } catch { target = null; } return target?.closest("[data-admin-tab]")?.dataset.adminTab || null; };
+  show(fromHash() || new URLSearchParams(location.search).get("tab") || "league", false);
+  if (fromHash()) document.querySelector(location.hash).scrollIntoView();
+  window.addEventListener("hashchange", () => { const t = fromHash(); if (t) show(t, false); });
+})();

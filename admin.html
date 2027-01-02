@@ -51,7 +51,7 @@
     <script src="admin-discord.js?v=8189bfc7" defer></script>
     <script src="admin-data.js?v=4fdcb4db" defer></script>
     <script src="admin-activity.js?v=c55e94c9" defer></script>
-    <script src="admin.js?v=e554ffa4" defer></script>
+    <script src="admin.js?v=321fa392" defer></script>
   </head>
   <body class="admin-page">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -204,7 +204,15 @@
           <p class="storage-notice" id="admin-storage-notice" role="status">Edits are saved in this browser only. This workspace has no league sync or live NFL data.</p>
           <p class="workspace-status" id="admin-status" role="status" aria-live="polite"></p>
 
-          <div class="management-panel activity-panel" id="activity-panel">
+          <div class="nc-tabs admin-tabs" role="tablist" aria-label="League Cap Directory sections">
+            <button class="nc-tab" type="button" role="tab" data-tab="league">League</button>
+            <button class="nc-tab" type="button" role="tab" data-tab="offseason">Offseason</button>
+            <button class="nc-tab" type="button" role="tab" data-tab="salaries">Salaries</button>
+            <button class="nc-tab" type="button" role="tab" data-tab="cel">CEL</button>
+            <button class="nc-tab" type="button" role="tab" data-tab="data">Backup &amp; data</button>
+          </div>
+
+          <div class="management-panel activity-panel" data-admin-tab="league" id="activity-panel">
             <div class="panel-heading">
               <div><span class="panel-index">OWNERS</span><h3>Activity check</h3></div>
               <p>Ask every team's Owner to confirm they're still active. Owners see a banner on every page of the site until they click "I'm active", and the Discord bot posts it in each team's channel (with a reminder a day before the deadline). Owners come from the Members page.</p>
@@ -212,7 +220,7 @@
             <div id="activity-body"></div>
           </div>
 
-          <div class="management-panel admin-switch-panel">
+          <div class="management-panel admin-switch-panel" data-admin-tab="league">
             <div class="panel-heading">
               <div><span class="panel-index">LEAGUE SWITCHES</span><h3>Trades &amp; extensions</h3></div>
               <p>Turn trading or extensions off for every team, for example at the trade deadline or before the offseason opens. While one is off, teams can't propose or accept new ones; offers already waiting can still be withdrawn or declined, and you can still approve or reject them.</p>
@@ -223,7 +231,7 @@
             </div>
           </div>
 
-          <div class="management-panel admin-fyo-panel">
+          <div class="management-panel admin-fyo-panel" data-admin-tab="offseason">
             <div class="panel-heading">
               <div><span class="panel-index">ROOKIE DEALS</span><h3>5th-year option amounts</h3></div>
               <p>What a first-round pick's 5th-year option pays, by position and tier. Teams exercise or decline on their team page (Team Actions › 5th-Year Options); you set each player's tier there. Defaults come from overthecap.com's projections; positions it doesn't list are worked out from this league's salaries.</p>
@@ -241,7 +249,7 @@
             </div>
           </div>
 
-          <div class="management-panel admin-tag-panel">
+          <div class="management-panel admin-tag-panel" data-admin-tab="offseason">
             <div class="panel-heading">
               <div><span class="panel-index">FREE AGENCY</span><h3 id="tag-title">Franchise &amp; transition tag amounts</h3></div>
               <p>What tags cost for the coming league year, by position group (CBA Article 10). Defaults come from this league's cap hits: franchise = average of the top 5 last season, exclusive franchise = the greater of that or the top 5 for the new year, transition = average of the top 10. A tagged player gets the greater of this or 120% of his own last cap hit (144% on a third tag in a row). Type an amount to override it.</p>
@@ -255,7 +263,7 @@
             <div class="ny-actions"><button class="workspace-button" id="tag-reset" type="button">Reset tag amounts to league salaries</button></div>
           </div>
 
-          <div class="management-panel admin-newyear-panel">
+          <div class="management-panel admin-newyear-panel" data-admin-tab="offseason">
             <div class="panel-heading">
               <div><span class="panel-index">LEAGUE YEAR</span><h3 id="ny-title">Start the new league year</h3></div>
               <p>Run this once the season is over (the NFL's league year starts in mid-March). Teams tender their ERFA and RFA players on their team page (Expiring Contracts) before you do.</p>
@@ -273,7 +281,7 @@
             <div class="ny-actions"><button class="button button-lime" id="ny-start" type="button">Start the new league year</button></div>
           </div>
 
-          <div class="management-panel admin-cap-panel">
+          <div class="management-panel admin-cap-panel" data-admin-tab="salaries">
             <div class="panel-heading">
               <div><span class="panel-index">2026 — 2033</span><h3>Base salary caps</h3></div>
               <p>Enter each season's league-wide cap in USD. Team adjustments and rollover stay on their individual salary sheets.</p>
@@ -287,7 +295,7 @@
             <p class="workspace-footnote">Leave a field blank when the base cap has not been set. Team cap space is calculated from this value, that team's adjustment, prior-year rollover, and roster cap hits.</p>
           </div>
 
-          <div class="management-panel admin-min-panel">
+          <div class="management-panel admin-min-panel" data-admin-tab="salaries">
             <div class="panel-heading">
               <div><span class="panel-index">BY YEARS OF EXPERIENCE</span><h3>Minimum player salaries</h3></div>
               <p>The league minimum for each experience bracket and season. When a team picks "Minimum" on a free agent offer, it becomes a 1-year deal at this amount for the current season, using the player's years of experience from Player Contracts.</p>
@@ -304,7 +312,7 @@
             <p class="workspace-footnote">Amounts in whole dollars, like 840,000 or 0.84M. Leave a box blank if that minimum hasn't been set. To paste from a spreadsheet, copy the cells, click the box where the top-left value goes and paste (Ctrl+V); if you copy the year headers and experience column too, each value lands in its matching box.</p>
           </div>
 
-          <div class="management-panel admin-ps-panel">
+          <div class="management-panel admin-ps-panel" data-admin-tab="salaries">
             <div class="panel-heading">
               <div><span class="panel-index">PRACTICE SQUAD</span><h3>Practice squad weekly salaries</h3></div>
               <p>This league year's weekly pay for practice squad players by years of experience. When a player joins a practice squad, his salary is this weekly amount × the regular-season weeks left, counting the current week.</p>
@@ -326,7 +334,7 @@
             <p class="workspace-footnote">Amounts in whole dollars per week, like 14,000. Leave a box blank if it hasn't been set; players then join at $0 until you set it and adjust their base salary.</p>
           </div>
 
-          <div class="management-panel admin-vmb-panel">
+          <div class="management-panel admin-vmb-panel" data-admin-tab="salaries">
             <div class="panel-heading">
               <div><span class="panel-index">VETERAN MINIMUM BENEFIT</span><h3>VMB bonus limitation</h3></div>
               <p>The most a Veteran Minimum Benefit contract can include in signing bonus, roster bonus and other guaranteed compensation combined, for this league year. VMB deals are for players with 4+ credited seasons, last one league year, pay the player's own minimum and count against the cap as the 2-year minimum.</p>
@@ -340,7 +348,7 @@
             <p class="workspace-footnote">Leave it blank for no limit. 2026 starts at $187,500.</p>
           </div>
 
-          <div class="management-panel admin-data-panel">
+          <div class="management-panel admin-data-panel" data-admin-tab="data">
             <div class="panel-heading">
               <div><span class="panel-index">LEAGUE DATA</span><h3>Backup &amp; reset</h3></div>
               <p>Export a backup of all league data (every team's contracts, picks, settings, box scores…) as a JSON file, restore one, or clear the league data saved in this browser. Commissioners and co-commissioners only.</p>
@@ -354,7 +362,7 @@
             <p class="workspace-status" id="admin-data-status" role="status" aria-live="polite"></p>
           </div>
 
-          <div class="management-panel admin-cel-panel">
+          <div class="management-panel admin-cel-panel" data-admin-tab="cel">
             <div class="panel-heading">
               <div><span class="panel-index">COMMISSIONER'S EXEMPT LIST</span><h3>CEL players</h3></div>
               <p>Every player on a team's Commissioner's Exempt List this league year. Teams can't take a player off the CEL; only the commissioner can, here. A removed player counts toward his team's active roster again.</p>
