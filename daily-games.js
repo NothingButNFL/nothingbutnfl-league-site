@@ -358,9 +358,10 @@
 
   // ================= Gridle =================
   // Guess today's player from this season's NBNFL main rosters. Each guess is graded on five categories:
-  // Team, Conference, Division, Position and Age. Green = match; yellow = close (same position group, or within
+  // Team, Conference, Division, Side (OFF / DEF / ST), Position and Age. Green = match; yellow = close (same position group, or within
   // 2 years of age); the age tile's arrow says whether the answer is older or younger.
-  const categories = ["Team", "Conf", "Division", "Position", "Age"];
+  const categories = ["Team", "Conf", "Division", "Side", "Position", "Age"];
+  const sideOf = (pos) => { const g = positionGroupFor(pos); return ["QB", "RB", "WR", "TE", "OL"].includes(g) || ["FB", "HB"].includes(pos) ? "OFF" : g === "ST" ? "ST" : g === "OTHER" ? "?" : "DEF"; };
   const divisionOf = (team) => nflDivisions.find((d) => d.teams.includes(team)) || { conference: "", name: "" };
   const salaryOf = (e) => (Number(e?.baseSalary) || 0) + (Number(e?.proratedBonus) || 0) + (Number(e?.rosterBonus) || 0);
   let playerCache = null;
@@ -403,6 +404,7 @@
       g.team === a.team ? "2" : "0",
       g.conf === a.conf ? "2" : "0",
       g.conf === a.conf && g.div === a.div ? "2" : "0",
+      sideOf(g.pos) === sideOf(a.pos) ? "2" : "0",
       g.pos === a.pos ? "2" : positionGroupFor(g.pos) === positionGroupFor(a.pos) ? "1" : "0",
       ageRes,
     ].join("");
@@ -414,7 +416,7 @@
     view.replaceChildren();
     const ans = todaysAnswer();
     const tries = rewards.gridle.tries;
-    view.append(el("p", "dg-intro", `Puzzle #${puzzleNo(today)} · Guess today's NBNFL player in ${tries} tries. Pick any player on a ${currentLeagueYear()} main roster, and each guess shows how close it is on team, conference, division, position and age. Green: match. Yellow: close (same position group, or within 2 years). ↑/↓: the answer is older/younger. ${rewardsLine()}`));
+    view.append(el("p", "dg-intro", `Puzzle #${puzzleNo(today)} · Guess today's NBNFL player in ${tries} tries. Pick any player on a ${currentLeagueYear()} main roster, and each guess shows how close it is on team, conference, division, side of the ball (offense, defense or special teams), position and age. Green: match. Yellow: close (same position group, or within 2 years). ↑/↓: the answer is older/younger. ${rewardsLine()}`));
     if (!ans) { view.append(el("p", "empty-state", "There are no players on this season's rosters yet, so there's no puzzle.")); return; }
     const done = myEntry();
     const playing = !done && canPlay();
@@ -434,7 +436,7 @@
         const res = grade(g, ans);
         const row = el("div", "dg-guess");
         row.append(el("span", "dg-guess-name", g.name));
-        const vals = [g.team, g.conf, g.div, g.pos, g.age === null ? "?" : `${g.age}${ageArrow(g, ans)}`];
+        const vals = [g.team, g.conf, g.div, sideOf(g.pos), g.pos, g.age === null ? "?" : `${g.age}${ageArrow(g, ans)}`];
         vals.forEach((v, i) => { const t = el("span", `dg-cat ${res[i] === "2" ? "is-green" : res[i] === "1" ? "is-yellow" : "is-gray"}`, v); t.title = categories[i]; row.append(t); });
         row.setAttribute("aria-label", `${g.name}: ${categories.map((c, i) => `${c} ${vals[i]} ${res[i] === "2" ? "match" : res[i] === "1" ? "close" : "no"}`).join(", ")}`);
         table.append(row);
