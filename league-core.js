@@ -6648,6 +6648,14 @@ const faStarterGroups = [
   ["LS", 1, ["LS"]]
 ];
 const faStarterGroupFor = (pos) => faStarterGroups.find(([, , list]) => list.includes(String(pos || "").toUpperCase())) || null;
+// The position filter used on the free agent lists: the 15 groups above (QB … LS), plus OTHER for a position not in them.
+const faFilterGroupOf = (pos) => faStarterGroupFor(pos)?.[0] || "OTHER";
+function faFilterOptions(positions) {
+  const count = (g) => positions.filter((p) => faFilterGroupOf(p) === g).length;
+  const other = count("OTHER");
+  return [new Option(`All positions (${positions.length})`, ""), ...faStarterGroups.map(([g]) => new Option(`${g} (${count(g)})`, g)),
+    ...(other ? [new Option(`Other / not set (${other})`, "OTHER")] : [])];
+}
 const faOrdinal = (n) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
 // The bidding team's projected starter he has to beat next season. In a multi-starter group (above): the Nth-best player
 // in the group under contract (null if they have fewer than N, so he'd start). Otherwise: the depth chart starter at his

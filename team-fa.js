@@ -110,12 +110,11 @@ function renderTeamFreeAgents() {
   renderTeamFaCap();
   const all = currentFreeAgents();
   const keep = teamFaPos.value;
-  const groups = [...new Set(all.map((p) => positionGroupFor(p.position)))];
-  teamFaPos.replaceChildren(new Option("All positions", ""), ...rosterPositionGroups.filter(([k]) => groups.includes(k)).map(([k, label]) => new Option(label, k)), ...(groups.includes("OTHER") ? [new Option("Other / not set", "OTHER")] : []));
-  teamFaPos.value = groups.includes(keep) ? keep : "";
+  teamFaPos.replaceChildren(...faFilterOptions(all.map((p) => p.position)));
+  teamFaPos.value = [...teamFaPos.options].some((o) => o.value === keep) ? keep : "";
   const query = teamFaSearch.value.trim().toLowerCase();
   const mine = new Map(pendingFaOffers(officeData).filter((o) => o.teamId === activeTeamId).map((o) => [o.playerId, o]));
-  const shown = all.filter((p) => (!teamFaPos.value || positionGroupFor(p.position) === teamFaPos.value) && (!query || p.name.toLowerCase().includes(query)));
+  const shown = all.filter((p) => (!teamFaPos.value || faFilterGroupOf(p.position) === teamFaPos.value) && (!query || p.name.toLowerCase().includes(query)));
   const ovr = currentOveralls(officeData, shown.map((p) => p.id));
   // Column sort (click a heading). The default keeps players you've made an offer to on top, then the highest overall.
   const value = (p) => ({ name: p.name, pos: p.position || "", ovr: ovr[p.id] ?? null, age: playerAge(p), exp: p.experience ?? null,

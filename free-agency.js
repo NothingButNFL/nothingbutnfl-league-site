@@ -83,17 +83,16 @@ function renderFreeAgents() {
   const psPlayers = typeof psMarketPlayers === "function" ? psMarketPlayers() : [];
   const psOnly = document.querySelector("#fa-ps-only")?.checked;
   const keep = [faFilterPos.value, faFilterType.value];
-  const groups = [...new Set([...all.map((p) => positionGroupFor(p.position)), ...psPlayers.map(({ entry }) => positionGroupFor(entry.position))])];
-  faFilterPos.replaceChildren(new Option("All positions", ""), ...rosterPositionGroups.filter(([k]) => groups.includes(k)).map(([k, label]) => new Option(label, k)), ...(groups.includes("OTHER") ? [new Option("Other / not set", "OTHER")] : []));
+  faFilterPos.replaceChildren(...faFilterOptions([...all.map((p) => p.position), ...psPlayers.map(({ entry }) => entry.position)]));
   const types = [...new Set(all.map((p) => faTypeInfo(p).type).filter(Boolean))].sort();
   faFilterType.replaceChildren(new Option("All types", ""), ...types.map((t) => new Option(t, t)));
-  faFilterPos.value = groups.includes(keep[0]) ? keep[0] : "";
+  faFilterPos.value = [...faFilterPos.options].some((o) => o.value === keep[0]) ? keep[0] : "";
   faFilterType.value = types.includes(keep[1]) ? keep[1] : "";
   const query = faSearch.value.trim().toLowerCase();
-  const shown = all.filter((p) => (!faFilterPos.value || positionGroupFor(p.position) === faFilterPos.value) &&
+  const shown = all.filter((p) => (!faFilterPos.value || faFilterGroupOf(p.position) === faFilterPos.value) &&
     (!faFilterType.value || faTypeInfo(p).type === faFilterType.value) && (!query || p.name.toLowerCase().includes(query)))
     .filter(() => !psOnly);
-  const shownPs = faFilterType.value ? [] : psPlayers.filter(({ player, entry }) => (!faFilterPos.value || positionGroupFor(entry.position) === faFilterPos.value) &&
+  const shownPs = faFilterType.value ? [] : psPlayers.filter(({ player, entry }) => (!faFilterPos.value || faFilterGroupOf(entry.position) === faFilterPos.value) &&
     (!query || player.name.toLowerCase().includes(query)));
   const ovr = currentOveralls(officeData, [...shown.map((p) => p.id), ...shownPs.map(({ player }) => player.id)]);
   shown.sort((a, b) => sortValues(faSortValue(a, faSort.key, ovr), faSortValue(b, faSort.key, ovr), faSort.dir) || a.name.localeCompare(b.name));
