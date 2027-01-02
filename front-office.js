@@ -95,6 +95,50 @@ function applyRosterMove(player, transaction, plan, { toPracticeSquad = false, b
   return waiverOutcome;
 }
 
+// ---- Waive: Returned To School (admins) ----
+// For a player who went back to college (usually caught late, like a UDFA on a CEL spot). The only dead cap is his
+// signing bonus: whatever of it hasn't already counted in earlier seasons (this season's proration plus every later
+// season's, void years included), all on this season's dead cap whenever it happens (no June 1 split). No base salary
+// or guarantees. Then he's removed from the league completely (salary sheet, Player Contracts, trade block, pending
+// offers) so he can be drafted as a new player when he declares; his career stats stay in the record book by name.
+function returnedToSchoolDeadCap(player, year) {
+  return seasons.filter((y) => y >= year && isPlayerOnSeason(player, y)).reduce((t, y) => t + (seasonEntry(player, y).proratedBonus || 0), 0);
+}
+async function waiveReturnedToSchool(player) {
+  const year = currentLeagueYear();
+  if (!siteIsCommissioner()) { workspaceStatus.textContent = "Only the commissioner or a co-commissioner can do this."; return; }
+  if (activeSeason !== year || !isPlayerOnSeason(player, year)) { workspaceStatus.textContent = `Open the ${year} salary sheet to do this.`; return; }
+  const team = selectedTeamData();
+  const amount = returnedToSchoolDeadCap(player, year);
+  const position = seasonEntry(player, year).position || "";
+  const voids = seasons.filter((y) => y > year).reduce((t, y) => t + team.deadCap[y].filter((r) => r.transaction === "void" && r.voidFor === player.id).reduce((s, r) => s + r.amount, 0), 0);
+  const ok = await confirmAction(`${player.name} returned to school? He'll be waived and removed from the league entirely: off the ${teamName(activeTeamId)} salary sheet, Player Contracts and the trade block, with no waivers, so he can be drafted as a new player when he declares. ` +
+    `Dead cap: ${formatCurrency(amount + voids)} on the ${year} dead-cap table (his signing bonus not yet counted in earlier seasons; no base salary or guarantees), no matter the date. His career stats stay in the record book. This can't be undone.`,
+    { confirmLabel: `Waive ${player.name} (school)`, danger: true });
+  if (!ok) { workspaceStatus.textContent = "Canceled. No changes were made."; return; }
+  if (amount > 0) team.deadCap[year].push({ id: newRecordId("dead-cap"), playerName: player.name.slice(0, 70), position: String(position).slice(0, 8), transaction: "release",
+    transactionYear: year, amount, date: new Date().toISOString() });
+  // Void-year proration already on later dead-cap tables moves to this season too.
+  for (const y of seasons) {
+    if (y <= year) continue;
+    const keep = [];
+    for (const r of team.deadCap[y]) {
+      if (r.transaction === "void" && r.voidFor === player.id) team.deadCap[year].push({ ...r, transactionYear: year }); else keep.push(r);
+    }
+    team.deadCap[y] = keep;
+  }
+  team.roster = team.roster.filter(({ id }) => id !== player.id);
+  officeData.contractPlayers = (officeData.contractPlayers || []).filter((p) => p.id !== player.id);
+  if (Array.isArray(officeData.tradeBlock)) officeData.tradeBlock = officeData.tradeBlock.filter((e) => e.playerId !== player.id);
+  for (const key of ["extensionOffers", "restructureRequests", "positionRequests"]) {
+    if (Array.isArray(officeData[key])) officeData[key] = officeData[key].filter((r) => r.playerId !== player.id || r.status !== "pending");
+  }
+  logTransaction(officeData, { type: "release", teams: [activeTeamId], player: player.name,
+    details: `${player.name}${position ? ` (${position})` : ""} waived: returned to school. Dead cap: ${formatCurrency(amount + voids)} in ${year} (signing bonus only). Removed from the league; draft eligible when he declares.`, auto: true });
+  renderFrontOffice();
+  saveOfficeData(`${player.name} waived (returned to school): ${formatCurrency(amount + voids)} dead cap in ${year}, and he's been removed from the league.`);
+}
+
 async function recordRosterTransaction(player, transaction, { toPracticeSquad = false } = {}) {
   const year = currentLeagueYear();
   if (activeSeason !== year || !seasons.includes(year)) {
@@ -2543,6 +2587,8 @@ function openPlayerMenu(cog, player) {
     if (isOnCel(entry)) add("cel-remove", "Remove From CEL (Commissioner)", noSave, true);
     else add("cel", "Place On Commissioner's Exempt List", noSave || celProblem(officeData, activeTeamId, player, activeSeason));
   }
+  // Admins only: he went back to college. Dead cap is just his signing bonus; he's taken out of the league entirely.
+  if (siteIsCommissioner() && onCurrent) add("school", "Waive: Returned To School (Admin)", noSave || notCurrent, true);
   menu.addEventListener("click", (event) => {
     const item = event.target.closest("[data-menu-action]");
     if (!item || item.disabled) return;
@@ -2692,6 +2738,7 @@ function runPlayerMenuAction(action, player) {
   if (action === "cel") { placePlayerOnCel(player); return; }
   if (action === "cel-remove") { removePlayerFromCel(player); return; }
   if (action === "release") { recordRosterTransaction(player, "release"); return; }
+  if (action === "school") { waiveReturnedToSchool(player); return; }
   if (action === "ps-move") { recordRosterTransaction(player, "release", { toPracticeSquad: true }); return; }
   if (action === "ps-promote") { promoteFromPracticeSquad(player); return; }
   if (action === "reserve-future") { signReserveFutureContract(player); return; }
