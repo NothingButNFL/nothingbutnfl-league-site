@@ -98,7 +98,6 @@ function render() {
     fa.className = "workspace-button";
     fa.href = "free-agency.html";
     fa.textContent = "Free Agency ↗";
-    if (it.kind === "over") fa.hidden = true; // nothing to sign: players get cut
     const copy = document.createElement("button");
     copy.type = "button";
     copy.className = "workspace-button";
@@ -115,7 +114,7 @@ function render() {
       else { markFillRosterDone(officeData, it, siteMe().name || ""); save(`${teamName(it.teamId)} marked done.`); }
       render();
     });
-    actions.append(open, fa, copy, done);
+    actions.append(open, ...(it.kind === "over" ? [] : [fa]), copy, done); // over the limit: nothing to sign, players get cut
     card.append(head, body, actions);
     return card;
   }));
