@@ -58,10 +58,11 @@
     if (myTeam()) entry.teamId = myTeam();
     if (receipt) entry.receipt = receipt;
     const cutoff = dayKey(new Date(Date.now() - keepDays * 86400000));
-    d.dailyGames = [...entries(d).filter((e) => e.day >= cutoff), entry];
+    // Older plays are dropped after 45 days, except winnings nobody has paid out yet (NB¥ Payouts tracker).
+    d.dailyGames = [...entries(d).filter((e) => e.day >= cutoff || (e.reward > 0 && !e.receipt && !e.paidAt)), entry];
     const totals = { ...(d.dailyGameTotals || {}) };
     const t = { ...(totals[entry.name] || {}) };
-    const paid = receipt || !hosted() ? result.reward : 0;
+    const paid = result.reward; // "NB¥ earned" counts every reward; the Payouts tracker shows what's still owed
     if (game === "trivia") {
       const g = { p: 0, c: 0, y: 0, ...(t.trivia || {}) };
       g.p++; g.c += result.fields.score; g.y += paid; if (result.fields.score === rewards.trivia.questions) g.perfect = (g.perfect || 0) + 1;
@@ -84,7 +85,7 @@
     if (!receipt) {
       if (result.reward <= 0) status.textContent = "";
       else if (!hosted()) status.textContent = `Local test: this would pay ${yen(result.reward)}.`;
-      else if (!earn) status.textContent = `You'd have earned ${yen(result.reward)}. NB¥ payouts for games are coming soon.`;
+      else if (!earn) status.textContent = `You earned ${yen(result.reward)}! It's on the NB¥ Payouts tracker, and the commissioner will send it to your NB¥ balance.`;
     } else status.textContent = `${yen(result.reward)} added to your NB¥ balance.`;
     renderBoard();
   }
@@ -102,7 +103,7 @@
       for (const e of [...todays].sort(order)) {
         const li = el("li");
         li.append(el("strong", "", e.name), el("span", "", game === "trivia" ? ` ${e.score}/${rewards.trivia.questions}` : ` ${e.guesses <= rewards.gridle.tries ? e.guesses : "X"}/${rewards.gridle.tries}`));
-        li.append(el("small", "", ` ${yen(e.reward)}${e.receipt || !hosted() ? "" : " (not paid)"}`));
+        li.append(el("small", "", ` ${yen(e.reward)}${e.reward > 0 && !e.receipt && !e.paidAt ? " (owed)" : ""}`));
         list.append(li);
       }
       sec.append(list);
@@ -133,7 +134,7 @@
   const rewardsLine = () => (game === "trivia"
     ? `${yen(rewards.trivia.perRight)} a right answer, plus ${yen(rewards.trivia.perfect)} for a perfect ${rewards.trivia.questions}/${rewards.trivia.questions}.`
     : `NB¥ for solving it on guess ${rewards.gridle.byGuess.map((y, i) => `${i + 1}: ${yen(y)}`).join(", ")}.`) +
-    (hosted() && !nbyEarn() ? " (NB¥ payouts are coming soon.)" : "");
+    (hosted() && !nbyEarn() ? " Winnings go on the NB¥ Payouts tracker and the commissioner pays them out." : "");
 
   // ================= Daily Trivia =================
   // [question, right answer, three wrong answers]
