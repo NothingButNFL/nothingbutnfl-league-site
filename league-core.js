@@ -595,14 +595,15 @@ function rosterFixDeadline(data, teamId) {
 }
 // ---- Fill Roster (Admin › Stream Updates › Fill Roster) ----
 // Teams that missed a 48-hour roster deadline: still short of the position minimums (the player Madden adds gets signed
-// to them), or still under the 53-man roster in season. Worked out live; marking one done keeps a copy here:
-// data.fillRosterDone = [{ id, teamId, kind: "floor" | "under", since, deadline, details: [text], doneAt, by? }].
+// to them), still under the 53-man roster in season, or still over the active roster limit (53 in season, 90 in the
+// offseason), so players get cut. Worked out live; marking one done keeps a copy here:
+// data.fillRosterDone = [{ id, teamId, kind: "floor" | "under" | "over", since, deadline, details: [text], doneAt, by? }].
 function validFillRosterDone(list) {
   if (list === undefined) return true;
   if (!Array.isArray(list) || list.length > 500) return false;
   const ids = new Set();
   return list.every((r) => {
-    const ok = r && typeof r.id === "string" && r.id.length <= 120 && !ids.has(r.id) && nflTeams.some((t) => t.id === r.teamId) && ["floor", "under"].includes(r.kind) &&
+    const ok = r && typeof r.id === "string" && r.id.length <= 120 && !ids.has(r.id) && nflTeams.some((t) => t.id === r.teamId) && ["floor", "under", "over"].includes(r.kind) &&
       typeof r.since === "string" && r.since.length <= 40 && typeof r.deadline === "string" && r.deadline.length <= 40 && typeof r.doneAt === "string" && r.doneAt.length <= 40 &&
       Array.isArray(r.details) && r.details.length <= 30 && r.details.every((d) => typeof d === "string" && d.length <= 300) && (r.by === undefined || (typeof r.by === "string" && r.by.length <= 70));
     ids.add(r?.id);
@@ -625,6 +626,11 @@ function fillRosterItems(data) {
     if (size?.overdue && over?.under) {
       const key = `under-${id}-${size.since}`;
       out.push({ id: key, teamId: id, kind: "under", since: size.since, deadline: size.deadline, details: [`${over.count} active players, needs ${over.limit}`], done: done.get(key) || null });
+    }
+    if (size?.overdue && over && !over.under) {
+      const key = `over-${id}-${size.since}`;
+      out.push({ id: key, teamId: id, kind: "over", since: size.since, deadline: size.deadline, limit: over.limit,
+        details: [`${over.count} active players, limit ${over.limit}: ${over.count - over.limit} to cut`], done: done.get(key) || null });
     }
   }
   return out;

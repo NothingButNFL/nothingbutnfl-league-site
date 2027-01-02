@@ -1,6 +1,7 @@
 // Admin → Stream Updates → Fill Roster: teams that missed a 48-hour roster deadline (league-core.js fillRosterItems):
 // still short of the position minimums (the commissioner signs the player Madden adds to fill it to that team), or
-// still under the 53-man roster. Marking one done keeps a copy (officeData.fillRosterDone).
+// still under the 53-man roster, or still over the active roster limit (players get cut). Marking one done keeps a copy
+// (officeData.fillRosterDone).
 const suList = document.querySelector("#su-list");
 const suStatus = document.querySelector("#su-status");
 const suNotice = document.querySelector("#su-storage-notice");
@@ -33,11 +34,14 @@ const late = (iso) => {
   const h = Math.max(0, (Date.now() - Date.parse(iso)) / 36e5);
   return h >= 24 ? `${Math.floor(h / 24)}d ${Math.floor(h % 24)}h late` : `${Math.max(1, Math.floor(h))}h late`;
 };
-const headline = (it) => (it.kind === "floor" ? "Short of the roster minimums after 48 hours" : "Still under the 53-man roster after 48 hours");
+const headline = (it) => (it.kind === "floor" ? "Short of the roster minimums after 48 hours"
+  : it.kind === "over" ? `Still over the ${it.limit || 53}-man limit after 48 hours` : "Still under the 53-man roster after 48 hours");
 const instruction = (it) => (it.kind === "floor"
   ? "Sign the player Madden adds to fill the minimum to this team (Free Agency, or the team's Free Agents tab)."
+  : it.kind === "over"
+  ? "The team didn't get down to the limit. Cut the extra players (in Madden, then release them on the team's salary sheet so the cap and roster match)."
   : "The team didn't get back to 53. Fill the open spots (sign the players Madden adds, or follow league rules).");
-const itemText = (it) => `${teamName(it.teamId)} (${it.teamId}): ${headline(it)}\n${it.details.map((d) => `• ${d}`).join("\n")}\nShort since ${when(it.since)}, deadline ${when(it.deadline)}.`;
+const itemText = (it) => `${teamName(it.teamId)} (${it.teamId}): ${headline(it)}\n${it.details.map((d) => `• ${d}`).join("\n")}\n${it.kind === "over" ? "Over" : "Short"} since ${when(it.since)}, deadline ${when(it.deadline)}.`;
 
 function items() {
   const live = fillRosterItems(officeData);
@@ -81,7 +85,7 @@ function render() {
     for (const d of it.details) { const li = document.createElement("li"); li.textContent = d; list.append(li); }
     const note = document.createElement("p");
     note.className = "fr-note";
-    note.textContent = `Short since ${when(it.since)}. ${instruction(it)}`;
+    note.textContent = `${it.kind === "over" ? "Over" : "Short"} since ${when(it.since)}. ${instruction(it)}`;
     block.append(h, list, note);
     body.append(block);
     const actions = document.createElement("div");
@@ -94,6 +98,7 @@ function render() {
     fa.className = "workspace-button";
     fa.href = "free-agency.html";
     fa.textContent = "Free Agency ↗";
+    if (it.kind === "over") fa.hidden = true; // nothing to sign: players get cut
     const copy = document.createElement("button");
     copy.type = "button";
     copy.className = "workspace-button";
@@ -121,7 +126,7 @@ function render() {
   copyAll.onclick = () => copyText(waiting.map(itemText).join("\n\n"), `Copied ${waiting.length} team${waiting.length === 1 ? "" : "s"}.`);
   suEmpty.hidden = shown.length > 0;
   suEmpty.textContent = state === "open"
-    ? "All caught up. When a team misses its 48-hour roster deadline (short of the position minimums or under 53), it shows up here."
+    ? "All caught up. When a team misses its 48-hour roster deadline (short of the position minimums, under 53, or over the roster limit), it shows up here."
     : "Nothing matches these filters.";
 }
 
