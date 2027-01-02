@@ -405,10 +405,12 @@
       g.conf === a.conf ? "2" : "0",
       g.conf === a.conf && g.div === a.div ? "2" : "0",
       sideOf(g.pos) === sideOf(a.pos) ? "2" : "0",
-      g.pos === a.pos ? "2" : positionGroupFor(g.pos) === positionGroupFor(a.pos) ? "1" : "0",
+      g.pos === a.pos ? "2" : sameGroup(g.pos, a.pos) ? "1" : "0",
       ageRes,
     ].join("");
   }
+  // Yellow position = same group as Free Agent Bidding uses (QB, RB, FB, WR, TE, OT, IOL, EDGE, DL, LB, CB, S, K, P, LS).
+  const sameGroup = (x, y) => { const gx = faStarterGroupFor(x)?.[0], gy = faStarterGroupFor(y)?.[0]; return Boolean(gx) && gx === gy; };
   const ageArrow = (g, a) => (g.age === null || a.age === null || g.age === a.age ? "" : a.age > g.age ? " ↑" : " ↓");
   const gridEmoji = (grid) => String(grid).split("/").filter(Boolean).map((row) => [...row].map((c) => (c === "2" ? "🟩" : c === "1" ? "🟨" : "⬛")).join("")).join("\n");
 
@@ -416,7 +418,7 @@
     view.replaceChildren();
     const ans = todaysAnswer();
     const tries = rewards.gridle.tries;
-    view.append(el("p", "dg-intro", `Puzzle #${puzzleNo(today)} · Guess today's NBNFL player in ${tries} tries. Pick any player on a ${currentLeagueYear()} main roster, and each guess shows how close it is on team, conference, division, side of the ball (offense, defense or special teams), position and age. Green: match. Yellow: close (same position group, or within 2 years). ↑/↓: the answer is older/younger. ${rewardsLine()}`));
+    view.append(el("p", "dg-intro", `Puzzle #${puzzleNo(today)} · Guess today's NBNFL player in ${tries} tries. Pick any player on a ${currentLeagueYear()} main roster, and each guess shows how close it is on team, conference, division, side of the ball (offense, defense or special teams), position and age. Green: match. Yellow: close (same position group, like LT/RT or FS/SS, or within 2 years). ↑/↓: the answer is older/younger. ${rewardsLine()}`));
     if (!ans) { view.append(el("p", "empty-state", "There are no players on this season's rosters yet, so there's no puzzle.")); return; }
     const done = myEntry();
     const playing = !done && canPlay();
