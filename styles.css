@@ -6091,3 +6091,17 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .pay-table th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; opacity: .8; }
 .dg-table { width: 100%; max-width: 760px; border-collapse: collapse; }
 .dg-table th, .dg-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.08); }
+/* League History › Colleges */
+.col-tools { margin: 0 0 12px; max-width: 420px; }
+.col-tools input { width: 100%; padding: 10px 12px; font: inherit; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: rgba(0,0,0,.25); color: inherit; }
+.col-intro { opacity: .85; margin: 4px 0 12px; }
+.col-table { width: 100%; border-collapse: collapse; }
+.col-table th, .col-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.08); white-space: nowrap; }
+.col-table td.col-num, .col-table td.col-ovr { text-align: right; font-variant-numeric: tabular-nums; }
+.col-table td.col-ovr { font-weight: 800; }
+.col-sort { background: none; border: 0; color: inherit; font: 700 12px/1 inherit; text-transform: uppercase; letter-spacing: .05em; cursor: pointer; padding: 0; opacity: .8; }
+.col-sort.is-active { opacity: 1; color: #c8ff3d; }
+.col-link { font-weight: 700; }
+.col-h2 { font-size: 28px; margin: 14px 0 4px; }
+.col-back { margin-top: 4px; }
+.col-ps { font-size: 10px; font-weight: 800; opacity: .7; }
