@@ -123,17 +123,23 @@ def compact(snapshot):
 def add_free_agents(edition, releases, people, attr_keys, attrs):
     """Free agents EA's newest release leaves out (players who've been cut drop off EA's site), from maddenratings.com
     (tools/maddenratings.py): their overall and attributes go into the newest release, so the site applies them like
-    any other EA rating. A player EA does list this week is left alone."""
+    any other EA rating.
+
+    Only players EA has NEVER listed in this edition get a maddenratings.com overall. A player EA rated earlier
+    (say at launch) and then dropped because he was cut keeps his last EA overall: cut players don't get EA
+    updates, and maddenratings.com's free agent pages can be wrong (Tyreek Hill showed 92 when EA had him at 88),
+    which the site would read as an upgrade."""
     from maddenratings import free_agents, ea_key
     latest = max(releases, key=lambda r: r['week'])
     norm = lambda n: re.sub(r'[^a-z]', '', re.sub(r'\s+(jr|sr|ii|iii|iv|v)\.?$', '', str(n).lower()))
-    listed = {(norm(people.get(pid, [''])[0]), (people.get(pid) or ['', '', '', '', ''])[4]) for pid in latest['ratings']}
+    ever = {pid for r in releases for pid in r['ratings'] if r is not latest or pid in latest['ratings']}
+    listed = {(norm(people.get(pid, [''])[0]), (people.get(pid) or ['', '', '', '', ''])[4]) for pid in ever}
     week = str(latest['week'])
     added = 0
     for fa in free_agents(download, edition, log=lambda m: print(m, file=sys.stderr)):
         pid = str(fa['id'])
-        if pid in latest['ratings'] or (norm(fa['name']), fa['birth']) in listed:
-            continue
+        if pid in ever or (norm(fa['name']), fa['birth']) in listed:
+            continue  # EA has rated him this edition: keep EA's number
         latest['ratings'][pid] = [fa['overall'], '']
         old = people.get(pid) or []
         people[pid] = [fa['name'], fa['position'] or (old[1] if len(old) > 1 else ''), fa['team'],
