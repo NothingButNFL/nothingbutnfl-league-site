@@ -191,7 +191,7 @@ function validateOfficeData(data) {
   return validPendingTrades(data.pendingTrades) && validFreeAgents(data.freeAgents) &&
     validContractPlayers(data.contractPlayers) && validTransactions(data.transactions) && validStandings(data.standings) && validStats(data.stats) && validGames(data.games) && validInjuries(data.injuries) && validInjuryLog(data.injuryLog) && validKeyDates(data.keyDates) && validMembers(data.members) && validMedia(data.media) && validMediaTips(data.mediaTips) && validMediaDrafts(data.mediaDrafts) && validAwards(data.awards) && validChampionships(data.championships) && validSchedule(data.schedule) && validTradeBlock(data.tradeBlock) && validDepthCharts(data.depthCharts) && validTeamJerseys(data.teamJerseys) && validBeersVsRodney(data.beersVsRodney) && validStreamUpdates(data.streamUpdates) && validUpgradeLocks(data.upgradeLocks) && validFaOffers(data.faOffers) && validGameArchive(data.gameArchive) && validMinimumSalaries(data.minimumSalaries) && validVmbLimits(data.vmbBonusLimits) && validRestructureRequests(data.restructureRequests) && validPositionRequests(data.positionRequests) && validActivityChecks(data.activityChecks) && validRosterSizeIssues(data.rosterSizeIssues) && validArcadeScores(data.arcadeScores) && validCardPacks(data.cardPacks) && validCardMomentPhotos(data.cardMomentPhotos) && validDailyGames(data.dailyGames) && validDailyGameTotals(data.dailyGameTotals) && validFaBids(data.faBids) && validPromises(data.promises) && validFaBidSettings(data.faBidSettings) && validFaLotteries(data.faLotteries) && validRosterFloorIssues(data.rosterFloorIssues) && validFillRosterDone(data.fillRosterDone) && validExtensionOffers(data.extensionOffers) && validWaivers(data.waivers) && validPsOffers(data.psOffers) && validInsiderCustom(data) && validDraftHistory(data.draftHistory) && validDraftOrder(data.draftOrder) && validDraftPool(data.draftPool) && validDraftTrades(data.draftTrades) && validDraftCombine(data.draftCombine) && validYoutubeChannel(data.youtubeChannel) && validSpendingHistory(data.spendingHistory) && validSeasonRecords(data.seasonRecords) && validBetting(data) && validFutureBets(data.futureBets) && validParlays(data.parlays) && validAvailabilityReports(data.availabilityReports) && validLineups(data.lineups) && validDraftQueues(data.draftQueues) && validCareerSeasons(data.careerSeasons) && validImportedRecords(data.importedRecords) && validRatings(data.ratings) && (data.draftLive === undefined || data.draftLive === null || isIntegerInRange(data.draftLive, 1936, 2100)) && validPsWeeklySalaries(data.psWeeklySalaries) && validPlayoffSeeds(data.playoffSeeds) && validPotwOverrides(data.potwOverrides) && validTweets(data.tweets) && validTweetAccounts(data.tweetAccounts) && validCompPicks(data.compPicks) && validPpe(data.ppe) && validOwnerHistory(data.ownerHistory) && validPlayoffTeams(data.playoffTeams) && validPlayoffResults(data.playoffResults) && validAwardVotes(data.awardVotes) && validImportedFranchiseRecords(data.importedFranchiseRecords) && validAutoUpgradeDone(data.autoUpgradeDone) && validFranchiseLeaders(data.franchiseLeaders) &&
     [data.tradesClosed, data.extensionsClosed].every((v) => v === undefined || typeof v === "boolean") &&
-    validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
+    validTenders(data.tenders) && validFifthYearData(data) && validFifthYearDeadline(data.fifthYearDeadline) && validRfaTenderAmounts(data.rfaTenderAmounts) && validTagAmounts(data.tagAmounts) && validYearsStarted(data.leagueYearsStarted) && (data.leaguePhase === undefined || leaguePhases.some(([id]) => id === data.leaguePhase)) && (data.currentWeek === undefined || data.currentWeek === null || isIntegerInRange(data.currentWeek, 1, regularSeasonWeeks + 1));
 }
 
 function migrateLegacyData(data) {
@@ -2021,14 +2021,110 @@ const rfaTenderLevels = { first: "1st-round tender", second: "2nd-round tender",
 // Starting points only (close to the NFL's recent amounts); the commissioner sets each year's on the Admin page.
 const defaultRfaTenderAmounts = { first: 7458000, second: 5346000, original: 3263000 };
 const tenderStatuses = ["pending", "applied", "withdrawn"];
+const tenderLevelOk = (kind, level) => (kind === "erfa" ? level === "erfa" : kind === "tag" ? Object.hasOwn(tagLevels, level) : Object.hasOwn(rfaTenderLevels, level));
+
+// ---- Franchise and transition tags (CBA Article 10, overthecap.com/collective-bargaining-agreement/article/10) ----
+// Each team can tag ONE of its players who'd otherwise be an unrestricted free agent each league year (a franchise OR a
+// transition tag), in the same window as tenders (Expiring Contracts, until the commissioner starts the new league year).
+// A tag is a tender with kind "tag" and level:
+//   franchise  (non-exclusive franchise): 1 year at the greater of the top-5 cap hits at his position last season
+//              (averaged) or 120% of his own last-season cap hit. Other teams can sign him to an offer sheet; his team
+//              can match, or gets two 1st-round picks (this draft's and next year's) from the signing team.
+//   exclusive  (exclusive franchise): the greater of the top-5 average for the new league year's cap hits or the
+//              franchise amount. Only his team can negotiate with him.
+//   transition: the greater of the top-10 average at his position or 120% of his last-season cap hit. Other teams can
+//              make offer sheets; his team has a right of first refusal (match it), with no draft pick compensation.
+// Third franchise tag on the same player by the same team (three years running): the greater of 144% of his last cap hit
+// or the highest top-5 average at any position (the QB number, in practice).
+// A tag can be withdrawn any time before he signs; he's then an unrestricted free agent. A tagged player can sign a
+// multi-year deal with his team until July 15 (the Monday after, if that's a weekend); after that, only the 1-year tag.
+// The tag amount is fully guaranteed when he signs it. Commissioners can override the position amounts on Admin
+// (data.tagAmounts = { [year]: { [group]: { franchise?, exclusive?, transition? } } }).
+const tagLevels = { franchise: "Franchise tag", exclusive: "Exclusive franchise tag", transition: "Transition tag" };
+const tagGroups = [
+  ["QB", "Quarterback", ["QB"]], ["RB", "Running back", ["RB", "HB", "FB"]], ["WR", "Wide receiver", ["WR"]], ["TE", "Tight end", ["TE"]],
+  ["OL", "Offensive line", ["OL", "OT", "T", "LT", "RT", "OG", "G", "LG", "RG", "C", "IOL"]],
+  ["DE", "Defensive end", ["DE", "LE", "RE", "EDGE", "ED", "LEDG", "REDG"]], ["DT", "Interior defensive line", ["DT", "NT", "IDL", "DL"]],
+  ["LB", "Linebacker", ["LB", "OLB", "LOLB", "ROLB", "ILB", "MLB", "MIKE", "WILL", "SAM", "SLB", "WLB"]],
+  ["CB", "Cornerback", ["CB", "DB", "NB"]], ["S", "Safety", ["S", "FS", "SS", "SAF"]], ["KP", "Kicker / punter", ["K", "P", "PK", "LS"]]
+];
+function tagGroupFor(position) {
+  const first = String(position || "").toUpperCase().split(/[\s/,-]+/).find(Boolean) || "";
+  return tagGroups.find(([, , list]) => list.includes(first))?.[0] || null;
+}
+function validTagAmounts(amounts) {
+  if (amounts === undefined) return true;
+  if (!amounts || typeof amounts !== "object" || Array.isArray(amounts)) return false;
+  return Object.entries(amounts).every(([year, row]) => isIntegerInRange(Number(year), 2000, 2100) && row && typeof row === "object" && !Array.isArray(row) &&
+    Object.entries(row).every(([g, v]) => tagGroups.some(([id]) => id === g) && v && typeof v === "object" &&
+      Object.entries(v).every(([lvl, n]) => Object.hasOwn(tagLevels, lvl) && isIntegerInRange(n, 0, 999999999))));
+}
+// Average of the top `n` cap hits in `group` on the league's rosters for `year` (rounded to $1,000).
+function tagTopAverage(data, group, year, n) {
+  const hits = Object.values(data.teams || {}).flatMap((t) => t.roster || [])
+    .filter((p) => isPlayerOnSeason(p, year) && !isVoidSeason(seasonEntry(p, year)) && tagGroupFor(seasonEntry(p, year)?.position || p.position) === group)
+    .map((p) => capHitFor(seasonEntry(p, year))).filter((v) => v > 0).sort((a, b) => b - a).slice(0, n);
+  return hits.length ? Math.round(hits.reduce((a, b) => a + b, 0) / hits.length / 1000) * 1000 : 0;
+}
+// The position amounts for tags applied for league year `next` (from the season before it): { franchise, exclusive, transition }.
+function tagPositionAmounts(data, group, next) {
+  const prior = next - 1;
+  const franchise = tagTopAverage(data, group, prior, 5);
+  const base = { franchise, exclusive: Math.max(franchise, seasons.includes(next) ? tagTopAverage(data, group, next, 5) : 0), transition: tagTopAverage(data, group, prior, 10) };
+  const set = data.tagAmounts?.[next]?.[group] || {};
+  return Object.fromEntries(Object.keys(tagLevels).map((k) => [k, Number.isInteger(set[k]) ? set[k] : base[k]]));
+}
+// How many times running this team has tagged him, counting this one (1 = first tag).
+function tagCountFor(data, teamId, playerName, next) {
+  const key = normalizePlayerName(playerName);
+  let count = 1;
+  for (let y = next - 1; y >= next - 5; y--) {
+    const prev = (data.tenders || []).find((t) => t.kind === "tag" && t.status === "applied" && t.teamId === teamId && t.year === y && normalizePlayerName(t.playerName) === key);
+    if (!prev) break;
+    count++;
+  }
+  return count;
+}
+// What tagging `player` at `level` for league year `next` costs: { amount, group, position, prior, count, why } or { error }.
+function tagAmountFor(data, player, teamId, level, next = closingLeagueYear(data) + 1) {
+  const prior = next - 1;
+  const entry = seasonEntry(player, prior);
+  const group = tagGroupFor(entry?.position || player.position);
+  if (!group) return { error: `${player.name}'s position (${entry?.position || "none"}) isn't one the tag covers.` };
+  const pos = tagPositionAmounts(data, group, next);
+  const last = capHitFor(entry);
+  const count = tagCountFor(data, teamId, player.name, next);
+  const r = (v) => Math.round(v / 1000) * 1000;
+  const label = tagGroups.find(([id]) => id === group)[1];
+  if (count >= 3 && level !== "transition") {
+    const top = Math.max(...tagGroups.map(([g]) => tagPositionAmounts(data, g, next).franchise));
+    const amount = Math.max(top, r(last * 1.44));
+    return { amount, group, prior: last, count, why: `Third tag in a row: the greater of 144% of his ${prior} cap hit (${formatCurrency(r(last * 1.44))}) or the highest top-5 position average (${formatCurrency(top)}).` };
+  }
+  const posAmount = pos[level];
+  const raise = r(last * 1.2);
+  const amount = Math.max(posAmount, raise);
+  const what = level === "transition" ? "top-10" : level === "exclusive" ? `top-5 (${next})` : "top-5";
+  return { amount, group, prior: last, count, why: `The greater of the ${label.toLowerCase()} ${what} average (${formatCurrency(posAmount)}) or 120% of his ${prior} cap hit (${formatCurrency(raise)})${count === 2 ? "; second tag in a row" : ""}.` };
+}
+const teamTagFor = (data, teamId, year) => pendingTenders(data, year).find((t) => t.kind === "tag" && t.teamId === teamId) || null;
+// A tagged player's multi-year deadline for league year `year`: July 15, or the Monday after if that's a weekend.
+function tagLongTermDeadline(year) {
+  const d = new Date(`${year}-07-15T12:00:00`);
+  const day = d.getDay();
+  if (day === 6) d.setDate(d.getDate() + 2); else if (day === 0) d.setDate(d.getDate() + 1);
+  return localDateString(d);
+}
+const isExclusiveRestricted = (r) => Boolean(r) && (r.kind === "erfa" || (r.kind === "tag" && r.level === "exclusive"));
 function validTenders(tenders) {
   if (tenders === undefined) return true;
   if (!Array.isArray(tenders) || tenders.length > 3000) return false;
   const teamIds = new Set(nflTeams.map(({ id }) => id));
   return tenders.every((t) => t && typeof t.id === "string" && teamIds.has(t.teamId) && typeof t.playerId === "string" &&
     typeof t.playerName === "string" && t.playerName.length <= 70 && isIntegerInRange(t.year, 2000, 2100) &&
-    ["erfa", "rfa"].includes(t.kind) && (t.kind === "erfa" ? t.level === "erfa" : Object.hasOwn(rfaTenderLevels, t.level)) &&
-    isIntegerInRange(t.amount, 0, 999999999) && typeof t.createdAt === "string" && tenderStatuses.includes(t.status));
+    ["erfa", "rfa", "tag"].includes(t.kind) && tenderLevelOk(t.kind, t.level) &&
+    isIntegerInRange(t.amount, 0, 999999999) && typeof t.createdAt === "string" && tenderStatuses.includes(t.status) &&
+    (t.tagCount === undefined || isIntegerInRange(t.tagCount, 1, 10)));
 }
 function validRfaTenderAmounts(amounts) {
   if (amounts === undefined) return true;
@@ -2060,7 +2156,8 @@ function faTypeInfo(player) {
   const note = manual && !faTypeLevels.includes(manual.toUpperCase()) ? manual : "";
   const done = (type, accrued, lastYear, why) => ({ type, accrued, lastYear, note, why, text: type ? `${type}${note ? ` · ${note}` : ""}` : note });
   if (!player) return done(null, null, null, "");
-  if (player.restricted) return done(player.restricted.kind.toUpperCase(), player.experience ?? null, null, `Tendered by ${player.restricted.teamId}`);
+  if (player.restricted) return player.restricted.kind === "tag" ? done("UFA", player.experience ?? null, null, `${tagLevels[player.restricted.level]} by ${player.restricted.teamId}`)
+    : done(player.restricted.kind.toUpperCase(), player.experience ?? null, null, `Tendered by ${player.restricted.teamId}`);
   if (player.team === freeAgentTeamId) return done("UFA", player.experience ?? null, null, "Free agent without a tender: any team can sign him");
   const years = Array.isArray(player.activeSeasons) ? player.activeSeasons.filter((y) => seasons.includes(y) && !isVoidSeason(seasonEntry(player, y))) : [];
   if (!years.length) return done(null, null, null, "");
@@ -2101,7 +2198,21 @@ function submitTender(data, teamId, player, level) {
   if (!leagueYearReady(data)) return { error: `Tenders for ${year} open during the ${year - 1} league year.` };
   const expiring = expiringContracts(data, year - 1, teamId).find((e) => e.player.id === player.id);
   if (!expiring) return { error: `${player.name}'s contract doesn't end after ${year - 1}.` };
-  if (expiring.status === "ufa") return { error: `${player.name} will be an unrestricted free agent, so he can't be tendered. Re-sign him with an extension instead.` };
+  const isTag = Object.hasOwn(tagLevels, level);
+  if (isTag) {
+    if (expiring.status !== "ufa") return { error: `Only players who'd be unrestricted free agents can be tagged; ${player.name} would be an ${expiring.status.toUpperCase()}, so tender him instead.` };
+    const used = teamTagFor(data, teamId, year);
+    if (used && used.playerId !== player.id) return { error: `The ${teamName(teamId)} already tagged ${used.playerName} for ${year}. A team gets one tag a year: remove that one first.` };
+    const priced = tagAmountFor(data, player, teamId, level, year);
+    if (priced.error) return priced;
+    if (!Array.isArray(data.tenders)) data.tenders = [];
+    const old = tenderFor(data, player.id, year);
+    if (old) old.status = "withdrawn";
+    const tender = { id: newRecordId("tender"), teamId, playerId: player.id, playerName: player.name.slice(0, 70), year, kind: "tag", level, amount: priced.amount, tagCount: Math.min(10, priced.count), createdAt: new Date().toISOString(), status: "pending" };
+    data.tenders.push(tender);
+    return { tender, replaced: Boolean(old), why: priced.why };
+  }
+  if (expiring.status === "ufa") return { error: `${player.name} will be an unrestricted free agent, so he can't be tendered. Re-sign him with an extension, or tag him.` };
   const kind = expiring.status;
   if (kind === "erfa" && level !== "erfa") level = "erfa";
   if (kind === "rfa" && !Object.hasOwn(rfaTenderLevels, level)) return { error: "Choose a tender level." };
@@ -2121,7 +2232,8 @@ function withdrawTender(data, tenderId) {
   if (t) t.status = "withdrawn";
   return t || null;
 }
-const tenderLabel = (t) => (t.kind === "erfa" ? "ERFA tender" : rfaTenderLevels[t.level]);
+const tenderLabel = (t) => (t.kind === "erfa" ? "ERFA tender" : t.kind === "tag" ? `${tagLevels[t.level]}${t.tagCount > 1 ? ` (${ordinalNumber(t.tagCount)} year)` : ""}` : rfaTenderLevels[t.level]);
+const ordinalNumber = (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
 const isLeagueYearStarted = (data, year) => (data.leagueYearsStarted || []).includes(year);
 // The next league year can be started (and tendered for) once the season ending is the calendar's league year or
 // earlier: e.g. 2027 can be started any time from the 2026 league year on, but 2028 not until the 2027 one.
@@ -2186,6 +2298,7 @@ function startNextLeagueYear(data, { tables = null } = {}) {
   for (const { teamId, player, tender } of plan.tendered) {
     const entry = toPool(player);
     entry.restricted = { kind: tender.kind, teamId, level: tender.level, amount: tender.amount, year: next, tenderId: tender.id };
+    if (tender.kind === "tag" && tender.tagCount) entry.restricted.tagCount = tender.tagCount;
     tender.status = "applied";
     tenderedNames.push({ teamId, name: player.name, label: tenderLabel(tender), amount: tender.amount });
   }
@@ -2210,7 +2323,7 @@ function startNextLeagueYear(data, { tables = null } = {}) {
     const t = tenderedNames.filter((x) => x.teamId === id), f = freeAgents.filter((x) => x.teamId === id);
     if (!t.length && !f.length) continue;
     logTransaction(data, { type: "other", auto: true, teams: [id], player: `${next} league year`,
-      details: [t.length ? `Tendered, now restricted free agents: ${t.map((x) => `${x.name} (${x.label}, ${formatCurrency(x.amount)})`).join("; ")}.` : "",
+      details: [t.length ? `Tendered or tagged, now restricted free agents: ${t.map((x) => `${x.name} (${x.label}, ${formatCurrency(x.amount)})`).join("; ")}.` : "",
         f.length ? `Contracts ended, now free agents: ${f.map((x) => x.name).join(", ")}.` : ""].filter(Boolean).join(" ").slice(0, 1900) });
   }
   return { year, next, tendered: tenderedNames, freeAgents, archived };
@@ -2225,21 +2338,24 @@ function startNextLeagueYear(data, { tables = null } = {}) {
 // 1st-round tender → its 1st, 2nd-round → its 2nd, original-round → the round he was drafted in; none if undrafted).
 // Anyone still unsigned signs his tender with his team (signTender / signAllTenders, on Admin › Free Agent Offers).
 function validRestricted(r) {
-  return Boolean(r) && typeof r === "object" && ["erfa", "rfa"].includes(r.kind) && nflTeams.some(({ id }) => id === r.teamId) &&
-    (r.kind === "erfa" ? r.level === "erfa" : Object.hasOwn(rfaTenderLevels, r.level)) && isIntegerInRange(r.amount, 0, 999999999) &&
-    isIntegerInRange(r.year, 2000, 2100) && (r.tenderId === undefined || typeof r.tenderId === "string");
+  return Boolean(r) && typeof r === "object" && ["erfa", "rfa", "tag"].includes(r.kind) && nflTeams.some(({ id }) => id === r.teamId) &&
+    tenderLevelOk(r.kind, r.level) && isIntegerInRange(r.amount, 0, 999999999) &&
+    isIntegerInRange(r.year, 2000, 2100) && (r.tenderId === undefined || typeof r.tenderId === "string") && (r.tagCount === undefined || isIntegerInRange(r.tagCount, 1, 10));
 }
-const restrictedLabel = (r) => (r.kind === "erfa" ? `ERFA · ${r.teamId} exclusive rights` : `RFA · ${r.teamId} ${rfaTenderLevels[r.level].toLowerCase()}`);
+const restrictedLabel = (r) => (r.kind === "erfa" ? `ERFA · ${r.teamId} exclusive rights` : r.kind === "tag" ? `${tagLevels[r.level]} · ${r.teamId}` : `RFA · ${r.teamId} ${rfaTenderLevels[r.level].toLowerCase()}`);
 const restrictedFreeAgents = (data, teamId = null) => (data.contractPlayers || [])
   .filter((p) => p.team === freeAgentTeamId && p.restricted && !isRetiredPlayer(p) && (!teamId || p.restricted.teamId === teamId));
 const matchingOffers = (data, teamId = null) => (data.faOffers || []).filter((o) => o.status === "matching" && (!teamId || o.matchTeam === teamId));
 const matchingOfferFor = (data, playerId) => matchingOffers(data).find((o) => o.playerId === playerId) || null;
 // Why `teamId` can't make `player` an offer right now, or null.
-function restrictedOfferError(data, player, teamId) {
+function restrictedOfferError(data, player, teamId, terms = null) {
   const r = player?.restricted;
   if (!r) return null;
   if (matchingOfferFor(data, player.id)) return `${player.name} has signed an offer sheet; the ${teamName(r.teamId)} are deciding whether to match it.`;
   if (r.kind === "erfa" && teamId !== r.teamId) return `${player.name} is an exclusive-rights free agent: only the ${teamName(r.teamId)} can make him an offer.`;
+  if (r.kind === "tag" && r.level === "exclusive" && teamId !== r.teamId) return `${player.name} has the ${teamName(r.teamId)}' exclusive franchise tag: only they can negotiate with him.`;
+  if (r.kind === "tag" && teamId === r.teamId && terms && Number(terms.years) > 1 && localDateString() > tagLongTermDeadline(r.year))
+    return `Tagged players can only sign a multi-year deal until ${tagLongTermDeadline(r.year)}. After that, ${player.name} can only sign his 1-year tag.`;
   return null;
 }
 // The draft round owed when an RFA offer sheet isn't matched, or null (original-round tender on an undrafted player).
@@ -2251,7 +2367,17 @@ function rfaCompensationRound(entry) {
   const round = Number(entry.profile?.draftRound);
   return Number.isInteger(round) && round >= 1 && round <= 7 ? round : null;
 }
+// Picks owed when an offer sheet isn't matched: [{ round, year }] (RFA: one pick; franchise tag: two 1sts; transition: none).
+function offerSheetCompensation(entry) {
+  const r = entry.restricted;
+  if (!r) return [];
+  if (r.kind === "tag") return r.level === "franchise" ? [{ round: 1, year: r.year }, { round: 1, year: r.year + 1 }] : [];
+  const round = rfaCompensationRound(entry);
+  return round ? [{ round, year: r.year }] : [];
+}
 const rfaCompensationText = (entry) => {
+  if (entry.restricted?.kind === "tag") return entry.restricted.level === "franchise"
+    ? `two 1st-round picks (${entry.restricted.year} and ${entry.restricted.year + 1})` : "no draft picks (a transition tag is a right to match only)";
   const round = rfaCompensationRound(entry);
   return round ? `a ${entry.restricted.year} round ${round} pick` : "no draft pick (undrafted, original-round tender)";
 };
@@ -2279,22 +2405,31 @@ function resolveOfferSheet(data, offerId, match) {
   if (!entry) return { error: `${offer.playerName} is no longer a free agent.` };
   const holder = entry.restricted?.teamId || offer.matchTeam;
   const year = entry.restricted?.year || faSigningYear(data);
-  const round = match ? null : rfaCompensationRound(entry);
+  const owed = match ? [] : offerSheetCompensation(entry);
+  const round = owed[0]?.round ?? null;
   const position = String(entry.position || "").slice(0, 8);
   const signTo = match ? holder : offer.teamId;
-  const txn = signFreeAgent(data, entry.id, signTo, offer, localDateString(), match ? ` · matched the ${offer.teamId} offer sheet (RFA)` : ` · RFA offer sheet; the ${holder} didn't match`);
+  const kindText = entry.restricted?.kind === "tag" ? tagLevels[entry.restricted.level].toLowerCase() : "RFA";
+  const txn = signFreeAgent(data, entry.id, signTo, offer, localDateString(), match ? ` · matched the ${offer.teamId} offer sheet (${kindText})` : ` · ${kindText} offer sheet; the ${holder} didn't match`);
   if (!txn) return { error: `${offer.playerName} couldn't be signed.` };
   let pickNote = "";
   if (!match) {
-    if (round) {
-      const pick = compensationPick(data, offer.teamId, year, round);
-      if (pick) {
-        pick.currentOwner = holder;
-        pick.note = `RFA compensation for ${offer.playerName}`.slice(0, pickNoteMaxLength);
-        pickNote = `${offer.teamId} sent its ${pick.year} round ${round} pick to ${holder}`;
-      } else pickNote = `${offer.teamId} owes ${holder} a round ${round} pick but has none to send; move one on Draft Picks`;
-    } else pickNote = "no draft pick compensation (undrafted, original-round tender)";
-    logTransaction(data, { type: "other", teams: [offer.teamId, holder], player: offer.playerName, details: `RFA compensation: ${pickNote}.` });
+    if (owed.length) {
+      const notes = [];
+      const sent = new Set();
+      for (const o of owed) {
+        const pick = [o.year, o.year + 1].map((y) => (data.picks || []).find((p) => p.currentOwner === offer.teamId && p.year === y && p.round === o.round && !p.compensatory &&
+          p.condition?.status !== "pending" && !pickUsedInDraft(data, p) && !sent.has(p))).find(Boolean);
+        if (pick) {
+          sent.add(pick);
+          pick.currentOwner = holder;
+          pick.note = `${kindText === "RFA" ? "RFA" : "Tag"} compensation for ${offer.playerName}`.slice(0, pickNoteMaxLength);
+          notes.push(`its ${pick.year} round ${o.round} pick`);
+        } else notes.push(`a round ${o.round} pick it doesn't have (move one on Draft Picks)`);
+      }
+      pickNote = `${offer.teamId} sent ${holder} ${notes.join(" and ")}`;
+    } else pickNote = entry.restricted?.kind === "tag" ? "no draft pick compensation (transition tag)" : "no draft pick compensation (undrafted, original-round tender)";
+    logTransaction(data, { type: "other", teams: [offer.teamId, holder], player: offer.playerName, details: `${kindText === "RFA" ? "RFA" : "Tag"} compensation: ${pickNote}.` });
   }
   Object.assign(offer, { status: match ? "matched" : "accepted", decidedAt: new Date().toISOString(),
     decisionNote: (match ? `Matched by ${holder}` : `${holder} didn't match; ${pickNote}`).slice(0, faOfferLimits.decisionNote) });
@@ -2307,8 +2442,10 @@ function signTender(data, playerId, date = localDateString()) {
   if (!entry) return { error: "He's no longer a restricted free agent." };
   if (matchingOfferFor(data, playerId)) return { error: `${entry.name} has an offer sheet waiting; his team has to match it or let him go first.` };
   const r = entry.restricted, name = entry.name;
-  const label = r.kind === "erfa" ? "ERFA tender" : rfaTenderLevels[r.level];
-  if (!signFreeAgent(data, playerId, r.teamId, { years: 1, totalValue: r.amount }, date, ` · signed his ${label.toLowerCase()}`)) return { error: `${name} couldn't be signed.` };
+  const label = r.kind === "erfa" ? "ERFA tender" : r.kind === "tag" ? tagLevels[r.level] : rfaTenderLevels[r.level];
+  // A signed tag is fully guaranteed (Article 10 §2(c), §4(c)).
+  const terms = r.kind === "tag" ? { years: 1, totalValue: r.amount, guaranteed: r.amount } : { years: 1, totalValue: r.amount };
+  if (!signFreeAgent(data, playerId, r.teamId, terms, date, ` · signed his ${label.toLowerCase()}`)) return { error: `${name} couldn't be signed.` };
   const now = new Date().toISOString();
   for (const o of pendingFaOffers(data).filter((x) => x.playerId === playerId))
     Object.assign(o, { status: "declined", decidedAt: now, decisionNote: `${name} signed his tender with ${r.teamId}` });
@@ -5114,7 +5251,7 @@ function parseMoneyText(text) {
 // Adds a team's offer for a free agent. A team's newer offer for the same player replaces its open one.
 // Returns { offer, replaced } (call undoFaOffer with it if saving fails).
 function submitFaOffer(data, player, teamId, terms) {
-  const blocked = restrictedOfferError(data, player, teamId);
+  const blocked = restrictedOfferError(data, player, teamId, terms);
   if (blocked) return { error: blocked };
   if (!Array.isArray(data.faOffers)) data.faOffers = [];
   const now = new Date().toISOString();

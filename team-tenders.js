@@ -27,13 +27,14 @@ function renderRestrictedBox() {
     const offers = pendingFaOffers(officeData).filter((o) => o.playerId === p.id && o.teamId !== activeTeamId).length;
     body.append(link, expEl("span", "fao-group-meta", p.position || ""), expEl("span", `fa-restricted is-${r.kind}`, restrictedLabel(r)), expEl("span", "rfa-amount", `Tender ${formatCurrency(r.amount)}`),
       expEl("p", "fa-offer-meta", sheet ? `${teamName(sheet.teamId)} offer sheet: ${faOfferTerms(sheet)}. Match it to keep him on these terms, or let him go and get ${rfaCompensationText(p)}.`
-        : r.kind === "rfa" ? (offers ? `Other teams have ${offers} open offer${offers === 1 ? "" : "s"} for him with the commissioner.` : "No offer sheets.") : "Only you can sign him."));
+        : !isExclusiveRestricted(r) ? (offers ? `Other teams have ${offers} open offer${offers === 1 ? "" : "s"} for him with the commissioner.` : "No offer sheets.")
+        : r.kind === "tag" ? `Only you can negotiate with him.${r.year ? ` A multi-year deal has to be done by ${tagLongTermDeadline(r.year)}.` : ""}` : "Only you can sign him."));
     row.append(body);
     if (editable) {
       const actions = expEl("div", "fao-actions");
       const btn = (label, action, cls) => { const b = expEl("button", cls, label); b.type = "button"; b.dataset.rfaAction = action; return b; };
       if (sheet) actions.append(btn("Match", "match", "button button-lime"), btn("Don't match", "nomatch", "workspace-button"));
-      else actions.append(btn("Withdraw tender", "release", "workspace-button"));
+      else actions.append(btn(r.kind === "tag" ? "Remove tag" : "Withdraw tender", "release", "workspace-button"));
       row.append(actions);
     }
     return row;
@@ -47,11 +48,11 @@ document.querySelector("#rfa-team-list")?.addEventListener("click", async (event
   if (!p) return;
   const action = button.dataset.rfaAction;
   if (action === "release") {
-    const ok = await confirmAction(`Withdraw ${p.name}'s tender? He becomes an unrestricted free agent and any team can sign him.`, { confirmLabel: "Withdraw tender", danger: true });
+    const ok = await confirmAction(`Withdraw ${p.name}'s ${p.restricted.kind === "tag" ? "tag" : "tender"}? He becomes an unrestricted free agent and any team can sign him.`, { confirmLabel: p.restricted.kind === "tag" ? "Remove tag" : "Withdraw tender", danger: true });
     if (!ok) return;
     const result = releaseRestrictedRights(officeData, p.id, activeTeamId);
     if (result.error) { workspaceStatus.textContent = result.error; return; }
-    saveOfficeData(`${p.name}'s tender was withdrawn. He's an unrestricted free agent now.`);
+    saveOfficeData(`${p.name}'s ${p.restricted?.kind === "tag" ? "tag" : "tender"} was withdrawn. He's an unrestricted free agent now.`);
   } else {
     const sheet = matchingOfferFor(officeData, p.id);
     if (!sheet) return;
@@ -102,7 +103,39 @@ function renderExpiring() {
     action.className = "exp-actions";
     const tender = tenderFor(officeData, player.id, next);
     if (status === "ufa") {
-      nextCell.textContent = accrued === null ? "Free agent (set his experience to tender him)" : "Free agent unless re-signed";
+      // Franchise / transition tags (one per team per league year).
+      const tag = tender?.kind === "tag" ? tender : null;
+      const used = teamTagFor(officeData, activeTeamId, next);
+      if (tag) nextCell.append(expEl("strong", "", `${tenderLabel(tag)} · 1 year, ${formatCurrency(tag.amount)}`));
+      else nextCell.textContent = "Free agent unless re-signed or tagged";
+      if (editable) {
+        const select = document.createElement("select");
+        select.dataset.expLevel = "true";
+        select.setAttribute("aria-label", `Tag for ${player.name}`);
+        for (const [level, label] of Object.entries(tagLevels)) {
+          const priced = tagAmountFor(officeData, player, activeTeamId, level, next);
+          const opt = new Option(priced.error ? `${label} · n/a` : `${label} · ${formatCurrency(priced.amount)}`, level);
+          opt.title = priced.error || priced.why;
+          if (priced.error) opt.disabled = true;
+          select.append(opt);
+        }
+        if (tag) select.value = tag.level;
+        const blocked = used && used.playerId !== player.id;
+        select.disabled = blocked;
+        const go = expEl("button", tag ? "workspace-button" : "button button-lime", tag ? "Change tag" : "Tag");
+        go.type = "button";
+        go.dataset.expAction = "tender";
+        go.disabled = blocked;
+        if (blocked) go.title = select.title = `You've used your ${next} tag on ${used.playerName}.`;
+        action.append(select, go);
+        if (tag) {
+          const undo = expEl("button", "workspace-button", "Remove tag");
+          undo.type = "button";
+          undo.dataset.expAction = "withdraw";
+          undo.dataset.tenderId = tag.id;
+          action.append(undo);
+        }
+      }
       if (editable && extensionsOpen(officeData)) {
         const extend = expEl("button", "workspace-button", "Extend");
         extend.type = "button";
@@ -147,7 +180,7 @@ expRows?.addEventListener("click", (event) => {
   if (button.dataset.expAction === "extend") { openTeamTab("extend"); return; }
   if (button.dataset.expAction === "withdraw") {
     withdrawTender(officeData, button.dataset.tenderId);
-    saveOfficeData(`Tender for ${player.name} withdrawn. He'll be a free agent unless you tender or re-sign him.`);
+    saveOfficeData(`${(officeData.tenders || []).find((t) => t.id === button.dataset.tenderId)?.kind === "tag" ? "Tag" : "Tender"} for ${player.name} withdrawn. He'll be a free agent unless you tender, tag or re-sign him.`);
     renderExpiring();
     return;
   }
@@ -155,6 +188,14 @@ expRows?.addEventListener("click", (event) => {
   const result = submitTender(officeData, activeTeamId, player, level);
   if (result.error) { workspaceStatus.textContent = result.error; return; }
   const t = result.tender;
+  if (t.kind === "tag") {
+    const rule = t.level === "exclusive" ? "only you can negotiate with him"
+      : t.level === "franchise" ? "other teams can sign him to an offer sheet; match it or get two 1st-round picks"
+      : "other teams can sign him to an offer sheet; you can match it (no draft picks if you don't)";
+    saveOfficeData(`${player.name}: ${tenderLabel(t)} for ${t.year}, 1 year at ${formatCurrency(t.amount)} (${result.why}) When the ${t.year} league year starts, ${rule}. Multi-year deals with him are allowed until ${tagLongTermDeadline(t.year)}.`);
+    renderExpiring();
+    return;
+  }
   saveOfficeData(`${player.name}: ${tenderLabel(t)} for ${t.year}, 1 year at ${formatCurrency(t.amount)}. When the commissioner starts the ${t.year} league year he becomes a restricted free agent (${t.kind === "erfa" ? "only you can sign him" : "you can match any offer sheet"}).`);
   renderExpiring();
 });

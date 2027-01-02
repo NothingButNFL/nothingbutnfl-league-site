@@ -533,7 +533,7 @@ function renderNewYear(data) {
     if (currentLeagueYear() < plan.next) items.push(el("p", "ny-warn", `Heads up: the site's calendar still says the ${plan.year} league year until March 1, so salary sheets keep opening on ${plan.year} until then. Free agent signings after you start go on the ${plan.next} sheet either way.`));
     const list = el("ul", "ny-list");
     const li = (text) => list.append(el("li", "", text));
-    li(`${plan.expiring.length} contract${plan.expiring.length === 1 ? "" : "s"} end after ${plan.year}. All of them go into the free agent pool: ${plan.tendered.length} as restricted free agents (tendered; ERFAs can only sign with their team, RFAs can get offer sheets their team can match) and ${plan.toFreeAgency.length} as unrestricted free agents.`);
+    li(`${plan.expiring.length} contract${plan.expiring.length === 1 ? "" : "s"} end after ${plan.year}. All of them go into the free agent pool: ${plan.tendered.length} as restricted free agents (tendered or tagged; ERFAs and exclusive franchise tags can only sign with their team, RFAs, franchise and transition tags can get offer sheets their team can match) and ${plan.toFreeAgency.length} as unrestricted free agents.`);
     li("Restricted free agency runs on Admin › Free Agent Offers: offer sheets, matches, and a button to sign everyone left to his tender.");
     li(plan.archiveStandings ? `${plan.year} standings saved as team records; Season Stats saved to the record book (Career Stats).` : `Season Stats saved to the record book (Career Stats). The standings aren't for ${plan.year}, so team records aren't copied.`);
     li(`Standings and Season Stats start fresh for ${plan.next}; the playoff seeds, current week and league phase go back to automatic. ${plan.year} box scores stay on file for the game log and record book.`);
@@ -639,6 +639,59 @@ document.querySelector("#fyo-reset")?.addEventListener("click", async () => {
   renderFyoAmounts(officeData);
 });
 renderFyoAmounts(officeData);
+
+// ---- Franchise / transition tag amounts (league-core.js tagPositionAmounts) ----
+const tagRows = document.querySelector("#tag-amount-rows");
+function renderTagAmounts(data) {
+  if (!tagRows) return;
+  const next = closingLeagueYear(data) + 1;
+  document.querySelector("#tag-title").textContent = `Franchise & transition tag amounts (${next})`;
+  tagRows.replaceChildren(...tagGroups.map(([group, label]) => {
+    const tr = document.createElement("tr");
+    tr.insertCell().textContent = label;
+    const amounts = tagPositionAmounts(data, group, next);
+    for (const level of Object.keys(tagLevels)) {
+      const input = document.createElement("input");
+      input.inputMode = "numeric";
+      input.autocomplete = "off";
+      input.value = formatCurrency(amounts[level]);
+      input.dataset.group = group;
+      input.dataset.level = level;
+      input.disabled = !safeToSave;
+      input.setAttribute("aria-label", `${label} ${tagLevels[level]} amount for ${next}`);
+      if (Number.isInteger(data.tagAmounts?.[next]?.[group]?.[level])) input.classList.add("is-set");
+      tr.insertCell().append(input);
+    }
+    tr.insertCell().textContent = data.tagAmounts?.[next]?.[group] ? "Set by you" : "League salaries";
+    return tr;
+  }));
+  document.querySelector("#tag-reset").disabled = !safeToSave || !Object.keys(data.tagAmounts?.[next] || {}).length;
+}
+tagRows?.addEventListener("change", (event) => {
+  const input = event.target.closest("input[data-group]");
+  if (!input || !safeToSave) return;
+  const value = parseMoneyText(input.value);
+  const next = closingLeagueYear(officeData) + 1;
+  if (!Number.isFinite(value) || value < 0) { renderTagAmounts(officeData); return; }
+  const { group, level } = input.dataset;
+  const year = { ...(officeData.tagAmounts?.[next] || {}) };
+  year[group] = { ...(year[group] || {}), [level]: Math.round(value) };
+  const updated = { ...officeData, tagAmounts: { ...(officeData.tagAmounts || {}), [next]: year } };
+  saveMinimums(updated, `${next} ${tagGroups.find(([g]) => g === group)[1].toLowerCase()} ${tagLevels[level].toLowerCase()} set to ${formatCurrency(Math.round(value))}. Tags already put in keep their amount; teams can re-tag to update.`);
+  renderTagAmounts(officeData);
+});
+document.querySelector("#tag-reset")?.addEventListener("click", async () => {
+  if (!safeToSave) return;
+  const next = closingLeagueYear(officeData) + 1;
+  if (!await confirmAction(`Reset the ${next} tag amounts to the league-salary defaults? Tags already put in keep their amount.`, { confirmLabel: "Reset amounts" })) return;
+  const tagAmounts = { ...(officeData.tagAmounts || {}) };
+  delete tagAmounts[next];
+  const updated = { ...officeData, tagAmounts };
+  if (!Object.keys(tagAmounts).length) delete updated.tagAmounts;
+  saveMinimums(updated, `${next} tag amounts reset to the league-salary defaults.`);
+  renderTagAmounts(officeData);
+});
+renderTagAmounts(officeData);
 
 document.querySelector("#fyo-deadline")?.addEventListener("change", (event) => {
   if (!safeToSave) return;

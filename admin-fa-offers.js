@@ -195,8 +195,8 @@ faoOpen.addEventListener("click", async (event) => {
   const entry = (officeData.contractPlayers || []).find((p) => p.id === offer.playerId && p.team === freeAgentTeamId);
   if (entry?.restricted && entry.restricted.teamId !== offer.teamId) {
     const r = entry.restricted;
-    if (r.kind === "erfa") { faoStatus.textContent = `${offer.playerName} is an exclusive-rights free agent; only the ${teamName(r.teamId)} can sign him. Decline this offer.`; return; }
-    const sure = await confirmAction(`Accept the ${teamName(offer.teamId)} offer sheet for ${offer.playerName} (${faOfferTerms(offer)})? He's a restricted free agent, so the ${teamName(r.teamId)} then get to match it. If they don't, he signs with ${offer.teamId} and ${offer.teamId} sends ${r.teamId} ${rfaCompensationText(entry)}.${others.length ? ` ${others.length} other open offer${others.length === 1 ? "" : "s"} for him will be declined.` : ""}`, { confirmLabel: "Accept offer sheet" });
+    if (isExclusiveRestricted(r) && offer.teamId !== r.teamId) { faoStatus.textContent = `${offer.playerName} is ${r.kind === "tag" ? "on an exclusive franchise tag" : "an exclusive-rights free agent"}; only the ${teamName(r.teamId)} can sign him. Decline this offer.`; return; }
+    const sure = await confirmAction(`Accept the ${teamName(offer.teamId)} offer sheet for ${offer.playerName} (${faOfferTerms(offer)})? He's ${r.kind === "tag" ? `on a ${tagLevels[r.level].toLowerCase()}` : "a restricted free agent"}, so the ${teamName(r.teamId)} then get to match it. If they don't, he signs with ${offer.teamId} and ${offer.teamId} sends ${r.teamId} ${rfaCompensationText(entry)}.${others.length ? ` ${others.length} other open offer${others.length === 1 ? "" : "s"} for him will be declined.` : ""}`, { confirmLabel: "Accept offer sheet" });
     if (!sure) return;
     startOfferSheet(officeData, offer, entry);
     save(`${offer.playerName} signed the ${offer.teamId} offer sheet. The ${teamName(r.teamId)} can match it on their team page (Expiring Contracts) or you can decide below.`);

@@ -49,8 +49,8 @@ function restrictedBadge(p) {
   const badge = document.createElement("span");
   badge.className = `fa-restricted is-${p.restricted.kind}`;
   badge.textContent = restrictedLabel(p.restricted);
-  badge.title = p.restricted.kind === "erfa" ? `Only the ${teamName(p.restricted.teamId)} can sign him. Tender: ${formatCurrency(p.restricted.amount)}.`
-    : `Tender: ${formatCurrency(p.restricted.amount)}. The ${teamName(p.restricted.teamId)} can match any offer sheet; if they don't, the signing team sends them ${rfaCompensationText(p)}.`;
+  badge.title = isExclusiveRestricted(p.restricted) ? `Only the ${teamName(p.restricted.teamId)} can sign him. ${p.restricted.kind === "tag" ? "Tag" : "Tender"}: ${formatCurrency(p.restricted.amount)}.`
+    : `${p.restricted.kind === "tag" ? "Tag" : "Tender"}: ${formatCurrency(p.restricted.amount)}. The ${teamName(p.restricted.teamId)} can match any offer sheet; if they don't, the signing team sends them ${rfaCompensationText(p)}.`;
   return badge;
 }
 const freeAgents = () => (officeData.contractPlayers || []).filter((p) => p.team === freeAgentTeamId && !isRetiredPlayer(p)); // retired players aren't free agents
@@ -212,9 +212,9 @@ faRows.addEventListener("click", (event) => {
   if (!signForm.elements.team.value && signForm.elements.team.options.length === 2) signForm.elements.team.selectedIndex = 1;
   siteDefaultTeamSelect(signForm.elements.team); // the team you're listed under, for commissioners who can sign for anyone
   updatePsQuote();
-  if (player.restricted) faStatus.textContent = player.restricted.kind === "erfa"
-    ? `${player.name} is an exclusive-rights free agent: only the ${teamName(player.restricted.teamId)} can make him an offer. If he doesn't sign one, he plays ${player.restricted.year} on his tender (${formatCurrency(player.restricted.amount)}).`
-    : `${player.name} is a restricted free agent (${restrictedLabel(player.restricted)}, ${formatCurrency(player.restricted.amount)}). If the commissioner accepts another team's offer, it's an offer sheet: the ${player.restricted.teamId} can match it, or let him go and get ${rfaCompensationText(player)} from that team.`;
+  if (player.restricted) faStatus.textContent = isExclusiveRestricted(player.restricted)
+    ? `${player.name} is ${player.restricted.kind === "tag" ? `on the ${teamName(player.restricted.teamId)}' exclusive franchise tag: only they` : `an exclusive-rights free agent: only the ${teamName(player.restricted.teamId)}`} can make him an offer. If he doesn't sign one, he plays ${player.restricted.year} on his ${player.restricted.kind === "tag" ? "tag" : "tender"} (${formatCurrency(player.restricted.amount)}).`
+    : `${player.name} is ${player.restricted.kind === "tag" ? "tagged" : "a restricted free agent"} (${restrictedLabel(player.restricted)}, ${formatCurrency(player.restricted.amount)}). If the commissioner accepts another team's offer, it's an offer sheet: the ${player.restricted.teamId} can match it, or let him go and get ${rfaCompensationText(player)} from that team.`;
   signPanel.hidden = false;
   signPanel.scrollIntoView({ behavior: "smooth", block: "center" });
   signForm.elements.team.focus({ preventScroll: true });

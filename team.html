@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&family=Roboto+Condensed:ital,wght@0,700;0,800;1,800&display=swap">
-    <link rel="stylesheet" href="styles.css?v=920165b9">
+    <link rel="stylesheet" href="styles.css?v=9d158e63">
     <link rel="stylesheet" href="theme-light.css?v=3904ebec">
     <link rel="stylesheet" href="theme-gray.css?v=9721cba4">
     <link rel="stylesheet" href="theme-espn.css?v=5278faec">
@@ -42,7 +42,7 @@
     </script>
     <script src="teams.js?v=6117e882" defer></script>
     <script src="help-bubbles.js?v=dea35bf7" defer></script>
-    <script src="league-core.js?v=85ed80c9" defer></script>
+    <script src="league-core.js?v=e2c4e38c" defer></script>
     <script src="sample-admin.js?v=43972a24" defer></script>
     <script src="draft-ticker.js?v=2a909f70" defer></script>
     <script src="front-office.js?v=6fa28bf8" defer></script>
@@ -59,7 +59,7 @@
     <script src="team-banner.js?v=11a1363f" defer></script>
     <script src="team-history.js?v=c5ae4543" defer></script>
     <script src="team-options.js?v=55e7009b" defer></script>
-    <script src="team-tenders.js?v=b6169ce8" defer></script>
+    <script src="team-tenders.js?v=c9c6f884" defer></script>
     <script src="extend.js?v=0317b099" defer></script>
     <script src="stat-totals.js?v=2ac76f90" defer></script>
     <script src="career-core.js?v=68227df9" defer></script>
@@ -475,11 +475,11 @@
           <div class="management-panel expiring-panel" id="expiring-panel" role="tabpanel" aria-labelledby="season-tab-expiring" hidden>
             <div class="panel-heading">
               <div><span class="panel-index">OFFSEASON</span><h3>Expiring contracts</h3></div>
-              <p id="expiring-intro">Players whose contracts end after this season. Tender your exclusive-rights (ERFA) and restricted (RFA) free agents before the commissioner starts the new league year; anyone you don't tender or re-sign becomes a free agent then.</p>
+              <p id="expiring-intro">Players whose contracts end after this season. Tender your exclusive-rights (ERFA) and restricted (RFA) free agents, or tag one unrestricted free agent, before the commissioner starts the new league year; anyone you don't tender, tag or re-sign becomes a free agent then.</p>
             </div>
             <section class="rfa-team-box" id="rfa-team-box" aria-labelledby="rfa-team-title" hidden>
-              <h4 class="team-fa-pending-title" id="rfa-team-title">Your restricted free agents</h4>
-              <p class="ext-returned-intro">You tendered these players. They're in the free agent pool: ERFAs can only sign with you; other teams can send RFAs offer sheets, which you can match. Anyone unsigned when restricted free agency ends plays next season on his tender. To give him a longer deal, make him an offer on Free Agents.</p>
+              <h4 class="team-fa-pending-title" id="rfa-team-title">Your tendered and tagged free agents</h4>
+              <p class="ext-returned-intro">You tendered or tagged these players. They're in the free agent pool: ERFAs and exclusive franchise players can only sign with you; other teams can send RFAs, franchise and transition players offer sheets, which you can match. Anyone unsigned when restricted free agency ends plays next season on his tender. To give him a longer deal, make him an offer on Free Agents.</p>
               <div class="rfa-admin-list" id="rfa-team-list"></div>
             </section>
             <div class="management-table-wrap">
@@ -488,7 +488,7 @@
                 <tbody id="expiring-rows"></tbody>
               </table>
             </div>
-            <p class="workspace-footnote">ERFA: fewer than 3 accrued seasons; the tender is a 1-year deal at next season's minimum for him, and only you can sign him. RFA: exactly 3; the tender is a 1-year deal at the level's amount (set by the commissioner). Other teams can send him an offer sheet: match it to keep him, or let him go for their pick (1st-round tender: a 1st; 2nd-round: a 2nd; original-round: the round he was drafted in, nothing if undrafted). 4 or more: unrestricted, so use Extensions to keep him. Accrued seasons = his years of experience this season + 1.</p>
+            <p class="workspace-footnote">ERFA: fewer than 3 accrued seasons; the tender is a 1-year deal at next season's minimum for him, and only you can sign him. RFA: exactly 3; the tender is a 1-year deal at the level's amount (set by the commissioner). Other teams can send him an offer sheet: match it to keep him, or let him go for their pick (1st-round tender: a 1st; 2nd-round: a 2nd; original-round: the round he was drafted in, nothing if undrafted). 4 or more: unrestricted, so use Extensions to keep him, or tag him. <strong>Tags</strong> (one per team per league year, CBA Article 10): a <em>franchise tag</em> is 1 year at the greater of the top-5 average cap hit at his position or 120% of his own; other teams can send an offer sheet, and if you don't match you get two 1st-round picks. An <em>exclusive franchise tag</em> (the greater of the new year's top-5 average or the franchise amount) means only you can negotiate with him. A <em>transition tag</em> (top-10 average, or 120%) lets you match any offer sheet, with no picks if you don't. A third tag in a row costs 144% of his last cap hit (or the top position's top-5 average). Signed tags are fully guaranteed; multi-year deals with a tagged player have to be done by July 15. Accrued seasons = his years of experience this season + 1.</p>
           </div>
 
           <div class="management-panel fh-panel" id="franchise-panel" role="tabpanel" aria-labelledby="season-tab-actions" hidden>

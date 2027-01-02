@@ -4375,7 +4375,7 @@ html.site-cannot-edit details.salary-import-panel, html.site-cannot-edit [data-s
 
 /* ---- Restricted free agents (tendered ERFAs / RFAs) ---- */
 .fa-restricted { display: inline-block; margin-left: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .03em; border: 1px solid currentColor; white-space: nowrap; }
-.fa-restricted.is-erfa { color: #7ee08a; } .fa-restricted.is-rfa { color: #ffb84d; }
+.fa-restricted.is-erfa { color: #7ee08a; } .fa-restricted.is-rfa { color: #ffb84d; } .fa-restricted.is-tag { color: #ff7ad9; }
 .fa-offer-count.is-sheet { border-color: #ffb84d; color: #ffb84d; }
 .fa-offer.is-matching .fa-offer-status { color: #ffb84d; }
 .fa-offer.is-matched .fa-offer-status { color: #7ee08a; }
@@ -6069,3 +6069,6 @@ a.roster-floor-nudge.move-approval-note { background: #3a0d12; border-color: #e5
 .dg-option-empty { padding: 9px 10px; opacity: .7; }
 .dg-left { font-size: 13px; opacity: .8; margin: 4px 0 16px; }
 .nc-paused { max-width: 640px; }
+.expiring-table td.exp-actions { min-width: 300px; }
+.expiring-table .exp-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+.expiring-table .exp-actions select { min-width: 240px; max-width: 100%; }
